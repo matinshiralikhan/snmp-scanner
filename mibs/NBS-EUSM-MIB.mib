@@ -1,0 +1,1255 @@
+NBS-EUSM-MIB  DEFINITIONS ::= BEGIN
+
+IMPORTS
+--  enterprises
+    Unsigned32,Counter64,Counter32,Integer32,
+    OBJECT-TYPE, MODULE-IDENTITY, OBJECT-IDENTITY
+        FROM SNMPv2-SMI
+    DisplayString, RowStatus, StorageType
+        FROM SNMPv2-TC
+
+    nbs, nbsCmmcSlotEntry, nbsCmmcPortEntry
+        FROM NBS-CMMC-MIB
+
+    ;
+
+nbsEusmMib  MODULE-IDENTITY
+    LAST-UPDATED  "200710100000Z"
+    ORGANIZATION  "MRV"
+    CONTACT-INFO
+      "For technical support, please contact your service channel"
+
+    DESCRIPTION
+      "MIB for representing MRV Eusm information"
+
+    ::= { nbs 202 }
+
+--nbs OBJECT-IDENTITY
+--    STATUS      current
+--    DESCRIPTION
+--      "MRV object identifier definition"
+--    ::= { enterprises 629 }
+
+nbsEusmSlotGrp OBJECT-IDENTITY
+    STATUS      current
+    DESCRIPTION
+      "Stage-II Slot context features for EUSM boards"
+    ::= { nbsEusmMib 1 }
+
+nbsEusmPortGrp OBJECT-IDENTITY
+    STATUS      current
+    DESCRIPTION
+      "Stage-II Port context featurea for EUSM boards"
+    ::= { nbsEusmMib 2 }
+
+nbsEusmTestGrp OBJECT-IDENTITY
+    STATUS      current
+    DESCRIPTION
+      "Testing category of features for EUSM boards. The example items
+       that may go here are the smart loopback traffic generation,
+       loss/gain analysis, performance monitoring, etc."
+    ::= { nbsEusmMib 3 }
+
+-- ********************************************************************
+--
+-- Objects for the Slot context features that are applicable to the
+-- whole module
+--
+-- ********************************************************************
+nbsEusmSlotTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmSlotEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of slot context features applicable
+           for the whole module. There is going to be one row for each
+           slot. All the scalar type objects applicable at the slot
+           context are dumped here."
+  ::= { nbsEusmSlotGrp 1 }
+
+nbsEusmSlotEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmSlotEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of slot context features applicable
+           for the whole module. There is going to be one row for each
+           slot. All the scalar type objects applicable at the slot
+           context are dumped here."
+
+        AUGMENTS { nbsCmmcSlotEntry }
+
+        ::= { nbsEusmSlotTable 1 }
+
+NbsEusmSlotEntry ::= SEQUENCE {
+-- Table Support
+        nbsEusmSlotSupportsEusm           INTEGER,
+
+-- Access Control stuff
+        nbsEusmSlotAccControlActionUntag  INTEGER,
+        nbsEusmSlotAccControlActionTag    INTEGER,
+        nbsEusmSlotAccControlVidList DisplayString,
+
+-- Link Aggregation stuff
+        nbsEusmSlotLinkAggrAdmin  INTEGER,
+        nbsEusmSlotLinkAggrOper   INTEGER,
+
+-- Storm Control stuff
+        nbsEusmSlotStormControlBroadcast INTEGER,
+        nbsEusmSlotStormControlMulticast INTEGER,
+        nbsEusmSlotStormControlUnicast   INTEGER,
+        nbsEusmSlotStormBurstSize        INTEGER,
+
+-- CoS Traffic Classification stuff
+        nbsEusmSlotCoSMode            INTEGER,
+        nbsEusmSlotDscpRemark         INTEGER,
+        nbsEusmSlotDscpEgressMode     INTEGER,
+
+        nbsEusmSlotDscpIngressEf       INTEGER,
+        nbsEusmSlotDscpIngressAf       INTEGER,
+        nbsEusmSlotDscpIngressCs       INTEGER,
+        nbsEusmSlotDscpIngressZeroDscp INTEGER,
+        nbsEusmSlotDscpIngressAllOther INTEGER,
+
+-- IOMetrix stuff
+        nbsEusmSlotIometrix            INTEGER,
+
+        nbsEusmSlotManagementVid       INTEGER,
+        nbsEusmSlotUserPortIRAdmin     Unsigned32,
+        nbsEusmSlotUserPortIROper      Unsigned32,
+
+-- EUSM Maximum Table Sizes
+        nbsEusmSlotMaxFlowCfgSize      INTEGER,
+        nbsEusmSlotMaxVlanTranSize     INTEGER,
+        nbsEusmSlotMaxDscpMapSize      INTEGER,
+        nbsEusmSlotMaxCosPrioSize      INTEGER
+}
+
+-- ********************************************************************
+--
+-- Objects for Table Support
+--
+-- ********************************************************************
+
+nbsEusmSlotSupportsEusm OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported  (1),
+                supported     (2)
+        }
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Is EUSM config and status supported for this slot?"
+
+        DEFVAL { notSupported }
+        ::= { nbsEusmSlotEntry 1 }
+
+-- ********************************************************************
+--
+-- Objects for the VLAN Access Control feature
+--
+-- ********************************************************************
+
+nbsEusmSlotAccControlActionUntag OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                permit       (2),
+                deny         (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "permit(2) or deny(3) works on all untagged frames"
+        DEFVAL { permit }
+        ::= { nbsEusmSlotEntry 2 }
+
+nbsEusmSlotAccControlActionTag OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                denyAll      (2),
+                denyVlan     (3),
+                permitVlan   (4),
+                permitAll    (5)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "denyAll(2) filters all tagged frames
+
+           denyVlan(3) and permitVlan(4) work on the specified list
+
+           permitAll(5) negates access control of tagged frames"
+        DEFVAL { permitAll }
+        ::= { nbsEusmSlotEntry 3 }
+
+nbsEusmSlotAccControlVidList OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "List of VLAN in a free format, for example 10-12 15 23-43
+           1000-1050 specifies 3 different ranges of vlan ids and one
+           isolated vlan id"
+        DEFVAL {""}
+        ::= { nbsEusmSlotEntry 4 }
+
+-- ********************************************************************
+--
+-- Objects for the Link Aggregation feature
+--
+-- ********************************************************************
+
+nbsEusmSlotLinkAggrAdmin OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            off             (2),
+            onRandom        (3),
+            onXorAll        (4),
+            deprecatedonSmac(5),
+            onDmac          (6),
+            onXorSd         (7),
+            onIp            (8)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Depending on the link status of the trunk ports the Link
+           Aggregation operational status may be different, this is why
+           it calls for both Admin and Oper objects"
+        DEFVAL { off }
+        ::= { nbsEusmSlotEntry 5 }
+
+nbsEusmSlotLinkAggrOper OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            off             (2),
+            onRandom        (3),
+            onXorAll        (4),
+            onSmac          (5),
+            onDmac          (6),
+            onXorSd         (7),
+            onIp            (8)
+        }
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          " "
+        ::= { nbsEusmSlotEntry 6 }
+
+-- ********************************************************************
+--
+-- Objects for Storm Control feature
+--
+-- ********************************************************************
+
+nbsEusmSlotStormControlBroadcast  OBJECT-TYPE
+        SYNTAX      INTEGER (0..255)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Units is in terms of 991 bytes , or approx 1k"
+        DEFVAL { 0 }
+        ::= { nbsEusmSlotEntry 7 }
+
+
+nbsEusmSlotStormControlMulticast  OBJECT-TYPE
+        SYNTAX      INTEGER (0..255)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Units is in terms of 991 bytes , or approx 1k"
+        DEFVAL { 0 }
+        ::= { nbsEusmSlotEntry 8 }
+
+nbsEusmSlotStormControlUnicast  OBJECT-TYPE
+        SYNTAX      INTEGER (0..255)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Units is in terms of 991 bytes , or approx 1k"
+        DEFVAL { 0 }
+        ::= { nbsEusmSlotEntry 9 }
+
+nbsEusmSlotStormBurstSize OBJECT-TYPE
+        SYNTAX      INTEGER  (0..15)
+        MAX-ACCESS  read-write
+        STATUS      deprecated
+        DESCRIPTION
+          "**** DEPRECATED ****"
+         DEFVAL { 0 }
+        ::= { nbsEusmSlotEntry 10 }
+
+nbsEusmSlotCoSMode OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                dscpOnly     (2),
+                tagOnly      (3),
+                bothTagDscp  (4),
+                none         (5)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "If  the user selects bothTagDscp(4), and a packet arrives
+           with both DSCP and a Vlan tag, the DSCP priority system will
+           take precedence.
+
+           tagOnly(3) will use Layer 2 Vlan Priority bits to assign a
+           Service
+
+           Level Class (SLC) to a packet and tagMappingTable
+           information will be used.
+
+           dscpOnly(2) will use Layer 3 DSCP bits to assign an SL class
+           to a packet.
+
+           dscpMappingTable information will be used"
+        DEFVAL { none }
+        ::= { nbsEusmSlotEntry 11 }
+
+nbsEusmSlotDscpRemark OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                enable       (2),
+                disable      (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "The EUSM can be set to mark egress packets with a new DSCP.
+           The user can set to remark egress DSCP in one of the
+           following modes: AF or CS Remarking only applies to IPv4 or
+           IPv6 packets. The user can define which type of incoming
+           (ingress )DSCP frames will be remarked.Selection includes
+           the combination of EF,AF,CS,Zero DSCP and all others."
+        DEFVAL { disable }
+        ::= { nbsEusmSlotEntry 12 }
+
+nbsEusmSlotDscpEgressMode OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                afMode       (2),
+                csMode       (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "The user can set to egress remark DSCP in one of the
+           following modes:
+
+           a) Map CoS class to AF CPs (call it AF-mode)
+              0: AF12
+              1: AF22
+              2: AF32
+              3: AF42
+
+           b) Map CoS class to Class selectors CPs (call it CS-mode)
+              0: 000000
+              1: 001000
+              2: 010000
+              3: 110000"
+        DEFVAL { afMode }
+        ::= { nbsEusmSlotEntry 13 }
+
+nbsEusmSlotDscpIngressEf OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                enable       (2),
+                disable       (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "One of the five ingress options EF,AF,CS,ZERO and OTHER"
+        DEFVAL { disable }
+        ::= { nbsEusmSlotEntry 14 }
+
+nbsEusmSlotDscpIngressAf OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                enable       (2),
+                disable       (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "One of the five ingress options EF,AF,CS,ZERO and OTHER"
+        DEFVAL { disable }
+        ::= { nbsEusmSlotEntry 15 }
+
+nbsEusmSlotDscpIngressCs OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                enable       (2),
+                disable       (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "One of the five ingress options EF,AF,CS,ZERO and OTHER"
+        DEFVAL { disable }
+        ::= { nbsEusmSlotEntry 16 }
+
+nbsEusmSlotDscpIngressZeroDscp OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                enable       (2),
+                disable       (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "One of the five ingress options EF,AF,CS,ZERO and OTHER"
+        DEFVAL { disable }
+        ::= { nbsEusmSlotEntry 17 }
+
+nbsEusmSlotDscpIngressAllOther OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                enable       (2),
+                disable       (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "One of the five ingress options EF,AF,CS,ZERO and OTHER"
+        DEFVAL { disable }
+        ::= { nbsEusmSlotEntry 18 }
+
+-- ********************************************************************
+--
+-- Object for the Iometrix feature
+--
+-- ********************************************************************
+
+nbsEusmSlotIometrix OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            off             (2),
+            on              (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Controls whether or not the EUSM should enable Iometrix
+           Level 1 cNode agent behavior"
+        DEFVAL { notSupported }
+        ::= { nbsEusmSlotEntry 19 }
+
+nbsEusmSlotManagementVid OBJECT-TYPE
+        SYNTAX      INTEGER (1..4095)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "VLAN Id reserved for EUSM management activities."
+        DEFVAL { 4094 }
+        ::= { nbsEusmSlotEntry 20 }
+
+nbsEusmSlotUserPortIRAdmin OBJECT-TYPE
+        SYNTAX      Unsigned32 (0..1000000)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Unit is kilobits per second.
+
+           This applies to all frames incoming on the user port. The
+           actual granularity is a function of line rate: roughly 61
+           Kbps for 1000 Mbps, 6.1 Kbps for 100 Mbps, and 0.61 Kbps for
+           10 Mbps"
+        DEFVAL { 1000000 }
+        ::= { nbsEusmSlotEntry 21 }
+
+nbsEusmSlotUserPortIROper OBJECT-TYPE
+        SYNTAX      Unsigned32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Unit is kilobits per second.
+
+           This applies to all frames incoming on the user port. The
+           actual granularity is a function of line rate: roughly 61
+           Kbps for 1000 Mbps, 6.1 Kbps for 100 Mbps, and 0.61 Kbps for
+           10 Mbps. It is based on the configured IRAdmin object
+           modified to match the constraints of the device."
+        ::= { nbsEusmSlotEntry 22 }
+
+nbsEusmSlotMaxFlowCfgSize OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Maximum number of entries in the FlowCfg table.  This may
+           vary from slot to slot if different versions of EUSM software
+           support different table sizes."
+        DEFVAL { 32 }
+        ::= { nbsEusmSlotEntry 23 }
+
+nbsEusmSlotMaxVlanTranSize OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Maximum number of entries in the VLAN Translation table.
+
+           This may vary from slot to slot if different versions of
+           EUSM software support different table sizes."
+        DEFVAL { 4 }
+        ::= { nbsEusmSlotEntry 24 }
+
+nbsEusmSlotMaxDscpMapSize OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Maximum number of entries in the DSCP to SLC Priority Map table.
+
+           This may vary from slot to slot if different versions of
+           EUSM software support different table sizes."
+        DEFVAL { 7 }
+        ::= { nbsEusmSlotEntry 25 }
+
+nbsEusmSlotMaxCosPrioSize OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Maximum number of entries in the VLAN CoS to SLC Priority table.
+
+           This may vary from slot to slot if different versions of
+           EUSM software support different table sizes."
+        DEFVAL { 8 }
+        ::= { nbsEusmSlotEntry 26 }
+
+-- ********************************************************************
+--
+-- Objects for the VLAN Flow Rate Limiting feature
+--
+-- ********************************************************************
+nbsEusmFlowCfgTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmFlowCfgEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "A table that describes the Vlan Flow Rate Limits
+
+           At the moment there is a limit of 32 entries for this table"
+        ::= { nbsEusmSlotGrp 2 }
+
+nbsEusmFlowCfgEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmFlowCfgEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of a particular Vlan Flow Rate Limit
+           information"
+
+        INDEX { nbsEusmFlowCfgChassis,
+                nbsEusmFlowCfgSlot,
+                nbsEusmFlowCfgVid,
+                nbsEusmFlowCfgPriority}
+
+        ::= { nbsEusmFlowCfgTable 1 }
+
+NbsEusmFlowCfgEntry ::= SEQUENCE {
+        nbsEusmFlowCfgChassis        INTEGER,
+        nbsEusmFlowCfgSlot           INTEGER,
+        nbsEusmFlowCfgVid            INTEGER,
+        nbsEusmFlowCfgPriority       INTEGER,
+        nbsEusmFlowCfgRowStatus      RowStatus,
+        nbsEusmFlowCfgStorageType    StorageType,
+        nbsEusmFlowCfgIRAdmin        Unsigned32,
+        nbsEusmFlowCfgIROper         Unsigned32,
+        nbsEusmFlowCfgClearCounter   INTEGER
+}
+
+nbsEusmFlowCfgChassis OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Chassis"
+        ::= { nbsEusmFlowCfgEntry 1 }
+
+nbsEusmFlowCfgSlot OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Slot of this EUSM"
+        ::= { nbsEusmFlowCfgEntry 2 }
+
+nbsEusmFlowCfgVid OBJECT-TYPE
+        SYNTAX      INTEGER (1..4095)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The Vid part of the index."
+        ::= { nbsEusmFlowCfgEntry 3}
+
+nbsEusmFlowCfgPriority OBJECT-TYPE
+        SYNTAX      INTEGER (0..8)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Priority part of the VLAN as index.
+
+           0(Zero) is don't care and the real priority starts 1 based."
+        ::= { nbsEusmFlowCfgEntry 4}
+
+
+nbsEusmFlowCfgRowStatus OBJECT-TYPE
+        SYNTAX      RowStatus
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "This table RowStatus object to create, modify and delete the rows"
+        ::= { nbsEusmFlowCfgEntry 5}
+
+nbsEusmFlowCfgStorageType OBJECT-TYPE
+        SYNTAX      StorageType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "This table StorageType"
+        DEFVAL { nonVolatile }
+        ::= { nbsEusmFlowCfgEntry 6}
+
+nbsEusmFlowCfgIRAdmin OBJECT-TYPE
+        SYNTAX      Unsigned32 (0..1000000)
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "Information Rate (IR) specified for the Vid and priority
+           combo.
+
+           Unit is kilobits per second. Max possible value is
+           4,294,967,295 which is large enough even to represent 1
+           Terabit communication."
+        DEFVAL { 1000 }
+        ::= { nbsEusmFlowCfgEntry 7}
+
+nbsEusmFlowCfgIROper OBJECT-TYPE
+        SYNTAX      Unsigned32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Information Rate (IR) that is actually applied to the flow.
+
+           Unit is kilobits per second. Max possible value is
+           4,294,967,295 which is large enough even to represent 1
+           Terabit communication."
+        ::= { nbsEusmFlowCfgEntry 8}
+
+nbsEusmFlowCfgClearCounter OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                idle         (2), -- read-write
+                inProgress   (3), -- read-only
+                clear        (4)  -- write-only
+        }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "To clear the counters for selected row"
+        DEFVAL { idle }
+        ::= { nbsEusmFlowCfgEntry 9}
+
+-- ********************************************************************
+nbsEusmFlowStatusTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmFlowStatusEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "A table that describes the Vlan Flow Rate Limits
+           At the moment there is a limit of 32 entries for this table."
+
+        ::= { nbsEusmSlotGrp 3 }
+
+nbsEusmFlowStatusEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmFlowStatusEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains status part of the FlowCfgTable"
+
+        AUGMENTS { nbsEusmFlowCfgEntry }
+
+        ::= { nbsEusmFlowStatusTable 1 }
+
+NbsEusmFlowStatusEntry ::= SEQUENCE {
+        nbsEusmFlowStatusRxFrames       Counter64,
+        nbsEusmFlowStatusRxOctets       Counter64
+}
+
+nbsEusmFlowStatusRxFrames OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Received Frames counted"
+        ::= { nbsEusmFlowStatusEntry 1}
+
+nbsEusmFlowStatusRxOctets OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Received Octets counted"
+        ::= { nbsEusmFlowStatusEntry 2}
+
+-- ********************************************************************
+--
+-- Objects for the VLAN Translation feature
+--
+-- ********************************************************************
+nbsEusmVidMapTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmVidMapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "A table that describes the Vlan Translation table
+
+           At the moment there is a limit of 3 or 7 entries for this
+           table"
+
+        ::= { nbsEusmSlotGrp 4 }
+
+nbsEusmVidMapEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmVidMapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of a particular Vlan Translation
+           table feature"
+
+        INDEX { nbsEusmVidMapChassis,
+                nbsEusmVidMapSlot,
+                nbsEusmVidMapFromVid}
+
+        ::= { nbsEusmVidMapTable 1 }
+
+NbsEusmVidMapEntry ::= SEQUENCE {
+        nbsEusmVidMapChassis        INTEGER,
+        nbsEusmVidMapSlot           INTEGER,
+        nbsEusmVidMapFromVid        INTEGER,
+        nbsEusmVidMapToVid          INTEGER,
+        nbsEusmVidMapRowStatus      RowStatus,
+        nbsEusmVidMapStorageType    StorageType
+}
+
+nbsEusmVidMapChassis OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Chassis"
+        ::= { nbsEusmVidMapEntry 1 }
+
+nbsEusmVidMapSlot OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Slot of this EUSM"
+        ::= { nbsEusmVidMapEntry 2 }
+
+nbsEusmVidMapFromVid OBJECT-TYPE
+        SYNTAX      INTEGER (0..4095)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The vlanTranslation index."
+        ::= { nbsEusmVidMapEntry 3}
+
+nbsEusmVidMapToVid OBJECT-TYPE
+        SYNTAX      INTEGER (0..4095)
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "The vlanTranslation index."
+        DEFVAL { 100 }
+        ::= { nbsEusmVidMapEntry 4}
+
+
+nbsEusmVidMapRowStatus OBJECT-TYPE
+        SYNTAX      RowStatus
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "This table RowStatus object to create, modify and delete the
+           rows"
+        ::= { nbsEusmVidMapEntry 5}
+
+nbsEusmVidMapStorageType OBJECT-TYPE
+        SYNTAX      StorageType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "This table StorageType"
+        DEFVAL { nonVolatile }
+        ::= { nbsEusmVidMapEntry 6}
+
+-- ********************************************************************
+--
+-- Objects for the CoS DSCP Mapping table
+--
+-- ********************************************************************
+nbsEusmCoSDscpMapTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmCoSDscpMapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Only 7 possible rows in this table.It is possible to make
+           this table without the RowStatus object as there are not
+           going to be variable number of rows in this table. But we
+           could define less than 7 rows. So RowStatus is added on"
+
+        ::= { nbsEusmSlotGrp 5 }
+
+nbsEusmCoSDscpMapEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmCoSDscpMapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Ingress Tag prio is mapped to egress SL class queue or
+           priority"
+
+        INDEX { nbsEusmCoSDscpMapChassis,
+                nbsEusmCoSDscpMapSlot,
+                nbsEusmCoSDscpMapDscp}
+
+        ::= { nbsEusmCoSDscpMapTable 1 }
+
+NbsEusmCoSDscpMapEntry ::= SEQUENCE {
+        nbsEusmCoSDscpMapChassis        INTEGER,
+        nbsEusmCoSDscpMapSlot           INTEGER,
+        nbsEusmCoSDscpMapDscp           INTEGER,
+        nbsEusmCoSDscpMapSlcPrio        INTEGER,
+        nbsEusmCoSDscpMapRowStatus      RowStatus,
+        nbsEusmCoSDscpMapStorageType    StorageType
+}
+
+nbsEusmCoSDscpMapChassis OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Chassis"
+        ::= { nbsEusmCoSDscpMapEntry 1 }
+
+nbsEusmCoSDscpMapSlot OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Slot of this EUSM"
+        ::= { nbsEusmCoSDscpMapEntry 2 }
+
+nbsEusmCoSDscpMapDscp OBJECT-TYPE
+        SYNTAX      INTEGER (0..63)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "DSCP range is 0..63 and since it is an index we make it
+           1..64 as the 1 based range"
+        ::= { nbsEusmCoSDscpMapEntry 3}
+
+nbsEusmCoSDscpMapSlcPrio OBJECT-TYPE
+        SYNTAX      INTEGER{
+            low     (1),
+            normal  (2),
+            medium  (3),
+            high    (4)
+        }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "Service Level Class Priority has 4 queues. Each ingress
+           packet is assigned a Diffserv Service Level Class as part of
+           the ingress traffic process. A packet can be forwarded to
+           any one of 4 hardware egress packet queues of a port
+           according to the packet SL class."
+        DEFVAL { low }
+        ::= { nbsEusmCoSDscpMapEntry 4}
+
+
+nbsEusmCoSDscpMapRowStatus OBJECT-TYPE
+        SYNTAX      RowStatus
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "This table RowStatus object to create, modify and delete the rows"
+        ::= { nbsEusmCoSDscpMapEntry 5}
+
+nbsEusmCoSDscpMapStorageType OBJECT-TYPE
+        SYNTAX      StorageType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "This table StorageType"
+        DEFVAL { nonVolatile }
+        ::= { nbsEusmCoSDscpMapEntry 6}
+
+
+-- ********************************************************************
+--
+-- Objects for the CoS Vlan Tag Priority Mapping table
+--
+-- ********************************************************************
+nbsEusmCoSTagPrioMapTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmCoSTagPrioMapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Only 8 rows in this table.  It is a fixed size table because
+           rows for all values of the table index Priority object must
+           be defined in the configured device."
+
+        ::= { nbsEusmSlotGrp 6 }
+
+nbsEusmCoSTagPrioMapEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmCoSTagPrioMapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Ingress Tag priority is mapped to egress Service Level class
+           queue or priority."
+
+        INDEX { nbsEusmCoSTagPrioMapChassis,
+                nbsEusmCoSTagPrioMapSlot,
+                nbsEusmCoSTagPrioMapPriority}
+
+        ::= { nbsEusmCoSTagPrioMapTable 1 }
+
+NbsEusmCoSTagPrioMapEntry ::= SEQUENCE {
+        nbsEusmCoSTagPrioMapChassis        INTEGER,
+        nbsEusmCoSTagPrioMapSlot           INTEGER,
+        nbsEusmCoSTagPrioMapPriority       INTEGER,
+        nbsEusmCoSTagPrioMapSlcPrio        INTEGER
+}
+
+nbsEusmCoSTagPrioMapChassis OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Chassis"
+        ::= { nbsEusmCoSTagPrioMapEntry 1 }
+
+nbsEusmCoSTagPrioMapSlot OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "The index of the table to refer to Slot of this EUSM"
+        ::= { nbsEusmCoSTagPrioMapEntry 2 }
+
+nbsEusmCoSTagPrioMapPriority OBJECT-TYPE
+        SYNTAX      INTEGER (0..7)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Tag priority range is 0..7."
+        ::= { nbsEusmCoSTagPrioMapEntry 3}
+
+nbsEusmCoSTagPrioMapSlcPrio OBJECT-TYPE
+        SYNTAX      INTEGER{
+            low     (1),
+            normal  (2),
+            medium  (3),
+            high    (4)
+        }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+          "Service Level Class Priority has 4 queues. Each ingress
+           packet is assigned a Diffserv Service Level Class as part of
+           the ingress traffic process. A packet can be forwarded to
+           any one of 4 hardware egress packet queues of a port
+           according to the packet SL class."
+        ::= { nbsEusmCoSTagPrioMapEntry 4}
+
+-- ********************************************************************
+--
+-- Objects for the Port context features that are applicable
+--
+-- ********************************************************************
+
+nbsEusmPortTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of Port context features applicable
+           There is going to be one row for each port. All the scalar
+           type objects applicable at the port context are dumped
+           here."
+        ::= { nbsEusmPortGrp 1 }
+
+nbsEusmPortEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of slot context features applicable
+           for the whole module. There is going to be one row for each
+           slot. All the scalar type objects applicable at the slot
+           context are dumped here."
+
+        AUGMENTS { nbsCmmcPortEntry }
+
+        ::= { nbsEusmPortTable 1 }
+
+NbsEusmPortEntry ::= SEQUENCE {
+
+-- Table Support
+        nbsEusmPortSupportsEusm        INTEGER,
+
+-- Smart loopback stuff
+        nbsEusmPortSmartLoopbackAction INTEGER,
+        nbsEusmPortSmartLoopbackSwap   INTEGER,
+        nbsEusmPortSmartLoopbackMac    OCTET STRING,
+        nbsEusmPortSmartLoopbackVid    INTEGER,
+
+-- Stacking, stripping stuff
+        nbsEusmPortVlanTagAction   INTEGER,
+        nbsEusmPortVlanTagVid      INTEGER,
+        nbsEusmPortVlanTagPriority INTEGER
+}
+
+-- ********************************************************************
+--
+-- Objects for Table Support
+--
+-- ********************************************************************
+
+nbsEusmPortSupportsEusm OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported  (1),
+                supported     (2)
+        }
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Is EUSM config and status supported for this slot?"
+
+        DEFVAL { notSupported }
+        ::= { nbsEusmPortEntry 1 }
+
+-- ********************************************************************
+--
+-- Objects for the SmartLoopback features
+--
+-- ********************************************************************
+
+nbsEusmPortSmartLoopbackAction OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            off             (2),
+            all             (3),
+            onDA            (4),
+            onVid           (5),
+            onBoth          (6),
+            mac             (7)  -- available only on User-Ports
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          " "
+        DEFVAL { off }
+        ::= { nbsEusmPortEntry 2 }
+
+nbsEusmPortSmartLoopbackSwap OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            off             (2),
+            on              (3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          " "
+        DEFVAL { off }
+        ::= { nbsEusmPortEntry 3 }
+
+nbsEusmPortSmartLoopbackMac OBJECT-TYPE
+        SYNTAX      OCTET STRING (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          " "
+        DEFVAL { '000000000000'h }
+        ::= { nbsEusmPortEntry 4 }
+
+nbsEusmPortSmartLoopbackVid  OBJECT-TYPE
+        SYNTAX      INTEGER (1..4095)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          " "
+        DEFVAL { 1 }
+        ::= { nbsEusmPortEntry 5 }
+
+-- ********************************************************************
+--
+-- Objects for the VLAN Q-in-Q feature - stacking, stripping etc
+--
+-- ********************************************************************
+
+nbsEusmPortVlanTagAction OBJECT-TYPE
+        SYNTAX      INTEGER {
+                notSupported (1),
+                add          (2),
+                strip        (3),
+                ignore       (4)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "add(2) need two more arguments s-vlanId and s-vlan-priority
+           strip(3)and ignore(4) does not need any argument"
+        DEFVAL { ignore }
+        ::= { nbsEusmPortEntry 6 }
+
+nbsEusmPortVlanTagVid OBJECT-TYPE
+        SYNTAX      INTEGER  (0..4095)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "need to be specified when VlanTagAction is add(2)"
+        DEFVAL { 0 }
+        ::= { nbsEusmPortEntry 7 }
+
+nbsEusmPortVlanTagPriority OBJECT-TYPE
+        SYNTAX      INTEGER (0..7)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "need to be specified when VlanTagAction is add(2)"
+        DEFVAL { 0 }
+        ::= { nbsEusmPortEntry 8 }
+
+-- ********************************************************************
+-- TGA - Traffic Generation Agent
+-- Objects for the Traffic generation feature
+--
+-- ********************************************************************
+
+nbsEusmTgaTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF NbsEusmTgaEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of Test context features applicable.
+
+           There is going to be one row for each port."
+        ::= { nbsEusmTestGrp 1 }
+
+nbsEusmTgaEntry      OBJECT-TYPE
+        SYNTAX      NbsEusmTgaEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Contains a description of slot context features applicable
+           for the whole module.
+
+           There is going to be one row for each port."
+        AUGMENTS { nbsCmmcPortEntry }
+
+        ::= { nbsEusmTgaTable 1 }
+
+NbsEusmTgaEntry ::= SEQUENCE {
+
+-- Traffic generation stuff
+        nbsEusmTgaDa              OCTET STRING,
+        nbsEusmTgaDaType          INTEGER,
+        nbsEusmTgaSa              OCTET STRING,
+        nbsEusmTgaSaType          INTEGER,
+        nbsEusmTgaTag             OCTET STRING,
+        nbsEusmTgaTagType         INTEGER,
+        nbsEusmTgaPattern         OCTET STRING,
+        nbsEusmTgaPatternType     INTEGER,
+        nbsEusmTgaFrameSize       INTEGER,
+        nbsEusmTgaFrameSizeType   INTEGER,
+        nbsEusmTgaFrameCount      Unsigned32,
+        nbsEusmTgaFrameCountType  INTEGER,
+        nbsEusmTgaInterPacketGap  INTEGER,
+        nbsEusmTgaAction          INTEGER
+}
+
+-- ********************************************************************
+--
+-- Objects for the Tga features
+--
+-- ********************************************************************
+
+
+nbsEusmTgaDa OBJECT-TYPE
+        SYNTAX      OCTET STRING (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Destination Address - MAC address"
+        DEFVAL { '000000000000'h }
+        ::= { nbsEusmTgaEntry 1 }
+
+nbsEusmTgaDaType OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            random          (2),
+            fixed           (3),
+            increment       (4)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Different options to specify the Destination Address"
+        DEFVAL { random }
+        ::= { nbsEusmTgaEntry 2 }
+
+nbsEusmTgaSa OBJECT-TYPE
+        SYNTAX      OCTET STRING (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Source Address - MAC address"
+        DEFVAL { '000000000000'h }
+        ::= { nbsEusmTgaEntry 3 }
+
+nbsEusmTgaSaType OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            random          (2),
+            fixed           (3),
+            increment       (4)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Different options to specify the Source Address"
+        DEFVAL { random }
+        ::= { nbsEusmTgaEntry 4 }
+
+nbsEusmTgaTag  OBJECT-TYPE
+        SYNTAX      OCTET STRING (SIZE(4))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "VLAN tag or e-type plus initial data If VLAN tagging is not
+           specified (i.e. Tag does not begin as 81-00), then the first
+           two bytes of Tag define the frame type, and the last two Tag
+           bytes are the first two data bytes"
+        DEFVAL { '00000000'h }
+        ::= { nbsEusmTgaEntry 5 }
+
+nbsEusmTgaTagType OBJECT-TYPE
+        SYNTAX      INTEGER{
+            notSupported    (1),
+            random          (2),
+            fixed           (3),
+            increment       (4)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Different options to specif

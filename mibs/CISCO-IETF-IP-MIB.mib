@@ -1,0 +1,373 @@
+-- *************************************************************
+-- CISCO-IETF-IP-MIB: The MIB module to manage IP & ICMP.
+--
+-- February 2002, Ashwini Dahiya, Rajiv Raghunarayan.
+--
+-- Copyright (c) 2002 by Cisco Systems, Inc.
+-- All rights reserved.
+-- *************************************************************
+--
+-- This mib is based on draft-ietf-ipngwg-rfc2011-update-00.txt.
+-- In the future, this mib may be removed entirely, or re-implemented
+-- on short notice.  The intent is to eventually update the IP-MIB,
+-- once the final approved version of
+-- draft-ietf-ipngwg-rfc2011-update-XX.txt is available,
+-- and remove this CISCO-IETF-IP-MIB in its entirety.
+
+CISCO-IETF-IP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+        MODULE-IDENTITY, 
+        OBJECT-TYPE,
+        Integer32, 
+        Unsigned32,
+        Counter32
+                FROM SNMPv2-SMI
+        PhysAddress, 
+        TruthValue, 
+        TimeStamp, 
+        RowPointer,
+        TEXTUAL-CONVENTION
+                FROM SNMPv2-TC
+        MODULE-COMPLIANCE, 
+        OBJECT-GROUP    
+                FROM SNMPv2-CONF
+        InetAddress, 
+        InetAddressType,
+        InetAddressPrefixLength
+                FROM INET-ADDRESS-MIB
+        InterfaceIndex,
+        InterfaceIndexOrZero, 
+        ifIndex
+                FROM IF-MIB
+        ciscoExperiment
+                FROM CISCO-SMI;
+
+
+ciscoIetfIpMIB MODULE-IDENTITY
+    LAST-UPDATED "200203040000Z"
+    ORGANIZATION "Cisco Systems, Inc."
+    CONTACT-INFO
+           "        Cisco Systems
+                    Customer Service
+
+            Postal: 170 West Tasman Drive
+                    San Jose, CA 95134
+                    USA
+
+            Phone: +1 800 553-NETS
+
+            Email: cs-ipv6@cisco.com"
+    DESCRIPTION
+            "The MIB module for managing IP and ICMP implementations,
+             but excluding the management of IP routes."
+    REVISION     "200203040000Z"
+    DESCRIPTION
+            "The initial version of this MIB module."
+    ::= { ciscoExperiment 86 }
+
+
+ciscoIetfIpMIBObjects OBJECT IDENTIFIER ::= { ciscoIetfIpMIB 1 }
+
+-- the IP general group
+cIp               OBJECT IDENTIFIER ::= { ciscoIetfIpMIBObjects 1 }
+
+-- the IPv6 specific group
+cIpv6             OBJECT IDENTIFIER ::= { ciscoIetfIpMIBObjects 2 }
+
+-- the ICMP group
+cIcmp             OBJECT IDENTIFIER ::= { ciscoIetfIpMIBObjects 3 }
+
+
+--
+-- Textual Conventions
+--
+
+Ipv6AddrIfIdentifier ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "2x:"
+     STATUS       current
+     DESCRIPTION
+             "This data type is used to model IPv6 address
+              interface identifiers. This is a binary string
+              of up to 8 octets in network byte-order."
+     SYNTAX      OCTET STRING (SIZE (0..8))
+
+ScopeId ::= TEXTUAL-CONVENTION
+    STATUS     current
+    DESCRIPTION
+            "A Scope Identifier identifies an instance of a specific
+             scope.
+
+             The scope identifier MUST disambiguate identical address
+             values. For link-local addresses, the scope identifier
+             will typically be the interface index (ifIndex as
+             defined in the IF-MIB) of the interface on which the
+             address is configured.
+
+             The scope identifier may contain the special value 0
+             which refers to the default scope. The default scope
+             may be used in cases where the valid scope identifier
+             is not known (e.g., a management application needs to
+             write a site-local InetAddressIPv6 address without
+             knowing the site identifier value). The default scope
+             SHOULD NOT be used as an easy way out in cases where
+             the scope identifier for a non-global IPv6 address is
+             known."
+    SYNTAX     Unsigned32
+
+--
+-- Object definitions
+--
+
+cIpv6Forwarding OBJECT-TYPE
+    SYNTAX     INTEGER {
+                    forwarding(1),    -- acting as a router
+                    notForwarding(2)  -- NOT acting as a router
+               }
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The indication of whether this entity is acting as an
+             IPv6 router in respect to the forwarding of datagrams
+             received by, but not addressed to, this entity.  IPv6
+             routers forward datagrams.  IPv6 hosts do not (except
+             those source-routed via the host)."
+    ::= { cIpv6 1 }
+
+cIpv6DefaultHopLimit OBJECT-TYPE
+    SYNTAX     INTEGER (0..255)
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The default value inserted into the Hop Limit field of
+             the IPv6 header of datagrams originated at this entity,
+             whenever a Hop Limit value is not supplied by the
+             transport layer protocol."
+    ::= { cIpv6 2 }
+
+--
+-- IPv6 Interface table
+--
+
+cIpv6InterfaceTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF CIpv6InterfaceEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The table containing per-interface IPv6-specific
+             information."
+    ::= { cIpv6 3 }
+
+cIpv6InterfaceEntry OBJECT-TYPE
+    SYNTAX     CIpv6InterfaceEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "An entry containing IPv6-specific information for a given
+             interface."
+    INDEX { cIpv6InterfaceIfIndex }
+    ::= { cIpv6InterfaceTable 1 }
+
+CIpv6InterfaceEntry ::= SEQUENCE {
+        cIpv6InterfaceIfIndex           InterfaceIndex,
+        cIpv6InterfaceEffectiveMtu      Unsigned32,
+        cIpv6InterfaceReasmMaxSize      Unsigned32,
+        cIpv6InterfaceIdentifier        Ipv6AddrIfIdentifier,
+        cIpv6InterfaceIdentifierLength  INTEGER,
+        cIpv6InterfacePhysicalAddress   PhysAddress
+    }
+
+cIpv6InterfaceIfIndex OBJECT-TYPE
+    SYNTAX     InterfaceIndex
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The interface for which this row contains IPv6-specific
+             information."
+    ::= { cIpv6InterfaceEntry 1 }
+
+cIpv6InterfaceEffectiveMtu OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS      "octets"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The size of the largest IPv6 packet which can be
+             sent/received on the interface, specified in octets."
+    ::= { cIpv6InterfaceEntry 2 }
+
+cIpv6InterfaceReasmMaxSize OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "octets"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The size of the largest IPv6 datagram which this entity
+             can re-assemble from incoming IPv6 fragmented datagrams
+             received on this interface."
+    ::= { cIpv6InterfaceEntry 3 }
+
+cIpv6InterfaceIdentifier OBJECT-TYPE
+    SYNTAX     Ipv6AddrIfIdentifier
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The Interface Identifier for this interface that is (at
+             least) unique on the link this interface is attached to.
+             The Interface Identifier is combined with an address
+             prefix to form an interface address. 
+
+             By default, the Interface Identifier is autoconfigured
+             according to the rules of the link type this interface is
+             attached to."
+    ::= { cIpv6InterfaceEntry 4 }
+
+cIpv6InterfaceIdentifierLength OBJECT-TYPE
+    SYNTAX     INTEGER (0..64)
+    UNITS      "bits"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The length of the Interface Identifier in bits."
+    ::= { cIpv6InterfaceEntry 5 }
+
+
+cIpv6InterfacePhysicalAddress OBJECT-TYPE
+    SYNTAX     PhysAddress
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The interface's physical address. For example, for an
+             IPv6 interface attached to an 802.x link, this object
+             normally contains a MAC address. Note that in some
+             cases this address may differ from the address of the
+             interface's protocol sub-layer.  The interface's
+             media-specific MIB must define the bit and byte
+             ordering and the format of the value of this object.
+             For interfaces which do not have such an address
+             (e.g., a serial line), this object should contain
+             an octet string of zero length."
+    ::= { cIpv6InterfaceEntry 6 }
+
+--
+-- Interface Stats table i.e. ipIfStatsTable, not supported.
+--
+
+--
+-- Internet Address Prefix table
+--
+
+cIpAddressPfxTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF CIpAddressPfxEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "Inet prefix table."
+    ::= { cIp 1 }
+
+cIpAddressPfxEntry OBJECT-TYPE
+    SYNTAX     CIpAddressPfxEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "Inet prefix entry."
+    INDEX    { cIpAddressPfxIfIndex, cIpAddressPfxType,
+               cIpAddressPfxPfx, cIpAddressPfxLength }
+    ::= { cIpAddressPfxTable 1 }
+
+CIpAddressPfxEntry ::= SEQUENCE {
+        cIpAddressPfxIfIndex               InterfaceIndex,
+        cIpAddressPfxType                  InetAddressType,
+        cIpAddressPfxPfx                   InetAddress,
+        cIpAddressPfxLength                InetAddressPrefixLength,
+        cIpAddressPfxOrigin                INTEGER,
+        cIpAddressPfxOnLinkFlag            TruthValue,
+        cIpAddressPfxAutonomousFlag        TruthValue,
+        cIpAddressPfxAdvPfdLifetime        Unsigned32,
+        cIpAddressPfxAdvValidLifetime      Unsigned32
+    }
+
+cIpAddressPfxIfIndex OBJECT-TYPE
+    SYNTAX     InterfaceIndex
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The interface on which this prefix is configured."
+    ::= { cIpAddressPfxEntry 1 }
+
+cIpAddressPfxType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The address type of cIpAddressPfxPfx.  Only IPv4 and IPv6
+             addresses are expected."
+    ::= { cIpAddressPfxEntry 2 }
+
+cIpAddressPfxPfx OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE(0..36))
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The address prefix.  Bits after cIpAddressPfxLength
+             must be zero."
+    ::= { cIpAddressPfxEntry 3 }
+
+cIpAddressPfxLength OBJECT-TYPE
+    SYNTAX     InetAddressPrefixLength
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The prefix length associated with this prefix."
+    ::= { cIpAddressPfxEntry 4 }
+
+cIpAddressPfxOrigin OBJECT-TYPE
+    SYNTAX     INTEGER {
+                   other(1),
+                   manual(2),
+                   wellknown(3),
+                   dhcp(4),
+                   routeradv(5)
+               }
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The origin of this prefix.  manual(2) indicates a prefix
+             that was manually configured.  wellknown(3) indicates a
+             well-known prefix, e.g. 169.254/16 for IPv4
+             autoconfiguration or fe80::/10 for IPv6 link-local
+             addresses.  dhcp(4) indicates a prefix that was assigned
+             by a DHCP server.  routeradv(5) indicates a prefix
+             learned from a router advertisement."
+    ::= { cIpAddressPfxEntry 5 }
+
+cIpAddressPfxOnLinkFlag OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "This object has the value 'true(1)', if this prefix
+             can be used  for on-link determination and the value
+             'false(2)' otherwise."
+    ::= { cIpAddressPfxEntry 6 }
+
+cIpAddressPfxAutonomousFlag OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "Autonomous address configuration flag. When true(1),
+             indicates that this prefix can be used for autonomous
+             address configuration (i.e. can be used to form a local
+             interface address).  If false(2), it is not used to
+             autoconfigure a local interface address."
+    ::= { cIpAddressPfxEntry 7 }
+
+cIpAddressPfxAdvPfdLifetime OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS       "seconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The length of time in seconds that this prefix will
+ 

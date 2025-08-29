@@ -1,0 +1,225 @@
+-- *****************************************************************
+-- CISCO-ATM-NETWORK-CLOCK-MIB.my:  CISCO-ATM-NETWORK-CLOCK MIB file
+--   
+-- Dec 1998, David Kushi
+--   
+-- Copyright (c) 1998-1999, 2008 by Cisco Systems Inc.
+-- All rights reserved.
+-- *****************************************************************
+--   
+-- *****************************************************************
+-- $Endlog
+
+CISCO-ATM-NETWORK-CLOCK-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    Integer32
+        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION,
+    TruthValue,
+    TimeStamp,
+    RowStatus
+        FROM SNMPv2-TC
+    ciscoMgmt
+        FROM CISCO-SMI
+    entPhysicalIndex,
+    PhysicalIndex
+        FROM ENTITY-MIB
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF;
+
+
+ciscoAtmNetworkClockMIB MODULE-IDENTITY
+    LAST-UPDATED    "200802180000Z"
+    ORGANIZATION    "Cisco System Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 West Tasman Drive,
+            San Jose CA 95134-1706.
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-atm@cisco.com"
+    DESCRIPTION
+        "The MIB module for management of network clock        distribution
+        and the Network Clock Distribution Protocol (NCDP) in Cisco 
+        devices.
+
+        In the context of this MIB 'network clock' refers to the
+        clock signal that is used to time the physical interfaces.
+        Network clock distribution refers to the distribution of a
+        clock signal through a device and between devices for use
+        by the physical interfaces.  (See Bell Communications 
+        Research, GR-1244-CORE, 'Clocks for the Synchronized
+        Network: Common  Generic Criteria' and Bell Communications
+        Research, GR-436-CORE, 'Digital Network Synchronization 
+        Plan').
+
+        NCDP is used to configure the network clocking hardware of 
+        the platform on which an NCDP entity exists.  The underlying
+        network clocking hardware in turn distributes a clock signal
+        through the device for use by the physical interfaces.  When
+        all of the interfaces that support synchronous clock 
+        recovery in a network are timed to one master clock signal,
+        the network is said to be synchronized.
+
+         NCDP protocol entities residing on adjacent devices 
+        cooperate through the exchange of protocol messages to
+         construct a spanning network clock distribution tree.
+        The tree preserves the synchronous digital hierarchy.
+
+        After NCDP has determined that its algorithm has converged
+        it superimposes the clock distribution tree on the
+        underlying network and the result is a synchronized
+        network."
+    REVISION        "200802180000Z"
+    DESCRIPTION
+        "The SYNTAX of following objects changed from INTEGER to Integer32.
+         cncNcdpMessageInterval, cncNcdpHoldTime ,cncNcdpPriority ,
+         CncNcdpAtmEntry ,cncNcdpAdminWeight,cncNcdpVpi,
+         cncNcdpVci ."
+    REVISION         "200112110000Z"
+    DESCRIPTION 
+         "Intial MIB version."
+    ::= { ciscoMgmt 121 }
+
+
+-- CISCO-ATM-NETWORK-CLOCK MIB groups
+
+ciscoAtmNetworkClockMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoAtmNetworkClockMIB 1 }
+
+cncGlobal  OBJECT IDENTIFIER
+    ::= { ciscoAtmNetworkClockMIBObjects 1 }
+
+cncManualSource  OBJECT IDENTIFIER
+    ::= { ciscoAtmNetworkClockMIBObjects 2 }
+
+cncNcdpSource  OBJECT IDENTIFIER
+    ::= { ciscoAtmNetworkClockMIBObjects 3 }
+
+cncNcdp  OBJECT IDENTIFIER
+    ::= { ciscoAtmNetworkClockMIBObjects 4 }
+
+
+-- textual conventions
+
+CncStratum ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "The stratum level associated with a source of network clock
+        or a device.  (See American National Standards Institute,
+        ANSI T1.101, 'Synchronization Interface for Digital 
+        Networks' and Bell Communications Research, GR-436-CORE,
+        'Digital Network Synchronization Plan' for more detailed
+        information.)"
+    SYNTAX          INTEGER  {
+                        s1(1),
+                        s2e(2),
+                        s2(3),
+                        s3e(4),
+                        s3(5),
+                        s4e(6),
+                        s4(7),
+                        other(8)
+                    }
+
+CncHealth ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "The health of a source of network clock.
+
+        A value of 'good' indicates that a given source of network 
+        clock is known by the managed system to be good.
+
+        A value of 'bad' indicates that a given source of network 
+        clock is known by the managed system to be bad.
+
+        A value of 'unknown' indicates that the health of the 
+        source of network clock is unknown to the managed system."
+    SYNTAX          INTEGER  {
+                        good(1),
+                        bad(2),
+                        unknown(3)
+                    }
+
+-- scalars
+
+cncDistributionMethod OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        ncdp(1),
+                        manual(2)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The method used to distribute network clock for the device.
+        When the mode of operation is 'ncdp', the services provided
+        by the NCDP entity are in use.  When this is the case, NCDP
+        entities residing on adjacent nodes exchange protocol 
+        messages that are used by the resident NCDP entity to select
+        clock source such that a network-wide clock distribution 
+        tree is constructed.  When the mode of operation is manual,
+        the NCDP entity is not in use and sources of network clock
+        are statically configured.  When this is the case, the
+        construction of a network-wide clock distribution tree is 
+        done manually by a network administrator or NMS 
+        application."
+    DEFVAL          { manual } 
+    ::= { cncGlobal 1 }
+
+cncNotificationOnChange OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The value of this object determines whether a notification
+        should be generated due to a change in the device's root 
+        clock source (given by the value of cncRootClockSource).  
+        A value of 'true' enables the generation of notifications;
+        'false' disables notification generation."
+    DEFVAL          { true } 
+    ::= { cncGlobal 2 }
+
+cncNodeStratum OBJECT-TYPE
+    SYNTAX          CncStratum
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The stratum at which the device exists in the Synchronous
+        Digital Hierarchy (See American National Standards 
+        Institute, ANSI T1.101, 'Synchronization Interface for
+        Digital Networks' and Bell Communications Research,
+        GR-436-CORE, 'Digital Network Synchronization Plan' for 
+        more detailed information regarding stratum.).
+
+        The resident NCDP entity uses the value of this object to
+        enforce the network clock distribution stratum hierarchy.
+
+        This object is only used by the NCDP protocol entity." 
+    ::= { cncGlobal 3 }
+
+cncNcdpMaxDiameter OBJECT-TYPE
+    SYNTAX          Integer32 (3..255 )
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The maximum possible height of a network clock distribution
+        tree in the network.  (Alternatively this is known as the 
+        maximum diameter of the network of devices that are 
+        participating in NCDP.)  If all of the nodes in the network 
+        are participating in the protocol then the maximum height of
+        the network clock distribution tree is exactly the maximum
+        diameter of the network.  If a proper subset of the nodes
+        are participating in the NCDP then the maximum height of a
+        network clock distribution tree is the maximum diameter of 
+        the subnetwork induced by the removal of the 
+        non-participating nodes and their 

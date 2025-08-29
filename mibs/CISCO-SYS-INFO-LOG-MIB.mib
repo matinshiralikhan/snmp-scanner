@@ -1,0 +1,205 @@
+-- *****************************************************************
+-- CISCO-SYS-INFO-LOG-MIB: MIB for Information Logging Configuration
+--
+-- January 2003, Binh P Le
+--
+-- Copyright (c) 2003-2005 by Cisco Systems, Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+CISCO-SYS-INFO-LOG-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    OBJECT-TYPE,
+    MODULE-IDENTITY,
+    NOTIFICATION-TYPE,
+    Unsigned32
+        FROM SNMPv2-SMI
+ 
+    RowStatus,
+    TruthValue
+        FROM SNMPv2-TC
+
+    InetAddress,
+    InetAddressType
+        FROM INET-ADDRESS-MIB
+
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+
+    ciscoMgmt
+        FROM CISCO-SMI;
+    
+ciscoSysInfoLogMIB MODULE-IDENTITY
+    LAST-UPDATED "200508121000Z" 
+    ORGANIZATION "Cisco System, Inc."
+    CONTACT-INFO 
+            "         Cisco Systems
+                      Customer Service
+
+              Postal: 170 W Tasman Drive
+                      San Jose, CA  95134
+                      USA
+
+                 Tel: +1 800 553-NETS
+
+        E-mail: cs-lan-switch-snmp@cisco.com"
+    DESCRIPTION 
+        "This MIB provides the configuration of System Information 
+         Logging feature, which allows a certain number of commands
+         to be executed periodically via command line interface, 
+         and stores the result into a file on a configured server."
+
+    REVISION   "200508121000Z"
+    DESCRIPTION
+         "Added new value ftp(3) to csilServerProtocol.
+          Added new value ftpError(10) to csilServerLastStatus."
+
+    REVISION   "200301241000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= {ciscoMgmt 330}
+
+ciscoSysInfoLogMIBNotifs   OBJECT IDENTIFIER ::= {ciscoSysInfoLogMIB 0}
+ciscoSysInfoLogMIBObjects  OBJECT IDENTIFIER ::= {ciscoSysInfoLogMIB 1}
+ciscoSysInfoLogMIBConform  OBJECT IDENTIFIER ::= {ciscoSysInfoLogMIB 2}
+
+csilGlobalConfig  OBJECT IDENTIFIER ::= {ciscoSysInfoLogMIBObjects 1}
+csilServerConfig  OBJECT IDENTIFIER ::= {ciscoSysInfoLogMIBObjects 2}
+csilCommandConfig OBJECT IDENTIFIER ::= {ciscoSysInfoLogMIBObjects 3}
+
+-- csilGlobalConfig group
+
+csilSysInfoLogEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Specifies whether System Information Logging has been
+         enabled in the system or not."
+    ::= {csilGlobalConfig 1}
+
+csilSysInfoLogNotifEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object controls whether notifications will be generated 
+         by system logging process or not."
+    ::= {csilGlobalConfig 2}
+
+-- csilServerConfig group
+
+csilMaxServerAllowed OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..65535)
+    UNITS       "servers"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Specifies the maximum number of entries that can be configured
+         in csilServerTable. A value of zero indicates no limit on the
+         numbers of  entries in the csilServerTable."
+    ::= {csilServerConfig 1}
+
+csilMaxProfilePerServerAllowed OBJECT-TYPE
+    SYNTAX      Unsigned32
+    UNITS       "profiles"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Indicates the maximum number of command profiles allowed to
+         configure for a logging server. A profile defines a set of 
+         commands that will be used for system information logging 
+         purpose."
+    ::= {csilServerConfig 2}
+
+csilServerTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CsilServerEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table of servers used to keep the data files for System
+         Information Logging purpose."
+    ::= {csilServerConfig 3}
+
+csilServerEntry OBJECT-TYPE
+    SYNTAX      CsilServerEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Information about a server to keep the data file for System
+         Information Logging purpose. Entries in this table can be 
+         created or deleted using csilServerRowStatus object."
+    INDEX {csilServerIndex}
+    ::= {csilServerTable 1}
+
+CsilServerEntry ::= SEQUENCE {
+   csilServerIndex            Unsigned32,
+   csilServerAddressType      InetAddressType,
+   csilServerAddress          InetAddress,
+   csilServerProfileIndex     Unsigned32,
+   csilServerProtocol         INTEGER,
+   csilServerInterval         Unsigned32,
+   csilServerLoggingFileName  SnmpAdminString,
+   csilServerRcpUserName      SnmpAdminString,
+   csilServerLastStatus       INTEGER,
+   csilServerRowStatus        RowStatus
+}
+
+csilServerIndex OBJECT-TYPE
+    SYNTAX        Unsigned32
+    MAX-ACCESS    not-accessible
+    STATUS        current
+    DESCRIPTION
+        "An arbitrary index assigned by the NMS to identify the
+         entry. Maximum value of this object is limited by the
+         value of csilMaxServerAllowed."
+    ::= {csilServerEntry 1}
+
+csilServerAddressType OBJECT-TYPE
+    SYNTAX        InetAddressType
+    MAX-ACCESS    read-create
+    STATUS        current
+    DESCRIPTION
+       "Specifies the type of address used to determine the address
+        of the server to be used for logging system information."
+    ::= {csilServerEntry 2}
+
+csilServerAddress OBJECT-TYPE
+    SYNTAX        InetAddress
+    MAX-ACCESS    read-create
+    STATUS        current
+    DESCRIPTION
+        "Specifies the address of the remote host used for logging
+         system information."
+    ::= {csilServerEntry 3}
+
+csilServerProfileIndex OBJECT-TYPE
+    SYNTAX        Unsigned32
+    MAX-ACCESS    read-create
+    STATUS        current
+    DESCRIPTION
+        "Specifies the profile assigned to this server. A profile is a 
+         set of specific commands defined in csilCommandConfigTable, 
+         which will be executed in the period specified by the object 
+         csilServerInterval for logging system information to the 
+         server."
+    ::= {csilServerEntry 4}
+
+csilServerProtocol OBJECT-TYPE
+    SYNTAX       INTEGER { tftp(1), rcp(2), ftp(3) }
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION 
+        "Specifies the file transfer protocol to be used for logging 
+         system information.
+
+         - tftp(1): indicates that tftp is used for logging system
+                    information.
+
+         - rcp(2):  indi

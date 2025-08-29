@@ -1,0 +1,258 @@
+
+   -- CISCO-IETF-VDSL-LINE-MIB.my : Description of managed objects for VDSL 
+   -- line interfaces.
+   -- 
+   -- February 2002, Kalyan R. Dharanipragada 
+   -- 
+   -- Copyright (c) 1999-2002 by cisco Systems, Inc. 
+   -- All rights reserved.  
+
+   -- This MIB module is based on the Internet Draft 
+   -- draft-ietf-adslmib-vdsl-00.txt.  In terms of object syntax and 
+   -- semantics, the content of this Cisco MIB is the same as 
+   -- the corresponding Internet Draft revision except for the fact that
+   -- several tables in the internet draft which were based on the draft
+   -- High capacity MIB textual conventions have been left out. 
+   -- This Cisco MIB was created due to the "subject to change" nature 
+   -- of Internet Drafts. This Cisco MIB may later be deprecated, and 
+   -- the stable RFC, which may replace the Internet Draft, may be 
+   -- implemented in its place.
+
+    CISCO-IETF-VDSL-LINE-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+
+    MODULE-IDENTITY, 
+    OBJECT-TYPE,
+    Gauge32,
+    Integer32,
+    NOTIFICATION-TYPE                    FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION,
+    RowStatus,
+    TruthValue                      FROM SNMPv2-TC
+    MODULE-COMPLIANCE, 
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP              FROM SNMPv2-CONF
+    ifIndex                         FROM IF-MIB
+    SnmpAdminString                 FROM SNMP-FRAMEWORK-MIB
+    ciscoExperiment                 FROM CISCO-SMI;
+
+    ciscoIetfVdslMIB MODULE-IDENTITY
+    LAST-UPDATED "200204180000Z" -- April 18, 2002
+    ORGANIZATION "Cisco Systems"
+    CONTACT-INFO "Cisco Systems
+                    Customer Service
+
+                    Postal: 170 W Tasman Drive
+                    San Jose, CA 95134
+
+                    Tel: +1 800 553-NETS
+
+                    E-mail: cs-2900lre@cisco.com"
+    DESCRIPTION
+        "The MIB module defining objects for the management of a pair of
+        VDSL modems at each end of the VDSL line.  Each VDSL line has
+        an entry in an ifTable. 
+
+        An agent may reside at either end of the VDSL line however the
+        MIB is designed to require no management communication between
+        them beyond that inherent in the low-level VDSL line protocol.
+        The agent may monitor and control this protocol for its needs.
+
+        VDSL lines may support optional Fast or Interleaved channels.
+        If these are supported, additional entries corresponding to the
+        supported channels must be created in the ifTable. Thus a VDSL
+        line that supports both channels will have three entries in the
+        ifTable, one for each physical, fast, and interleaved, whose
+        ifType values are equal to vdsl(97), fast(125), and
+        interleaved(124), respectively. The ifStackTable is used to
+        represent the relationship between the entries.
+ 
+        Naming Conventions:
+            Vtuc -- (VTUC) modem at near (Central) end of line
+            Vtur -- (VTUR) modem at Remote end of line
+            Vtu  -- One of either Vtuc or Vtur
+            Curr -- Current
+            Prev -- Previous
+            Atn  -- Attenuation
+            ES   -- Errored Second.
+            LCS  -- Line Code Specific
+            Lof  -- Loss of Frame
+            Lol  -- Loss of Link
+            Los  -- Loss of Signal
+            Lpr  -- Loss of Power
+            xyzs -- interval of Seconds in which xyz occurs
+                    (e.g., xyz=Lof, Los, Lpr)
+            Max  -- Maximum
+            Mgn  -- Margin
+            Min  -- Minimum
+            Psd  -- Power Spectral Density
+            Snr  -- Signal to Noise Ratio
+            Tx   -- Transmit
+            Blks -- Blocks, a data unit, see cvdslVtuXChanCrcBlockLength
+            "        
+
+
+    REVISION "200204180000Z" -- April 18, 2002
+    DESCRIPTION "This is a cisco version of the Internet draft"
+
+    ::= { ciscoExperiment 87 }
+
+    cvdslLineMib    OBJECT IDENTIFIER ::= { ciscoIetfVdslMIB 1 }
+    cvdslMibObjects OBJECT IDENTIFIER ::= { cvdslLineMib 1 }
+
+    --
+    -- textual conventions used in this MIB
+    --
+
+    CVdslLineCodingType ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION
+            "This data type is used as the syntax for the VDSL
+             Line Code."
+        SYNTAX  INTEGER 
+            {
+            other(1), -- none of the following
+            mcm(2),   -- Multiple Carrier Modulation 
+            scm(3)    -- Single Carrier Modulation
+            }
+
+    CVdslLineEntity ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION
+            "Identifies a modem as being either Vtuc or Vtur.  A
+            VDSL line consists of two modems, a Vtuc and a Vtur."
+        SYNTAX  INTEGER 
+            {
+            vtuc(1), -- central site modem
+            vtur(2)  -- remote site modem
+            }
+
+    --
+    -- objects
+    --
+
+    cvdslLineTable OBJECT-TYPE
+        SYNTAX       SEQUENCE OF CvdslLineEntry
+        MAX-ACCESS   not-accessible
+        STATUS       current
+        DESCRIPTION
+            "This table includes common attributes describing
+            both ends of the line.  It is required for all VDSL
+            physical interfaces.  VDSL physical interfaces are
+            those ifEntries where ifType is equal to vdsl(97)."
+        ::= { cvdslMibObjects 1 }
+
+    cvdslLineEntry OBJECT-TYPE
+        SYNTAX       CvdslLineEntry
+        MAX-ACCESS   not-accessible
+        STATUS       current
+        DESCRIPTION  "An entry in the cvdslLineTable."
+        INDEX        { ifIndex }
+        ::= { cvdslLineTable 1 }
+
+    CvdslLineEntry ::=
+        SEQUENCE 
+            {
+            cvdslLineCoding                         CVdslLineCodingType,
+            cvdslLineType                           INTEGER,
+            cvdslLineConfProfile                    Integer32,
+            cvdslLineAlarmConfProfile               Integer32
+            }
+
+    cvdslLineCoding OBJECT-TYPE
+        SYNTAX       CVdslLineCodingType
+        MAX-ACCESS   read-only
+        STATUS       current
+        DESCRIPTION
+            "Specifies the VDSL coding type used on this line."
+        ::= { cvdslLineEntry 1 }
+
+    cvdslLineType OBJECT-TYPE
+        SYNTAX       INTEGER 
+            {
+            noChannel(1),         -- no channels exist
+            fastOnly(2),          -- fast channel only
+            slowOnly(3),          -- slow channel only
+            either(4),            -- either fast or slow channel exist
+            both(5)               -- both fast and slow channels exist
+            }
+        MAX-ACCESS   read-only
+        STATUS       current
+        DESCRIPTION
+            "Defines the type of VDSL physical line
+            entity that exists, by defining whether and how
+            the line is channelized.  If the line is channelized,
+            the value will be other than noChannel(1).  This
+            object defines which channel type(s) are supported.
+
+            In the case that the line is channelized, the manager
+            can use the ifStackTable to determine the ifIndex for
+            the associated channel(s)."
+        ::= { cvdslLineEntry 2 }
+
+    cvdslLineConfProfile OBJECT-TYPE
+        SYNTAX       Integer32
+        MAX-ACCESS   read-write
+        STATUS       current
+        DESCRIPTION
+            "The value of this object identifies the rows
+            in the VDSL Line Configuration Profile Table,
+            ( cvdslLineConfProfileTable ), which apply for this
+            VDSL line, and channels if applicable." 
+        ::= { cvdslLineEntry 3 }
+
+    cvdslLineAlarmConfProfile OBJECT-TYPE
+        SYNTAX       Integer32
+        MAX-ACCESS   read-write
+        STATUS       current
+        DESCRIPTION
+            "The value of this object identifies the rows in the VDSL
+            Line Alarm Configuration Profile Table, 
+            ( cvdslLineAlarmConfProfileTable ), which apply to this
+            VDSL line, and channels if applicable."
+        ::= { cvdslLineEntry 4 }
+
+    cvdslPhysTable OBJECT-TYPE
+        SYNTAX       SEQUENCE OF CvdslPhysEntry
+        MAX-ACCESS   not-accessible
+        STATUS       current
+        DESCRIPTION
+            "This table provides one row for each Vtu.  Each row 
+            contains the Physical Layer Parameters table for that 
+            Vtu.  VDSL physical interfaces are those ifEntries where 
+            ifType is equal to vdsl(97)."
+        ::= { cvdslMibObjects 2 }
+
+    cvdslPhysEntry OBJECT-TYPE
+        SYNTAX       CvdslPhysEntry
+        MAX-ACCESS   not-accessible
+        STATUS       current
+        DESCRIPTION  "An entry in the cvdslPhysTable."
+        INDEX        { ifIndex, cvdslPhysSide }
+        ::= { cvdslPhysTable 1 }
+
+    CvdslPhysEntry ::=
+        SEQUENCE 
+            {
+            cvdslPhysSide                           CVdslLineEntity,
+            cvdslInvSerialNumber                    SnmpAdminString,
+            cvdslInvVendorID                        SnmpAdminString,
+            cvdslInvVersionNumber                   SnmpAdminString,
+            cvdslCurrSnrMgn                         INTEGER,
+            cvdslCurrAtn                            Gauge32,
+            cvdslCurrStatus                         BITS,
+            cvdslCurrOutputPwr                      INTEGER,
+            cvdslCurrAttainableRate                 Gauge32
+            }
+
+    cvdslPhysSide OBJECT-TYPE
+        SYNTAX       CVdslLineEntity
+        MAX-ACCESS   not-accessible
+        STATUS       current
+        DESCRIPTION
+            "Identifies whether the modem is the Vtuc or Vtur."
+        ::= { cvdslPhysEntry 1 }
+
+    cvdslInvSerialNumber OBJECT-TYPE
+  

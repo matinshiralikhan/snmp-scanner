@@ -1,0 +1,377 @@
+-------------------------------------------------------------------------------
+-- Juniper Enterprise Specific MIB: Timing feature defect/event notification MIB
+-- 
+-- Copyright (c) 2001-2003, Juniper Networks, Inc.
+-- All rights reserved.
+--
+-- The contents of this document are subject to change without notice.
+-------------------------------------------------------------------------------
+
+JUNIPER-TIMING-NOTFNS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+    Integer32, Unsigned32, Gauge32,
+    TimeTicks, Counter32, Counter64,
+    IpAddress
+        FROM SNMPv2-SMI -- [RFC2578]
+    TEXTUAL-CONVENTION, DisplayString
+        FROM SNMPv2-TC  -- [RFC2579]
+    InterfaceIndex, ifOperStatus
+        FROM IF-MIB     -- [RFC2863a]
+    InetAddress
+        FROM INET-ADDRESS-MIB
+    OBJECT-GROUP, NOTIFICATION-GROUP, MODULE-COMPLIANCE
+        FROM SNMPv2-CONF
+    jnxTimingNotfnsMIBRoot
+        FROM JUNIPER-SMI;
+
+
+jnxTimingNotfnsMIB MODULE-IDENTITY
+    LAST-UPDATED "201304220930Z"  -- Mon Apr 22 09:30 2013 UTC
+    ORGANIZATION "Juniper Networks, Inc."
+    CONTACT-INFO
+            "        Juniper Technical Assistance Center
+                     Juniper Networks, Inc.
+                     1194 N. Mathilda Avenue
+                     Sunnyvale, CA 94089
+                     E-mail: support@juniper.net"
+
+    DESCRIPTION
+            "This is Juniper Networks' implementation of enterprise
+             specific MIB for alarms from the router chassis box."
+    --  Revision history
+    REVISION     "201510140000Z" -- Fri Mar 15 15:41 2013 UTC
+    DESCRIPTION  "Modifed jnxClksyncQualityCode to include the list 
+                  of possible values (similar to G.781 standard)"
+    REVISION     "201303151541Z" -- Fri Mar 15 15:41 2013 UTC
+    DESCRIPTION  "Initial Version"
+
+    ::= { jnxTimingNotfnsMIBRoot 1 }
+
+
+jnxTimingFaults          OBJECT IDENTIFIER ::= { jnxTimingNotfnsMIB 1 }
+jnxTimingEvents           OBJECT IDENTIFIER ::= { jnxTimingNotfnsMIB 2 }
+jnxTimingNotfObjects      OBJECT IDENTIFIER ::= { jnxTimingNotfnsMIB 3 }
+jnxTimingConformance      OBJECT IDENTIFIER ::= { jnxTimingNotfnsMIB 4 }
+
+
+-------------------------------------------------------------------------------
+-- Textual Conventions
+-------------------------------------------------------------------------------
+JnxPtpClockIdTC ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "1x:"
+    STATUS       current
+    DESCRIPTION
+            "Clock Identifier."
+    SYNTAX       OCTET STRING (SIZE (8))
+
+JnxPtpPhaseOffsetTC ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d-9"
+    STATUS       current
+    DESCRIPTION
+            "Phase Offset."
+    SYNTAX       Integer32 (0..1000)
+
+
+-------------------------------------------------------------------------------
+-- Objects 
+-------------------------------------------------------------------------------
+jnxClksyncState OBJECT-TYPE
+    SYNTAX      INTEGER { clear(0), set(1) }
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "Fault status."
+    ::= { jnxTimingNotfObjects 1 }
+
+jnxClksyncIfIndex  OBJECT-TYPE
+        SYNTAX      InterfaceIndex
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "Snmp ifIndex of member interface."
+        ::= { jnxTimingNotfObjects 2 }
+
+jnxClksyncIntfName OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "Interface name."
+        ::= { jnxTimingNotfObjects 3 }
+
+jnxAcbFpgaRevMajor OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "Major version information."
+    ::= { jnxTimingNotfObjects 4 }
+
+jnxAcbFpgaRevMinor OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "Minor version information."
+    ::= { jnxTimingNotfObjects 5 }
+
+jnxBootCpldFpgaRevMajor OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "Major version information."
+    ::= { jnxTimingNotfObjects 6 }
+
+jnxBootCpldFpgaRevMinor OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "Minor version information."
+    ::= { jnxTimingNotfObjects 7 }
+
+jnxClksyncQualityCode OBJECT-TYPE
+    SYNTAX      INTEGER {
+        --eec1  
+        prc(2),
+        ssu-a(4),
+        ssu-b(8),
+        sec(11),
+        dnu(15),
+        --eec2
+        prs(1),
+        stu(0),
+        st2(7),
+        tnc(16),
+        st3e(13),
+        st3(10),
+        smc(12),
+        st4(14),
+        dus(17) 
+    }
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "SSM/ESMC quality levels."
+    ::= { jnxTimingNotfObjects 8 }
+
+jnxClksyncDpllState OBJECT-TYPE
+    SYNTAX      INTEGER {
+        unknown(-1),
+        lock-acq(0),
+        locked(1),
+        holder(2),
+        freerun(3)
+    }
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "BITS/SyncE DPLL states."
+    ::= { jnxTimingNotfObjects 9 }
+
+jnxPtpServoState OBJECT-TYPE
+    SYNTAX      INTEGER {
+        init(0),
+        free-run(1),
+        holdover(2),
+        acquiring(3),
+        freq-locked(4),
+        phase-aligned(5)
+    }
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP servo states."
+    ::= { jnxTimingNotfObjects 10 }
+
+jnxPtpClass OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP clock status."
+    ::= { jnxTimingNotfObjects 11 }
+
+jnxPtpAccuracy OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP clock accuracy."
+    ::= { jnxTimingNotfObjects 12 }
+
+jnxPtpGmId OBJECT-TYPE
+    SYNTAX      JnxPtpClockIdTC
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP Grand Master clock-id."
+    ::= { jnxTimingNotfObjects 13 }
+
+jnxPtpGmIpAddr OBJECT-TYPE
+    SYNTAX      InetAddress
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP Grand Master stream ip-address."
+    ::= { jnxTimingNotfObjects 14 }
+
+jnxClkStreamHandle OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP clock accuracy."
+    ::= { jnxTimingNotfObjects 15 }
+
+jnxRemoteIpAddr OBJECT-TYPE
+    SYNTAX      InetAddress
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "PTP clock stream's remote ip-address."
+    ::= { jnxTimingNotfObjects 16 }
+
+jnxClksyncHybridState OBJECT-TYPE
+    SYNTAX      INTEGER {
+        init(0),
+        freq-acq(1),
+        freqLck-phaseAcq1(2),
+        freqLck-phaseAcq2(3),
+        freqLck-phaseAcq3(4),
+        freq-phase-lck(5)
+    }
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "hybrid states."
+    ::= { jnxTimingNotfObjects 17 }
+
+jnxPtpPhaseOffset OBJECT-TYPE
+    SYNTAX      JnxPtpPhaseOffsetTC
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+            "Phase Offset."
+    ::= { jnxTimingNotfObjects 18 }
+
+jnxClksyncQualityCodeStr OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "SSM/ESMC quality levels in string format."
+        ::= { jnxTimingNotfObjects 19 }
+
+jnxClksyncDpllStateStr OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "Dpll state in string format."
+        ::= { jnxTimingNotfObjects 20 }
+
+jnxPtpServoStateStr OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "PTP servo states in string format."
+        ::= { jnxTimingNotfObjects 21 }
+
+jnxClksyncHybridStateStr OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "hybrid states in string format."
+        ::= { jnxTimingNotfObjects 22 }
+
+jnxClksyncColorStr OBJECT-TYPE
+        SYNTAX      DisplayString
+        MAX-ACCESS  accessible-for-notify
+        STATUS      current
+        DESCRIPTION
+            "Color of the LED unit."
+        ::= { jnxTimingNotfObjects 23 }
+
+
+-------------------------------------------------------------------------------
+-- Faults
+-------------------------------------------------------------------------------
+    jnxTimingFaultLOSSet NOTIFICATION-TYPE
+        OBJECTS {
+                jnxClksyncIfIndex,
+                jnxClksyncIntfName
+        }
+        STATUS  current
+        DESCRIPTION
+            "A trap which signifies that Loss Of Signal has been detected.
+
+             jnxClksyncIfIndex is the interface index
+             jnxClksyncIntfName is the interface name."
+    ::= { jnxTimingFaults 1 }
+
+    jnxTimingFaultLOSClear NOTIFICATION-TYPE
+        OBJECTS {
+                jnxClksyncIfIndex,
+                jnxClksyncIntfName
+        }
+        STATUS  current
+        DESCRIPTION
+            "A trap which signifies that Loss Of Signal has been cleared.
+
+             jnxClksyncIfIndex is the interface index
+             jnxClksyncIntfName is the interface name."
+    ::= { jnxTimingFaults 2 }
+
+    jnxTimingFaultEFDSet NOTIFICATION-TYPE
+        OBJECTS {
+                jnxClksyncIfIndex,
+                jnxClksyncIntfName
+        }
+        STATUS  current
+        DESCRIPTION
+            "A trap which signifies Exceeded frequency deviation.
+
+             jnxClksyncIfIndex is the interface index
+             jnxClksyncIntfName is the interface name."
+    ::= { jnxTimingFaults 3 }
+
+    jnxTimingFaultEFDClear NOTIFICATION-TYPE
+        OBJECTS {
+                jnxClksyncIfIndex,
+                jnxClksyncIntfName
+        }
+        STATUS  current
+        DESCRIPTION
+            "A trap which signifies Exceeded frequency deviation cleared.
+
+             jnxClksyncIfIndex is the interface index
+             jnxClksyncIntfName is the interface name."
+    ::= { jnxTimingFaults 4 }
+
+    jnxTimingFaultLOESMCSet NOTIFICATION-TYPE
+        OBJECTS {
+                jnxClksyncIfIndex,
+                jnxClksyncIntfName
+        }
+        STATUS  current
+        DESCRIPTION
+            "A trap which signifies Loss of ESMC.
+
+             jnxClksyncIfIndex is the interface index
+             jnxClksyncIntfName is the interface name."
+    ::= { jnxTimingFaults 5 }
+
+    jnxTimingFaultLOESMCClear NOTIFICATION-TYPE
+        OBJECTS {
+                jnxClksyncIfIndex,
+                jnxClksyncIntfName
+        }
+        STATUS  current
+        DESCRIPTION
+      

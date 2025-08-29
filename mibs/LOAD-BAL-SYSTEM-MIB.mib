@@ -1,0 +1,1625 @@
+LOAD-BAL-SYSTEM-MIB DEFINITIONS ::= BEGIN
+--================================================================
+--  LOAD-BAL-SYSTEM-MIB
+--    A private enterprise MIB for IP load balancing systems.
+--================================================================
+
+IMPORTS
+	enterprises, Counter, IpAddress, TimeTicks
+		FROM RFC1155-SMI
+	Counter64 FROM SNMPv2-SMI
+	OBJECT-TYPE
+		FROM RFC-1212
+	TRAP-TYPE
+	FROM RFC-1215;
+
+-- numerical definitions:
+f5		OBJECT IDENTIFIER ::= { enterprises 3375 }
+f5systems	OBJECT IDENTIFIER ::= { f5 1 }
+loadbal		OBJECT IDENTIFIER ::= { f5systems 1 }
+
+globals		OBJECT IDENTIFIER ::= { loadbal 1 }
+
+virtualAddress	OBJECT IDENTIFIER ::= { loadbal 2 }
+virtualServer	OBJECT IDENTIFIER ::= { loadbal 3 }
+snat		OBJECT IDENTIFIER ::= { loadbal 4 }
+interface	OBJECT IDENTIFIER ::= { loadbal 5 }
+ifaddress	OBJECT IDENTIFIER ::= { loadbal 6 } -- This table is deprecated. The selfIP table will take its place
+pool		OBJECT IDENTIFIER ::= { loadbal 7 }
+poolMember	OBJECT IDENTIFIER ::= { loadbal 8 }
+sslProxy	OBJECT IDENTIFIER ::= { loadbal 9 }
+vlan		OBJECT IDENTIFIER ::= { loadbal 10 }
+selfIP		OBJECT IDENTIFIER ::= { loadbal 11 }
+trunk		OBJECT IDENTIFIER ::= { loadbal 12 }
+nodes           OBJECT IDENTIFIER ::= { loadbal 13 }
+
+-- Old groups
+vaddress	OBJECT IDENTIFIER ::= { loadbal 100 } -- deprecated
+ndaddr		OBJECT IDENTIFIER ::= { loadbal 101 }
+nat		OBJECT IDENTIFIER ::= { loadbal 102 }
+vport		OBJECT IDENTIFIER ::= { loadbal 103 }
+member		OBJECT IDENTIFIER ::= { loadbal 104 } -- deprecated
+
+loadBalTrap       OBJECT IDENTIFIER ::= { loadbal 110 }
+loadBalTraps      OBJECT IDENTIFIER ::= { loadBalTrap 2 }
+
+globalAttributes OBJECT IDENTIFIER ::= { globals 1 }
+globalStats	OBJECT IDENTIFIER ::= { globals 2 }
+
+DisplayString ::= OCTET STRING 
+
+BigAPIStatus ::= INTEGER
+{
+   unchecked(0), 		-- enabled node that is not monitored
+   up(1), 				-- enabled node when its monitors succeed
+   down(2), 			-- enabled node when its monitors fail
+   forcedDown(3),  		-- node forced down manually
+   checking(4), 		-- initial monitor state, thereby node state until monitor reports
+   maintenance(5), 		-- always the status when bigip.maint-mode-off=0
+   enabled(6), 			-- status of any object but a node that is enabled and all related objects are enabled
+   disabled(7),  		-- the status of an object that is disabled
+   addressDisabled(8),	-- status of any object that is enabled, but whose address is disabled
+   portDisabled(9),  	-- status of any object that is enabled, but whose port is disabled
+   addressDown(10)  	-- node server status if its node addr is down
+}
+
+--================================================================
+--  globalAttributes
+--================================================================
+
+
+globalAttrKernelVersion OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The kernel version identifier."
+	::= { globalAttributes 1 }
+
+globalAttrPackageVersion OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The package version."
+	::= { globalAttributes 2 }
+
+globalAttrPackageEdition OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The package edition."
+	::= { globalAttributes 3 }
+
+globalAttrAgentVersion OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+	"This OID has been deprecated."
+	::= { globalAttributes 4 }
+
+globalAttrProductCode OBJECT-TYPE
+	SYNTAX INTEGER {
+		indeterminate(1),
+		ha(2),
+		lb(3),
+		threedns(4),
+		flb(5),
+		clb(6),
+		xlb(7),
+		ssl(8),
+		test(10),
+		unsupported(99)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The product identifier, possible values are HA, LB, 3-DNS, CLB, 
+         FLB, XLB, and SSL."
+	::= { globalAttributes 5 }
+
+globalAttrSerialNumber OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The serial number of this system."
+	::= { globalAttributes 6 }
+
+globalAttrVendorName OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The name of the vendor of this system."
+	::= { globalAttributes 7 }
+
+globalAttrSSLGatewayLevel OBJECT-TYPE
+	SYNTAX INTEGER {
+		none(1),
+		tps200(3),
+		tps400(4),
+		tps600(5),
+		tps800(6),
+		tps1000(7),
+		tps500(9),
+		tps1500(10),
+		tps2000(11),
+		unsupported(99)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"An integer describing transactions per second for the gateway.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 8 }
+
+globalAttrCPUCount OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of CPUs in this system."
+	::= { globalAttributes 9 }
+
+globalAttrAuthorized OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2) }
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated."
+	::= { globalAttributes 10 }
+
+globalAttrMaintenceMode OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Describes whether this system is in maintenance mode; true = Yes, 
+	false = No."
+	::= { globalAttributes 11 }
+
+globalAttrMaster OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Describes fail-over state of this system; true = active, false = 
+	standby."
+	::= { globalAttributes 12 }
+
+globalAttrUnitID OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"In a redundant system, the current unit identifier of this system."
+	::= { globalAttributes 13 }
+
+globalAttrPeerUnitID OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"In a redundant system, the peer's unit identifier."
+	::= { globalAttributes 14 }
+
+globalAttrFastestMaxIdleTime OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"A maximum time value used for load balancing to the fastest node.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 15 }
+
+globalAttrFastFlowActive OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Current fast flow state: possible values include off, on, 
+         and auto. This OID does not apply to 3-DNS."
+	::= { globalAttributes 16 }
+
+globalAttrGatewayFailsafeArmed OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Gateway failsafe feature; true = armed, false = (XXX)."
+	::= { globalAttributes 17 }
+
+globalAttrMemoryRebootPercent OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The percentage of memory available, which will reboot the system."
+	::= { globalAttributes 18 }
+
+globalAttrMirrorEnabled OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Describes the state of mirroring; true = enabled, false = disabled."
+	::= { globalAttributes 19 }
+
+globalAttrVerboseLogLevel OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"A value describing the log level of error messages."
+	::= { globalAttributes 20 }
+
+globalAttrWatchDogArmed OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Describes the state of watch dog; true = armed, false = disarmed."
+	::= { globalAttributes 21 }
+
+globalAttrAutoLastHop OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Describes the behavior of last hop pools; true = (XXX), false = (XXX).
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 22 }
+
+globalAttrAkamaiConfigPort OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"A port number of the Akamai feature used for configuration.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 23 }
+
+globalAttrNameSurferWebPort OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Port number for NameSurfer web access."
+	::= { globalAttributes 24 }
+
+globalAttrNameSurferZonePort OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Port number for NameSurfer zone access."
+	::= { globalAttributes 25 }
+
+globalAttrOpen3DNSPorts OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether 3-DNS ports are open; true = open, false = 
+	not open."
+	::= { globalAttributes 26 }
+
+globalAttrOpenCorbaPorts OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether Corba ports are open for traffic; true = open,
+	false = not open."
+	::= { globalAttributes 27 }
+
+globalAttrOpenFTPPorts OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether FTP ports are open for traffic; true = open,
+	false = not open."
+	::= { globalAttributes 28 }
+
+globalAttrOpenRSHPorts OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether RSH ports are open for traffic; true = open,
+	false = not open."
+	::= { globalAttributes 29 }
+
+globalAttrOpenSSHPorts OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether SSH port is open for traffic; true = open,
+	false = not open."
+	::= { globalAttributes 30 }
+
+globalAttrOpenTelnetPorts OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether telnet port is open for traffic; true = open,
+	false = not open."
+	::= { globalAttributes 31 }
+
+globalAttrWebAdminPort OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Port number for web administration access."
+	::= { globalAttributes 32 }
+
+globalAttrPersistAcrossServices OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether all simple persistent connections from a 
+         client IP address that go to the same virtual address 
+         go to the same node; true = same node, false = same node not
+	 guaranteed. This OID does not apply to 3-DNS."
+	::= { globalAttributes 33 }
+
+globalAttrPersistAccrossVirtuals OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether all simple persistent connections from the
+         client IP address are sent to the same node; true = same node,
+	false = same node not guaranteed.  This OID does not apply to 3-DNS."
+	::= { globalAttributes 34 }
+
+globalAttrPersistMapProxies OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether AOL proxy addresses are used; true = used,
+	false = not used. This OID does not apply to 3-DNS."
+	::= { globalAttributes 35 }
+
+globalAttrPersistTimerUsedAsLimit OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99) }
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether persist timer is reset on each packet; true =
+	reset, false = not reset. This OID does not apply to 3-DNS."
+	::= { globalAttributes 36 }
+
+globalAttrStickyTableLimit OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The maximum number of entries allowed in the sticky table.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 37 }
+
+globalAttrSNATConnLimit OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"A global SNAT connection limit, if zero then unlimited connections.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 38 }
+
+globalAttrSNATTCPIdleTimeout OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"SNAT global TCP timeout value in seconds.(XXX-seconds?)
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 39 }
+
+globalAttrSNATUDPIdleTimeout OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"SNAT global UDP timeout value in seconds. (XXX-seconds?).
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 40 }
+
+globalAttrSystemType OBJECT-TYPE
+	SYNTAX INTEGER {
+		serverappliance(1),
+		d25(2),
+		d30(3),
+		f35(4),
+		dell(5),
+		d35(6),
+		applicationswitch(7),
+        	d50(8),
+        	d45(9),
+		unsupported(99)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Hardware type of this system."
+	::= { globalAttributes 41 }
+
+globalAttrNetReboot OBJECT-TYPE
+	SYNTAX INTEGER { 
+		true(1),
+		false(2),
+		notAvailable(3)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether this system will attempt a
+	network reboot first; true = attempt network reboot, 
+	false = do not attempt network reboot,
+	notAvailable = network reboot is not available on this platform."
+	::= { globalAttributes 42 }
+
+globalAttrQuietBoot OBJECT-TYPE
+	SYNTAX INTEGER {true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether boot messages will be suppressed during 
+	a reboot of this system; true = quiet, false = not quiet."
+	::= { globalAttributes 43 }
+
+globalAttrL2CacheTimeout OBJECT-TYPE
+	SYNTAX INTEGER 
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The layer 2 cache timeout value for this BIG-IP in seconds.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 44 }
+
+globalAttrSSLProxyFailOver OBJECT-TYPE
+	SYNTAX INTEGER {true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether this BIG-IP will fail over on a fatal 
+	crypto accelerator error; true = fail over, false = do not fail over.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 45 }
+
+globalAttrAkamaiConfigFile OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The file path for the Akamai configuration file on this BIG-IP.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 46 }
+
+globalAttrSSLProxyServerSessionTimeout OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The session cache timeout value in seconds that proxyd will use for
+	its server-side session cache. This will be set to the same value used
+	by back-end servers for server-side SSL connections from the
+	proxy. This OID does not apply to 3-DNS."
+	::= { globalAttributes 47 }
+
+globalAttrSSLProxyServerSessionCacheSize OBJECT-TYPE
+	SYNTAX 	INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The maximum session cache size that proxyd will use for the server-side
+	session cache. This OID does not apply to 3-DNS."
+	::= { globalAttributes 48 }
+
+globalAttrIPForwarding OBJECT-TYPE
+	SYNTAX 	INTEGER {true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether unknown packets will be forwarded to the 
+	gateway; true = forward, false = do not forward.
+	This OID does not apply to 3-DNS."
+	::= { globalAttributes 49 }
+
+globalAttrSSLProxyUncleanShutdown OBJECT-TYPE
+	SYNTAX 	INTEGER {true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Should the SSL proxy shut down SSL connections uncleanly (closing TCP connection without exchanging SSL shutdown alerts)? This OID does not apply to 3-DNS."
+	::= { globalAttributes 50 }
+
+globalAttrSSLProxyStrictResume OBJECT-TYPE
+	SYNTAX 	INTEGER {true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Should the SSL proxy disallow SSL sessions to be resumed when the corresponding connection was shut down uncleanly?  This OID does not apply to 3-DNS."
+	::= { globalAttributes 51 }
+
+globalAttrSelfConnTimeout OBJECT-TYPE
+	SYNTAX 	INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Timeout for connection tracking of self traffic.  This OID does not apply to 3-DNS."
+	::= { globalAttributes 52 }
+	
+globalAttrFailoverPort OBJECT-TYPE
+	SYNTAX INTEGER { true(1), false(2), unsupported(99)}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"States whether failover port is open for traffic; true = open,
+	false = not open."
+	::= { globalAttributes 53 }
+
+--================================================================
+--  globalStats
+--================================================================
+
+
+
+globalStatUptime OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total uptime since last reboot, in seconds."
+	::= { globalStats 1 }
+
+globalStatBitsin OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total bits read off the network."
+	::= { globalStats 2 }
+
+globalStatBitsinHi32 OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total bits in. (High order 32)."
+	::= { globalStats 3 }
+
+globalStatBitsout OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total of all bits written to the network."
+	::= { globalStats 4 }
+
+globalStatBitsoutHi32 OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total bits out. (High order 32)"
+	::= { globalStats 5 }
+
+globalStatPcktsin OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total of all packets read off the network."
+	::= { globalStats 6 }
+
+globalStatPcktsinHi32 OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total packets in. (High Order 32)"
+	::= { globalStats 7 }
+
+globalStatPcktsout OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total of all packets written to the network."
+	::= { globalStats 8 }
+
+globalStatPcktsoutHi32 OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total packets out. (High order 32)."
+	::= { globalStats 9 }
+
+globalStatCurrentConn OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total current connections active."
+	::= { globalStats 10 }
+
+globalStatMaxConn OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Maximum number of active connections allowed."
+	::= { globalStats 11 }
+
+globalStatTotalConn OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of connections this balancer has serviced."
+	::= { globalStats 12 }
+
+globalStatTimeouts OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+        "Total number of timeouts for this object (XXX object?)."
+	::= { globalStats 13 }
+
+globalStatMemoryPoolTotal OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total memory pool available on system."
+	::= { globalStats 14 }
+
+globalStatMemoryPoolUsed OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total memory pool currently in use by system."
+	::= { globalStats 15 }
+
+globalStatStandBySharedDrop OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of packets, destined for shared address, but received 
+	on standby system."
+	::= { globalStats 16 }
+
+globalStatSelfTCPPortDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of TCP port denials for all self IP addresses."
+	::= { globalStats 17 }
+
+globalStatSelfUDPPortDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of UDP port denials for all self IP addresses."
+	::= { globalStats 18 }
+
+globalStatMaintenanceModeDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of attempts to deny maintenance mode."
+	::= { globalStats 19 }
+
+globalStatVirtualServerUDPPortDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of UDP port denials for all virtual addresses.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 20 }
+
+globalStatVirtualServerTCPPortDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of TCP port denials for all virtual servers.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 21 }
+
+globalStatVirtualServerDupSynSSL OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of duplicate SYNs for SSL traffic.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 22 }
+
+globalStatVirtualServerDupSynWrongDest OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of duplicate SYNs for virtual servers, sent to the 
+         wrong destination. This OID does not apply to 3-DNS."
+	::= { globalStats 23 }
+
+globalStatVirtualServerDupSynNodeDown OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of duplicate SYNs for virtual servers, sent to down node.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 24 }
+
+globalStatVirtualServerNonSynDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of non SYN denials, for all virtual servers.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 25 }
+
+globalStatMaxConnPortDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of connections denied because maximum connections 
+         count exceeded. This OID does not apply to 3-DNS."
+	::= { globalStats 26 }
+
+globalStatMaxConnVirtualAddressDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of connections denied to all virtual addresses, 
+         because  maximum connections exceeded.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 27 }
+
+globalStatMaxConnVirtualPathDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	  DESCRIPTION
+	"Total number of connections denied to all virtual servers, 
+         because maximum connections exceeded.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 28 }
+
+globalStatVirtualServerFragNoPort OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of fragments, sent to virtual servers, with no port.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 29 }
+
+globalStatVirtualServerFragNoConn OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of fragments, sent to virtual servers, with no connection.
+	This OID does not apply to 3-DNS."
+	::= { globalStats 30 }
+
+globalStatNoHandlerDeny OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of handler denials."
+	::= { globalStats 31 }
+
+globalStatTCPTimeouts OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of TCP timeouts."
+	::= { globalStats 32 }
+
+globalStatUDPTimeouts OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of UDP timeouts."
+	::= { globalStats 33 }
+
+globalStatIPTimeouts OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of IP timeouts."
+	::= { globalStats 34 }
+
+globalStatSSLTimeouts OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of SSL timeouts. This OID does not apply to 3-DNS."
+	::= { globalStats 35 }
+
+globalStatPersistTimeouts OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of persistence timeouts."
+	::= { globalStats 36 }
+
+globalStatMultiProcessorMode OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Current multiprocessing mode; UP is the uniprocessor mode. 
+	 ANIP is the auxiliary network interface mode. SMP is the symmetric
+	multiprocessor mode."
+	::= { globalStats 37 }
+
+globalStatCPUCount OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of CPUs."
+	::= { globalStats 38 }
+
+globalStatActiveCPUCount OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of currently active CPUs."
+	::= { globalStats 39 }
+
+globalStatANIPPercent OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total percent of CPU devoted to ANIP feature."
+	::= { globalStats 40 }
+
+globalStatMaxANIPPercent OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Maximum percent of CPU devoted to ANIP feature, since last reboot."
+	::= { globalStats 41 }
+
+globalStatMemoryErrors OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Total number of memory allocation errors."
+	::= { globalStats 42 }
+
+globalStatNoNodeErrors OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"If active member count is zero, then this counter is incremented. (XXX when, how often?)"
+	::= { globalStats 43 }
+
+globalStatMemoryInUse OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Current amount of memory in use."
+	::= { globalStats 44 }
+
+globalStatMemoryMaxUsed OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Maximum amount of memory used since last reboot."
+	::= { globalStats 45 }
+
+globalStatMemoryCurrentSize OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"Current memory size. (XXX Current amount of memory available???)"
+	::= { globalStats 46 }
+
+globalStatCPUTemperature OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated -- see Platform MIB."
+	::= { globalStats 47 }
+
+globalStatFanSpeed OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated -- see Platform MIB."
+	::= { globalStats 48 }
+
+--================================================================
+-- Interfaces 
+--================================================================
+
+interfaceNumber OBJECT-TYPE
+	SYNTAX INTEGER (0..65535)
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The number of interfaces on this system."
+	::= { interface 1 }
+
+interfaceTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF InterfaceEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"A table containing information about the system interfaces."
+	::= { interface 2 }
+
+interfaceEntry OBJECT-TYPE
+	SYNTAX InterfaceEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"Columns in the Interface Table."
+	INDEX { interfaceName }
+	::= { interfaceTable 1 }
+
+InterfaceEntry ::=
+	SEQUENCE {
+		interfaceName			DisplayString (SIZE (0..8)),
+		interfaceIpAddresses		DisplayString (SIZE (0..255)),
+		interfaceDestination		INTEGER,
+		interfaceSource			INTEGER,
+		interfaceTimeout		INTEGER, -- This variable is deprecated.
+		interfaceArmed			INTEGER, -- This variable is deprecated.
+		interfaceVLANSEnabled		INTEGER, -- This variable is deprecated.
+		interfaceMasqueradeAddress	DisplayString (SIZE (0..255)),
+		interfaceLastTimeChanged	INTEGER,
+		interfaceSpeed			INTEGER,
+		interfaceFullDuplex		INTEGER,
+		interfaceMediaTypeActive	DisplayString (SIZE (0..255)),
+		interfaceMediaDuplexActive	DisplayString (SIZE (0..255)),
+		interfaceMediaStatus		INTEGER,
+		interfaceMediaType		DisplayString (SIZE (0..255)),
+		interfaceMediaDuplex		DisplayString (SIZE (0..255)),
+		interfaceMTU			INTEGER
+	}
+
+interfaceName OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..8))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The name of this interface. The name will be composed of the 
+		slot number, followed by the port number of the interface. 
+		These numbers start at 1 and the slots are numbered from left 
+		to right. The ports are numbered from top to bottom."
+
+	::= { interfaceEntry 1 }
+
+interfaceIpAddresses OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. Each interface will handle IP 
+		addresses based on the VLAN(s) assigned to the interface 
+		and the IP addresses associated with those VLAN(s).
+		This entry will always return an empty string."
+	::= { interfaceEntry 2 }
+
+interfaceDestination OBJECT-TYPE
+	SYNTAX 	INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. All interfaces will always be 
+		enabled for destination processing. This will always return 
+		true."
+	::= { interfaceEntry 3 }
+
+interfaceSource OBJECT-TYPE
+	SYNTAX 	INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. All interfaces are enabled for source 
+		processing.  This will always return true."
+	::= { interfaceEntry 4 }
+
+interfaceTimeout OBJECT-TYPE
+	SYNTAX 	INTEGER
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. This will always return -1;
+		The seconds before a failover is triggered in failsafe mode."
+	::= { interfaceEntry 5 }
+
+interfaceArmed OBJECT-TYPE
+	SYNTAX 	INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. This will always return true.
+		The interface will be armed if the interface failsafe mode 
+		is activated."
+	::= { interfaceEntry 6 }
+
+interfaceVLANSEnabled OBJECT-TYPE
+	SYNTAX 	INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This attribute is deprecated. This OID will always return true."
+	::= { interfaceEntry 7 }
+
+interfaceMasqueradeAddress OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"MAC masquerade address of this interface."
+	::= { interfaceEntry 8 }
+
+interfaceLastTimeChanged OBJECT-TYPE
+	SYNTAX 	INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The last time the interface attributes were modified. (XXX what is value?... seconds since ???)"
+	::= { interfaceEntry 9 }
+
+interfaceSpeed OBJECT-TYPE
+	SYNTAX 	INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The speed of this interface (XXX in Mbps?-what are possible values? 10000000 100000000)."
+	::= { interfaceEntry 10 }
+
+interfaceFullDuplex OBJECT-TYPE
+	SYNTAX 	INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"States whether this interface is operating in 
+		full-duplex mode; true = full-duplex, false = not full-duplex."
+	::= { interfaceEntry 11 }
+
+interfaceMediaTypeActive OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The currently active media type."
+	::= { interfaceEntry 12 }
+
+interfaceMediaDuplexActive OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The currently active duplex mode for this interface."
+	::= { interfaceEntry 13 }
+
+interfaceMediaStatus OBJECT-TYPE
+	SYNTAX 	INTEGER {
+		active(1),
+		nocarrier(2),
+		invalid(3)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The media status for this interface."
+	::= { interfaceEntry 14 }
+
+interfaceMediaType OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The preferred media type for this interface."
+	::= { interfaceEntry 15 }
+
+interfaceMediaDuplex OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The preferred media duplex mode for this interface."
+	::= { interfaceEntry 16 }
+
+interfaceMTU OBJECT-TYPE
+	SYNTAX 	INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum transmission unit size for this interface."
+	::= { interfaceEntry 17 }
+
+--================================================================
+--  interface IP addresses 
+--================================================================
+
+ifaddressNumber OBJECT-TYPE
+	SYNTAX INTEGER (0..65535)
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"The number of interface IP addresses on this system. This 
+		table has been deprecated.  This OID will always return 0. 
+		The selfIP table has taken its place. Interfaces are no
+		longer directly associated with IP addresses."
+	::= { ifaddress 1 }
+
+ifaddressTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF IfaddressEntry
+	ACCESS not-accessible
+	STATUS deprecated
+	DESCRIPTION
+		"This table has been deprecated it will always be empty. The 
+		selfIP table has taken its place. Interfaces are no longer 
+		directly associated with IP addresses. They are now only
+		associated with VLANs."
+	::= { ifaddress 2 }
+
+ifaddressEntry OBJECT-TYPE
+	SYNTAX IfaddressEntry
+	ACCESS not-accessible
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. Columns in the Interface Table."
+	INDEX { ifaddressIpAddress }
+	::= { ifaddressTable 1 }
+
+IfaddressEntry ::=
+	SEQUENCE {
+		ifaddressIpAddress		IpAddress,
+		ifaddressInterfaceName		DisplayString (SIZE (0..255)),
+		ifaddressNetmask		IpAddress,
+		ifaddressBroadcast		IpAddress,
+		ifaddressType			INTEGER,
+		ifaddressUnitId			INTEGER,
+		ifaddressVLANTag	        DisplayString (SIZE (0..5))
+	}
+
+ifaddressIpAddress OBJECT-TYPE
+	SYNTAX IpAddress
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The IP address for this interface 
+		IP address."
+	::= { ifaddressEntry 1 }
+
+ifaddressInterfaceName OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The name of the interface for this 
+		IP address."
+	::= { ifaddressEntry 2 }
+
+ifaddressNetmask OBJECT-TYPE
+	SYNTAX IpAddress
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The netmask for this interface IP 
+		address."
+	::= { ifaddressEntry 3 }
+
+ifaddressBroadcast OBJECT-TYPE
+	SYNTAX IpAddress
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The broadcast address for this 
+		interface IP address."
+	::= { ifaddressEntry 4 }
+
+ifaddressType OBJECT-TYPE
+	SYNTAX INTEGER {
+		iptrue(1),
+		ipshared(2)
+	}
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The type for this interface IP 
+		address."
+	::= { ifaddressEntry 5 }
+
+ifaddressUnitId OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The unit id for this interface IP 
+		address."
+	::= { ifaddressEntry 6 }
+
+ifaddressVLANTag OBJECT-TYPE
+	SYNTAX 	DisplayString (SIZE (0..5))
+	ACCESS read-only
+	STATUS deprecated
+	DESCRIPTION
+		"This OID is deprecated. The VLAN tag for this interface IP 
+		address."
+	::= { ifaddressEntry 7 }
+
+--================================================================
+--  Pools
+--================================================================
+
+poolNumber OBJECT-TYPE
+	SYNTAX INTEGER (0..65535)
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The number of pools on this BIG-IP."
+	::= { pool 1 }
+
+poolTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF PoolEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"A table containing information about the BIG-IP pools."
+	::= { pool 2 }
+
+poolEntry OBJECT-TYPE
+	SYNTAX PoolEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"Columns in the Pool Table."
+	INDEX { poolName }
+	::= { poolTable 1 }
+
+PoolEntry ::=
+	SEQUENCE {
+		poolName		DisplayString (SIZE (0..255)),
+		poolLBMode		INTEGER,
+		poolDependent		INTEGER,
+		poolMemberQty		INTEGER,
+		poolBitsin		Counter,
+		poolBitsout		Counter,
+		poolBitsinHi32		Counter,
+		poolBitsoutHi32		Counter,
+		poolPktsin		Counter,
+		poolPktsout		Counter,
+		poolPktsinHi32		Counter,
+		poolPktsoutHi32		Counter,
+		poolMaxConn		INTEGER (0..65535),
+		poolCurrentConn		INTEGER (0..65535),
+		poolTotalConn		Counter,
+		poolPersistMode		INTEGER,
+		poolSSLTimeout		INTEGER,
+		poolSimpleTimeout	INTEGER,
+		poolSimpleMask		IpAddress,
+		poolStickyMask		IpAddress,
+		poolCookieMode		INTEGER,
+		poolCookieExpiration	INTEGER,
+		poolCookieHashName	DisplayString (SIZE (0..255)),
+		poolCookieHashOffset	INTEGER,
+		poolCookieHashLength	INTEGER,
+		poolMinActiveMembers	INTEGER,
+		poolActiveMemberCount	INTEGER,
+		poolPersistMirror	INTEGER,
+		poolFallbackHost	DisplayString (SIZE (0..255))
+	}
+
+poolName OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The name of this pool."
+	::= { poolEntry 1 }
+
+poolLBMode OBJECT-TYPE
+	SYNTAX INTEGER {
+		roundrobin(1),
+		ratioMember(2),
+		leastConnMember(3),
+		observedMember(4),
+		predictiveMember(5),
+		ratioNodeAddress(6),
+		leastConnNodeAddress(7),
+		fastestNodeAddress(8),
+		observerdNodeAddress(9),
+		predictiveNodeAddress(10),
+		dynamicRatio(11),
+		fastestAppResponse(12)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The load balance mode of this pool."
+	::= { poolEntry 2 }
+
+poolDependent OBJECT-TYPE
+	SYNTAX INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"States whether this pool a dependent pool;
+		true = dependent; false = not dependent."
+	::= { poolEntry 3 }
+
+poolMemberQty OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The number of members in this pool."
+	::= { poolEntry 4 }
+
+poolBitsin OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total bits in for this pool."
+	::= { poolEntry 5 }
+
+poolBitsout OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total bits out for this pool."
+	::= { poolEntry 6 }
+
+poolBitsinHi32 OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total bits in for this pool."
+	::= { poolEntry 7 }
+
+poolBitsoutHi32 OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total bits out for this pool."
+	::= { poolEntry 8 }
+
+poolPktsin OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total packets in for this pool (XXX low 32 bits)."
+	::= { poolEntry 9 }
+
+poolPktsout OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total packets out for this pool (XXX low 32 bits)."
+	::= { poolEntry 10 }
+
+poolPktsinHi32 OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total packets in for this pool (XXX low 32 bits)."
+	::= { poolEntry 11 }
+
+poolPktsoutHi32 OBJECT-TYPE
+	SYNTAX 	Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total packets out for this pool (XXX low 32 bits)."
+	::= { poolEntry 12 }
+
+poolMaxConn OBJECT-TYPE
+	SYNTAX INTEGER (0..65535)
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum number of connections the members of  
+		this pool have had open at any one time."
+	::= { poolEntry 13 }
+
+poolCurrentConn OBJECT-TYPE
+	SYNTAX INTEGER (0..65535)
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The current number of connections the members of  
+		this pool have open."
+	::= { poolEntry 14 }
+
+poolTotalConn OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The total number of connections the members of 
+		this pool have served since the pool started."
+	::= { poolEntry 15 }
+
+poolPersistMode OBJECT-TYPE
+	SYNTAX INTEGER {
+		none(1),
+		simple(2),
+		sticky(3),
+		cookie(4),
+		ssl(5)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Persistence mode for this pool."
+	::= { poolEntry 16 }
+
+poolSSLTimeout OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The timeout value in seconds for SSL persistence for this pool."
+	::= { poolEntry 17 }
+
+poolSimpleTimeout OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The timeout value in seconds for simple persistence for this pool."
+	::= { poolEntry 18 }
+
+poolSimpleMask OBJECT-TYPE
+	SYNTAX IpAddress
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The simple persistence mask for this pool."
+	::= { poolEntry 19 }
+
+poolStickyMask OBJECT-TYPE
+	SYNTAX IpAddress
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The sticky persistence mask for this pool."
+	::= { poolEntry 20 }
+
+poolCookieMode OBJECT-TYPE
+	SYNTAX INTEGER {
+		unspecified(1),
+		insert(2),
+		rewrite(3),
+		passive(4),
+		hash(5)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Cookie mode used with cookie persistence mode."
+	::= { poolEntry 21 }
+
+poolCookieExpiration OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The persistent cookie expiration time in seconds for this pool."
+	::= { poolEntry 22 }
+
+poolCookieHashName OBJECT-TYPE
+	SYNTAX DisplayString (SIZE (0..255))
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The cookie hash name for this pool."
+	::= { poolEntry 23 }
+
+poolCookieHashOffset OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The cookie hash offset for this pool."
+	::= { poolEntry 24 }
+
+poolCookieHashLength OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The cookie hash length for this pool."
+	::= { poolEntry 25 }
+
+poolMinActiveMembers OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The minimum number of active members."
+	::= { poolEntry 26 }
+
+poolActiveMemberCount OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The number of currently active members for this pool."
+	::= { poolEntry 27 }
+
+poolPersistMirror OBJECT-TYPE
+	SYNTAX INTEGER {
+		true(1),
+		false(2)
+	}
+	ACCESS read-only
+	STATUS mandator

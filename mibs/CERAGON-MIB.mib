@@ -1,0 +1,607 @@
+CERAGON-MIB DEFINITIONS ::= BEGIN
+--Title:     CERAGON   MIB
+
+-- Copyright 1997 CERAGON.
+-- All Rights Reserved.
+
+-- It is CERAGON's intent to encourage the widespread use of
+-- this Specification in connection with the management of
+-- CERAGON's products. CERAGON grants vendors, end-users,
+-- and other interested parties a non-exclusive license to
+-- use this Specification in connection with the management
+-- of CERAGON's products.
+
+-- This Specification is supplied "as is," and CERAGON makes
+-- no warranty, either express or implied, as to the use,
+-- operation, condition, or performance of the Specification.
+
+IMPORTS
+      Counter, enterprises,
+       IpAddress, Gauge       FROM RFC1155-SMI
+      DisplayString, ifIndex          FROM RFC1213-MIB
+      OBJECT-TYPE                     FROM RFC-1212
+      TRAP-TYPE                       FROM RFC-1215;
+--      Gauge32                    FROM SNMPv2-SMI;
+--      sonetSectionCurrentStatus  FROM SONET-MIB;
+--      RowStatus                       FROM SNMPv2-TC;
+
+
+
+-- Some MIB compilers need those two lines:
+-- enterprises OBJECT IDENTIFIER ::=
+--                     { iso org(3) dod(6) internet(1) private(4) 1 }
+
+
+ceragon OBJECT IDENTIFIER ::= { enterprises 2281 }
+
+-- Version:   5.05e
+-- ***************************** 1500P ****************************
+-- Supported by IDC version 4.95xx for Regenerator and Jupiter (DS3).
+-- Supported by IDC version O2.88 for Omega (Encryption).
+-- Supported by IDC version 4.96x  for Falcon (FE+8E1\T1).
+-- Supported by IDC version 5.10xx for Typhoon (GbE+8E1\T1)
+-- Supported by IDC version 4.9xxx for Summit (64E1\T1+FE)
+-- ***************************** 3200T ****************************
+-- Supported by IDC version 5.0xxx for AVALON (N+1)
+-- ***************************** 1500 *****************************
+-- Supported by IDC version 5.22  for (FibeAir15xx)
+
+--First Version Date:    15.04.97
+
+--Last Update:  15.05.2007
+
+
+gnOID OBJECT IDENTIFIER ::= { ceragon 1}  --    list of products
+
+gnFirstOID OBJECT IDENTIFIER ::= { gnOID 1 } -- First product
+
+gnSystem OBJECT IDENTIFIER ::= { ceragon 2 }
+
+--This group contains general parameters of the system.
+gnGeneral OBJECT IDENTIFIER ::= { gnSystem 1}
+
+--gnGenHWVersion OBJECT-TYPE
+--        SYNTAX  DisplayString
+--        ACCESS  read-only
+--        STATUS mandatory
+--        DESCRIPTION
+--        "This parameter specifies the version of the hardware."
+--        ::= { gnGeneral 1 }
+
+--gnGenSWVersion OBJECT-TYPE
+--        SYNTAX  DisplayString
+--        ACCESS  read-only
+--        STATUS mandatory
+--        DESCRIPTION
+--        "This parameter specifies the version of the software."
+--        ::= { gnGeneral 2 }
+
+gnGenStandardOrg OBJECT-TYPE
+        SYNTAX  INTEGER {
+                etsi(2),
+                fcc(3),
+                japan(4),
+                lmds(5),
+                cmds(6),
+                australia(7),
+                other(8)
+        }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter specifies which international standard is used."
+        ::= { gnGeneral 1 }
+
+gnGenTxFreqRange OBJECT-TYPE
+        SYNTAX  INTEGER {
+                from37000to37350(2), -- FCC RX Range: 37700->38050
+                from37350to37700(3), -- FCC RX Range: 38050->38400
+                from37700to38050(4), -- FCC
+                from38050to38400(5), -- FCC
+                from38600to38950(6), -- FCC RX Range: 39300->39650
+                from38950to39300(7),  -- FCC RX Range: 39650->40000
+                from39300to39650(8), -- FCC
+                from39650to40000(9),  --FCC
+                from37058to37618(10), --ETSI  RX Range: 38318->38878
+                from37618to38178(11), --ETSI  RX Range: 38878->39438
+                from38318to38878(12), --ETSI
+                from38878to39438(13), --ETSI
+                notUsed(14)
+
+                }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter specifies frequency ranges in Hertz. Value 1 to 13 are used
+when the link
+         is working with channels. The notUsed value is used when the link is
+working with frequency."
+        ::= { gnGeneral 2 }
+
+gnGenRemoteConnection OBJECT-TYPE
+        SYNTAX  INTEGER {
+                connected(2),
+                disconnected(3)
+        }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "Is the connection between the local manager and
+         the remote manager."
+        ::= { gnGeneral 3 }
+
+gnGenRemoteDistance OBJECT-TYPE
+        SYNTAX  INTEGER (100..30000)
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This field is the distance between the local and remote ODU, in meters.
+        This attribute does not auto-detect the distance.
+        It is used as part of the unfaded RSL calculation feature in the element manager."
+        ::= { gnGeneral 4 }
+
+gnGenInterLenLocalRemote OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This field is the FEC interleaver length - DONT CHANGE THIS FIELD !!!.
+        WRITE will change both local and remote sides."
+        ::= { gnGeneral 5 }
+
+gnGenTxFreqLocalRemote OBJECT-TYPE
+        SYNTAX  INTEGER (0..20)
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter indicates the radio TX channel number.
+        WRITE will change both LOCAL and REMOTE sides.
+        Not all radios will support TX frequency change via channel numbers."
+        DEFVAL { 1}
+        ::= { gnGeneral 6}
+
+
+gnGenRealTimeandDate OBJECT-TYPE
+        SYNTAX OCTET STRING(SIZE(8))
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter specifies the real time and date
+          Format 'YYYY-MM-DD,HH:MM:SS' (Hexadecimal).
+            A date-time specification.
+
+            field  octets  contents                  range
+            -----  ------  --------                  -----
+              1      1-2   year                      0..65536
+              2       3    month                     1..12
+              3       4    day                       1..31
+              4       5    hour                      0..23
+              5       6    minutes                   0..59
+                  6       7    seconds                   0..60
+                           (use 60 for leap-second)
+              7       8    deci-seconds              0..9
+              8       9    direction from UTC        '+' / '-'
+              9      10    hours from UTC            0..11
+             10      11    minutes from UTC          0..59
+
+            For example, Tuesday May 26, 1992 at 1:30:15 PM EDT
+            would be displayed as:        07 c8 05 1a 0d 1e 0f 00
+                                                                  ( 1992 -5 -26,13:30:15 )
+
+            Note that if only local time is known, then timezone
+            information (fields 8-10) is not present."
+
+        ::= { gnGeneral 7 }
+
+
+gnGenCfgDeviceTable  OBJECT-TYPE
+        SYNTAX  SEQUENCE OF GnGenCfgDeviceEntry
+        ACCESS  not-accessible
+        STATUS mandatory
+        DESCRIPTION
+        "This table contains general configuration info
+          per device, local and remote."
+        ::= { gnGeneral 8 }
+
+
+gnGenCfgDeviceEntry OBJECT-TYPE
+        SYNTAX GnGenCfgDeviceEntry
+        ACCESS  not-accessible
+        STATUS mandatory
+          DESCRIPTION
+          "Entry containing general configuration information, for both local and
+remote sides."
+        INDEX { gnGenCfgDeviceId }
+        ::= { gnGenCfgDeviceTable 1 }
+
+GnGenCfgDeviceEntry ::=
+            SEQUENCE {
+        gnGenCfgDeviceId
+                     INTEGER,
+        gnGenCfgDeviceResetPerfMon
+          INTEGER,
+        gnGenCfgDeviceOperation
+          INTEGER,
+        gnGenCfgActivateLoopback
+          INTEGER,
+        gnGenCfgF1DataChanConnector -- was LineConnector;
+-- if DB9 connector, indicates NEW regenerator hardware.
+          INTEGER,
+        gnGenCfgWaySideConnector --was RadioConnector
+                INTEGER,
+        gnGenCfgActivateChanLoopback
+                  INTEGER,
+        gnGenCfgInterLenLocalOnly
+                 INTEGER ,
+        gnGenCfgSlipIp
+                 IpAddress,
+        gnGenCfgSlipModemConnection
+                 DisplayString,
+        gnGenCfgSlipSpeed
+                 INTEGER,
+        gnGenCfgAlarmSeverity
+                OCTET STRING,
+        gnGenCfgODUSerialNumber
+                DisplayString,
+        gnGenCfgIDUSerialNumber
+                DisplayString,
+        gnGenCfgAlarmText
+                DisplayString,
+        gnGenCfgTrapSeverity
+                 INTEGER,
+        gnGenCfgProductType                  -- merge with tftp
+                        INTEGER,
+        gnGenCfgLeftMediumConnector
+            INTEGER,
+        gnGenCfgMiddleMediumConnector
+            INTEGER,
+    gnGenCfgPrimaryClockSource
+                        INTEGER,
+    gnGenCfgSecondaryClockSource
+                        INTEGER,
+        gnGenCfgTrapOption
+                 INTEGER,
+        gnGenCfgCLLI
+                        DisplayString,
+        gnGenCfgHeartbeatPeriod
+                 INTEGER,
+        gnGenCfgGetRemoteData
+                        INTEGER,
+        gnGenCfgClearLoopTimeout
+                        INTEGER,
+        gnGenCfgSubProductType
+                        INTEGER
+        }
+
+gnGenCfgDeviceId OBJECT-TYPE
+        SYNTAX  INTEGER
+        {
+                local(1),
+                remote(2)
+        }
+                ACCESS  read-only
+           STATUS mandatory
+                DESCRIPTION
+              "This value indicates the device table entry (local or
+Remote)."
+        ::= { gnGenCfgDeviceEntry 1 }
+
+
+gnGenCfgDeviceResetPerfMon OBJECT-TYPE
+        SYNTAX  INTEGER {
+                reset(2),
+                noAction(3),
+                clearFastEthernetStatistics(4)
+        }
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "Reset performance monitoring. "
+        DEFVAL { noAction }
+        ::= { gnGenCfgDeviceEntry 2 }
+
+gnGenCfgDeviceOperation OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noOperation(2),
+        softwareReset(3),
+        setDefaultConf(4),
+                clearMainManagerSoftware(5),
+                resetODU(6),
+                resetMUX(7),
+                resetSwOdu(8)          -- phos odu only.
+        }
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter allows the NMS to perform operations.
+      (3) will implement software RESET
+      (4) will SET all factory default configurations, including IP address!
+      (5) will CLEAR IDU software
+        NOTE: CLEARING IDU software will cause the IDU to use the factory BOOT
+software version.
+          4 and 5 will take place only after reset of the IDU"
+        DEFVAL { noOperation }
+        ::= { gnGenCfgDeviceEntry 3 }
+
+
+gnGenCfgActivateLoopback OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noOperation(2),
+                loopbackSPI(3),
+---                    loopbackMUX(4),
+                      loopbackMDM(5),
+                loopbackOuterSPI(6),
+--                localTechnSPIloopback(7),
+--                     localTechnMUXloopback(8),
+--                     localTechnMDMloopback(9),
+                localODUloopback(10)
+        }
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter controls the loop back diagnostics operations.
+        For remote units, only SPI, MUX and MDM loopbacks are allowed.
+        "
+        DEFVAL { noOperation }
+        ::= { gnGenCfgDeviceEntry 4 }
+
+gnGenCfgF1DataChanConnector OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noInterface(1), -- No interface
+                rs232db25(2),  -- V24
+                v35(3),
+                rs422db25(4),  --RS-530
+                rj45CoDirect(5),
+                rj45bridge(6), -- Ethernet bridge
+                x21db15(7),
+                rs232db9(8)    -- New regenerator hardware
+        }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "This is the physical interface of the F1 line data channel
+        (USER CHANNEL connection). "
+        DEFVAL { rs232db25 }
+        ::= { gnGenCfgDeviceEntry 5 }
+
+gnGenCfgWaySideConnector OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noInterface(1), -- No interface
+                rs232db25(2),  -- V24
+                v35(3),
+                rs422db25(4),  -- RS-530
+                connectorE1(5),
+                rj45bridge(6), -- Ethernet Bridge
+                x21db15(7),
+                connectorT1(8),
+                                lineSTM4(9),
+        clockUnit2M(10),
+        clockUnit1dot5M(11)
+        }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "This is the physical interface of the radio E1 way side channel
+        (WAYSIDE CHANNEL connection)."
+        DEFVAL { noInterface }
+        ::= { gnGenCfgDeviceEntry 6 }
+
+
+gnGenCfgActivateChanLoopback OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noOperation(2),
+                      loopbackDataChan(3),
+                      loopbackWaySide(4)
+
+        }
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This parameter controls the USER CHANNEL and WAYSIDE channel
+        loopback diagnostic operations.
+        (3) will activate the 64k data channel loopback (USER CHANNEL)
+      (4) will activate the WAYSIDE CHANNEL loopback."
+        DEFVAL { noOperation }
+        ::= { gnGenCfgDeviceEntry 7 }
+
+
+gnGenCfgInterLenLocalOnly OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This field is the FEC interleaver length .DONT CAHNGE THIS FIELD !!! .
+        WRITE will change the local side only."
+        ::= { gnGenCfgDeviceEntry 8 }
+
+
+gnGenCfgSlipIp OBJECT-TYPE
+        SYNTAX  IpAddress
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "This is the SERIAL interface IP address.
+        Included for future development, not currently supported."
+        ::= { gnGenCfgDeviceEntry 9 }
+
+gnGenCfgSlipModemConnection OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-write
+        STATUS mandatory
+        DESCRIPTION
+        "The telephone number to which the modem will initialize a call,
+        upon generation of a TRAP.
+        The number must be entered numerically (for example 18001234567)."
+        ::= { gnGenCfgDeviceEntry 10 }
+
+
+gnGenCfgSlipSpeed OBJECT-TYPE
+        SYNTAX  INTEGER {
+                baud9600(1),
+                baud19200(2),
+                baud38400(3),
+                baud57600(4),
+                baud115200(5)
+        }
+              ACCESS  read-write
+              STATUS  mandatory
+              DESCRIPTION
+              "The SERIAL interface baud rate."
+              ::= { gnGenCfgDeviceEntry 11 }
+
+
+gnGenCfgAlarmSeverity  OBJECT-TYPE
+              SYNTAX OCTET STRING(SIZE(15))
+              ACCESS  read-write
+              STATUS  mandatory
+              DESCRIPTION
+              "This field is used only by the element management
+application
+                           Every Trap severity 4 bits.
+                 15 (MAJOR), 7 (MINOR), 3 (WARNING) and 1 (EVENT) options.
+                 The first 4 bits ODU Power supply severity,
+               then the Synthesizer severity ,then Tx level then RX level
+               ODU temperature, ODU loopback , IDU power supply , Cable,
+               Modem, IDU temperature, IDU loopbacks, External Alarm 1,
+               External Alarm 2 ,External Alarm 3, External Alarm 4,
+               External Alarm 5, External Alarm 6, External Alarm 7,
+               External Alarm 8, Remote connectivity, LOF, LOS, EXC, SD
+               J0 mismatch and system fault."
+              ::= { gnGenCfgDeviceEntry 12 }
+
+gnGenCfgODUSerialNumber OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..20))
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "This is the ODU serial number - up to 20 characters "
+        ::= { gnGenCfgDeviceEntry 13 }
+
+gnGenCfgIDUSerialNumber OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..20))
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "This is the IDU serial number - up to 20 characters "
+        ::= { gnGenCfgDeviceEntry 14}
+
+gnGenCfgAlarmText OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "The private trap text, describing the last generated trap text."
+        ::= { gnGenCfgDeviceEntry 15}
+
+gnGenCfgTrapSeverity OBJECT-TYPE
+
+        SYNTAX  INTEGER
+        {
+                clear                (0),
+                event                (1),
+                warning                (3),
+                minor                (7),
+                major                (15),
+                critical        (31)
+        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "The current Trap severity, describing the last generated trap
+severity"
+         ::= { gnGenCfgDeviceEntry 16 }
+-- *******************************************************************
+-- The following fields were added for the Access product
+-- *******************************************************************
+
+gnGenCfgProductType        OBJECT-TYPE
+        SYNTAX  INTEGER
+                {
+                                accessMux                                    (2),
+                            sdhRegenerator                         (3),
+                                narrowBandPdhRepeater        (4),
+                                accessMuxStm0                        (5),
+                                plex6200                                (6),
+                                adm                                                (7)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "The product type."
+         ::= { gnGenCfgDeviceEntry 17 }
+
+
+gnGenCfgLeftMediumConnector OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noInterface(1), -- No interface
+                twoDS3(2),
+                oneDS3(3),
+                twoE3(4),
+                oneE3(5),
+                oneFastEthernet(6),
+                fiberSTM1(7),
+                electricalSTM1(8),
+                utpSTM1(9),
+                stpSTM1(10),
+                twoSTM1(11),
+                eightE1(12),
+                eightT1(13),
+                hitLess(14),
+                fiberSTM1Trib(15),
+                electricalSTM1Trib(16),
+                hitLessWithBridge(17),
+                opticalFastEthernet(18)
+
+        }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "For ACCESS hardware, this indicates the first (left) interface connector."
+        DEFVAL { twoDS3 }
+        ::= { gnGenCfgDeviceEntry 18 }
+
+gnGenCfgMiddleMediumConnector OBJECT-TYPE
+        SYNTAX  INTEGER {
+                noInterface(1), -- No interface
+                twoDS3(2),
+                oneDS3(3),
+                twoE3(4),
+                oneE3(5),
+                oneFastEthernet(6),
+                fiberSTM1(7),
+                electricalSTM1(8),
+                utpSTM1(9),
+                stpSTM1(10),
+                twoSTM1(11),
+                eightE1(12),
+                eightT1(13),
+                hitLess(14),
+                fiberSTM1Trib(15),
+                electricalSTM1Trib(16),
+                hitLessWithBridge(17),
+                opticalFastEthernet(18)
+        }
+        ACCESS  read-only
+        STATUS mandatory
+        DESCRIPTION
+        "For ACCESS hardware, this indicates the second (right)interface connector."
+        DEFVAL { oneDS3 }
+        ::= { gnGenCfgDeviceEntry 19 }
+
+gnGenCfgPrimaryClockSource OBJECT-TYPE
+        SYNTAX  INTEGER {
+                                internalClock(2),
+                external2MB(3),
+                radioClock(4),
+                fiberClock(5),
+                external2MHz(6),
+                external1AndHalfMB(7),
+                                tributaryClock1(8),
+                                tributaryClock2(9),
+                                tributaryClock3(10),
+                                tributaryClock4(11),
+                                tributaryClock5(12),
+                                tributaryClock6(13),
+                                tributaryClock7(14),
+                                tributaryClock8(15),
+                    

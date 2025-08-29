@@ -1,0 +1,374 @@
+-- *****************************************************************
+-- NMS-IF-THRESHOLD-MIB.my: NMS Interface Threshold MIB
+--
+-- October 2003
+--
+-- Copyright (c) 2003 by NMS, Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+NMS-IF-THRESHOLD-MIB DEFINITIONS ::= BEGIN
+
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+    Integer32, Unsigned32                       FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION, RowStatus, TimeStamp,
+    TruthValue                                  FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP,
+    NOTIFICATION-GROUP                          FROM SNMPv2-CONF
+    SnmpAdminString                             FROM SNMP-FRAMEWORK-MIB
+    nmsMgmt                                   	FROM NMS-SMI
+    InterfaceIndex, ifIndex                     FROM IF-MIB;
+
+
+nmsIfThresholdMIB MODULE-IDENTITY
+	LAST-UPDATED "200310160000Z"
+	ORGANIZATION ""
+	CONTACT-INFO
+		""
+    DESCRIPTION
+        "This MIB module defines the managed objects that support
+        monitoring of thresholds on interfaces.  Configuration and
+        monitoring of the thresholds is done through threshold
+        templates that can be assigned to any subset of interfaces on
+        the network element.  More than one threshold template can be
+        assigned to a given interface.
+
+        This MIB module should be used when it is desired to apply a
+        common set of thresholds to a subset of the available
+        interfaces.  If a threshold is to be applied to only one
+        interface, then the EVENT-MIB or the RMON-MIB may be used as
+        simpler alternatives.  If a threshold is to be applied to all
+        available interfaces, then the EVENT-MIB may be used as a
+        simpler alternative."
+	REVISION        "200310160000Z"
+	DESCRIPTION
+		"Initial version of this MIB."	
+    ::= { nmsMgmt 218 }
+
+
+-- Textual Conventions
+
+NMSifthTemplateIndex ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "An arbitrary integer that uniquely identifies a threshold
+        template.  The value for each threshold template must remain
+        constant at least from one re-initialization of the agent's
+        network management system to the next re-initialization.  The
+        value may change when the agent's network management system is
+        rebooted or re-initialized."
+    SYNTAX      Unsigned32 (1..1000)
+
+NMSifthTemplateIndexOrZero ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "A value of either '0' or a valid template index. The
+        distinguished value '0' indicates no template or no unassigned
+        template index values are available."
+    SYNTAX      Unsigned32 (0..1000)
+
+NMSifthThresholdIndex ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "An arbitrary integer that uniquely identifies a threshold
+        within a threshold template.  The value for each threshold must
+        remain constant when the agent's network management system is
+        rebooted or re-initialized."
+    SYNTAX      Unsigned32 (0..63)
+
+NMSifthThresholdList ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "A list of thresholds defined in a given template, in which
+        each bit represents one threshold.  The bits in the first octet
+        represent thresholds identified by nmsifthThresholdIndex values 0
+        through 7, inclusive.  The bits in the second octet represent
+        thresholds identified by integer values 8 through 15,
+        inclusive, and so forth.  The least significant bit of an octet
+        represents the threshold identified by the lowest integer
+        value, and the most significant bit represents the threshold
+        identified by the highest integer value.  The figure shown
+        below illustrates the format of a threshold list.
+
+         Octet 1             Octet 8
+
+         7 6 5 4 3 2 1 0     7 6 5 4 3 2 1 0
+        +-+-+-+-+-+-+-+-+   +-+-+-+-+-+-+-+-+
+        |               |...|               |
+        +-+-+-+-+-+-+-+-+   +-+-+-+-+-+-+-+-+
+         | | | | | | | |     | | | | | | | |
+         | | | | | | | |     | | | | | | | +- Threshold 56
+         | | | | | | | |     | | | | | | +--- Threshold 57
+         | | | | | | | |     | | | | | +----- Threshold 58
+         | | | | | | | |     | | | | +------- Threshold 59
+         | | | | | | | |     | | | +--------- Threshold 60
+         | | | | | | | |     | | +----------- Threshold 61
+         | | | | | | | |     | +------------- Threshold 62
+         | | | | | | | |     +--------------- Threshold 63
+         | | | | | | | |                          :
+         | | | | | | | |                          :
+         | | | | | | | +--------------------- Threshold 0
+         | | | | | | +----------------------- Threshold 1
+         | | | | | +------------------------- Threshold 2
+         | | | | +--------------------------- Threshold 3
+         | | | +----------------------------- Threshold 4
+         | | +------------------------------- Threshold 5
+         | +--------------------------------- Threshold 6
+         +----------------------------------- Threshold 7
+
+        A bit value of '1' indicates that the threshold is being
+        exceeded in current operation (i.e., the threshold is fired).
+        A bit value of '0' indicates that the threshold is not being
+        exceeded in current operation (i.e., the threshold is cleared).
+
+        A threshold list of length N, where N < 8, represents a
+        threshold list for which thresholds N*8 through 63 have the
+        value of '0'.  A special case is a threshold list having a
+        length of '0', which represents a threshold list of all zeros."
+    SYNTAX      OCTET STRING (SIZE(0..8))
+
+NMSifthThresholdSeverity ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The severity of the condition when the threshold is fired.
+        A smaller enumerated integer value indicates that the threshold
+        exceeded condition is more severe.
+
+        The value 'fail' indicates a hard failure condition where
+        no data can be received, or where the data received has a large
+        number of errors which makes it impossible to recover most of
+        the data.
+
+        The value 'degrade' indicates a soft failure condition in which
+        data received on this interface is affected, but a significant
+        portion of the data can be recovered.
+
+        The value 'info' is used to raise attention to a condition that
+        could possibly be an impending problem or to notify the
+        customer of an event that improves operation."
+    SYNTAX      INTEGER {
+                    fail(1),
+                    degrade(2),
+                    info(3),
+                    other(4)
+                }
+
+NMSifthThresholdSeverityOrZero ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "A value of either '0' or a valid threshold severity."
+    SYNTAX      INTEGER (0..4)
+
+
+-- MIB Object Definitions
+
+nmsIfThresholdMIBObjects OBJECT IDENTIFIER ::= { nmsIfThresholdMIB 1 }
+
+nmsifthTemplateGroup OBJECT IDENTIFIER ::= { nmsIfThresholdMIBObjects 1 }
+
+nmsifthTemplateIfAssignGroup OBJECT IDENTIFIER
+                                     ::= { nmsIfThresholdMIBObjects 2 }
+nmsifthIfThresholdFiredGroup OBJECT IDENTIFIER
+                                     ::= { nmsIfThresholdMIBObjects 3 }
+
+
+-- Template Table
+
+nmsifthTemplateIndexNext OBJECT-TYPE
+    SYNTAX      NMSifthTemplateIndexOrZero
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object contains an appropriate value to be used for
+        nmsifthTemplateIndex when creating entries in the
+        nmsifthTemplateTable.  The distinguished value 0 indicates that
+        no unassigned entries are available.
+
+        To obtain a suggested nmsifthTemplateIndex value for a new entry,
+        the manager issues a management protocol retrieval operation to
+        obtain the current value of this object.  The manager may
+        ignore this object and use alternative mechanisms for choosing
+        an unused value of nmsifthTemplateIndex for a new entry.
+
+        The agent will modify the value to the next unassigned index,
+        when a new entry is created in nmsifthTemplateTable with the
+        current value of this object.  After deletion of an entry in
+        nmsifthTemplateTable the agent will determine through its local
+        policy when its index value will be made available for reuse."
+    ::= { nmsifthTemplateGroup 1 }
+
+nmsifthTemplateLastChange OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object specifies the value of sysUpTime at the last time
+        there was either a change to any object in any entry in
+        nmsifthTemplateTable, or an entry was created or destroyed in
+        nmsifthTemplateTable.  If no change to nmsifthTemplateTable has
+        occurred since the last re-initialization of the local network
+        management subsystem, then this object contains a zero value."
+    ::= { nmsifthTemplateGroup 2 }
+
+nmsifthTemplateTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF NMSifthTemplateEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table is used to create threshold templates.
+        Each template includes one or more thresholds (defined in the
+        nmsifthThresholdTable), and can be assigned to multiple
+        interfaces.  An interface may be associated with more than one
+        template.  The assignment of templates to interfaces is done in
+        the nmsifthTemplateIfAssignTable."
+    ::= { nmsifthTemplateGroup 3 }
+
+nmsifthTemplateEntry OBJECT-TYPE
+    SYNTAX      NMSifthTemplateEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "An entry describing the general properties of a threshold
+        template.
+
+        The template is created using the nmsifthTemplateRowStatus
+        object.  Prior to creating an entry in the table, the manager
+        should obtain a unique value of nmsifthTemplateIndex by reading
+        the nmsifthTemplateIndexNext object.  The values of
+        nmsifthTemplateName and nmsifthTemplateNotifyHoldDownType must be
+        provided before activating the entry.
+
+        After creating an entry, thresholds can be defined for the
+        template by creating entries with the same value of
+        nmsifthTemplateIndex in the nmsifthThresholdTable.  The template
+        can then be assigned to one or more interfaces using the
+        nmsifthTemplateIfAssignTable.
+
+        Once an entry has been activated, the value of
+        nmsifthTemplateName cannot be modified.  In order to use a new
+        value of nmsifthTemplateName, a new template must be defined.
+        The values of nmsifthTemplateNotifyHoldDownType and
+        nmsifthTemplateNotifyHoldDownTime may be modified when the entry
+        is active.  See the description clause of
+        nmsifthTemplateNotifyHoldDownType for further caveats on
+        modification of that object."
+    INDEX       { nmsifthTemplateIndex }
+    ::= { nmsifthTemplateTable 1 }
+
+NMSifthTemplateEntry ::=
+    SEQUENCE {
+        nmsifthTemplateIndex                NMSifthTemplateIndex,
+        nmsifthTemplateName                 SnmpAdminString,
+        nmsifthTemplateNotifyHoldDownType   INTEGER,
+        nmsifthTemplateNotifyHoldDownTime   Unsigned32,
+        nmsifthTemplateRowStatus            RowStatus
+    }
+
+nmsifthTemplateIndex OBJECT-TYPE
+    SYNTAX      NMSifthTemplateIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "An arbitrary integer that uniquely identifies a threshold
+        template.  The value for each threshold template must remain
+        constant at least from one re-initialization of the agent's
+        network management system to the next re-initialization.  The
+        value may change when the agent's network management system is
+        rebooted or re-initialized."
+    ::= { nmsifthTemplateEntry 1 }
+
+nmsifthTemplateName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(1..32))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object specifies a unique name associated with the
+        threshold template by the management client, and provides a
+        non-volatile 'handle' for the template.  The name must not
+        include whitespace characters.
+
+        After this value has been written to the startup configuration,
+        the agent must retain the value until a management client
+        deletes it.  The level of retention must span reboots and
+        re-initializations of the agent, including those that result in
+        different assignments to the value of nmsifthTemplateIndex
+        associated with this template.
+
+        Once an entry has been activated, this value cannot be
+        modified.  In order to use a new value of nmsifthTemplateName, a
+        new template must be defined."
+    ::= { nmsifthTemplateEntry 2 }
+
+nmsifthTemplateNotifyHoldDownType OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    other(1),
+                    holdDownTimer(2),
+                    fireAndClearThresholds(3)   -- hysteresis
+                }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object specifies the method used to prevent an excess of
+        notifications from being generated when operation fluctuates
+        around a threshold level.
+
+        The value 'holdDownTimer' indicates that notifications for a
+        given threshold and interface are suppressed for a short amount
+        of time after each notification.  The time value is specified
+        in nmsifthTemplateNotifyHoldDownTime, which is instantiated only
+        when this object is set to 'holdDownTimer'.  After a
+        notification is received for a given threshold and interface,
+        the next notification for that threshold and interface will be
+        generated after at least nmsifthTemplateNotifyHoldDownTime amount
+        of time has passed, only when the threshold is next fired or
+        cleared.
+
+        The value 'fireAndClearThresholds' indicates that hysteresis
+        is used.  The management client configures two values for each
+        threshold:  one for asserting that the threshold has been
+        exceeded (see nmsifthThresholdFiredValue), and a second value for
+        asserting that the threshold is no longer being exceeded (see
+        nmsifthThresholdClearedValue, which is instantiated only when
+        this object is set to 'fireAndClearThresholds').
+
+        When this entry in nmsifthTemplateTable is active, this object
+        may only be modified if there are no active entries in
+        nmsifthThresholdTable with the same value of nmsifthTemplateIndex."
+    ::= { nmsifthTemplateEntry 3 }
+
+nmsifthTemplateNotifyHoldDownTime OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..3600)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The minimum amount of time between successive
+        nmsifthIfThresholdFired or nmsifthIfThresholdCleared notifications
+        for a given interface and template.
+
+        This object is instantiated only when
+        nmsifthTemplateNotifyHoldDownType is set to 'holdDownTimer'."
+    DEFVAL { 5 }
+    ::= { nmsifthTemplateEntry 4 }
+
+nmsifthTemplateRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is used to create and delete threshold templates.
+
+        The values of nmsifthTemplateName and
+        nmsifthTemplateNotifyHoldDownType must be provided before
+        activating the entry.
+
+        An entry can only be deleted when there are no active entries
+        in the nmsifthTemplateIfAssignTable with the same value of
+        nmsifthTemplateIndex.
+
+        When an entry is deleted, all associated entries in the
+        nmsifthThresholdTable are also deleted.
+
+        After the entry has b

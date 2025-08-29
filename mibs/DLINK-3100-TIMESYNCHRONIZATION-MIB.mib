@@ -1,0 +1,139 @@
+DLINK-3100-TIMESYNCHRONIZATION-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    rnd                                         FROM DLINK-3100-MIB
+    Unsigned32, Integer32, IpAddress,
+    MODULE-IDENTITY, OBJECT-TYPE                FROM SNMPv2-SMI
+    InetAddressType, InetAddress                FROM INET-ADDRESS-MIB
+    DisplayString, TEXTUAL-CONVENTION   ,
+    RowStatus, TruthValue                       FROM SNMPv2-TC;
+
+rlTimeSynchronization MODULE-IDENTITY
+      LAST-UPDATED "200408030024Z"
+      ORGANIZATION "DLINK-3100 Computer Communication Ltd."
+      CONTACT-INFO
+              "www.dlink.com"
+      DESCRIPTION
+              "The MIB module describes the private MIB for SNTP & TIME definitions."
+      REVISION     "200906180024Z"
+      DESCRIPTION
+              "Added support in DHCP timezone option."
+      REVISION     "200709060024Z"
+      DESCRIPTION
+              "Added rlClockStatus"
+      REVISION     "200311230024Z"
+      DESCRIPTION
+              "Initial revision"
+      ::= { rnd 92 }
+
+rlTimeSyncMethodMode OBJECT IDENTIFIER ::= { rlTimeSynchronization 1 }
+rlSntpNtpClient  OBJECT IDENTIFIER ::= { rlTimeSynchronization 2 }
+
+rlSntpNtpConfig  OBJECT IDENTIFIER ::= { rlSntpNtpClient 1 }
+rlSntpConfig  OBJECT IDENTIFIER ::= { rlSntpNtpClient 2 }
+rlNtpConfig  OBJECT IDENTIFIER ::= { rlSntpNtpClient 3 }
+
+--
+-- Textual Conventions
+--
+
+NTPTimeStamp ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "4d.4d"
+        STATUS       current
+        DESCRIPTION  "NTP timestamps are represented as a 64-bit
+                      unsigned fixed-point number, in seconds relative to
+                      00:00 on 1 January 1900.  The integer part is in the
+                      first 32 bits and the fraction part is in the last
+                      32 bits."
+        REFERENCE    "D.L. Mills, 'Network Time Protocol (Version 3)',
+                      RFC-1305, March 1992, Section 3.1"
+        SYNTAX       OCTET STRING (SIZE (8))
+
+NTPSignedTimeValue ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "2d.2d"
+        STATUS       current
+        DESCRIPTION  "The time in seconds that could represent signed
+                      quantities like time delay with respect to some
+                      source.  This textual-convention is specific to DLINK-3100
+                      implementation of NTP where 32-bit integers are used
+                      for such quantities.  The signed integer part is in
+                      the first 16 bits and the fraction part is in the
+                      last 16 bits."
+        SYNTAX       OCTET STRING (SIZE (4))
+
+NTPStratum ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION  "Indicates the stratum of the clock.  The stratum
+                      defines the accuracy of a time server.  Higher the
+                      stratum, lower the accuracy.
+                      0, unspecified
+                      1, primary reference (e.g., calibrated atomic clock,
+                         radio clock)
+                      2-255, secondary reference (via NTP)"
+        REFERENCE    "D.L. Mills, 'Network Time Protocol (Version 3)',
+                      RFC-1305, March 1992, Section 2.2"
+        SYNTAX       Integer32 (0..255)
+
+-- ----------------------------------------------------------------------
+-- Global TimeSyncMethod
+-- ----------------------------------------------------------------------
+
+RlTimeSyncMethod  ::= TEXTUAL-CONVENTION
+   STATUS current
+   DESCRIPTION    "Method to be used for time synchronization in the device."
+   SYNTAX INTEGER { none(1),
+                    sntp(2),
+                    ntp(3)
+                  }
+
+RlDaylightSavingTimeMode  ::= TEXTUAL-CONVENTION
+   STATUS current
+   DESCRIPTION    "Daylight Saving Time - Recurring/Date/None."
+   SYNTAX INTEGER {
+                    recurring(1),
+                    date(2),
+                    none(3)
+                  }
+
+rlTimeSyncMibVersion OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "TimeSync Mib Version."
+        ::= { rlTimeSyncMethodMode 1 }
+
+rndTimeSyncManagedTime  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "The time will be sent in the format hhmmss"
+        ::= { rlTimeSyncMethodMode 2 }
+
+rndTimeSyncManagedDate  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "The date will be sent in the format ddmmyy"
+         ::= { rlTimeSyncMethodMode 3 }
+
+rndTimeSyncManagedDateTime  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(12))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "The date and time will be sent in the format ddmmyyhhmmss"
+        ::= { rlTimeSyncMethodMode 4 }
+
+rlTimeSyncMethod OBJECT-TYPE
+        SYNTAX      RlTimeSyncMethod
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Method to be used for time synchronization in the device."
+        DEFVAL      { none }
+        ::= { rlTimeSyncMethodMode 5 }
+
+rlTimeZone OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(1..6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Offset from Greenwich time (format [+/-]hh:mm)."
+        ::=  {rlTimeSyncMethod

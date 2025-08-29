@@ -1,0 +1,338 @@
+-- =============================================================================
+-- Copyright (c) 2004-2012 Hangzhou H3C Tech. Co., Ltd. All rights reserved.
+--
+-- Description:
+--   The file defines a MIB to provide wireless intrusion prevention service
+--   feature.
+-- Reference:
+-- Version: V1.0
+-- History:
+--   V1.0 created by sunlongfei
+--     Initial version 2012-01-09
+-- =============================================================================
+H3C-WIPS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    TimeTicks, Integer32, Unsigned32, OBJECT-TYPE, MODULE-IDENTITY, Counter64
+        FROM SNMPv2-SMI
+    TruthValue, RowStatus, MacAddress, TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    h3cCommon
+        FROM HUAWEI-3COM-OID-MIB;
+
+
+h3cWIPS MODULE-IDENTITY
+    LAST-UPDATED "201112291450Z"        -- December 29, 2011 at 14:50 GMT
+    ORGANIZATION
+        "Hangzhou H3C Technologies Co., Ltd."
+    CONTACT-INFO
+        "Platform Team Hangzhou H3C Tech. Co., Ltd.
+        Hai-Dian District Beijing P.R. China
+        http://www.h3c.com
+        Zip:100085
+        "
+    DESCRIPTION
+        "This MIB provides information about WIPS feature.
+
+        Wireless Intrusion Prevention System (WIPS)
+        WIPS is designed to be employed in an area that is serviced
+        by an existing wireless network.
+        It aids in the early detection of malicious outsider attacks
+        and intrusions via wireless networks, and takes corresponding
+        measures in order to guarantee the wireless environment security.
+        "
+    REVISION "201112291450Z"        -- December 29, 2011 at 14:50 GMT
+    DESCRIPTION
+        "The initial revision of this MIB module."
+    ::= {  h3cCommon 118 }
+
+--
+-- Textual conventions
+--
+
+H3cWIPSRadioType ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents AP 802.11 radio type of 802.11a/b/g/n as per
+        the standard.
+        The following values are supported:
+        dot11a  - 802.11a
+        dot11b  - 802.11b
+        dot11g  - 802.11g
+        dot11n  - 802.11n
+        dot11gn  - 802.11gn
+        dot11an  - 802.11an"
+    SYNTAX INTEGER
+        {
+        dot11a(1),
+        dot11b(2),
+        dot11g(4),
+        dot11n(8),
+        dot11gn(16),
+        dot11an(32)
+        }
+
+H3cWIPSDevStatus ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents the status of devices detected by WIPS."
+    SYNTAX INTEGER
+        {
+        active(1),
+        inactive(2)
+        }
+
+H3cWIPSDevCategoryWay ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents by which way the device is categorized.
+        'manual': the device is categorized by user.
+        'autoByNMS': the device is automatically categorized by
+        NMS(Network Management System).
+        'autoByDev': the device is automatically categorized by WIPS."
+    SYNTAX INTEGER
+        {
+        manual(1),
+        autoByNMS(2),
+        autoByDev(3)
+        }
+
+H3cWIPSAPCategoryType ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents the categorized type of AP detected by WIPS."
+    SYNTAX INTEGER
+        {
+        adhoc(1),
+        authorized(2),
+        rogue(3),
+        misconfigured(4),
+        external(5),
+        potentialAuthorized(6),
+        potentialRogue(7),
+        potentialExternal(8),
+        uncategorized(9)
+        }
+
+H3cWIPSClientCategoryType ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents the categorized type of Client detected by WIPS."
+    SYNTAX INTEGER
+        {
+        authorized(1),
+        unauthorized(2),
+        misassociated(3),
+        uncategorized(4)
+        }
+
+H3cWIPSChannel ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d"
+    STATUS current
+    DESCRIPTION
+        "Represents the channel number."
+    SYNTAX Integer32 (0..224)
+
+H3cWIPSEncryptMethod ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d"
+    STATUS current
+    DESCRIPTION
+        "Represents the frame encryption cipher types for
+        frames on IEEE 802.11 radio interfaces.
+        The MIB defines TC by referring to the 802.11i protocol.
+        The following values are supported:
+        none(1)     - clear text or no cipher method is configure,
+        wep(2)      - WEP key,
+        tkip(4)     - WPA Temporal Key encryption,
+        ccmp(8)     - WPA AES CCMP encryption"
+    SYNTAX Unsigned32
+
+H3cWIPSAuthMethod ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents the key management mode defined by 802.11i.
+        The following values are supported:
+        none         - No key management mode configured,
+        psk          - pre-shared key authentication,
+        dot1x        - 802.1x authentication.
+        other        - other authentication."
+    SYNTAX INTEGER
+        {
+        none(1),
+        psk(2),
+        dot1x(3),
+        other(4)
+        }
+
+H3cWIPSAPClassifyType ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "Represents the classify type of AP.
+        'other' - represents undo operation."
+    SYNTAX INTEGER
+        {
+        other(1),
+        authorized(2),
+        external(3),
+        misconfigured(4),
+        rogue(5)
+        }
+
+H3cWIPSAPSecurityType ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d"
+    STATUS current
+    DESCRIPTION
+        "Represents the AP security type.
+        clear  0x01
+        wpa2   0x02
+        wpa    0x04
+        wep    0x08"
+    SYNTAX Unsigned32
+
+--
+-- Node definitions
+--
+
+h3cWIPSConfigGroup OBJECT IDENTIFIER ::= { h3cWIPS 1 }
+
+h3cWIPSGlobalConfigGroup OBJECT IDENTIFIER ::= { h3cWIPSConfigGroup 1 }
+
+h3cWIPSEnable OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents whether the WIPS feature is enabled or not.
+        'true': enable the WIPS feature.
+        'false': disable the WIPS feature.
+        WIPS and WIDS feature can not be enabled at the same time."
+    ::= { h3cWIPSGlobalConfigGroup 1 }
+
+h3cWIPSSensorLicenseNum OBJECT-TYPE
+    SYNTAX Unsigned32
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Represents the number of sensor license."
+    ::= { h3cWIPSGlobalConfigGroup 2 }
+
+h3cWIPSBlocklistAction OBJECT-TYPE
+    SYNTAX INTEGER
+        {
+        block(1),
+        unblock(2)
+        }
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents whether the block list feature is enabled or not.
+        'block'  : Enable the block list feature to filter unwanted devices.
+        'unblock' : Disable the block list feature."
+    ::= { h3cWIPSGlobalConfigGroup 3 }
+
+h3cWIPSAPInactiveTime OBJECT-TYPE
+    SYNTAX Integer32 (60..600)
+    UNITS "second"
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents the time for AP getting inactive."
+    DEFVAL { 300 }
+    ::= { h3cWIPSGlobalConfigGroup 4 }
+
+h3cWIPSSTAInactiveTime OBJECT-TYPE
+    SYNTAX Integer32 (120..1200)
+    UNITS "second"
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents the time for STA getting inactive."
+    DEFVAL { 600 }
+    ::= { h3cWIPSGlobalConfigGroup 5 }
+
+h3cWIPSDevAgingTime OBJECT-TYPE
+    SYNTAX Integer32 (60..2592000)
+    UNITS "second"
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents the time for device getting aged."
+    DEFVAL { 86400 }
+    ::= { h3cWIPSGlobalConfigGroup 6 }
+
+h3cWIPSStatisticPeriod OBJECT-TYPE
+    SYNTAX Integer32 (60..86400)
+    UNITS "second"
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents the period of WIPS reporting the statistic."
+    DEFVAL { 900 }
+    ::= { h3cWIPSGlobalConfigGroup 7 }
+
+h3cWIPSReclassificationPeriod OBJECT-TYPE
+    SYNTAX Integer32 (10..3600)
+    UNITS "second"
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents the period of WIPS reclassifying devices."
+    DEFVAL { 600 }
+    ::= { h3cWIPSGlobalConfigGroup 8 }
+
+h3cWIPSResetAllTrustList OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "This object is used to remove all entries from the static trust list.
+        It will return false for get operation."
+    ::= { h3cWIPSGlobalConfigGroup 9 }
+
+h3cWIPSResetAllBlockList OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "This object is used to remove all entries from the static block list.
+        It will return false for get operation."
+    ::= { h3cWIPSGlobalConfigGroup 10 }
+
+h3cWIPSResetAllIgnoreList OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "This object is used to remove all entries from the ignore list.
+        It will return false for get operation.."
+    ::= { h3cWIPSGlobalConfigGroup 11 }
+
+h3cWIPSResetAllCtmList OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "This object is used to remove all entries from the static
+        countermeasure list.
+        It will return false for get operation."
+    ::= { h3cWIPSGlobalConfigGroup 12 }
+
+h3cWIPSPermitChlBitMap OBJECT-TYPE
+    SYNTAX OCTET STRING (SIZE (32))
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Represents the permit channel number by bitmap."
+    ::= { h3cWIPSGlobalConfigGroup 13 }
+
+h3cWIPSVsdConfigGroup OBJECT IDENTIFIER ::= { h3cWIPSConfigGroup 2 }
+
+h3cWIPSVsdTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF H3cWIPSVsdEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The table provides the list of virtual security domain."
+    ::= { h3cWIPSVsdConfigGroup 1 }
+
+h3cWIPSVsdEntry OB

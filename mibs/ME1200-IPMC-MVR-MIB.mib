@@ -1,0 +1,508 @@
+-- *****************************************************************
+-- IPMC-MVR-MIB:  ME1200 Private MIB
+--
+--
+-- ****************************************************************
+
+ME1200-IPMC-MVR-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF
+    MODULE-IDENTITY, OBJECT-TYPE
+        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    me1200SwitchMgmt
+        FROM CISCOME1200-MIB
+    InetAddressIPv6 FROM INET-ADDRESS-MIB
+    ME1200DisplayString FROM ME1200-TC
+    ME1200InterfaceIndex FROM ME1200-TC
+    ME1200PortListStackable FROM ME1200-TC
+    ME1200RowEditorState FROM ME1200-TC
+    ME1200Unsigned8 FROM ME1200-TC
+    IpAddress FROM SNMPv2-SMI
+    Unsigned32 FROM SNMPv2-SMI
+    TruthValue FROM SNMPv2-TC
+    ;
+
+me1200IpmcMvrMib MODULE-IDENTITY
+    LAST-UPDATED "201403110000Z"
+    ORGANIZATION
+        "Cisco Systems, Inc"
+    CONTACT-INFO
+        "Cisco Systems, Inc
+        Customer Service
+        Postal: 170 W Tasman Drive
+        San Jose, CA 95134
+        USA
+        Tel: +1 800 553-NETS
+        E-mail: cs-me1200@cisco.com"
+    DESCRIPTION
+        "This is a private version of the IPMC MVR MIB"
+    REVISION    "201403110000Z"
+    DESCRIPTION
+        "Definition of type InterfaceIndex changed from Unsigned32 to Integer32
+         as it is used as index in some tables"
+    REVISION    "201402150000Z"
+    DESCRIPTION
+        "Locate all objects under ciscoME1200MIB"
+    REVISION    "201402140000Z"
+    DESCRIPTION
+        "Initial version"
+    ::= { me1200SwitchMgmt 68 }
+
+
+ME1200IpmcMvrGroupSrcListGroupFilterMode ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "This enumeration indicates the group filter mode for an IPMC group
+         address."
+    SYNTAX      INTEGER { exclude(0), include(1) }
+
+ME1200IpmcMvrGroupSrcListSourceType ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "This enumeration indicates the source filtering type from IPMC."
+    SYNTAX      INTEGER { deny(0), permit(1) }
+
+ME1200IpmcMvrInterfaceQuerierStatus ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "This enumeration indicates the Querier status for MVR VLAN interface."
+    SYNTAX      INTEGER { disabled(-1), initial(0), idle(1), active(2) }
+
+ME1200IpmcMvrVlanInterfaceMode ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "This enumeration indicates the MVR VLAN interface's operational mode."
+    SYNTAX      INTEGER { dynamic(0), compatible(1) }
+
+ME1200IpmcMvrVlanInterfacePortRole ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "This enumeration indicates the MVR port's operational role."
+    SYNTAX      INTEGER { inactive(0), source(1), receiver(2) }
+
+ME1200IpmcMvrVlanInterfaceTagging ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "This enumeration indicates the VLAN tagging for IPMC control frames in
+         MVR."
+    SYNTAX      INTEGER { untagged(0), tagging(1) }
+
+me1200IpmcMvrMIBObjects OBJECT IDENTIFIER
+    ::= { me1200IpmcMvrMib 1 }
+
+me1200IpmcMvrConfig OBJECT IDENTIFIER
+    ::= { me1200IpmcMvrMIBObjects 2 }
+
+me1200IpmcMvrGlobals OBJECT IDENTIFIER
+    ::= { me1200IpmcMvrConfig 1 }
+
+me1200IpmcMvrGlobalsAdminState OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Enable/Disable the IPMC MVR global functionality."
+    ::= { me1200IpmcMvrGlobals 1 }
+
+me1200IpmcMvrPortTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ME1200IpmcMvrPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "This is a table for managing extra MVR helper features per port basis."
+    ::= { me1200IpmcMvrConfig 2 }
+
+me1200IpmcMvrPortEntry OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Each port has a set of parameters."
+    INDEX       { me1200IpmcMvrPortPortIndex }
+    ::= { me1200IpmcMvrPortTable 1 }
+
+ME1200IpmcMvrPortEntry ::= SEQUENCE {
+    me1200IpmcMvrPortPortIndex    ME1200InterfaceIndex,
+    me1200IpmcMvrPortDoImmediateLeave     TruthValue
+}
+
+me1200IpmcMvrPortPortIndex OBJECT-TYPE
+    SYNTAX      ME1200InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Logical interface number of the physical port."
+    ::= { me1200IpmcMvrPortEntry 1 }
+
+me1200IpmcMvrPortDoImmediateLeave OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Enable/Disable the MVR immediate leave functionality."
+    ::= { me1200IpmcMvrPortEntry 2 }
+
+me1200IpmcMvrInterfaceTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ME1200IpmcMvrInterfaceEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "This is a table for managing MVR VLAN interface entries."
+    ::= { me1200IpmcMvrConfig 3 }
+
+me1200IpmcMvrInterfaceEntry OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrInterfaceEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Each entry has a set of parameters"
+    INDEX       { me1200IpmcMvrInterfaceIfIndex }
+    ::= { me1200IpmcMvrInterfaceTable 1 }
+
+ME1200IpmcMvrInterfaceEntry ::= SEQUENCE {
+    me1200IpmcMvrInterfaceIfIndex     ME1200InterfaceIndex,
+    me1200IpmcMvrInterfaceName    ME1200DisplayString,
+    me1200IpmcMvrInterfaceIgmpQuerierAddress      IpAddress,
+    me1200IpmcMvrInterfaceMode    ME1200IpmcMvrVlanInterfaceMode,
+    me1200IpmcMvrInterfaceTagging     ME1200IpmcMvrVlanInterfaceTagging,
+    me1200IpmcMvrInterfacePriority    ME1200Unsigned8,
+    me1200IpmcMvrInterfaceLastListenerQueryInterval   Unsigned32,
+    me1200IpmcMvrInterfaceChannelProfile      ME1200DisplayString,
+    me1200IpmcMvrInterfaceAction      ME1200RowEditorState
+}
+
+me1200IpmcMvrInterfaceIfIndex OBJECT-TYPE
+    SYNTAX      ME1200InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Logical interface number of the VLAN interface."
+    ::= { me1200IpmcMvrInterfaceEntry 1 }
+
+me1200IpmcMvrInterfaceName OBJECT-TYPE
+    SYNTAX      ME1200DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "MVR Name is an optional attribute to indicate the name of the specific
+         MVR VLAN that user could easily associate the MVR VLAN purpose with its
+         name."
+    ::= { me1200IpmcMvrInterfaceEntry 2 }
+
+me1200IpmcMvrInterfaceIgmpQuerierAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "The static IPv4 source address of the specific MVR interface for seding
+         IGMP Query message with respect to IGMP Querier election."
+    ::= { me1200IpmcMvrInterfaceEntry 3 }
+
+me1200IpmcMvrInterfaceMode OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrVlanInterfaceMode
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "In Dynamic mode, MVR allows dynamic MVR membership reports on source
+         ports. In Compatible mode, MVR membership reports are forbidden on
+         source ports."
+    ::= { me1200IpmcMvrInterfaceEntry 4 }
+
+me1200IpmcMvrInterfaceTagging OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrVlanInterfaceTagging
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Specify whether the traversed IGMP/MLD control frames will be sent as
+         Untagged or Tagged with MVR VID."
+    ::= { me1200IpmcMvrInterfaceEntry 5 }
+
+me1200IpmcMvrInterfacePriority OBJECT-TYPE
+    SYNTAX      ME1200Unsigned8
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Specify how the traversed IGMP/MLD control frames will be sent in
+         prioritized manner in VLAN tag."
+    ::= { me1200IpmcMvrInterfaceEntry 6 }
+
+me1200IpmcMvrInterfaceLastListenerQueryInterval OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "This setting Last Listener/Member Query Interval is used to control
+         IGMP protocol stack for fast aging mechanism. It defines the maximum
+         time to wait for IGMP/MLD report memberships on a port before removing
+         the port from multicast group membership. The value is in units of
+         tenths of a seconds. The range is from 0 to 31744."
+    ::= { me1200IpmcMvrInterfaceEntry 7 }
+
+me1200IpmcMvrInterfaceChannelProfile OBJECT-TYPE
+    SYNTAX      ME1200DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "The profile used for the channel filtering condition in the specific
+         MVR VLAN. Profile selected for designated interface channel is not
+         allowed to have overlapped permit group address by comparing with other
+         MVR VLAN interface's channel."
+    ::= { me1200IpmcMvrInterfaceEntry 8 }
+
+me1200IpmcMvrInterfaceAction OBJECT-TYPE
+    SYNTAX      ME1200RowEditorState
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Action"
+    ::= { me1200IpmcMvrInterfaceEntry 100 }
+
+me1200IpmcMvrInterfaceTableRowEditor OBJECT IDENTIFIER
+    ::= { me1200IpmcMvrConfig 4 }
+
+me1200IpmcMvrInterfaceTableRowEditorIfIndex OBJECT-TYPE
+    SYNTAX      ME1200InterfaceIndex
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Logical interface number of the VLAN interface."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 1 }
+
+me1200IpmcMvrInterfaceTableRowEditorName OBJECT-TYPE
+    SYNTAX      ME1200DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "MVR Name is an optional attribute to indicate the name of the specific
+         MVR VLAN that user could easily associate the MVR VLAN purpose with its
+         name."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 2 }
+
+me1200IpmcMvrInterfaceTableRowEditorIgmpQuerierAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "The static IPv4 source address of the specific MVR interface for seding
+         IGMP Query message with respect to IGMP Querier election."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 3 }
+
+me1200IpmcMvrInterfaceTableRowEditorMode OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrVlanInterfaceMode
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "In Dynamic mode, MVR allows dynamic MVR membership reports on source
+         ports. In Compatible mode, MVR membership reports are forbidden on
+         source ports."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 4 }
+
+me1200IpmcMvrInterfaceTableRowEditorTagging OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrVlanInterfaceTagging
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Specify whether the traversed IGMP/MLD control frames will be sent as
+         Untagged or Tagged with MVR VID."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 5 }
+
+me1200IpmcMvrInterfaceTableRowEditorPriority OBJECT-TYPE
+    SYNTAX      ME1200Unsigned8
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Specify how the traversed IGMP/MLD control frames will be sent in
+         prioritized manner in VLAN tag."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 6 }
+
+me1200IpmcMvrInterfaceTableRowEditorLastListenerQueryInterval OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "This setting Last Listener/Member Query Interval is used to control
+         IGMP protocol stack for fast aging mechanism. It defines the maximum
+         time to wait for IGMP/MLD report memberships on a port before removing
+         the port from multicast group membership. The value is in units of
+         tenths of a seconds. The range is from 0 to 31744."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 7 }
+
+me1200IpmcMvrInterfaceTableRowEditorChannelProfile OBJECT-TYPE
+    SYNTAX      ME1200DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "The profile used for the channel filtering condition in the specific
+         MVR VLAN. Profile selected for designated interface channel is not
+         allowed to have overlapped permit group address by comparing with other
+         MVR VLAN interface's channel."
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 8 }
+
+me1200IpmcMvrInterfaceTableRowEditorAction OBJECT-TYPE
+    SYNTAX      ME1200RowEditorState
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Action"
+    ::= { me1200IpmcMvrInterfaceTableRowEditor 100 }
+
+me1200IpmcMvrVlanPortTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ME1200IpmcMvrVlanPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "This is a table for managing MVR port roles of a specific MVR VLAN
+         interface."
+    ::= { me1200IpmcMvrConfig 5 }
+
+me1200IpmcMvrVlanPortEntry OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrVlanPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Each port has a set of parameters."
+    INDEX       { me1200IpmcMvrVlanPortIfIndex, me1200IpmcMvrVlanPortPortIndex }
+    ::= { me1200IpmcMvrVlanPortTable 1 }
+
+ME1200IpmcMvrVlanPortEntry ::= SEQUENCE {
+    me1200IpmcMvrVlanPortIfIndex      ME1200InterfaceIndex,
+    me1200IpmcMvrVlanPortPortIndex    ME1200InterfaceIndex,
+    me1200IpmcMvrVlanPortRole     ME1200IpmcMvrVlanInterfacePortRole
+}
+
+me1200IpmcMvrVlanPortIfIndex OBJECT-TYPE
+    SYNTAX      ME1200InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Logical interface number of the VLAN interface."
+    ::= { me1200IpmcMvrVlanPortEntry 1 }
+
+me1200IpmcMvrVlanPortPortIndex OBJECT-TYPE
+    SYNTAX      ME1200InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Logical interface number of the physical port."
+    ::= { me1200IpmcMvrVlanPortEntry 2 }
+
+me1200IpmcMvrVlanPortRole OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrVlanInterfacePortRole
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION 
+        "Configure a MVR port of the designated MVR VLAN as one of the following
+         roles: Inactive, Source or Receiver. An inactive port does not
+         participate MVR operations. Configure uplink ports that receive and
+         send multicast data as a source port, and multicast subscribers cannot
+         be directly connected to source ports. Configure a port as a receiver
+         port if it is a subscriber port and should only receive multicast data,
+         and a receiver port does not receive data unless it becomes a member of
+         the multicast group by issuing IGMP/MLD control messages. Be Caution:
+         MVR source ports are not recommended to be overlapped with management
+         VLAN ports."
+    ::= { me1200IpmcMvrVlanPortEntry 3 }
+
+me1200IpmcMvrStatus OBJECT IDENTIFIER
+    ::= { me1200IpmcMvrMIBObjects 3 }
+
+me1200IpmcMvrGroupAddressCount OBJECT IDENTIFIER
+    ::= { me1200IpmcMvrStatus 1 }
+
+me1200IpmcMvrGroupAddressCountFromIgmp OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION 
+        "It is used to denote the total number of registered multicast group
+         address from IGMP learning in MVR."
+    ::= { me1200IpmcMvrGroupAddressCount 1 }
+
+me1200IpmcMvrGroupAddressCountFromMld OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION 
+        "It is used to denote the total number of registered multicast group
+         address from MLD learning in MVR."
+    ::= { me1200IpmcMvrGroupAddressCount 2 }
+
+me1200IpmcMvrIgmpVlanStatusTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ME1200IpmcMvrIgmpVlanStatusEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "This is a table for displaying the per VLAN interface status in MVR
+         from IGMP protocol."
+    ::= { me1200IpmcMvrStatus 2 }
+
+me1200IpmcMvrIgmpVlanStatusEntry OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrIgmpVlanStatusEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Each entry has a set of parameters."
+    INDEX       { me1200IpmcMvrIgmpVlanStatusIfIndex }
+    ::= { me1200IpmcMvrIgmpVlanStatusTable 1 }
+
+ME1200IpmcMvrIgmpVlanStatusEntry ::= SEQUENCE {
+    me1200IpmcMvrIgmpVlanStatusIfIndex    ME1200InterfaceIndex,
+    me1200IpmcMvrIgmpVlanStatusQuerierStatus      ME1200IpmcMvrInterfaceQuerierStatus,
+    me1200IpmcMvrIgmpVlanStatusActiveQuerierAddress   IpAddress,
+    me1200IpmcMvrIgmpVlanStatusQuerierUptime      Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusQueryInterval      Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusStartupQueryCount      Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusQuerierExpiryTime      Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterTxQuery     Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterTxSpecificQuery     Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterRxQuery     Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterRxV1Join    Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterRxV2Join    Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterRxV2Leave   Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterRxV3Join    Unsigned32,
+    me1200IpmcMvrIgmpVlanStatusCounterRxErrors    Unsigned32
+}
+
+me1200IpmcMvrIgmpVlanStatusIfIndex OBJECT-TYPE
+    SYNTAX      ME1200InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION 
+        "Logical interface number of the VLAN interface."
+    ::= { me1200IpmcMvrIgmpVlanStatusEntry 1 }
+
+me1200IpmcMvrIgmpVlanStatusQuerierStatus OBJECT-TYPE
+    SYNTAX      ME1200IpmcMvrInterfaceQuerierStatus
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION 
+        "The IGMP Querier status of the specific VLAN interface."
+    ::= { me1200IpmcMvrIgmpVlanStatusEntry 2 }
+
+me1200IpmcMvrIgmpVlanStatusActiveQuerierAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION 
+        "The active IGMP Querier address on the specific VLAN interface."
+    ::= { me1200IpmcMvrIgmpVlanStatusEntry 3 }
+
+me1200IpmcMvrIgmpVlanStatusQuerierUptime OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION 
+        "It presents the in operation timer for the specific interface act as a
+         IGMP Querier."
+    ::= { me1200IpmcMvrIgmpVlanStatusEntry 4 }
+
+me1200IpmcMvrIgmpVlanStatusQueryInterval OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION 
+        "This setting is used to control IGMP 

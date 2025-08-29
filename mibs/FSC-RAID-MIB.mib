@@ -1,0 +1,365 @@
+FSC-RAID-MIB DEFINITIONS ::= BEGIN
+
+-- MibName=fscRAIDMIB
+-- 
+-- ServerView RAID Manager MIB - Unified RAID system monitoring for internal RAID controllers
+-- 
+-- MIB Revision: 1.6.28
+-- 
+-- Copyright (c) Fujitsu Technology Solutions 2009 - 2014
+-- All rights reserved
+-- 
+
+   IMPORTS
+        OBJECT-TYPE                 FROM RFC-1212
+        TRAP-TYPE                   FROM RFC-1215
+        DisplayString               FROM RFC1213-MIB
+        Counter, Gauge, enterprises FROM RFC1155-SMI;
+
+-- The Windows MIB compiler doesn't support IMPORTS.
+-- In this case uncomment the next few lines.
+-- 
+-- DisplayString ::= OCTET STRING
+-- enterprises       OBJECT IDENTIFIER   ::= { iso org(3) dod(6) internet(1) private(4) 1 }
+
+   sni                   OBJECT IDENTIFIER ::= { enterprises 231 }
+   sniProductMibs        OBJECT IDENTIFIER ::= { sni 2 }
+
+   fscRAIDMIB OBJECT IDENTIFIER   ::= { sniProductMibs 49 }
+   svrObjects OBJECT IDENTIFIER   ::= { fscRAIDMIB 1 }
+   svrNotifications OBJECT IDENTIFIER   ::= { fscRAIDMIB 2 }
+
+   --
+   -- Textual conventions
+   --
+
+   CompStatus ::= INTEGER
+   {
+      ok(1),
+      prefailure(2),
+      failure(3)
+   }
+
+   TrueFalse ::= INTEGER
+   {
+      false(1),
+      true(2)
+   }
+
+   Index ::= INTEGER (0..2147483647)
+
+
+-- **********************************************************************************************
+--
+-- GROUP        svrAgentInfo
+-- DESCRIPTION  "This group defines agent specific objects like agent name,
+--               vendor name and versions"
+--
+--      svrAgentInfo group: 1.3.6.1.4.1.231.2.49.1.1
+--
+-- **********************************************************************************************
+
+svrAgentInfo OBJECT IDENTIFIER		::= { svrObjects 1 }
+
+svrAgentId OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent identification string"
+    ::= { svrAgentInfo 1 }
+
+svrAgentCompany OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent's company name (e.g. Fujitsu)"
+    ::= { svrAgentInfo 2 }
+
+svrAgentVersion OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent's version string (e.g. 1.05)"
+    ::= { svrAgentInfo 3 }
+
+svrAgentBuild OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Compilation time and date of agent program"
+    ::= { svrAgentInfo 4 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        svrAgentOptions
+-- DESCRIPTION  "This group defines global agent options - currently not used"
+--
+--      svrAgentOptions group: 1.3.6.1.4.1.231.2.49.1.2
+--
+-- **********************************************************************************************
+
+svrAgentOptions OBJECT IDENTIFIER		::= { svrObjects 2 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        svrStatus
+-- DESCRIPTION  "This group defines status summary values"
+--
+--      svrStatus group: 1.3.6.1.4.1.231.2.49.1.3
+--
+-- **********************************************************************************************
+
+svrStatus OBJECT IDENTIFIER		::= { svrObjects 3 }
+
+svrStatusLogicalDrives OBJECT-TYPE
+    SYNTAX       CompStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Logical drive status (summary status of all logical drives at all controllers)"
+    ::= { svrStatus 1 }
+
+svrStatusPhysicalDevices OBJECT-TYPE
+    SYNTAX       CompStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Device status (summary status of all devices at all controllers)"
+    ::= { svrStatus 2 }
+
+svrStatusControllers OBJECT-TYPE
+    SYNTAX       CompStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Controller status (summary status of all controllers, including status
+                  of all devices and logical drives of this controller)"
+    ::= { svrStatus 3 }
+
+svrStatusOverall OBJECT-TYPE
+    SYNTAX       CompStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Overall status (overall summary status)"
+    ::= { svrStatus 4 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        svrControllerInfo
+-- DESCRIPTION  "This group describes the available RAID controllers and their capabilities"
+--
+--      svrControllerInfo group: 1.3.6.1.4.1.231.2.49.1.4
+--
+-- **********************************************************************************************
+
+svrControllerInfo OBJECT IDENTIFIER		::= { svrObjects 4 }
+
+svrNumberRaidControllers OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Number of available ServerView RAID Manager managed RAID controllers/adapters (number of entries in svrCtrlTable)"
+    ::= { svrControllerInfo 1 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        svrCtrlTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Available RAID adapters (supported by ServerView RAID Manager)"
+--
+--      svrCtrlTable: 1.3.6.1.4.1.231.2.49.1.4.2
+--
+-- ----------------------------------------------------------------------------------------------
+
+svrCtrlTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF SvrCtrlEntry
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Available RAID adapters (supported by ServerView RAID Manager)"
+    ::= { svrControllerInfo 2 }
+
+svrCtrlEntry OBJECT-TYPE
+    SYNTAX       SvrCtrlEntry
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { svrCtrlNr }
+    ::= { svrCtrlTable 1 }
+
+SvrCtrlEntry ::= SEQUENCE
+{
+    svrCtrlNr
+        Index,
+    svrCtrlModelName
+        DisplayString,
+    svrCtrlManufacturerName
+        DisplayString,
+    svrCtrlBusLocation
+        DisplayString,
+    svrCtrlBusLocationText
+        DisplayString,
+    svrCtrlHardwareRevision
+        DisplayString,
+    svrCtrlFirmwareRevision
+        DisplayString,
+    svrCtrlBiosRevision
+        DisplayString,
+    svrCtrlNumberChannels
+        INTEGER,
+    svrCtrlMaxChannelInUse
+        INTEGER,
+    svrCtrlNumberPhysDisks
+        INTEGER,
+    svrCtrlNumberLogicalDrives
+        INTEGER,
+    svrCtrlCacheSize
+        INTEGER,
+    svrCtrlBBUStatus
+        INTEGER,
+    svrCtrlStatus
+        CompStatus,
+    svrCtrlInterface
+        INTEGER,
+    svrCtrlBusLocationBus
+        INTEGER,
+    svrCtrlBusLocationDevice
+        INTEGER,
+    svrCtrlBusLocationFunction
+        INTEGER,
+    svrCtrlBusLocationSlot
+        INTEGER,
+    svrCtrlSerialNo
+        DisplayString,
+    svrCtrlDriverName
+        DisplayString,
+    svrCtrlDriverRevision
+        DisplayString,
+    svrCtrlBBUStatusEx
+        INTEGER,
+    svrCtrlDisplayName
+        DisplayString,
+    svrCtrlHostName
+        DisplayString,
+    svrCtrlUEFIDriverRevision
+        DisplayString,
+    svrCtrlBusLocationSegment
+        INTEGER
+}
+
+svrCtrlNr OBJECT-TYPE
+    SYNTAX       Index
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unique controller number (index; starts with 1)"
+    ::= { svrCtrlEntry 1 }
+
+svrCtrlModelName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Controller model name"
+    ::= { svrCtrlEntry 2 }
+
+svrCtrlManufacturerName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Controller manufacturer name"
+    ::= { svrCtrlEntry 3 }
+
+svrCtrlBusLocation OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "String describing the location of a RAID controller on PCI or SCSI bus
+                  (e.g. 'PCI:Bus=1&Device=6&Function=1&Slot=4', 'SCSI:Host=0&Channel=1&Target=2&LUN=3' or 'LAN:IP=10.0.0.33:5566'...)"
+    ::= { svrCtrlEntry 4 }
+
+svrCtrlBusLocationText OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "String describing the bus location of a RAID controller as a human readable text
+                  (e.g. 'PCI Bus 1, Device 6'...)"
+    ::= { svrCtrlEntry 5 }
+
+svrCtrlHardwareRevision OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Controller hardware version/revision"
+    ::= { svrCtrlEntry 6 }
+
+svrCtrlFirmwareRevision OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Controller firmware version/revision"
+    ::= { svrCtrlEntry 7 }
+
+svrCtrlBiosRevision OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Controller BIOS option ROM version/revision"
+    ::= { svrCtrlEntry 8 }
+
+svrCtrlNumberChannels OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Number of channels/ports at the controller"
+    ::= { svrCtrlEntry 9 }
+
+svrCtrlMaxChannelInUse OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Number of the hightest channel/port that is in use"
+    ::= { svrCtrlEntry 10 }
+
+svrCtrlNumberPhysDisks OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Current number of disks"
+    ::= { svrCtrlEntry 11 }
+
+svrCtrlNumberLogicalDrives OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Current number of logical drives"
+    ::= { svrCtrlEntry 12 }
+
+svrCtrlCacheSize OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Size of onboard cache on the controller (in MBytes)"
+    ::= { svrCtrlEntry 13 }
+
+svrCtrlBBUStatus OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        notAvailable(1),
+        onLine(2),
+        onBattery(3),
+        onBatteryLow(4),
+        charging(5),
+        discharging(6),
+        failed(7)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Status of onboard battery backup unit (deprecated)"
+    ::= { svrCtrlEntry 14 }
+
+svrCtrlStatus OBJECT-TYPE
+    SYNTAX       CompStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Overall controller status (including status of all disks and logical drives)"
+    ::= { svrCtrlEntry 15 }
+
+svr

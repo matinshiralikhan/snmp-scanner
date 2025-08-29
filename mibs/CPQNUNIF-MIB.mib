@@ -1,0 +1,598 @@
+CPQNUNIF-MIB
+DEFINITIONS ::= BEGIN
+
+IMPORTS
+    enterprises, IpAddress      FROM RFC1155-SMI
+    DisplayString               FROM RFC1213-MIB
+    PhysAddress                 FROM RFC1213-MIB
+    OBJECT-TYPE                 FROM RFC-1212;
+
+compaq                  OBJECT IDENTIFIER ::= { enterprises 232 }
+
+cpqnCommon              OBJECT IDENTIFIER ::= { compaq      121 }
+
+cpqnMibModules          OBJECT IDENTIFIER ::= { cpqnCommon    1 }
+cpqnUnitControl         OBJECT IDENTIFIER ::= { cpqnCommon    2 }
+cpqnVersionInformation  OBJECT IDENTIFIER ::= { cpqnCommon    3 }
+cpqnAccessControl       OBJECT IDENTIFIER ::= { cpqnCommon    4 }
+cpqnTrapDestinations    OBJECT IDENTIFIER ::= { cpqnCommon    5 }
+cpqnNetworkInfo         OBJECT IDENTIFIER ::= { cpqnCommon    6 }
+cpqnBootpConfig         OBJECT IDENTIFIER ::= { cpqnCommon    7 }
+
+--------------------------------------------------------------------------------
+--  April 24, 1997       $Revision: 1 $
+--
+--  Compaq Part Number 299450-000
+--
+--  This is the Compaq Netelligent Unified MIB.  Many Netelligent units
+--  support this MIB.  This MIB provides the following information:
+--
+--    * A table listing all the MIBs actively supported in the unit
+--    * Basic unit control for reset and Modem initialization strings
+--    * A table listing all the Hardware and Software Components in the unit
+--      and their version numbers and serial number information (if applicable)
+--    * A table controlling access to the unit's agent by IP or IPX address
+--      and community name.
+--    * A table that defines which IP or IPX addresses traps are sent to
+--    * A table which controls the IP protocol stack in the unit (if
+--      present)
+--    * A table which controls the IPX protocol stack in the unit (if
+--      present)
+--    * A table used to control BOOTP requests for each LAN interface on the
+--      unit
+--
+--  NOTE: Some of the parameters in this MIB are read-only.  However, many
+--        are read-write and allow the unit's operational parameters to
+--        be modified.  Care must be taken when setting these parameters as
+--        changes will affect the unit's operation.
+--
+--  NOTE: Many of the settable objects in this MIB are "DURABLE".  This means
+--        that when set, the value is stored in non-volatile memory in the
+--        unit.  Durable data is retained during power cycles (outages) and
+--        across unit resets.
+--------------------------------------------------------------------------------
+--
+-- This object controls status of row entries.  Rows are added to tables
+-- using 'row sets'.  When a row is added, this object must be set
+-- to row-valid(1).  To delete a row from a table, set this object for
+-- the row to row-invalid(2).  Row sets for new rows with a row status set
+-- to row-invalid(2) return a BAD VALUE error.  This object will always
+-- read as row-valid(1).
+--
+    CpqnRowStatus ::= INTEGER
+        {
+        row-valid(1),
+        row-invalid(2)
+        }
+
+--  All representations of IPX addresses in this MIB Module
+--  use, as textual convention (i.e. this convention does
+--  not affect their encoding), the data type:
+
+    IpxAddress ::= OCTET STRING (SIZE (10))
+
+--  defined by Novell's NetWare IPX protocol, as the following
+--  tuple: (Network number, Node address) where the the network
+--  number is 4 bytes, node address is 6 bytes.
+
+--------------------------------------------------------------------------------
+-- MIB Module Table
+--
+-- This table contains a list of all the MIB modules that the agent supports.
+--------------------------------------------------------------------------------
+
+cpqnMibModuleTable      OBJECT-TYPE
+    SYNTAX              SEQUENCE OF CpqnMibModuleEntry
+    ACCESS              not-accessible
+    STATUS              mandatory
+    DESCRIPTION
+       "This table contains a list of all the MIB modules actively supported
+        by a unit's agent.  This includes any standard RFC and Compaq
+        enterprise MIBs."
+   ::= { cpqnMibModules 1 }
+
+cpqnMibModuleEntry      OBJECT-TYPE
+    SYNTAX              CpqnMibModuleEntry
+    ACCESS              not-accessible
+    STATUS              mandatory
+    DESCRIPTION
+       "There is one entry defined for each separate MIB module the agent
+        supports."
+   INDEX { cpqnMibModuleIndex }
+   ::= { cpqnMibModuleTable 1 }
+
+CpqnMibModuleEntry ::= SEQUENCE {
+    cpqnMibModuleIndex   INTEGER,
+    cpqnMibModuleDescr   DisplayString,
+    cpqnMibModuleOid     OBJECT IDENTIFIER
+}
+
+cpqnMibModuleIndex      OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The index for this entry."
+   ::= { cpqnMibModuleEntry 1 }
+
+cpqnMibModuleDescr      OBJECT-TYPE
+    SYNTAX              DisplayString
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "This is a short textual description of the MIB module for this entry.
+        Examples could be RFC 1213 MIB-II or Compaq Unified MIB."
+   ::= { cpqnMibModuleEntry 2 }
+
+cpqnMibModuleOid        OBJECT-TYPE
+    SYNTAX              OBJECT IDENTIFIER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "This is the OID representing the base node of the MIB for this entry.
+        The base node of a MIB is defined here as the first MIB node that is
+        not defined in another MIB.  For example, the base node OID for RMON
+        is MIB-II.RMON or 1.3.6.1.2.1.16."
+   ::= { cpqnMibModuleEntry 3 }
+
+--------------------------------------------------------------------------------
+--  UNIT CONTROL
+--
+--  These objects allow the unit to be reset and provide for modem support.
+--------------------------------------------------------------------------------
+
+cpqnUnitReset           OBJECT-TYPE
+    SYNTAX              INTEGER
+    {
+        running(1),       -- value always read from this object
+        reset(2),
+        warm-start(3),
+        reset-to-factory-values(4)
+    }
+    ACCESS              read-write
+    STATUS              mandatory
+    DESCRIPTION
+       "Setting this object to reset(2) causes the unit to reset in the most
+        complete manner possible.  Any hardware units that can be reset, will
+        be.  If possible, this will be done using a hardware reset;  if not,
+        then the unit will perform a software re-initialization.  All
+        non-durable information, including counter values, will be lost.  All
+        durable information is retained.
+
+        The value returned for this object will ALWAYS be running(1).
+
+        After receiving a request to set this variable to reset(2), the unit
+        may delay the reset for a short period.  This is done to respond to
+        the SNMP set request.  The warm-start(3) setting has the same behavior.
+
+        Note that not all units support warm-start(3).  If not supported,
+        a unit will return a BAD VALUE error.
+
+        For more information on the meaning and semantics of 'reset' and
+        'warm-start', see the User's Guide for the unit.
+
+        Setting this object to reset-to-factory-values(4) will cause all
+        configurable parameters to be reset to the factory settings.  Note
+        that all user-configured information will be lost:  this includes the
+        system description, passwords, community names, the contents of the
+        access control table (cpqnCommunityAccessTable), and default routes.
+        See the unit's documentation for information on factory settings."
+   ::= { cpqnUnitControl 1 }
+
+cpqnPrimarySerialPort   OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "This object indicates which entry in the cpqnSerialPortTable is the
+        primary serial port.  For a list of the functions and features provided
+        on a unit's primary serial port, see the unit's documentation."
+   ::= { cpqnUnitControl 2 }
+
+--
+-- The serial port table.  This table lists information about each serial
+-- port on the unit.
+--
+cpqnSerialPortTable     OBJECT-TYPE
+    SYNTAX              SEQUENCE OF CpqnSerialPortEntry
+    ACCESS              not-accessible
+    STATUS              mandatory
+    DESCRIPTION
+        "There is one entry in this table for each serial port on the unit."
+   ::= { cpqnUnitControl 3 }
+
+cpqnSerialPortEntry         OBJECT-TYPE
+   SYNTAX                   CpqnSerialPortEntry
+   ACCESS                   not-accessible
+   STATUS                   mandatory
+   DESCRIPTION
+       "This entry provides information and objects to control a serial port."
+   INDEX { cpqnSPortIndex }
+   ::= { cpqnSerialPortTable 1 }
+
+CpqnSerialPortEntry ::= SEQUENCE {
+    cpqnSPortIndex                   INTEGER,
+    cpqnSPortIfIndex                 INTEGER,
+    cpqnSPortModemInitStringEnable   INTEGER,
+    cpqnSPortModemInitString         DisplayString,
+    cpqnSPortModemAutoNegotiateState INTEGER,
+    cpqnSPortBaudRate                INTEGER
+}
+
+cpqnSPortIndex          OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The index of this row."
+   ::= { cpqnSerialPortEntry 1 }
+
+cpqnSPortIfIndex       OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "This object indicates which entry in the MIB-II interface table
+        this serial port corresponds to.  If this value is zero (0), then
+        this serial port DOES NOT have an associated MIB-II interface.  This
+        object will only be non-zero for serial ports which support SLIP, PPP
+        or a similar protocol."
+   ::= { cpqnSerialPortEntry 2 }
+
+cpqnSPortModemInitStringEnable  OBJECT-TYPE
+    SYNTAX              INTEGER
+    {
+        enabled(1),
+        disabled(2)
+    }
+    ACCESS              read-write
+    STATUS              mandatory
+    DESCRIPTION
+       "DURABLE:  If this object is enabled(1) then after a power up or reset
+        the unit will transmit the modem init string out the primary serial
+        port in order to initialize the modem.  This will occur at the baud
+        rate value of cpqnSPortBaudRate.  Note that some units have
+        more sophisticated modem support features.  For more information on
+        how a unit supports modems, see the unit's documentation."
+   ::= { cpqnSerialPortEntry 3 }
+
+cpqnSPortModemInitString OBJECT-TYPE
+    SYNTAX              DisplayString (SIZE (1..40))
+    ACCESS              read-write
+    STATUS              mandatory
+    DESCRIPTION
+       "DURABLE:  This object contains a Modem Initialization String which is
+        used to configure a modem on this port to the desired mode.  Refer to
+        the unit-specific documentation for information on the factory setting
+        for this object and for other information on how the unit supports
+        modems."
+   ::= { cpqnSerialPortEntry 4 }
+
+cpqnSPortModemAutoNegotiateState OBJECT-TYPE
+    SYNTAX              INTEGER
+    {
+        enabled(1),     -- enable modem auto-negotiate
+        disabled(2)     -- disable modem auto-negotiate
+    }
+    ACCESS              read-write
+    STATUS              mandatory
+    DESCRIPTION
+       "DURABLE:  If enabled(1), the unit automatically detects the baud rate
+        of incoming calls and will adjust the baud rate on this port to match.
+        This is accomplished by watching for the connect indication strings
+        from a modem attached to the port.  For more information on how a unit
+        supports modems, see the unit's documentation."
+   ::= { cpqnSerialPortEntry 5 }
+
+cpqnSPortBaudRate       OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-write
+    STATUS              mandatory
+    DESCRIPTION
+       "DURABLE:  This is the current baud rate for the port.  Its value must
+        match a cpqnBaudRate entry in cpqnSupportBaudRateTable.  Note that
+        this value can automatically change if cpqnSPortModemAutoNegotiateState
+        is set to enabled(1)."
+   ::= { cpqnSerialPortEntry 6 }
+
+--
+-- The baud rate table.  This table lists the supported baud rates for the
+-- serial ports on the unit.
+--
+cpqnSupportedBaudRateTable OBJECT-TYPE
+    SYNTAX              SEQUENCE OF CpqnSupportedBaudRateEntry
+    ACCESS              not-accessible
+    STATUS              mandatory
+    DESCRIPTION
+        "A table of supported baud rates for this unit."
+   ::= { cpqnUnitControl 4 }
+
+cpqnSupportedBaudRateEntry OBJECT-TYPE
+   SYNTAX               CpqnSupportedBaudRateEntry
+   ACCESS               not-accessible
+   STATUS               mandatory
+   DESCRIPTION
+       "There is one entry defined for each supported baud rate for each
+        serial port."
+   INDEX { cpqnBaudRatePortIndex, cpqnBaudRateIndex }
+   ::= { cpqnSupportedBaudRateTable 1 }
+
+CpqnSupportedBaudRateEntry ::= SEQUENCE {
+    cpqnBaudRatePortIndex   INTEGER,
+    cpqnBaudRateIndex       INTEGER,
+    cpqnBaudRate            INTEGER
+}
+
+cpqnBaudRatePortIndex   OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The index into the cpqnSerialPortTable table identifying the port
+        this entry applies to."
+   ::= { cpqnSupportedBaudRateEntry 1 }
+
+cpqnBaudRateIndex       OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The index of this row."
+   ::= { cpqnSupportedBaudRateEntry 2 }
+
+cpqnBaudRate            OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The supported baud rate for the port indexed by cpqnBaudRatePortIndex."
+   ::= { cpqnSupportedBaudRateEntry 3 }
+
+--------------------------------------------------------------------------------
+-- VERSION TABLE
+--------------------------------------------------------------------------------
+-- This table contains a list of components that are present in the unit,
+-- their version numbers, and other identifying information.
+--
+-- This table can contain information regarding hardware and software
+-- components.
+--------------------------------------------------------------------------------
+
+CpqnVersionType ::= INTEGER
+{
+    other(1),
+    hardware(2),
+    software(3)
+}
+
+CpqnVersionStep ::= INTEGER
+{                       -- Letter Designator
+    other(1),           -- 'X'
+    engineering(2),     -- 'E'
+    alpha(3),           -- 'A'
+    beta(4),            -- 'B'
+    prototype(5),       -- 'T'
+    pilot(6),           -- 'I'
+    pre-production(7),  -- 'N'
+    production(8),      -- 'P', ' '(space) or ASCII NUL
+    post-production(9), -- 'O'
+    simple-revision(10) -- 'R'
+}
+
+cpqnVersionTable        OBJECT-TYPE
+   SYNTAX               SEQUENCE OF CpqnVersionEntry
+   ACCESS               not-accessible
+   STATUS               mandatory
+   DESCRIPTION
+       "This table contains a list of hardware and/or software components
+        resident in the unit."
+   ::= { cpqnVersionInformation 1 }
+
+cpqnVersionEntry        OBJECT-TYPE
+   SYNTAX               CpqnVersionEntry
+   ACCESS               not-accessible
+   STATUS               mandatory
+   DESCRIPTION
+       "There is one entry defined for each hardware and/or software
+        component."
+   INDEX {cpqnVersionIndex }
+   ::= { cpqnVersionTable 1 }
+
+CpqnVersionEntry ::= SEQUENCE {
+    cpqnVersionIndex         INTEGER,
+    cpqnVersionType          CpqnVersionType,
+    cpqnVersionDesc          DisplayString,
+    cpqnVersionMajor         INTEGER,
+    cpqnVersionMinor         INTEGER,
+    cpqnVersionStep          CpqnVersionStep,
+    cpqnVersionRev           INTEGER,
+    cpqnVersionSerialNumber  DisplayString,
+    cpqnVersionUnitId        INTEGER,
+    cpqnVersionParentIndex   INTEGER
+}
+
+cpqnVersionIndex        OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The index into the version table."
+   ::= { cpqnVersionEntry 1 }
+
+cpqnVersionType         OBJECT-TYPE
+   SYNTAX               CpqnVersionType
+   ACCESS               read-only
+   STATUS               mandatory
+   DESCRIPTION
+        "The component's type."
+   ::= { cpqnVersionEntry 2 }
+
+cpqnVersionDesc         OBJECT-TYPE
+    SYNTAX              DisplayString
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "A brief description of the component.  This object may be empty."
+   ::= { cpqnVersionEntry 3 }
+
+cpqnVersionMajor        OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The MAJOR version number of the component.  This is always a value
+        between 0 and 255 and should be interpreted as a decimal number.  An
+        example is version 2.14 where 2 is the major version number."
+   ::= { cpqnVersionEntry 4 }
+
+cpqnVersionMinor        OBJECT-TYPE
+   SYNTAX               INTEGER
+   ACCESS               read-only
+   STATUS               mandatory
+   DESCRIPTION
+       "The MINOR version number of the component.  This is always a value
+        between 0 and 99 and should be interpreted as a two-digit decimal
+        number.  An example is version 2.01 where 1 is the minor version
+        number.  Another example is version 2.1 where 10 is the minor
+        version number."
+   ::= { cpqnVersionEntry 5 }
+
+cpqnVersionStep         OBJECT-TYPE
+   SYNTAX               CpqnVersionStep
+   ACCESS               read-only
+   STATUS               mandatory
+   DESCRIPTION
+       "The STEP identifier for the associated component.  This value indicates
+        the level or class of the component, such as prototype, production,
+        or beta."
+   ::= { cpqnVersionEntry 6 }
+
+cpqnVersionRev          OBJECT-TYPE
+   SYNTAX               INTEGER
+   ACCESS               read-only
+   STATUS               mandatory
+   DESCRIPTION
+       "The REVISION of the step for the associated component.  An example
+        is version 1.00B3 where 3 is the revision number."
+   ::= { cpqnVersionEntry 7 }
+
+cpqnVersionSerialNumber OBJECT-TYPE
+    SYNTAX              DisplayString
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "The serial number of this component.  The format of this
+        object is dependent on the unit type.  Refer to the unit-specific
+        documentation for more information.  This object is
+        empty for components which do not have a serial number."
+    ::= { cpqnVersionEntry 8 }
+
+cpqnVersionUnitId       OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "This is a number that uniquely identifies which unit in a collection of
+        one or more units that this entry applies to.  For example, this unit
+        may be part of a stack, or a plug-in card in a chassis.  For units
+        that are not part of a collection (standalone) this value is
+        always a 1."
+   ::= { cpqnVersionEntry 9 }
+
+cpqnVersionParentIndex  OBJECT-TYPE
+    SYNTAX              INTEGER
+    ACCESS              read-only
+    STATUS              mandatory
+    DESCRIPTION
+       "A component represented by an entry in this table may be a
+        sub-component of another entity or unit.  In this case, the value of
+        this object indicates this entry's parent entry in this table.  For
+        example, a plug-in uplink card may be plugged into unit #3 of a
+        stack of repeaters.  In this case, this value would contain the
+        index into this table which has a cpqnVersionUnitId of 3.  If this
+        entry has no parent, then this object contains the value zero."
+   ::= { cpqnVersionEntry 10 }
+
+--------------------------------------------------------------------------------
+-- TELNET Enable/Disable
+--------------------------------------------------------------------------------
+
+cpqnAclTelnetControl    OBJECT-TYPE
+    SYNTAX              INTEGER
+    {
+        enabled(1),
+        disabled(2)
+    }
+    ACCESS              read-write
+    STATUS              mandatory
+    DESCRIPTION
+       "DURABLE:  This object controls the Telnet feature of the unit.  If
+        this object is set to disabled(2), then Telnet is disabled and no
+        Telnet session can be initiated, regardless of the settings of other
+        access control mechanisms.  If this object is enabled(1), then Telnet
+        sessions can be initiated and are subject to the other access
+        control mechanisms."
+   ::= { cpqnAccessControl 1 }
+
+--------------------------------------------------------------------------------
+-- SNMP COMMUNITY IP ACCESS TABLE
+--------------------------------------------------------------------------------
+-- This table controls access to the SNMP agent in the unit by filtering
+-- and identifying IP addresses of network management stations.
+--
+-- This access control mechanism filters SNMP (IP only) and Telnet
+-- frames only.  PING, RIP, SAP and other frames are not filtered by this
+-- mechanism.
+--
+-- This is done using a simple filter mechanism on all received SNMP requests.
+-- First the address is masked and checked.  If this passes, then the
+-- request's community string is checked.  If this passes then the SNMP request
+-- is serviced according to the cpqnAclIPRights in the matching table row.
+--
+-- Rows are added with row sets and deleted by setting the row status to
+-- row-invalid(2).  If a unit will not accept additional rows at the
+-- end of the table, then the row set will fail.
+--
+-- The factory settings for this table allow full access from any network
+-- management station over IP.  This access is enabled by an explicit entry
+-- in the access table.
+--
+-- The factory-default IP entry has the following values:
+--
+--     cpqnAclIPAddrMask       =>  0.0.0.0
+--     cpqnAclIPAddrMatch      =>  0.0.0.0
+--     cpqnAclIPCommunity      =>  public
+--     cpqnAclIPRights         =>  read-write-allow-telnet(4)
+--
+-- In other words, from the factory, access control is disabled and the agent
+-- will respond to any SNMP over IP message with a community string of 'public'.
+--
+-- If a station does not have read-write-allow-telnet(4) access to a unit,
+-- then this table is not accessible, e.g. GET or SET messages accessing this
+-- table from stations will have an authentication error returned.  GET NEXTs
+-- on this MIB from such stations will simply skip over this table.
+--------------------------------------------------------------------------------
+
+cpqnCommunityAccessIPTable OBJECT-TYPE
+    SYNTAX              SEQUENCE OF CpqnCommAccessIPEntry
+    ACCESS              not-accessible
+    STATUS              mandatory
+    DESCRIPTION
+       "This table contains objects which control access to the agent over IP.
+        Access is restricted to only the hosts listed in this table.
+
+        If a station does not have read-write-allow-telnet(4) access to a unit,
+        then this table is not accessible, e.g. GET or SET messages accessing
+        this table from stations will have an authentication error returned.
+        GET NEXTs on this MIB from such stations will simply skip over this
+        table.
+
+        Care must be taken when modifying this table.  A network management
+        station can inadvertently modify this table so that it no longer
+        has read-write-allow-telnet(4) access.  If this occurs, then this table
+        can only be modified from another network management station with
+        write access, via telnet, or via a direct connection to the unit's
+        primary serial port.
+
+        Access to this unit via SNMP and Telnet can also be blocked if
+        all the entries in this tabl

@@ -1,0 +1,1256 @@
+FOUNDRY-SN-AGENT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	MODULE-IDENTITY, OBJECT-TYPE,TimeTicks, IpAddress, Counter32, Gauge32,Unsigned32,Integer32
+		FROM SNMPv2-SMI
+	TEXTUAL-CONVENTION, RowStatus, TruthValue, TimeStamp
+		FROM SNMPv2-TC
+	InterfaceIndex
+		FROM IF-MIB
+	InetAddressType, InetAddress		
+		FROM INET-ADDRESS-MIB		-- [RFC 4001]
+        EnabledStatus
+		FROM P-BRIDGE-MIB
+	CounterBasedGauge64
+		FROM HCNUM-TC
+	snChassis, snAgentSys, snStack
+		FROM FOUNDRY-SN-ROOT-MIB;
+
+snAgent MODULE-IDENTITY
+    LAST-UPDATED "201209210000Z"  -- 21 September  2012
+    ORGANIZATION "Brocade Communications Systems, Inc."
+    CONTACT-INFO
+             "Technical Support Center
+              130 Holger Way,
+              San Jose, CA  95134
+              Email:  ipsupport@brocade.com
+              Phone: 1-800-752-8061
+              URL:  www.brocade.com"
+    DESCRIPTION
+             "Copyright 1996-2010 Brocade Communications Systems, Inc.  
+              All rights reserved.
+              This Brocade Communications Systems SNMP Management Information Base Specification
+              embodies Brocade Communications Systems' confidential and proprietary
+              intellectual property. Brocade Communications Systems retains all
+              title and ownership in the Specification, including any revisions.
+
+              This Specification is supplied AS IS, and Brocade Communications Systems makes
+              no warranty, either express or implied, as to the use,
+              operation, condition, or performance of the specification, and any unintended 
+              consequence it may on the user environment."
+
+    REVISION        "201403100000Z"  -- 10 March 2014
+    DESCRIPTION
+        "Deprecated brcdSwIntfModAutoUpgradeAllImages OID."
+    REVISION        "201302280000Z"  -- 28 February 2013
+    DESCRIPTION
+        "Added snAgentBrdUpTime object."
+
+    REVISION        "201209210000Z"  -- 21 September 2012
+    DESCRIPTION
+        "Added snAgGblPasswordCheckMode object."
+
+    REVISION        "201204180000Z"  -- 18 April 2012
+    DESCRIPTION
+        "Added downloadSPMonitor enum to snAgImgLoad object."
+
+    REVISION        "201201240000Z"  -- 24 January 2012
+    DESCRIPTION
+        "Added snAgentCpuProcessEnable object."
+
+    REVISION        "201112220000Z"  -- 22 December 2011
+    DESCRIPTION
+        "Major Changes in NI 5.3: Added MIBs for Simplified Upgrade,
+        Fixes for status for 100G module in blocked slot,
+        SNMP support for MR2 module
+        Description Updates."
+
+    REVISION        "201006020000Z"  -- 04 June 2010
+    DESCRIPTION  
+        "Changed the ORGANIZATION, CONTACT-INFO and DESCRIPTION fields."
+
+    REVISION     "200909300000Z" -- September 30, 2009
+    DESCRIPTION
+			"convert from SMIv1 to SMIv2"
+   ::= { iso(1) org(3) dod(6) internet(1) private(4) enterprises(1) 1991 4}
+
+		-- textual conventions
+
+	MacAddress ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+			   This data type is used to model media addresses.  For many
+			   types of media, this will be in a binary representation.
+			   For example, an ethernet address would be represented as
+			   a string of 6 octets.			
+			"
+		SYNTAX	OCTET STRING (SIZE(6))        
+
+	DisplayString ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"This data type is used to model textual information taken
+			 from the NVT ASCII character set.  By convention, objects
+			 with this syntax are declared as having
+				SIZE (0..255)"
+		SYNTAX	OCTET STRING        
+
+
+	BrcdImageType ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"Image types supported by XMR/MLX and CES/CER"
+		SYNTAX	INTEGER {
+			unknown(1),
+			managementModuleBoot(2),
+			managementModuleMonitor(3),
+			managementModuleApplication(4),
+			interfaceModuleBoot(5),
+			interfaceModuleMonitor(6),
+			interfaceModuleApplication(7),
+			mgmtAndIntfModuleCombinedApp(8),
+			fpgaMBridge(9),
+			fpgaMBridge32(10),
+			fpgaSBridge(11),
+			fpgaHBridge(12),
+			fpgaBundled(13),
+			fpgaPbifOc(14),
+			fpgaStatsOc(15),
+			fpgaXppOc(16),
+			fpgaPbifMrj(17),
+			fpgaStatsMrj(18),
+			fpgaXppMrj(19),
+			fpgaPbifSp2(20),
+			fpgaXgmacSp2(21),
+			fpgaXppSp2(22),
+			fpgaPbif8x10(23),
+			fpgaXpp8x10(24),
+			fpgaXpp2x100(25),
+			fpgaPbifMetro(26),
+			fpgaXpp4x40(27),
+			fpgaPbif4x40(28)
+			}
+
+-- Groups
+
+snChasGen	OBJECT IDENTIFIER ::= { snChassis 1 }
+snChasPwr	OBJECT IDENTIFIER ::= { snChassis 2 }
+snChasFan	OBJECT IDENTIFIER ::= { snChassis 3 }
+snChasUnit	OBJECT IDENTIFIER ::= { snChassis 4 }
+
+
+-- SECTION 2: MIB Objects
+
+
+-- General Chassis Information
+
+snChasType OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The chassis type represents the type 
+		of Foundry product being managed. "
+	::= { snChasGen 1 }
+
+
+
+snChasSerNum OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE(0..128))
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The serial number of the chassis. If the
+		serial number is unknown or unavailable then
+		the value should be a zero length string."
+	::= { snChasGen 2 }
+
+
+
+-- Power Supply Status
+
+
+snChasPwrSupplyStatus OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	deprecated
+	DESCRIPTION
+		"This object is being deprecated, please use snChasPwrSupplyTable instead.
+
+		A bit array that contains the value of the
+		Chassis Power Supplies. This is a packed bit string;
+		the 2 power supplies status are encoded into 4 bits
+		(a nibble). 
+
+		There are multiple power supplies per chassis in this release.
+		The following shows the meaning of each bit:
+		(bit 0 is the least significant bit).
+
+		  bit position   meaning
+		  ------------   -------
+			  20-31  reserved
+			  19     Power  Supply 8 DC (0=bad, 1=good).
+			  18     Power  Supply 7 DC (0=bad, 1=good).
+			  17     Power  Supply 8 present status (0=present, 1=not-present).
+			  16     Power  Supply 7 present status (0=present, 1=not-present).
+			  15     Power  Supply 6 DC (0=bad, 1=good).
+			  14     Power  Supply 5 DC (0=bad, 1=good).
+			  13     Power  Supply 6 present status (0=present, 1=not-present).
+			  12     Power  Supply 5 present status (0=present, 1=not-present).
+			  11     Power  Supply 4 DC (0=bad, 1=good).
+			  10     Power  Supply 3 DC (0=bad, 1=good).
+			  9      Power  Supply 4 present status (0=present, 1=not-present).
+			  8      Power  Supply 3 present status (0=present, 1=not-present).
+			  4-7    reserved
+			  3      Power  Supply 2 DC (0=bad, 1=good).
+			  2      Power  Supply 1 DC (0=bad, 1=good).
+			  1      Power  Supply 2 present status (0=present, 1=not-present).
+			  0      Power  Supply 1 present status (0=present, 1=not-present)."
+	::= { snChasGen 3 }
+
+
+-- Fan Status
+
+
+snChasFanStatus OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	deprecated
+	DESCRIPTION
+		"This object is being deprecated, please use snChasFanTable instead.
+
+		A bit array that contains the value of the
+		fan status. This is a packed bit string. The
+		status of each fan is encoded into one bit.
+
+		  bit value    meaning
+		  ---------    -------
+			  0         fan failure.
+			  1         fan good.
+
+		There are two fans per VLAN Switch chassis in this release.
+		The following shows the meaning of each bit:
+		(bit 0 is the least significant bit).
+
+		  bit position   meaning
+		  ------------   -------
+			  6-31       reserved
+			  5          fan6 status
+			  4          fan5 status
+			  3          fan4 status
+			  2          fan3 status
+			  1          fan2 status
+			  0          fan1 status"
+	::= { snChasGen 4 }
+
+
+
+
+snChasMainBrdDescription OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The main board description string. (It is obsoleted for Chassis Product)"
+	::= { snChasGen 5 }
+
+
+snChasMainPortTotal OBJECT-TYPE
+	SYNTAX INTEGER (1..24)
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The total number of ports for the main board. (It is obsoleted for Chassis Product)"
+	::= { snChasGen 6 }
+
+
+snChasExpBrdDescription OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The expansion board description string. Expansion
+		board are those boards attaching on the main board.
+		(It is obsoleted for Chassis Product)"
+	::= { snChasGen 7 }
+
+
+snChasExpPortTotal OBJECT-TYPE
+	SYNTAX INTEGER (1..24)
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The total number of ports for the expansion board.
+		(It is obsoleted for Chassis Product)"
+	::= { snChasGen 8 }
+
+
+snChasStatusLeds OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"A bit array that contains the value of the
+		front panel status LEDs. This is a bit-map; 
+		each LED is encoded into 1 bit for each switch
+		port.  The maximum number of ports in one chassis 
+		is 24 that means 24 Ports Status LEDs. The expansion port 
+		number always begins from the last main port number.  
+		The following shows the meaning of each bit for each 
+		switch port:
+
+		  bit value  meaning
+		  --------   ---------  
+			 0         off (Link off)
+			 1         on  (Link on)
+
+		The bitmap of LEDs are as following: 
+
+				 (Port1)            (Port4)                    (Port8)
+		Bit      (Bit0)             (Bit3)                      (Bit7)
+		Byte 1:	 LED1	LED2   LED3  LED4   LED5   LED6   LED7   LED8    
+		Byte 2:	 LED9	LED10  LED11 LED12  LED13  LED14  LED15  LED16     
+		Byte 3:	 LED17	LED18  LED19 LED20  LED21  LED22  LED23  LED24
+		--------"
+	::= { snChasGen 9 }
+
+
+snChasTrafficLeds OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"A bit array that contains the value of the
+		front panel traffic LEDs. This is a packed bit string; 
+		each LED is encoded into 1 bit for each switch
+		port.  The maximum number of ports in one chassis 
+		is 24 that means 24 Ports Traffic LEDs. The expansion port 
+		number always begins from the last main port number.  
+		The following shows the meaning of each bit for each 
+		switch port:
+
+		  bit value  meaning
+		  --------   ---------  
+			 0         off (no traffic)
+			 1         on  (traffic)
+
+		The bitmap of LEDs are as following: 
+
+				 (Port1)            (Port4)                    (Port8)
+		Bit      (Bit0)             (Bit3)                      (Bit7)
+		Byte 1:	 LED1	LED2   LED3  LED4   LED5   LED6   LED7   LED8    
+		Byte 2:	 LED9	LED10  LED11 LED12  LED13  LED14  LED15  LED16     
+		Byte 3:	 LED17	LED18  LED19 LED20  LED21  LED22  LED23  LED24
+		--------"
+	::= { snChasGen 10 }
+
+
+snChasMediaLeds OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"A bit array that contains the value of the
+		front panel media LEDs. This is a packed bit string; 
+		each LED is encoded into 1 bit for each switch port.  
+		The maximum number of ports in one chassis is 24 
+		that means 24 Ports Media LEDs.  The expansion port 
+		number always begins from the last main port number. 
+		The following shows the meaning of each bit for each 
+		switch port:
+
+		bit value  meaning   
+		---------  -------
+		  0        half duplex
+		  1        full duplex
+
+		The bitmap of LEDs are as following: 
+				 (Port1)            (Port4)                    (Port8)
+		Bit      (Bit0)             (Bit3)                      (Bit7)
+		Byte 1:	 LED1	LED2   LED3  LED4   LED5   LED6   LED7   LED8    
+		Byte 2:	 LED9	LED10  LED11 LED12  LED13  LED14  LED15  LED16     
+		Byte 3:	 LED17	LED18  LED19 LED20  LED21  LED22  LED23  LED24			  
+		---------"
+	::= { snChasGen 11 }
+
+
+snChasEnablePwrSupplyTrap OBJECT-TYPE
+	SYNTAX	INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Indicates whether the SNMP agent process is
+		permitted to generate power supply failure traps."
+	DEFVAL { enabled }
+	::= { snChasGen 12 }
+
+snChasMainBrdId OBJECT-TYPE
+	SYNTAX OCTET STRING
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The main board identifier, which can uniquely identify a board
+		type. It is an encoded octet string with the following meaning:
+		  octet 0  - octet string format version, which identifies the
+					 format of this string.
+
+		If format version octet has the value 1, the octets after the
+		version octet have the following meaning:
+		  octet 1  - product type, FIWG=0x57, FIBB=0x42, FIMLS=0x4D
+					 NI=0x4E, TI=0x54, TIRT=0x52
+		  octet 2  - board type, POWERPC=1, ALPHA=2
+		  The length of the octet string is 27.
+
+		If format version octet has the value 2, the octets after the
+		version octet have the following meaning:
+		  octet 1  - product type: 
+						BI_WG					0x57
+						BI_BB					0x42
+						BI_NI					0x4E
+						NI_M4					0x4D
+						BI_SLB					0x53
+		  octet 2  - module type:
+						MASTER_FIBER_8G			0x0
+						MASTER_FIBER_4G			0x1
+						MASTER_COPPER_16		0x2
+						SLAVE_FIBER_4G			0x3
+						FI_MASTER_FIBER_2G		0x4
+						FI_MASTER_FIBER_4G		0x5
+						MASTER_COPPER_8G		0x6
+						FI_MASTER_FIBER_8G		0x7
+						SLAVE_FIBER_8G			0x8
+						MASTER_COPPER_12_2		0x9
+						SLAVE_COPPER_24			0xA
+						FI_SLAVE_COPPER_24		0xB
+						SLAVE_100FX_8			0xD
+						SLAVE_100FX_16			0xC
+						SLAVE_COPPER_8G			0xE
+						SLAVE_COPPER_16_2		0xF
+						STACK_FIBER_8G			0x10
+						STACK_COPPER_8G			0x11
+						MASTER_FIBER_2G			0x12	
+						SLAVE_100FX_24			0x13
+						MASTER_FIBER_0G			0x14	
+						POS_622M				0x15
+						POS_155M				0x16
+						SLAVE_FIBER_2G			0x17
+						SLAVE_COPPER_2G			0x18
+						FI_SLAVE_FIBER_2G		0x19
+						FI_SLAVE_FIBER_4G		0x1A
+						FI_SLAVE_FIBER_8G		0x1B
+						FI_SLAVE_COPPER_8G		0x1C
+						FI_MASTER_COPPER_8G		0x1D
+						POS_155M2P				0x1E
+						FI_MASTER_COPPER_4G		0x1F
+						FI_MASTER_COPPER_2G		0x20
+						MASTER_COPPER_4G		0x21
+						MASTER_COPPER_2G		0x22
+						MASTER_M4_8G			0x23
+						MASTER_M4_4G			0x24
+						MASTER_M4_2G			0x25
+						MASTER_M4_0G			0x26	
+						MASTER_M5_0G			0x27	
+						POS_2488M				0x28	
+						SLAVE_M5_0G				0x29	
+						POS_N2488M				0x2A	
+						STACK_IPC_48_2			0x2B	
+						SLAVE_NPA_FIBER_4G		0x2C	
+						ATM_2PORT				0x2D	
+						ATM_4PORT				0x2E	
+						SLAVE_FIBER_10G			0x2F
+						STACK_FES_48_2			0x30
+						STACK_FES_24_2			0x31
+						STACK_FES_96_4			0x32
+						STACK_FES_12G			0x33
+						STACK_FESX_24G			0x34
+						STACK_FESX_24_2_G		0x35
+						STACK_FESX_24_1_G		0x36
+						STACK_FESX_48G			0x37
+						STACK_FESX_48_2_G		0x38
+						STACK_FESX_48_1_G		0x39
+						SUPERX_FI_MGMT		    0x40
+						SUPERX_FI_2P10G 		0x41
+						SUPERX_FI_24GC  		0x42
+						SUPERX_FI_24GF  		0x43
+						SUPERX_FI_2P10G_WAN 	0x44
+						SUPERX_FI_MGMT_II       0x4a
+						SLAVE_JC_48E			0xC3	
+						SLAVE_JC_48T			0xC4	
+						MASTER_JC_M4_8G		0xC5
+						SLAVE_JC_8G				0xC6	
+						SLAVE_JC_B16GF			0xC8	
+						MASTER_JC_B2404			0xC9	
+						SLAVE_JC_B16GC			0xCA	
+
+		  The length of the octet string is 28.
+
+		  Both format version 1 and 2:
+		  octet 3  - processor type, PVR_M603=3, PVR_M604=4, PVR_M603E=6,
+					 PVR_M603EV=7, PVR_M750=8, PVR_M604E=9, PVR_M8245=81
+		  octet 4 to
+		  octet 5  - processor speed in MHz
+		  octet 6  - MAC type:
+						MAC_NONE=0
+						MAC_SEEQ_10_100=1, 
+						MAC_DEC_10_100=2,
+						MAC_3COM_10_100=3,
+						MAC_X10GMAC_10000=4,
+						MAC_SEEQ_1000=5, 
+						MAC_GMAC_1000=6,
+						MAC_VLSI_1000=7
+		  octet 7  - PHY type, PHY_NONE=0, PHY_QSI=1, PHY_BROADCOM=2,
+					 PHY_ICS=3, PHY_NATIONAL=4, PHY_LEVEL1=6,
+					 PHY_BROADCOM_10_100=7, PHY_LEVEL24=8,
+					 PHY_BROADCOM_10000=9 (for 10G),
+					 PHY_3COM_10_100=9 (for others)
+		  octet 8  - port type, COPPER=0, FIBER=1
+		  octet 9  - fiber port type, NONFIBER=0, SX_FIBER=1,
+					 LX_FIBER=2, LHX_FIBER=3, LX_SX_FIBER=4,
+					 LHB_FIBER=5
+		  octet 10 to
+		  octet 13 - DRAM size in KBytes
+		  octet 14 to
+		  octet 17 - boot flash size in KBytes
+		  octet 18 to
+		  octet 21 - code flash size in KBytes
+		  octet 22 to
+		  octet 27 - serial number.
+
+		  Format version 1 only:
+		  octet 28 - chassis backplane type. 
+			chassis4000	= 	0x00
+			chassis8000	=	0x02
+			chassis15000	=	0x01
+			chassisFISX	=	0x04
+			Turbo8			=	0x07 (stack2)
+			FastIron2		=	0x06 (stack1)"
+	::= { snChasGen 13 }
+
+
+snChasExpBrdId OBJECT-TYPE
+	SYNTAX OCTET STRING
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The expansion board identifier. Expansion board are those
+		boards attaching on the main board. It is an encoded octet
+		string with the following meaning:
+		  octet 0  - octet string format version, which identifies
+					 the format of this string.
+		If format version octet has the value 1, the octets after
+		the version octet have the following meaning:
+		  octet 1  - expansion board type, HUNDRED_MEG_1PORT=1,
+					 HUNDRED_MEG_2PORT=2, HUNDRED_MEG_1PORT_COPPER=3,
+					 HUNDRED_MEG_2PORT_COPPER=4, HUNDRED_MEG_2PORT_LX=5,
+					 GIGA_1PORT=8, GIGA_2PORT=9
+		  octet 2  - fiber port type, NONFIBER=0, SX_FIBER=1,
+					 LX_FIBER=2, LHX_FIBER=3, LX_SX_FIBER=4
+		(It is obsoleted for Chassis Product)"
+	::= { snChasGen 14 }
+
+
+snChasSpeedLeds OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"A bit array that contains the value of the
+		front panel media LEDs. This is a packed bit string; 
+		each LED is encoded into 1 bit for each switch port.  
+		The maximum number of ports in one chassis is 24 
+		that means 24 Ports Speed LEDs.  The expansion port 
+		number always begins from the last main port number. 
+		The following shows the meaning of each bit for each 
+		switch port:
+
+		bit value  meaning   
+		---------  -------
+		  0        10 MBit
+		  1        100 MBit
+
+		The bitmap of LEDs are as following: 
+				 (Port1)            (Port4)                    (Port8)
+		Bit      (Bit0)             (Bit3)                      (Bit7)
+		Byte 1:	 LED1	LED2   LED3  LED4   LED5   LED6   LED7   LED8    
+		Byte 2:	 LED9	LED10  LED11 LED12  LED13  LED14  LED15  LED16     
+		Byte 3:	 LED17	LED18  LED19 LED20  LED21  LED22  LED23  LED24			  
+		---------"
+	::= { snChasGen 15 }
+
+
+snChasEnableFanTrap OBJECT-TYPE
+	SYNTAX	INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Indicates whether the SNMP agent process is
+		permitted to generate fan failure traps."
+	DEFVAL { enabled }
+	::= { snChasGen 16 }
+
+
+snChasIdNumber OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..64))
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"An administratively-assigned chassis identity number,
+		used by inventory control."
+	::= { snChasGen 17 }
+
+
+snChasActualTemperature OBJECT-TYPE
+	SYNTAX  INTEGER (-110..250)
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Temperature of the chassis. Each unit is 0.5 degrees Celcius.
+		Only management module built with temperature sensor hardware
+		is applicable. For those non-applicable management module, it
+		returns no-such-name."
+	::= { snChasGen 18 }
+
+
+snChasWarningTemperature OBJECT-TYPE
+	SYNTAX  INTEGER (0..250)
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Actual temperature higher than this threshold value will trigger
+		the switch to send a temperature warning trap. Each unit is 0.5
+		degrees Celcius. Only management module built with temperature
+		sensor hardware is applicable. For those non-applicable management
+		module, it returns no-such-name."
+	::= { snChasGen 19 }
+
+
+snChasShutdownTemperature OBJECT-TYPE
+	SYNTAX  INTEGER (0..250)
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Actual temperature higher than this threshold value will shutdown
+		a partial of the switch hardware to cool down the system. Each unit
+		is 0.5 degrees Celcius. Only management module built with temperature
+		sensor hardware is applicable. For those non-applicable management
+		module, it returns no-such-name."
+	::= { snChasGen 20 }
+
+snChasEnableTempWarnTrap OBJECT-TYPE
+	SYNTAX	INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Indicates whether the SNMP agent process is
+		permitted to generate temperature warning traps."
+	DEFVAL { enabled }
+	::= { snChasGen 21 }
+
+-- Flash Card
+
+snChasFlashCard OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"A bit array that contains the value of the
+		flash card status. This is a packed bit string. The
+		status of each flash card is encoded into one bit.
+
+		  bit value    meaning
+		  ---------    -------
+			  0         flash card absent.
+			  1         flash card present.
+
+		There are up to two flash cards in this release.
+		This object is valid if M4 management module is present.
+		The following shows the meaning of each bit:
+		(bit 0 is the least significant bit).
+
+		  bit position   meaning
+		  ------------   -------
+			  2-31       reserved
+			  1          flash card 2 status
+			  0          flash card 1 status"
+	::= { snChasGen 22 }
+
+
+snChasFlashCardLeds OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"A bit array that contains the value of the
+		flash card LEDs. This is a packed bit string; 
+		each LED is encoded into 1 bit for each flash card.
+
+		  bit value  meaning
+		  --------   ---------  
+			 0         off 
+			 1         on 
+		"	  
+	::= { snChasGen 23 }
+
+
+snChasNumSlots OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Number of slots of the chassis."
+	::= { snChasGen 24 }
+
+
+snChasArchitectureType OBJECT-TYPE
+	SYNTAX		INTEGER {
+					stackable(1), -- old stackable
+					bigIron(2),
+					terathon(3), -- MG-8, NI-40G, IMR
+					fifthGen(4) -- XMR, MLX, RX
+				}
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Architecture type."
+	::= { snChasGen 25 }
+
+
+snChasProductType OBJECT-TYPE
+	SYNTAX		INTEGER {
+		invalid(0),
+		mg8(1),
+		ni40G(2),
+		imr(3),
+		biRx800(4),
+		niXmr16000(5),
+		biRx400(6),
+		niXmr8000(7),
+		biRx200(8),
+		niXmr4000(9),
+		niMlx16(10),
+		niMlx8(11),
+		niMlx4(12),
+		niMlx32(13),
+		niXmr32000(14),
+		biRx32(15),
+		niCES2000Series(16),
+		niCER2000Series(17),
+		brMlxE4(18),
+		brMlxE8(19),
+		brMlxE16(20),
+		brMlxE32(21),
+		biNI2(50),
+		biBB(66),
+		biM4(77),
+		biNI(78),
+		biSLB(83),
+		biWG(87)
+	}
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Product type."
+	::= { snChasGen 26 }
+
+snChasSystemMode OBJECT-TYPE
+	SYNTAX		INTEGER {
+		xmr(1),
+		mlx(2)
+	}
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"System Mode.  This object is only applicable to XMR/MLX/MLXe products.
+		For example, if snChasProductType is niMlx4/niMlx8/niMlx16/niMlx32 then the
+		this object returns mlx(2).  If snChasProductType is niXmr4000/niXmr8000
+		niXmr160000/niXmr32000 this object returns xmr(1).  If snChasProductType
+		is brMlxE4/brMlxE8/brMlxE16/brMlxE32 this object 
+		returns either xmr(1) or mlx(2) depending on the mode of the system.  
+		This object is not supported for the other products."
+	::= { snChasGen 27 }
+
+snChasFactoryPartNumber OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..64))
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Factory Part number assigned by the manufacturer."
+	::= { snChasGen 28 }
+
+snChasFactorySerialNumber OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE(0..128))
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Factory serial number assigned by the manufacturer."
+	::= { snChasGen 29 }
+
+-- Power Supply Table
+
+
+snChasPwrSupplyTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SnChasPwrSupplyEntry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A table of each power supply information. Only installed
+		power supply appears in a table row."
+	::= { snChasPwr 1 }
+
+snChasPwrSupplyEntry OBJECT-TYPE
+	SYNTAX	SnChasPwrSupplyEntry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A row in the power supply table."
+	INDEX	{ snChasPwrSupplyIndex }
+	::= { snChasPwrSupplyTable 1 }
+
+SnChasPwrSupplyEntry ::= SEQUENCE {
+	snChasPwrSupplyIndex
+		Integer32,
+	snChasPwrSupplyDescription
+		DisplayString,
+	snChasPwrSupplyOperStatus
+		INTEGER
+	}
+
+snChasPwrSupplyIndex OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to power supply table."
+	::= { snChasPwrSupplyEntry 1 }
+
+snChasPwrSupplyDescription OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The power supply description string."
+	::= { snChasPwrSupplyEntry 2 }
+
+snChasPwrSupplyOperStatus OBJECT-TYPE
+	SYNTAX  INTEGER {
+		other(1),
+		normal(2),
+		failure(3)
+		}
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"The power supply operation status."
+	::= { snChasPwrSupplyEntry 3 }
+
+
+-- Stacking Power Supply Table
+
+
+snChasPwrSupply2Table OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SnChasPwrSupply2Entry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A table of each power supply information for each unit. Only installed
+		power supply appears in a table row."
+	::= { snChasPwr 2 }
+
+snChasPwrSupply2Entry OBJECT-TYPE
+	SYNTAX	SnChasPwrSupply2Entry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A row in the power supply table."
+	INDEX	{ snChasPwrSupply2Unit, snChasPwrSupply2Index }
+	::= { snChasPwrSupply2Table 1 }
+
+SnChasPwrSupply2Entry ::= SEQUENCE {
+	snChasPwrSupply2Unit
+		Integer32,
+	snChasPwrSupply2Index
+	Integer32	,
+	snChasPwrSupply2Description
+		DisplayString,
+	snChasPwrSupply2OperStatus
+		INTEGER
+	}
+
+snChasPwrSupply2Unit OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to power supply table."
+	::= { snChasPwrSupply2Entry 1 }
+
+snChasPwrSupply2Index OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to power supply table."
+	::= { snChasPwrSupply2Entry 2}
+
+snChasPwrSupply2Description OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The power supply description string."
+	::= { snChasPwrSupply2Entry 3 }
+
+snChasPwrSupply2OperStatus OBJECT-TYPE
+	SYNTAX  INTEGER {
+		other(1),
+		normal(2),
+		failure(3)
+		}
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"The power supply operation status."
+	::= { snChasPwrSupply2Entry 4 }
+
+
+-- Fan Table
+
+
+snChasFanTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SnChasFanEntry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A table of each fan information. Only installed
+		fan appears in a table row."
+	::= { snChasFan 1 }
+
+snChasFanEntry OBJECT-TYPE
+	SYNTAX	SnChasFanEntry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A row in the fan table."
+	INDEX	{ snChasFanIndex }
+	::= { snChasFanTable 1 }
+
+SnChasFanEntry ::= SEQUENCE {
+	snChasFanIndex
+		Integer32,
+	snChasFanDescription
+		DisplayString,
+	snChasFanOperStatus
+		INTEGER
+	}
+
+snChasFanIndex OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to fan table."
+	::= { snChasFanEntry 1 }
+
+snChasFanDescription OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The fan description string."
+	::= { snChasFanEntry 2 }
+
+snChasFanOperStatus OBJECT-TYPE
+	SYNTAX  INTEGER {
+		other(1),
+		normal(2),
+		failure(3)
+		}
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"The fan operation status."
+	::= { snChasFanEntry 3 }
+
+
+-- Stacking Fan Table
+
+snChasFan2Table OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SnChasFan2Entry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A table of each fan information for each unit. Only installed
+		fan appears in a table row."
+	::= { snChasFan 2 }
+
+snChasFan2Entry OBJECT-TYPE
+	SYNTAX	SnChasFan2Entry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A row in the fan table."
+	INDEX	{ snChasFan2Unit, snChasFan2Index }
+	::= { snChasFan2Table 1 }
+
+SnChasFan2Entry ::= SEQUENCE {
+	snChasFan2Unit
+		Integer32,
+	snChasFan2Index
+		Integer32,
+	snChasFan2Description
+		DisplayString,
+	snChasFan2OperStatus
+		INTEGER
+	}
+
+snChasFan2Unit OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to fan table."
+	::= { snChasFan2Entry 1 }
+
+snChasFan2Index OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to fan table."
+	::= { snChasFan2Entry 2 }
+
+snChasFan2Description OBJECT-TYPE
+	SYNTAX DisplayString (SIZE(0..128))
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The fan description string."
+	::= { snChasFan2Entry 3 }
+
+snChasFan2OperStatus OBJECT-TYPE
+	SYNTAX  INTEGER {
+		other(1),
+		normal(2),
+		failure(3)
+		}
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"The fan operation status."
+	::= { snChasFan2Entry 4 }
+
+
+-- Stacking Chassis unit Information
+
+snChasUnitTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SnChasUnitEntry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A table of chassis  information for each unit. Only active
+		chassis appears in a table row."
+	::= { snChasUnit 1 }
+
+snChasUnitEntry OBJECT-TYPE
+	SYNTAX	SnChasUnitEntry
+	MAX-ACCESS	not-accessible
+	STATUS	current
+	DESCRIPTION
+		"A row in the chassis table."
+	INDEX	{ snChasUnitIndex }
+	::= { snChasUnitTable 1 }
+
+SnChasUnitEntry ::= SEQUENCE {
+	snChasUnitIndex
+		Integer32,
+	snChasUnitSerNum
+		DisplayString,
+	snChasUnitNumSlots
+		Integer32,
+	snChasUnitActualTemperature
+		INTEGER,
+	snChasUnitWarningTemperature
+		INTEGER,
+	snChasUnitShutdownTemperature
+		INTEGER,
+	snChasUnitPartNum
+		DisplayString
+	}
+
+snChasUnitIndex OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The index to chassis table."
+	::= { snChasUnitEntry 1 }
+
+snChasUnitSerNum OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE(0..128))
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The serial number of the chassis for each unit. If the
+		serial number is unknown or unavailable then
+		the value should be a zero length string."
+	::= { snChasUnitEntry 2 }
+
+snChasUnitNumSlots OBJECT-TYPE
+	SYNTAX	Integer32
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Number of slots of the chassis for each unit."
+	::= { snChasUnitEntry 3 }
+
+
+snChasUnitActualTemperature OBJECT-TYPE
+	SYNTAX  INTEGER (-110..250)
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Temperature of the chassis. Each unit is 0.5 degrees Celcius.
+		Only management module built with temperature sensor hardware
+		is applicable. For those non-applicable management module, it
+		returns no-such-name."
+	::= { snChasUnitEntry 4 }
+
+
+snChasUnitWarningTemperature OBJECT-TYPE
+	SYNTAX  INTEGER (0..250)
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Actual temperature higher than this threshold value will trigger
+		the switch to send a temperature warning trap. Each unit is 0.5
+		degrees Celcius. Only management module built with temperature
+		sensor hardware is applicable. For those non-applicable management
+		module, it returns no-such-name."
+	::= { snChasUnitEntry 5 }
+
+
+snChasUnitShutdownTemperature OBJECT-TYPE
+	SYNTAX  INTEGER (0..250)
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"Actual temperature higher than this threshold value will shutdown
+		a partial of the switch hardware to cool down the system. Each unit
+		is 0.5 degrees Celcius. Only management module built with temperature
+		sensor hardware is applicable. For those non-applicable management
+		module, it returns no-such-name."
+	::= { snChasUnitEntry 6 }
+
+snChasUnitPartNum OBJECT-TYPE
+	SYNTAX	DisplayString
+	MAX-ACCESS	read-only
+	STATUS	current
+	DESCRIPTION
+		"The part number of the chassis for each unit. If the
+		part number is unknown or unavailable then
+		the value should be a zero length string."
+	::= { snChasUnitEntry 7 }
+
+
+-- Agent Groups
+
+snAgentGbl				OBJECT IDENTIFIER ::= { snAgentSys 1 }
+snAgentBrd				OBJECT IDENTIFIER ::= { snAgentSys 2 }
+snAgentTrp 				OBJECT IDENTIFIER ::= { snAgentSys 3 }
+snAgentBoot				OBJECT IDENTIFIER ::= { snAgentSys 4 }
+snAgCfgEos				OBJECT IDENTIFIER ::= { snAgentSys 5 }
+snAgentLog				OBJECT IDENTIFIER ::= { snAgentSys 6 }
+snAgentSysParaConfig	OBJECT IDENTIFIER ::= { snAgentSys 7 }
+snAgentConfigModule		OBJECT IDENTIFIER ::= { snAgentSys 8 }
+snAgentUser				OBJECT IDENTIFIER ::= { snAgentSys 9 }
+snAgentRedundant		OBJECT IDENTIFIER ::= { snAgentSys 10 }
+snAgentCpu			    OBJECT IDENTIFIER ::= { snAgentSys 11 }
+snAgentHw			    OBJECT IDENTIFIER ::= { snAgentSys 12 }
+snAgentTemp			    OBJECT IDENTIFIER ::= { snAgentSys 13 }
+snAgentPoe				OBJECT IDENTIFIER ::= { snAgentSys 14 }
+snAgentLicense			OBJECT IDENTIFIER ::= { snAgentSys 15 }
+brcdSw					OBJECT IDENTIFIER ::= { snAgentSys 16 }
+snAgentTask				OBJECT IDENTIFIER ::= { snAgentSys 17 }
+
+brcdSwPackageGroup		OBJECT IDENTIFIER ::= { brcdSw 1 }
+brcdSwPackageUpgrade 	OBJECT IDENTIFIER ::= { brcdSwPackageGroup 1 }
+brcdSwIntfModAutoUpgrade 	OBJECT IDENTIFIER ::= { brcdSwPackageGroup 2 }
+-- SECTION 2: MIB Objects
+
+
+-- Agent's Global Group
+
+snAgReload OBJECT-TYPE
+	SYNTAX	INTEGER {
+		other(1),
+		running(2),
+		reset(3),
+		busy(4)
+		}
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Action object to reboot the agent.
+		The following values can only be read:
+		  other(1).....agent in unknown or other state
+		  running(2)...agent running
+		  busy(4).......reload not allowed at this time, flash is busy
+
+		The following value can be written:
+		  reset(3).....do a hard reset
+
+		The agent will return a
+		response before the action occurs."
+	::= { snAgentGbl 1 }
+
+snAgEraseNVRAM OBJECT-TYPE
+	SYNTAX	INTEGER {
+		normal(1),
+		error(2),
+		erase(3),
+		erasing(4),		
+		busy(5)
+		}
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Action object to erase NVRAM of the agent.
+		The following values can only be read:
+		  normal(1)
+		  error(2)... operation failed or bad flash
+		  erasing(4)...agent is erasing NVRAM flash
+		  busy(5).......operation not allowed at this time, flash is busy
+
+		The following value can be written:
+		  erase(3).....do erase 
+
+		The agent will return a response even before the erase is done.
+		And the read value will be erasing until erase is done.
+		And the erase request will be rejected until error or normal."
+	::= { snAgentGbl 2 }
+
+snAgWriteNVRAM OBJECT-TYPE
+	SYNTAX	INTEGER {
+		normal(1),
+		error(2),
+		write(3),
+		writing(4),		
+		busy(5)
+		}
+	MAX-ACCESS	read-write
+	STATUS	current
+	DESCRIPTION
+		"Action object to save all configuration info to
+		 NVRAM of the agent.
+		The following values can only be read:
+		  normal(1)
+		  error(2)... operation failed or bad flash
+		  writing(4)...agent is writing NVRAM flash
+		  busy(5).......operation not allowed at this time, flash is busy
+
+		The following value can be written:
+		  write(3).....do write 
+
+		The agent will return a response even before the write is done.
+		And the read value

@@ -1,0 +1,1329 @@
+CM-FACILITY-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-COMPLIANCE, OBJECT-GROUP 
+             FROM SNMPv2-CONF
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32, Unsigned32, IpAddress, Counter64
+             FROM SNMPv2-SMI
+    DateAndTime, DisplayString, TruthValue, RowStatus, StorageType, 
+    MacAddress, VariablePointer, TEXTUAL-CONVENTION
+             FROM SNMPv2-TC
+    Ipv6Address
+             FROM IPV6-TC
+    InterfaceIndex
+             FROM IF-MIB
+    PhysicalIndex
+             FROM ENTITY-MIB
+    neIndex, shelfIndex, slotIndex, f3UsbHostIndex, networkElementEntry
+             FROM CM-ENTITY-MIB
+    fsp150cm
+             FROM  ADVA-MIB 
+    AdminState, OperationalState, SecondaryState, EthernetMediaType, 
+    EthernetPortSpeed, TrafficDirection, SfpConnectorValue, SfpMediaType,
+    VlanId, VlanPriority, VlanTagType, PriorityMapMode, SignalDirectionType,
+    AfpTagControl, VlanEthertype,
+    CmTrafficAclFilterActionType,IpVersion,CmTrafficACLPriorityType,
+    CmTrafficAclFilterType, CmTrafficAclProtocolType, TDMFrequencySourceType,
+    F3DisplayString, FlowSecState, UsbOperationalMode, SfpIdentifierValue
+             FROM  CM-COMMON-MIB
+    f3LagIndex
+             FROM F3-LAG-MIB
+    SSMQualityLevel, SquelchControl, TimeSource, ClkSignalType
+             FROM F3-SYNC-MIB;
+
+
+cmFacilityMIB MODULE-IDENTITY
+    LAST-UPDATED        "202101270000Z"
+    ORGANIZATION    "ADVA Optical Networking SE"
+    CONTACT-INFO
+        "Web URL: http://adva.com/
+        E-mail:  support@adva.com
+        Postal:  ADVA Optical Networking SE
+             Campus Martinsried
+             Fraunhoferstrasse 9a
+             82152 Martinsried/Munich
+             Germany
+        Phone: +49 089 89 06 65 0
+        Fax:  +49 089 89 06 65 199 "
+    DESCRIPTION
+            "This module defines the Facility MIB definitions used by 
+             the F3 (FSP150CM/CC) product lines.  
+             Copyright (C) ADVA."
+    REVISION        "202101270000Z"
+    DESCRIPTION
+        "
+        Notes from release 202009220000Z,
+         (1) Added new entries to SfpChannelIdentifier TEXTUAL-CONVENTION:
+             frequency-19605, autoTuning.
+
+         Notes from release 202005120000Z,
+         (1) Added TEXTUAL-CONVENTIONs:
+             PlugType, PlugMode, RelativeChannelIdentifier, ChannelType, OutOfBandChannelStatus,
+             GMetroAutoTuningMode, FrequencyIdentifier, ITUCBandChannelIdentifier.
+
+         (2) Added cmEthernetAccPortSfpIdentifierValue column to cmEthernetAccPortTable.
+
+         (3) Added cmEthernetNetPortSfpIdentifierValue column to cmEthernetNetPortTable.
+
+         (4) Added cmEthernetTrafficPortSfpIdentifierValue, cmEthernetTrafficPortPlugType,
+             cmEthernetTrafficPortPlugMode, cmEthernetTrafficPortPlugGMetroAutoTuningMode,
+             cmEthernetTrafficPortPlugChannelType, cmEthernetTrafficPortPlugITUCbandChannel,
+             cmEthernetTrafficPortPlugRelativeChannel, cmEthernetTrafficPortPlugFrequency,
+             cmEthernetTrafficPortPlugOutOfBandChannelStatus, cmEthernetTrafficPortRemotePlugITUCbandChannel,
+             cmEthernetTrafficPortRemotePlugRelativeChannel, cmEthernetTrafficPortRemotePlugFrequency,
+             cmEthernetTrafficPortRemoteSfpVendorName, cmEthernetTrafficPortRemoteSfpName,
+             cmEthernetTrafficPortRemoteSfpPartNumber, cmEthernetTrafficPortRemoteSfpHardwareRevision,
+             cmEthernetTrafficPortRemoteSfpSerialNumber, cmEthernetTrafficPortRemoteSfpDateOfManufacture,
+             cmEthernetTrafficPortRemoteSfpLinkLength, cmEthernetTrafficPortRemoteSfpLaserWaveLength,
+             cmEthernetTrafficPortRemoteSfpLaserFrequency, cmEthernetTrafficPortRemoteSfpMediaType,
+             cmEthernetTrafficPortRemoteSfpConnectorValue and cmEthernetTrafficPortRemoteSfpIdentifierValue
+             columns to cmEthernetTrafficPortTable.
+
+         Notes from release 202006040000Z,
+           (1) Added cmEthernetAccPortLoopbackTestReflectorIPv4AddressControl,
+               cmEthernetAccPortLoopbackTestReflectorIPv4Address,
+               cmEthernetAccPortLoopbackTestReflectorIPv6AddressControl,
+               cmEthernetAccPortLoopbackTestReflectorIPv6Address
+               columns to cmEthernetAccPortTable.
+
+           (2) Added cmEthernetNetPortLoopbackTestReflectorIPv4AddressControl,
+               cmEthernetNetPortLoopbackTestReflectorIPv4Address,
+               cmEthernetNetPortLoopbackTestReflectorIPv6AddressControl,
+               cmEthernetNetPortLoopbackTestReflectorIPv6Address
+               columns to cmEthernetNetPortTable.
+
+           (3) Added cmEthernetTrafficPortLoopbackTestReflectorIPv4AddressControl,
+               cmEthernetTrafficPortLoopbackTestReflectorIPv4Address,
+               cmEthernetTrafficPortLoopbackTestReflectorIPv6AddressControl,
+               cmEthernetTrafficPortLoopbackTestReflectorIPv6Address
+               columns to cmEthernetTrafficPortTable.
+
+         Notes from release 202005110000Z,
+           (1) new f3IrigOutputGroupIfIndex
+           (2) new f3IrigOutputGroupEntityIndex
+
+         Notes from release 202001300000Z,
+           (1) Added f3GPSReceiverPortSpoofingPpsThreshold , f3GPSReceiverPortSpoofingPpsDifference  , f3GPSReceiverPortSpoofingLocationThreshold,
+               f3GPSReceiverPortSpoofingLocationDifference , f3GPSReceiverPortGnssDynamicModel 
+           (2) New TEXTUAL-CONVENTION:: DynamicModelType
+               - portable, stationary, pedestrian, automotive, sea, airborne_1g, airborne_2g, airborne_4g
+
+         Notes from release 201912090000Z
+           (1) Added new column to f3PulsePerSecondPortTable:
+               f3PulsePerSecondPortAssumedClockClass
+           (2) Added new column to f3TimeOfDayPortTable:
+               f3TimeOfDayPortAssumedClockClass
+
+         Notes from release 201912080000Z
+           (1) f3PulsePerSecondPortDelayCompensation SYNTAX
+               Integer32 is redefined to (-5000000..5000000)
+           (2) f3TimeOfDayPortDelayCompensation
+               Integer32 is redefined to (-5000000..5000000)
+
+         Notes from release 201911240000Z
+            (1) Added new column to f3GPSReceiverPortTable:
+                  f3GPSReceiverPortFailureSuspendTime
+
+         Notes from release 201911210000Z
+            (1) Added TEXTUAL-CONVENTION:
+                  CcActivePortState
+
+         Notes from release 201911190000Z
+            (1) Added TEXTUAL-CONVENTION:
+                  CcPortDutyCycle
+            (2) New ccInputPortTable, with columns:
+                  ccInputPortIndex, ccInputPortIfIndex, ccInputPortEntityIndex, ccInputPortAlias,
+                  ccInputPortAdminState, ccInputPortOperationalState, ccInputPortSecondaryState
+            (3) New ccGroupPortEntry, with columns:
+                  ccGroupIndex, ccGroupIfIndex, ccGroupEntityIndex, ccGroupAlias,
+                  ccGroupActivePorts, ccGroupPhaseAdjust, ccGroupDutyCycle
+
+         Notes from release 201910180000Z
+             Added new SNMP table: cmEncapFlowPointTable 
+
+         Notes from release 201909130000Z
+            (1) Added TEXTUAL-CONVENTION:
+                  IrigTimeCode, IrigControlField, IrigRelayOperation,
+                  IrigOutputType, IrigDigitalSignalVoltage, IrigGroupExtensionType
+            (2) New f3IrigRs422OutputPortTable, with columns:
+                  f3IrigRs422OutputPortIndex, f3IrigRs422OutputPortIfIndex, f3IrigRs422OutputPortEntityIndex,
+                  f3IrigRs422OutputPortAlias, f3IrigRs422OutputPortAdminState, f3IrigRs422OutputPortOperationalState,
+                  f3IrigRs422OutputPortSecondaryState, f3IrigRs422OutputPortTimeCode, f3IrigRs422OutputPortControlField
+            (3) New f3IrigOpticalOutputPortTable, with columns:
+                  f3IrigOpticalOutputPortIndex, f3IrigOpticalOutputPortIfIndex, f3IrigOpticalOutputPortEntityIndex,
+                  f3IrigOpticalOutputPortAlias, f3IrigOpticalOutputPortAdminState, f3IrigOpticalOutputPortOperationalState,
+                  f3IrigOpticalOutputPortSecondaryState, f3IrigOpticalOutputPortTimeCode, f3IrigOpticalOutputPortControlField
+            (4) New f3IrigRelayOutputPortTable, with columns:
+                  f3IrigRelayOutputPortIndex, f3IrigRelayOutputPortIfIndex, f3IrigRelayOutputPortEntityIndex,
+                  f3IrigRelayOutputPortAlias, f3IrigRelayOutputPortAdminState, f3IrigRelayOutputPortOperationalState,
+                  f3IrigRelayOutputPortSecondaryState, f3IrigRelayOutputPortRelayOperation
+            (5) New f3IrigOutputGroupTable, with columns:
+                  f3IrigOutputGroupIndex, f3IrigOutputGroupAlias, f3IrigOutputGroupExtensionType,
+                  f3IrigOutputGroupExtensionDetection
+            (6) New f3IrigOutputUnitPortTable, with columns:
+                  f3IrigOutputUnitPortIndex, f3IrigOutputUnitPortIfIndex, f3IrigOutputUnitPortEntityIndex,
+                  f3IrigOutputUnitPortAlias, f3IrigOutputUnitPortAdminState, f3IrigOutputUnitPortOperationalState,
+                  f3IrigOutputUnitPortSecondaryState, f3IrigOutputUnitPortTimeCode, f3IrigOutputUnitPortControlField,
+                  f3IrigOutputUnitPortType, f3IrigOutputUnitPortDigitalVoltage
+            (7) New Conformance Group: f3IrigPortGroup 
+
+         Notes from release 201909110000Z,
+          (1) New GPS10MHzPortEntry column: 
+                - gps10MHzPortInputSignalType
+
+         Notes from release 201909050000Z
+            (1) New bits8PortGroupTable column:
+                - bits8PortGroupClkIfEnabledPorts
+        
+         Notes from release 201907080000Z,
+            (1) Added f3GPSReceiverPortSelfSurveyPositionAccuracy, f3GPSReceiverPortHorizontalAccuracy, f3GPSReceiverPortVerticalAccuracy,
+                      f3GPSReceiverPortTDOP, f3GPSReceiverPortHDOP, f3GPSReceiverPortVDOP
+
+         Notes from release 201905210000Z
+            (1) Add missing f3PulsePerSecondPortTable column:
+                - f3PulsePerSecondPortAlias
+            (2) Add missing f3TimeOfDayPort column:
+                - f3TimeOfDayPortAlias
+
+         Notes from release 201903210000Z
+            (1) Added the following to cmEthernetTrafficPortTable
+                - cmEthernetTrafficPortSfpTxPowerLevel
+                - cmEthernetTrafficPortSfpRxPowerLevel
+
+         Notes from release 201902220000Z
+            (1) New f3Usb3GDCNPortTable columns:
+                - f3Usb3GDCNPortIpAddress
+                - f3Usb3GDCNPortNetMask
+
+          Notes from release 201901240000Z,
+            (1) Modified f3GPSReceiverPortTable colums:
+               - f3GPSReceiverPortCoordinateAltitude:  
+                      MAX-ACCESS is reverted to read-only,
+                      SYNTAX is reverted to Unsigned32
+            (2) New f3GPSReceiverPortTable columns:
+                - f3GPSReceiverPortCoordinateStringAltitude with:
+                      MAX-ACCESS read-write,
+                      SYNTAX DisplayString
+                
+            (3) Modified f3GPSReceiverPortTable colums:
+               - f3GPSReceiverPortCoordinateLatitude:  MAX-ACCESS read-write instead read-only
+               - f3GPSReceiverPortCoordinateLongitude: MAX-ACCESS read-write instead read-only
+               - f3GPSReceiverPortCoordinateAltitude:  MAX-ACCESS read-write instead read-only,
+                                                       SYNTAX DisplayString instead Unsigned32
+            (4) New f3GPSReceiverPortTable columns:
+                - f3GPSReceiverPortSelfSurveyControl
+            
+         Notes from release 201901180000Z
+            (1) Added f3GPSReceiverPortAGC
+
+         Notes from release 201901070000Z
+            (1) Added TEXTUAL-CONVENTION:: SciSignalMode, SciSignalDirection, and SciRxSsmQL
+            (2) Added sciPortTable and sciPortGroup
+            (3) Added TEXTUAL-CONVENTION:: SynceRxSsmQl and SynceMode
+            (3) Added cmEthernetTrafficPortTxSsm, cmEthernetTrafficPortRxSsmQL,
+                      cmEthernetTrafficPortSyncEMode, cmEthernetTrafficPortSyncEServiceAvailableTime,
+                      cmEthernetTrafficPortSyncEServiceUnavailableTime, and 
+                      cmEthernetTrafficPortSyncEServiceAvailablePercentage
+            (4) Added qzss(5) to ConstellationTypesBitMap
+            (5) Added TEXTUAL-CONVENTION:: LocationMode and TimeAdvanceMode
+            (6) Added f3GPSReceiverPortLocationMode, f3GPSReceiverPortTimeAdvanceMode,
+                      f3GPSReceiverPortTimeAdvanceValue, f3GPSReceiverPortForcedAntennaConnected,
+                      f3GPSReceiverPortServiceAvailableTime, f3GPSReceiverPortServiceUnavailableTime, and
+                      f3GPSReceiverPortServiceAvailablePercentage
+            (7) Modified f3GPSReceiverPortTable colums:
+               - f3GPSReceiverPortCoordinateLatitude:  MAX-ACCESS read-write instead of read-only
+               - f3GPSReceiverPortCoordinateLongitude: MAX-ACCESS read-write instead of read-only
+            (8) New f3GPSReceiverPortTable columns:
+                - f3GPSReceiverPortSelfSurveyControl
+                - f3GPSReceiverPortCoordinateStringAltitude with:
+                      MAX-ACCESS read-write,
+                      SYNTAX DisplayString
+
+         Notes from release 201810260000Z
+            (1) New cmFlowPointTable columns
+                - cmFlowPointWfqSegmentationCOS
+                - cmFlowPointWfqGroupCOS
+                - cmFlowPointWfqGroupEirLo
+                - cmFlowPointWfqGroupEirHi
+            (2) New f3FpQosShaperTable column
+                - f3FpQosShaperWfqWeight
+            (3) New cmEthernetTrafficPortTable columns
+                - cmEthernetTrafficPortWfqSegmentationCOS
+                - cmEthernetTrafficPortWfqGroupCOS
+                - cmEthernetTrafficPortWfqGroupEirLo
+                - cmEthernetTrafficPortWfqGroupEirHi     
+            (4) New cmTrafficPortQosShaperTable column
+                - cmTrafficPortQosShaperWfqWeight
+
+          Notes from release 201804300000Z
+            (1) New cmFlowPointTable column added for Elephant Flow management:
+                - cmFlowPointEfIdentificationFields,
+            (2) New textual convention: EfIdentificationFieldType
+
+          Notes from release 201802210000Z,
+            (1) New bitsPortTable columns:
+                - bitsPortCrc4
+                - bitsPortIdleCode
+                - bitsPortAis
+                - bitsPortSaBitsAdminState
+                - bitsPortSquelchControl
+                - bitsPortSignalShape
+                - bitsPortSignalFrequency
+            (2) New f3PulsePerSecondPortTable columns:
+                - f3PulsePerSecondPortOutputDelay
+                - f3PulsePerSecondPortWidth
+                - f3PulsePerSecondPortPolarity
+                - f3PulsePerSecondPortImpedance
+            (3) Added BitsPortImpedanceMode literals:
+                - bits-50Ohm(4)
+            (4) Added BitsPortLineType literals:
+                - other(4)
+            (5) New textual conventions:
+                  SaBitsState, SignalShape, SignalFrequency,
+                  PpsPolarity and PpsPortImpedanceMode    
+                     
+          Notes from release 201802020000Z
+           (1) Added cmQosFlowPolicerPolicingEnabled to cmQosFlowPolicerTable
+          
+          Notes from release 201706210000Z,
+           (1) New f3GPSReceiverPortTable columns:
+               - f3GPSReceiverPortPDOP
+           (2) Modified f3GPSReceiverPortTable columns:
+               - New value range for f3GPSReceiverPortPDOPMask
+          Notes from release 201703300000Z,
+           (1) New f3GPSReceiverPortTable columns:
+               - f3TimeOfDayPortSignalDirection
+               - f3TimeOfDayPortInputRate
+               - f3TimeOfDayPortDelayCompensation
+           (2) f3PulsePerSecondPortDelayCompensation SYNTAX
+               Integer32 is redefined to (-100000..100000)
+          Notes from release 201703100000Z,
+           (1) New f3GPSReceiverPortTable columns:
+               - f3GPSReceiverPortPDOPMask
+               - f3GPSReceiverPortSelfSurveyPeriod
+               - f3GPSReceiverPortSatMin1Threshold
+               - f3GPSReceiverPortSatMin2Threshold
+           (2) f3GPSReceiverPortGnssSystem STATUS is deprecated 
+         
+         Notes from release 201711300000Z
+            (1) New cmFlowPointTable column added:
+                - cmFlowPointAclNoMatchDisposition,
+            (2) New textual convention AclNoMatchDispositionType
+         Notes from release 201706120000Z
+            (1) New cmFlowPointTable columns added for elephant flow management:
+                - cmFlowPointEfEnabled,
+                - cmFlowPointEfIdentificationType,
+                - cmFlowPointEfRateThresholdLo,
+                - cmFlowPointEfRateThresholdHi
+            (2) New textual convention: EfIdentificationType
+         Notes from release 201704100000Z
+            (1) update CmRemoteLinkIds
+                - add bit fields 17 to 26
+         Notes from release 201703220000Z
+            (1) New f3AclRuleTable column:
+                - f3AclRuleActive
+         Notes from release 201702140000Z
+            (1) New cmEthernetTrafficPortTable columns:
+                - cmEthernetTrafficPortExpDEEncType,
+                - cmEthernetTrafficPortExpDEPairsAction
+            (2) New tables:
+                - f3EthernetTrafficPortExpDEEncTable,
+                - f3EthernetTrafficPortExpDEDecTable,
+                - f3EthernetTrafficPortExpDEPairTable
+         Notes from release 201612140000Z
+            (1) New cmFlowPointTable columns:
+                - cmFlowPointRefElpObject
+          Notes from release 201611280000Z,
+           (1) New textual conventions: SatelliteHealth, DelayOption
+           (2) Added f3SatelliteTable
+           (3) New f3GPSReceiverPortTable columns:
+               - f3GPSReceiverPortAntennaDelayValue
+               - f3GPSReceiverPortAntennaDelayType
+               - f3GPSReceiverPortCNOMask
+               - f3GPSReceiverPortElevationMask
+               - f3GPSReceiverPortCoordinateLatitude
+               - f3GPSReceiverPortCoordinateLongitude
+               - f3GPSReceiverPortCoordinateAltitude
+         Notes from release 201610190000Z
+            (1) New cmFlowPointTable columns:
+                - cmFlowPointElmiEvcIdentifier
+         Notes from release 201610050000Z
+            (1) Added f3AclRuleTable.
+         Notes from release 201609130000Z
+            (1) New cmFlowPointTable columns:
+                - cmFlowPointRefEoMplsPwObject
+         Notes from release 201607110000Z
+            (1) New cmEthernetTrafficPortTable columns:
+                - cmEthernetTrafficPortIngressSwapPriorityVIDEnabled,
+                - cmEthernetTrafficPortEgressSwapPriorityVIDEnabled,
+                - cmEthernetTrafficPortSwapPriorityVID
+         Notes from release 201607110000Z
+            (1) renamed the type FlowSecureState to FlowSecState
+         Notes from release 201606070000Z,
+            (1) New cmEthernetTrafficPortTable columns:
+                - cmEthernetTrafficPortMode,
+                - cmEthernetTrafficPortServiceType,
+                - cmEthernetTrafficPortLoopbackSourceMacControlEnabled,
+                - cmEthernetTrafficPortLoopbackDestMacControlEnabled,
+                - cmEthernetTrafficPortLoopbackSourceMacAddress,
+                - cmEthernetTrafficPortLoopbackDestMacAddress,
+                - cmEthernetTrafficPortLoopbackBlockingEnabled,
+                - cmEthernetTrafficPortMediaTypeAutoSelected,
+                - cmEthernetTrafficPortLowLatencyQueuingEnabled,
+                - cmEthernetTrafficPortDiagnosticMacAddress
+            (2) New cmFlowPointTable columns:
+                - cmFlowPointEgressShapingType,
+                - cmFlowPointEgressInnerTagPrioMapEnabled,
+                - cmFlowPointAutoBandwidthConfigEnabled,
+                - cmFlowPointAutoCIRPercentage,
+                - cmFlowPointFrameFwdEnabled,
+                - cmFlowPointUsePortPrioMapProfile
+            (3) Added cmEthernetTrafficPortExtTable.
+            (4) Added cmEthernetTrafficPortJdsuExtTable.
+            (5) Added f3FpQosShaperTable.
+            (6) Added f3FpQosPolicerTable.
+          Notes from release 201607110000Z
+             (1) renamed the type FlowSecureState to FlowSecState
+          Notes from release 201601200000Z 
+            (1) add f3GPSReceiverPortAlias to f3GPSReceiverPortTable
+            (2) add f3GPSReceiverPortGnssSystemsBitMap to f3GPSReceiverPortTable
+          Notes frome release 201505010000Z,
+           (1) Added cmEthernetAccPortDiagnosticMacAddress
+           (2) Added cmEthernetNetPortDiagnosticMacAddress
+
+          Notes frome release 201410150000Z,
+           (1) Removed CmLinkLossFwdTriggerTypes literals:
+                 - trig-opu-ais,
+                 - trig-eth-epc.
+           (2) Removed CmLinkLossFwdTxActionType literal:
+                 - llf-eth-epc.
+           Notes from release 201408270000Z,
+           (1) Added TxDeiAction TEXTUAL-CONVENTION.
+           (2) Added RxDeiAction TEXTUAL-CONVENTION.
+           (3) Added DeiOuterTagType TEXTUAL-CONVENTION.
+           (4) New cmEthernetAccPortTable columns:
+               - cmEthernetAccPortRxDeiAction
+               - cmEthernetAccPortTxDeiAction
+               - cmEthernetAccPortRxDeiOuterTagType
+               - cmEthernetAccPortTxDeiOuterTagType
+           (5) New cmEthernetNetPortTable columns:
+               - cmEthernetNetPortRxDeiAction
+               - cmEthernetNetPortTxDeiAction
+               - cmEthernetNetPortRxDeiOuterTagType
+               - cmEthernetNetPortTxDeiOuterTagType
+         Notes from release 201407180000Z,
+           (1) Added new CmLoopbackType literals:
+                 - facility-och,
+                 - facility-och-timed,
+                 - terminal-och,
+                 - terminal-och-timed.
+
+           (2) Added new CmLinkLossFwdSignalType literals:
+                 - llf-odu-ais,
+                 - llf-odu-lck,
+                 - llf-odu-tim,
+                 - llf-odu-bdi,
+                 - llf-opu-plm,
+                 - llf-opu-csf,
+                 - llf-eth-epc.
+
+           (3) Added new CmLinkLossFwdTriggerTypes literals:
+                 - trig-odu-ais,
+                 - trig-odu-lck,
+                 - trig-odu-tim,
+                 - trig-odu-bdi,
+                 - trig-opu-ais,
+                 - trig-opu-plm,
+                 - trig-opu-csf,
+                 - trig-eth-epc.
+
+           (4) Added new CmLinkLossFwdTxActionType literals:
+                 - llf-eth-epc,
+                 - llf-odu-ais,
+                 - llf-opu-csf,
+                 - llf-otu-ais.
+
+           (5) Added new XgePhyType literal:
+                 - otn.
+
+         Notes from release 201406250000Z,
+           (1) New cmEthernetAccPortTable columns:
+               - cmEthernetAccPortLowLatencyQueuingEnabled,
+               - cmEthernetAccPortA2nSwapPriorityVIDEnabled,
+               - cmEthernetAccPortN2aSwapPriorityVIDEnabled,
+               - cmEthernetAccPortSwapPriorityVID.
+           (2) New cmEthernetNetPortTable column:
+               - cmEthernetNetPortLowLatencyQueuingEnabled.
+           (3) Added new literal for FlowTrafficType:
+               - policed-only.
+           (4) Added new literal for ShapingType:
+               - llq.
+         Notes from release 201405210000Z,
+           (1) New cmEthernetAccPortTable column:
+               - cmEthernetAccPortMediaTypeAutoSelected.
+           (2) New cmEthernetNetPortTable column:
+               - cmEthernetNetPortMediaTypeAutoSelected.
+         Notes from release 201405050000Z,
+           (1) New SfpChannelIdentifier literals:
+               - frequency-19195,
+               - frequency-19190,
+               - frequency-19185,
+               - frequency-19180,
+               - frequency-19175,
+               - frequency-19170,
+               - frequency-19165,
+               - frequency-19160,
+               - frequency-19155,
+               - frequency-19150,
+               - frequency-19145,
+               - frequency-19140,
+               - frequency-19135,
+               - frequency-19130,
+               - frequency-19125.
+         Notes from release 201404240000Z,
+           (1) New cmQosShaperTable objects:
+               - cmQosShaperSoamCIRLo,
+               - cmQosShaperSoamCIRHi,
+               - cmQosShaperSoamEIRLo,
+               - cmQosShaperSoamEIRHi.
+           (2) New cmAccPortQosShaperTable objects:
+               - cmAccPortQosShaperSoamCIRLo,
+               - cmAccPortQosShaperSoamCIRHi,
+               - cmAccPortQosShaperSoamEIRLo,
+               - cmAccPortQosShaperSoamEIRHi.
+         Notes from release 201404170000Z,
+           (1) New cmEthernetAccPortTable objects:
+               - cmEthernetAccPortLaserWDMChannel,
+               - cmEthernetAccPortLaserIsTunable,
+               - cmEthernetAccPortLaserFrequency.
+           (2) New cmEthernetNetPortTable objects:
+               - cmEthernetNetPortLaserWDMChannel,
+               - cmEthernetNetPortLaserIsTunable,
+               - cmEthernetNetPortLaserFrequency.
+         Notes from release 201310210000Z,
+           (1) Deleted cmEthernetAccPortTable object:
+               - cmEthernetAccPortMonitorPortEnabled,
+               - cmEthernetAccPortBufferSize,
+               - cmEthernetAccPortJDSUControlFramesSnoopingEnabled,
+               - cmEthernetAccPortJDSULoopbackVlan.
+           (2) Deleted cmEthernetNetPortTable object:
+               - cmEthernetNetPortJDSUControlFramesSnoopingEnabled,
+               - cmEthernetNetPortJDSULoopbackVlan.
+           (3) Added tables:
+               - cmEthernetAccPortJdsuExtTable, 
+               - cmEthernetNetPortJdsuExtTable.
+         Notes from release 201310140000Z,
+           (1) New cmEthernetAccPortTable objects:
+               - cmEthernetAccPortMonitorPortEnabled,
+               - cmEthernetAccPortBufferSize.
+         Notes from release 201310070000Z,
+           (1) Deleted cmEthernetAccPortTable object:
+               - cmEthernetAccPortJDSUUnitTextId.
+           (2) Deleted cmEthernetNetPortTable object:
+               - cmEthernetNetPortJDSUUnitTextId.
+         Notes from release 201310030000Z,
+           (1) New gps10MHzPortTable object:
+               gps10MHzPortAssumedQL
+         Notes from release 201309160000Z,
+           (1) Added new literals for CmLoopbackType:
+               - jdsu-terminal-port-tailend,
+               - jdsu-terminal-vlan-tailend,
+               - jdsu-facility-port-tailend,
+               - jdsu-facility-vlan-tailend.
+           (2) New cmEthernetAccPortTable objects:
+               - cmEthernetAccPortJDSUControlFramesSnoopingEnabled,
+               - cmEthernetAccPortJDSULoopbackVlan,
+               - cmEthernetAccPortJDSUUnitTextId.
+           (3) New cmEthernetNetPortTable objects:
+               - cmEthernetNetPortJDSUControlFramesSnoopingEnabled,
+               - cmEthernetNetPortJDSULoopbackVlan,
+               - cmEthernetNetPortJDSUUnitTextId.
+         Notes from release 201306100000Z,
+           (1) Added table: networkElementTMParamsTable
+           (2) Added TEXTUAL-CONVENTION: BandwidthProfileMode
+           (3) Added group: networkElementTMParamsGroup
+         Notes frome release 201305230000Z,
+           (1) New cmEthernetAccPortTable objects:
+               - cmEthernetAccPortLoopbackSourceMacControlEnabled,
+               - cmEthernetAccPortLoopbackDestMacControlEnabled,
+               - cmEthernetAccPortLoopbackSourceMacAddress,
+               - cmEthernetAccPortLoopbackDestMacAddress,
+               - cmEthernetAccPortLoopbackBlockingEnabled
+           (2) New cmEthernetNetPortTable objects:
+               - cmEthernetNetPortLoopbackSourceMacControlEnabled,
+               - cmEthernetNetPortLoopbackDestMacControlEnabled,
+               - cmEthernetNetPortLoopbackSourceMacAddress,
+               - cmEthernetNetPortLoopbackDestMacAddress,
+               - cmEthernetNetPortLoopbackBlockingEnabled
+
+         Notes from release 201303140000Z,
+           (1) New cmFlowTable object:
+               cmFlowN2NForwardingEnabled
+
+         Notes from release 201210150000Z,
+           (1) New cmFlowTable objects:
+               cmFlowPort1, cmFlowPort2, cmFlowPolicingControl, cmFlowAutoCIRPercentage,
+               cmFlowLoopAvoidanceObject
+
+         Notes from release 201207190000Z,
+           (1) New textual conventions: OCNSTMPortType, E1T1LineType, E1T1LineCode,
+               E1T1FrameFormat, E1T1RcvSensitivity  
+           (2) New ocnStmTable object: ocnStmPortType
+           (3) New e1T1Table objects: e1t1LineType, e1t1LineCode, e1t1FrameFormat,
+                 e1t1LineBuildOut, e1T1TimingDomain, e1T1RcvSensitivity,
+                 e1T1IdlePatternProfile, e1T1LoopbackProfile
+
+         Notes from release 201106110000Z,
+           -Added f3PulsePerSecondPortTable, f3TimeOfDayPortTable 
+
+         Notes from release 201205020000Z,
+           -CPD support for LLDP and ELMI for Access/Network Port, Flow CPD 
+
+         Notes from release 201105270000Z,
+           -Formalized the OBJECT-GROUP definitions
+
+         Notes from release 201102100000Z
+            (i)Added variable bitsPortLineBuildOut 
+
+         Notes from release 201101250000Z
+            (i)Added enc-custom to PcpDEEncType
+
+         Notes from release 201010130000Z
+            PCP based Drop Eligibility function is added,
+            (i)New textual conventions PcpDEEncType, PcpDEPairsAction
+            (ii)New Access Port objects cmEthernetAccPortDeiEnable, 
+                            cmEthernetAccPortPcpDEEncType, 
+                            cmEthernetAccPortPcpDEPairsAction
+            (iii)New Network Port objects cmEthernetNetPortDeiEnable, 
+                            cmEthernetNetPortPcpDEEncType, 
+                            cmEthernetNetPortPcpDEPairsAction
+            (iv)New Access Port tables cmAccPortPcpDEEncTable, cmAccPortPcpDEDecTable,
+                          cmAccPortPcpDEPairTable
+            (v)New Network tables cmNetPortPcpDEEncTable, cmNetPortPcpDEDecTable,
+                          cmNetPortPcpDEPairTable
+
+         Notes from release 201010130000Z
+           (i)Added cmFlowN2AOuterTagPrioEnabled, cmEthernetNetPortPrioMapMode and 
+              cmNetPortPrioMapTable to support the Network Port Priority Mapping function
+           (ii)Added FlowTagControl of pop 
+
+         Notes from release 201006100000Z
+         Updated range of cmEthernetAccPortOuterVlanLoopbackMask,
+            cmEthernetAccPortInnerVlanLoopbackMask, cmEthernetNetPortOuterVlanLoopbackMask,
+            cmEthernetNetPortInnerVlanLoopbackMask,
+            to INTEGER(0..16) to indicate mask not SET
+
+         Notes from release 201003310000Z
+        (1)cmFlowTable has two new objects 
+               cmFlowPreserveSTagProperties, cmFlowInnerTagPrioEnabled,
+               cmPrioMapInnerTagPriority
+
+         Notes from release 201002120000Z
+        (1)cmFlowTable has new object cmFlowPolicingEnabled
+        (2)New table ieee1588EthernetPortTable represents the IEEE 1588 Ethernet Port
+        (3)New table gps10MHzPortTable represents the 10MHz Port
+
+
+         Notes from release 200903160000Z
+         This release is applicable to the FSP150CC Release 4.1 
+         devices GE206.
+         Following new objects are added to cmEthernetAccPortEntry,
+          cmEthernetAccPortMDIXStatus, cmEthernetAccPortSfpReach,
+          cmEthernetAccPortSfpLaserWaveLength,
+          cmEthernetAccPortSfpMediaType, cmEthernetAccPortOamEnabled,
+          cmEthernetAccPortShapingEnabled,
+          cmEthernetAccPortShapedSpeedLo, cmEthernetAccPortShapedSpeedHi,
+          cmEthernetAccPortQinQEtherType, cmEthernetAccPortRxPauseEnabled,
+          cmEthernetAccPortAutoDiagEnabled,
+          cmEthernetAccPortLinkLossFwdTxActionType,
+          cmEthernetAccPortN2AVlanTrunkingEnabled, 
+          cmEthernetAccPortA2NPushPVIDEnabled,
+          cmEthernetAccPortN2APopPVIDEnabled, cmEthernetAccPortPortVlanId,
+          cmEthernetAccPortPortVlanPriority, 
+          cmEthernetAccPortPrioMapMode, cmEthernetAccPortSyncEEnabled,
+          cmEthernetAccPortQLModeEnabled, cmEthernetAccPortExpectedQL,
+          cmEthernetAccPortAssumedQL, cmEthernetAccPortReceivedQL, 
+          cmEthernetAccPortTransmitQL,
+          cmEthernetAccPortDeiEnable,
+          cmEthernetAccPortPcpDEEncType, cmEthernetAccPortPcpDEPairsAction,
+
+         Following new objects are added to cmFlowEntry,
+          cmFlowTrafficType, cmFlowCOS, cmFlowVlanMemberList,
+          cmFlowAction, cmFlowActionVlan, cmFlowUntaggedMemberEnabled,
+          cmFlowA2NCIRHi, cmFlowA2NEIRHi,
+          cmFlowN2ACIRHi, cmFlowN2AEIRHi, cmFlowHCOSMgmtEnabled,
+          cmFlowGuaranteedA2NBandwidthLo,
+          cmFlowGuaranteedA2NBandwidthHi, cmFlowMaximumA2NBandwidthLo,
+          cmFlowMaximumA2NBandwidthHi, cmFlowCTagControl,
+          cmFlowCTagVlanId, cmFlowCTagVlanPriority, cmFlowCTagMatchRxPrio,
+          cmFlowSTagControl, cmFlowSTagVlanId, cmFlowSTagVlanPriority,
+          cmFlowOuterTagPrioEnabled, cmFlowESFramesLossThreshold,
+          cmFlowSESFramesLossThresholdRatio, 
+
+         Following new objects are added to cmQosShaperEntry,
+          cmQosShaperCOS, cmQosShaperCIRHi, cmQosShaperEIRHi
+
+         Following new objects are added to cmEthernetNetPortEntry,
+          cmEthernetNetPortMDIXStatus, cmEthernetNetPortSfpReach,
+          cmEthernetNetPortSfpLaserWaveLength,
+          cmEthernetNetPortSfpMediaType, cmEthernetNetPortOamEnabled,
+          cmEthernetNetPortShapingEnabled,
+          cmEthernetNetPortShapedSpeedLo, cmEthernetNetPortShapedSpeedHi,
+          cmEthernetNetPortQinQEtherType, cmEthernetNetPortAutoDiagEnabled,
+          cmEthernetNetPortLinkLossFwdTxActionType,
+          cmEthernetNetPortSyncEEnabled, cmEthernetNetPortQLModeEnabled,
+          cmEthernetNetPortExpectedQL, cmEthernetNetPortAssumedQL,
+          cmEthernetNetPortReceivedQL, cmEthernetNetPortTransmitQL,
+          cmEthernetNetPortPrioMapMode, cmEthernetNetPortDeiEnable,
+          cmEthernetNetPortPcpDEEncType, cmEthernetNetPortPcpDEPairsAction,
+
+
+         Following new objects are added to cmEthernetMgmtPortEntry,
+          cmEthernetMgmtPortMDIXStatus
+    
+         Following SNMP tables are new,
+          cmPrioMapTable, cmQosFlowPolicerTable, cmAccPortQosShaperTable,
+          cmEthernetAccPortCpdV2Table, cmFlowCpdV2Table, 
+          cmEthernetNetPortCpdV2Table, bitsPortTable
+
+         Enumeration literals use-group-setting, not-active added to TC CmControlProtocolDispType
+
+         Notes from release 200803030000Z,
+         (1)MIB version ready for release FSP150CM 3.1." 
+    ::= {fsp150cm 4}    
+
+-- 
+-- OID definitions
+-- 
+cmFacilityObjects      OBJECT IDENTIFIER ::= {cmFacilityMIB 1}
+cmFacilityConformance  OBJECT IDENTIFIER ::= {cmFacilityMIB 2}
+
+--
+-- Textual Conventions
+--
+
+LocationMode ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes location mode for the GNSS receiver on OSA540X."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    navigation (1),
+                    survey-in (2),
+                    fixed (3)
+                }
+
+TimeAdvanceMode ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes time advance mode for the GNSS on OSA540X."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    auto (1),
+                    fixed (2)
+                }
+
+SynceRxSsmQl ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes how RX quality level is utilized on OSA540X ethernet port."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    ql-dnu (1),
+                    ssm-based (2),
+                    ql-prc (3)
+                }
+
+SynceMode ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes SyncE mode (master or slave) on OSA540X ethernet port."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    slave (1),
+                    master (2)
+                }
+
+SciSignalMode ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes the SCI Port Signal Mode."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    sci-1pps (1),
+                    sci-2M (2),
+                    sci-10M (3)
+                }
+
+SciSignalDirection ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes the SCI Port Signal Direction."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    output (1),
+                    input (2)
+                }
+
+SciRxSsmQL ::= TEXTUAL-CONVENTION
+    STATUS         current
+    DESCRIPTION
+        "Describes the SCI Port QL."
+    SYNTAX      INTEGER {
+                    not-applicable(0),
+                    prc (1),
+                    dnu (2)
+                }
+
+XDSLAnnex ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Specify xdsl annex version depends on modulation.
+         annexa -- Annex A
+         annexb -- Annex B
+         annexc -- Annex C
+         annexl -- ADSL2+ Annex L
+         annexm -- ADSL2+ Annex M"
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   annexa (1),
+                   annexb (2),
+                   annexc (3),
+                   annexl (4),
+                   annexm (5)
+                 }
+
+XDSLMode ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The xdsl mode."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   vdsl2 (1),
+                   adsl2Plus (2),
+                   adsl2 (3),
+                   unkown (4)
+                 }
+
+XDSLCarrierSet ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The xdsl carrier set."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   auto (1),
+                   a43 (2),
+                   b43 (3),
+                   v43 (4),
+                   a43c (5)
+                 }
+
+XDSLStatus ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The vdsl status."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   showtime (1),
+                   training (2),
+                   handshake (3),
+                   idle (4),
+                   other (5)
+                 }
+
+XDSLControlChannel ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The xdsl control channel."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   none (1),
+                   pppoe (2)
+                 }
+
+VDSLProfileField ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The vdsl profile."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   unknown (1),
+                   profile-8a (2),
+                   profile-8b (3),
+                   profile-8c (4),
+                   profile-8d (5),
+                   profile-12a (6),
+                   profile-12b (7),
+                   profile-17a (8),
+                   profile-30a (9)
+                 }
+
+VDSLProfileFields ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The vdsl profile, no bit set means unknow."
+    SYNTAX     BITS {
+                 profile-8a(0),
+                 profile-8b(1),
+                 profile-8c(2),
+                 profile-8d(3),
+                 profile-12a(4),
+                 profile-12b(5),
+                 profile-17a(6),
+                 profile-30a(7)
+               }
+
+XDSLModulationMode ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Specify xdsl modulation type."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   vdsl2 (1)
+                 }
+
+PPPoEConnectionStatus ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Specify pppoe connection status."
+    SYNTAX       INTEGER {
+                   notApplicable (0),
+                   connected (1),
+                   connecting (2),
+                   disconnected (3)
+                 }
+
+CmEthernetSvcPortMode ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Service Port Mode Type."
+    SYNTAX       INTEGER {
+                   connection-oriented (1),
+                   connection-less (2)
+                 }
+
+CmEthernetSvcType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Service Type.
+            epl  - Ethernet Private Linei, Port-based, all-to-one bundling
+            evpl - Ethernet Virtual Private Line, VLAN based, 
+                   service multiplexed."
+    SYNTAX       INTEGER {
+                   epl (1),
+                   evpl (2)
+                 }
+
+CmEthernetTrafficSvcType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Service Type, including port-based and vlan-based."
+    SYNTAX       INTEGER {
+                   all-to-one(1),
+                   service-multiplexing(2)
+                 }
+                 
+CmAclConfiguration ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "This object is defined to set traffic acl resource allocation.
+         Supported actions are:
+           all-bk-l2 (1)      - all bank allocated to l2.
+           all-bk-l2-ipv4(2)  - all bank allocated to l2/ipv4. 
+           two-bk-l2-ipv4(3)  - two thirds allocated to l2/ipv4, the left belongs to ipv6.
+           one-bk-l2-ipv4(4)  - one thirds allocated to l2/ipv4, the left belongs to ipv6.
+           none-bk-l2-ipv4(5) - all bank allocated to ipv6. "
+    SYNTAX       INTEGER {
+                   all-bk-l2 (1),
+                   all-bk-l2-ipv4 (2),
+                   two-bk-l2-ipv4 (3),
+                   one-bk-l2-ipv4 (4),
+                   none-bk-l2-ipv4(5)
+                 }
+                 
+CmAfpType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Acceptable Framing Policy Type."
+    SYNTAX       INTEGER {
+                   tagged (1),
+                   untagged (2),
+                   all (3)
+                 }
+
+CmEthernetDiagAction ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Diagnosis Action.
+          autoNeg - Auto negotiation capability,
+          cable   - Cable diagnostics, cable fault 
+          loopback- Terminal loopback with traffic injection and monitoring  
+          efm-oam-lpbk- EFM OAM loopback 
+          all         - autoNeg, cable tests and loopback, not include efm-oam-lpbk."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   autoneg (1),
+                   cable (2),
+                   loopback (3),
+                   efm-oam-lpbk (4),
+                   all (5)
+                 }
+
+CmDiagCableCondType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Diagnosis Cable Condition Result."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   cableshort (1),
+                   cableopen (2),
+                   cableimpedance (3),
+                   cablenotfound (4),
+                   cableok (5),
+                   cablefailed (6),
+                   cablenotrun(7)
+                 }
+
+CmDiagAutoNegCondType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Diagnosis Auto Negotiation Condition Result."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   autonegok (1),
+                   autonegfailed (2),
+                   autonegnotrun (3)
+                 }
+
+CmDiagLpbkCondType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Diagnosis Loopback Condition Result."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   lpbkok(1),
+                   lpbkfailed (2),
+                   lpbknotrun (3)
+                 }
+
+CmDiagEfmOamLpbkCondType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Diagnosis EFM OAM Loopback Condition Result."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   efmlpbkok (1),
+                   efmlpbkfailed (2),
+                   efmlpbkfailednendNA (3),
+                   efmlpbkfailedfendNA (4),
+                   efmlpbknotrun (5)
+                 }
+
+CmDiagTestStatus ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "ECPA Test Status."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   initial (1),
+                   in-progress (2),
+                   stopped (3),
+                   completed (4),
+                   aborted (5)
+                 }
+
+CmControlProtocolFilterType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Control Protocol Filter Types."
+    SYNTAX       INTEGER {
+                   efmoam(1),
+                   pause(2)
+                 }
+
+CmLoopbackType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Loopback Types."
+    SYNTAX       INTEGER {
+                   lpbk-none (1),
+                   efm-oam-remote(2),
+                   efm-oam-remote-timed(3),
+                   facility-port(4),
+                   facility-port-timed(5),
+                   facility-vlan(6),
+                   terminal-port(7),
+                   terminal-port-timed(8),
+                   terminal-vlan(9),
+                   efm-oam-tailend(10),
+                   facility-payload(11),
+                   facility-payload-timed(12),
+                   remote-facility(13),
+                   remote-facility-payload(14),
+                   tailend-facility(15),
+                   tailend-facility-payload(16),
+                   terminal-itag(17),
+                   facility-itag(18),
+                   jdsu-terminal-port-tailend(19),
+                   jdsu-terminal-vlan-tailend(20),
+                   jdsu-facility-port-tailend(21),
+                   jdsu-facility-vlan-tailend(22),
+                   facility-och(23),
+                   facility-och-timed(24),
+                   terminal-och(25),
+                   terminal-och-timed(26),
+                   jdsu-facility-port-l3-tailend(27),
+                   jdsu-facility-vlan-l3-tailend(28)
+                 }
+
+CmSwapSADAType ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "Describes the SWAP SADA Types supported.
+            no-swapSADA              - No swapping of Source MAC and Destination MAC
+            swapSADA                 - Do swapping of Source MAC and Destination MAC
+            swapDAOverrideSA         - Swap Destination MAC as Source MAC,
+                                       override source MAC with local MAC
+            swapSADAMacOnly          - Not supported
+            swapDAOverridesSAMacOnly - Not supported
+            swapIP                   - Do swapping of Source MAC and Destination MAC,
+                                       Source IP and Destination IP
+            swapTCPUDP               - Do swapping of Source MAC and Destination MAC,
+                                       Source IP and Destination IP,
+                                       Source TCP/UDP port and Destination TCP/UDP port."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   noswapSADA(1),
+                   swapSADA  (2),
+                   swapDAOverrideSA (3),
+                   swapSADAMacOnly (4),
+                   swapDAOverridesSAMacOnly (5),
+                   swapIP(6),
+                   swapTCPUDP(7)
+                 }
+
+
+CmControlProtocolDispType ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "Describes the Protocol Disposition Type on an interface."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   discard (1),
+                   peer  (2),
+                   pass-thru (3),
+                   --
+                   use-group-setting(4), -- Deprecated
+                   --
+                   not-active(5),
+                   use-port-setting(6),
+                   --
+                   pass-thru-l2pt(7),  -- Layer 2 Protocol Tunneling
+                   useMacSetting(8)
+                 }
+
+CmLinkLossFwdSignalType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Link Loss Forwarding Signal Types."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   llf-efm-signal(1),
+                   llf-link-down(2),
+                   llf-odu-ais(3),
+                   llf-odu-lck(4),
+                   llf-odu-tim(5),
+                   llf-odu-bdi(6),
+                   llf-opu-plm(7),
+                   llf-opu-csf(8),
+                   llf-eth-epc(9)
+                 }
+
+CmLinkLossFwdTriggerTypes ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Link Loss Forwarding Trigger Types."
+    SYNTAX     BITS {
+                 trig-efm-signal(1),
+                 trig-link-down(2),
+                 trig-odu-ais(3),
+                 trig-odu-lck(4),
+                 trig-odu-tim(5),
+                 trig-odu-bdi(6),
+                 trig-opu-plm(7),
+                 trig-opu-csf(8)
+               }
+
+CmLinkLossFwdTxActionType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Link Loss Forwarding Tx Action Types."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   llf-tx-no-action(1),  -- perform no link loss forwarding action
+                   llf-tx-efm-signal(2),-- EFM signal
+                   llf-tx-link-down(3),   -- Link Down
+                   llf-odu-ais(4),
+                   llf-opu-csf(5),
+                   llf-otu-ais(6)
+                 }
+
+CmRemoteLinkIds ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Remote Link Ids used to match for Link Loss Forwarding."
+    SYNTAX     BITS {
+                 remoteLinkId1(1),
+                 remoteLinkId2(2),
+                 remoteLinkId3(3),
+                 remoteLinkId4(4),
+                 remoteLinkId5(5),
+                 remoteLinkId6(6),
+                 remoteLinkId7(7),
+                 remoteLinkId8(8),
+                 remoteLinkId9(9),
+                 remoteLinkId10(10),
+                 remoteLinkId11(11),
+                 remoteLinkId12(12),
+                 remoteLinkId13(13),
+                 remoteLinkId14(14),
+                 remoteLinkId15(15),
+                 remoteLinkId16(16),
+                 remoteLinkId17(17),
+                 remoteLinkId18(18),
+                 remoteLinkId19(19),
+                 remoteLinkId20(20),
+                 remoteLinkId21(21),
+                 remoteLinkId22(22),
+                 remoteLinkId23(23),
+                 remoteLinkId24(24),
+                 remoteLinkId25(25),
+                 remoteLinkId26(26)
+               }
+
+CmOamMode ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the OAM Mode."
+    SYNTAX       INTEGER {
+                   unknown (0),
+                   active (1),
+                   passive (2)
+                 }
+
+CmOamAdminState ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the OAM Admin State."
+    SYNTAX       INTEGER {
+                   not-applicable(0),
+                   enabled (1),
+                   disabled (2)
+                 }
+
+
+CmOamDiscoveryState ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the OAM Discovery State."
+    SYNTAX       INTEGER {
+                   unknown (0),
+                   fault (1),
+                   activesendlocal (2),
+                   passivewait (3),
+                   sendlocalremote (4),
+                   sendlocalremoteok (5),
+                   sendany (6)
+                 }
+
+CmFlowType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Flow Type.
+          portbased - Port based Flow with full bandwidth of port;
+                      this Flow does not do VLAN/MAC based processing 
+          regular   - Connection-oriented, VLAN based service 
+          default   - Connection-oriented, service that matches all VLANs."
+    SYNTAX       INTEGER {
+                   portbased (1),
+                   regular   (2),
+                   default   (3)
+                 }
+
+CmEthernetMDIXType ::= TEXTUAL-CONVENTION
+    STATUS     current
+    DESCRIPTION
+        "Describes the Ethernet MDIX Type.
+          auto-mdix - Auto MDIX 
+          crossed   - Crossed 
+          uncrossed - Uncrossed."
+    SYNTAX       INTEGER {
+                   not-applicable (1),
+                   auto-mdix (2),
+                   crossed   (3),
+                   uncrossed (4),
+                   notAvailable (5)
+                 }
+
+
+FlowTrafficType ::= TEXTUAL-CONVENTION
+    STATUS     current
+    DESCRIPTION
+        "Describes the Flow Traffic Type.
+          shaped-only, 
+          policed-shaped,
+          policed-only."
+    SYNTAX       INTEGER {
+                   shaped-only (1),
+                   policed-shaped (2),
+                   policed-only (3)
+                 }
+
+FlowVlanActionType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Flow Action.  Used for
+         adding/removing VLAN members"
+    SYNTAX       INTEGER {
+                   no-action (1),
+                   add-vlan (2),
+                   remove-vlan (3)
+                 }
+
+FlowTagControl ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Ethernet Flow Tag Control Type."
+    SYNTAX       INTEGER {
+                   none    (1),
+                   push    (2),
+                   swapvid (3),
+                   pushvid (4),
+                   pop(5),
+                   pushisid(6)
+                 }
+
+PrioMapControlType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Priority Mapping Control Type."
+    SYNTAX       INTEGER {
+                   none (1),
+                   swap (2)
+                 }
+
+PolicerAlgorithmType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Policer Algorithm Type."
+    SYNTAX       INTEGER {
+                   srTCM (1),
+                   trTCM (2)
+                 }
+
+PolicerColorMode ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Describes the Policer Color Mode."
+    SYNTAX       INTEGER {
+                   color-aware (1),

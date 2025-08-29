@@ -1,0 +1,2368 @@
+
+-- LAST-UPDATED "200206260000Z"
+CISCO-WAN-AXIPOP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+Counter,IpAddress,Gauge    FROM RFC1155-SMI 
+OBJECT-TYPE                            FROM RFC-1212 
+DisplayString                          FROM RFC1213-MIB 
+atm,atmAddressRegistration,cardGeneric,axisDiagnostics,cardSpecific,
+basisLines,atmLmiSignaling,ausmPortCnf,ausmChan,cesmChan,ausmPort,
+circuitEmulation,frChan,frameRelay,x21,frPortCntSig,frPortCnfSig,
+basisAsm,frPortCnfResPartGrp,vismChanCnfGrp,vismPort,vismChanGrp,dsx0Vism,
+voice,frPortCnt,frPortCnf,frPortServiceQueGrp,frPortCnfX21PortGrp,
+frPort,ausmPortCnt,virtualInterface,rpmInterface,bbIfCnf,
+bbIfCnfResPartGrp, bbIfStateGrp, bbIfCnt,bbChanCnfGrp,
+bbChanStateGrp, bbChanCntGrp,atmLineCnfGrp,atmLineCntGrp,rpmPort,
+rpmChanGrp,par  FROM BASIS-MIB; 
+AtmAddress ::= OCTET STRING (SIZE (0 .. 32))
+RpmNsapAddress ::= OCTET STRING (SIZE(20))
+IfNsapAddress ::= OCTET STRING (SIZE ( 20 ))
+-- Important : NetPrefix :: SIZE must be either 8 or 13. Nothing else.
+-- NetPrefix ::= OCTET STRING (SIZE (8 | 13))
+NetPrefix ::= OCTET STRING (SIZE (8 .. 13))
+
+
+
+
+
+-- Textual Conventions
+
+-- All representations of ATM addresses in this MIB Module use 
+-- the data type:
+
+
+--  The MIB groups
+
+atmAddressGroup   	OBJECT IDENTIFIER ::= { atmAddressRegistration 2 }
+
+
+--
+-- The Address Table
+--
+atmAddressTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AtmAddressEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION
+              "A table implemented by the network-side of an ATM UNI port, containing
+	      the ATM-layer addresses in effect on the user-side of the UNI."
+    ::= { atmAddressGroup 1 }
+
+atmAddressEntry OBJECT-TYPE
+    SYNTAX      AtmAddressEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION
+              "Information about a single ATM-layer address in effect on the user-side
+	      of a UNI port."
+    INDEX    { axisAtmAddressPort, axisAtmAddressAtmAddress}
+    ::= { atmAddressTable 1 }
+
+AtmAddressEntry ::= SEQUENCE {
+    axisAtmAddressPort             INTEGER,
+    axisAtmAddressAtmAddress       AtmAddress,
+    axisAtmAddressStatus           INTEGER
+}
+
+axisAtmAddressPort  OBJECT-TYPE
+    SYNTAX      INTEGER (0..2147483647)
+    ACCESS      read-only
+    STATUS      mandatory
+    DESCRIPTION
+              "A unique value which identifies this port. The value of
+              0 has the special meaning of identifying the local UNI."
+    ::= { atmAddressEntry 1 }
+
+axisAtmAddressAtmAddress OBJECT-TYPE
+    SYNTAX      AtmAddress
+    ACCESS      read-only
+    STATUS      mandatory
+    DESCRIPTION
+              "The ATM address which is in effect on the user-side of the ATM UNI port."
+    ::= { atmAddressEntry 2 }
+
+axisAtmAddressStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    valid(1),
+                    invalid(2)
+                }
+    ACCESS      read-only
+    STATUS      mandatory
+    DESCRIPTION
+              "An indication of the validity of the ATM address at
+	      the user-side of the UNI port."
+    ::= { atmAddressEntry 3 }
+
+
+
+
+
+
+
+
+
+-- Textual Conventions
+
+-- All representations of prefixes in this MIB Module use 
+-- the data type:
+
+
+--  The MIB groups
+atmNetPrefixGroup    	OBJECT IDENTIFIER ::= { atmAddressRegistration 1 }
+
+
+--  The Network Prefix Table
+
+
+atmNetPrefixTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AtmNetPrefixEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION
+              "A table implemented by the UNI Management Entity on the user-side of an
+	      ATM UNI port, containing the network-prefix(es) for ATM-layer addresses
+	      in effect on the user-side of the UNI."
+    ::= { atmNetPrefixGroup 1 }
+
+atmNetPrefixEntry OBJECT-TYPE
+    SYNTAX      AtmNetPrefixEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION
+              "An entry in the table, containing information about
+              the ATM Prefix status."
+    INDEX    { axisAtmNetPrefixPort, axisAtmNetPrefixPrefix }
+    ::= { atmNetPrefixTable 1 }
+
+AtmNetPrefixEntry ::= SEQUENCE {
+    axisAtmNetPrefixPort             INTEGER,
+    axisAtmNetPrefixPrefix           NetPrefix,
+    axisAtmNetPrefixAdminStatus      INTEGER,
+    axisAtmNetPrefixOperStatus       INTEGER
+}
+
+axisAtmNetPrefixPort OBJECT-TYPE
+    SYNTAX      INTEGER (0..2147483647)
+    ACCESS      read-only
+    STATUS      mandatory
+    DESCRIPTION
+              "The unique value which identifies the ILMI port."
+    ::= { atmNetPrefixEntry 1 }
+
+axisAtmNetPrefixPrefix OBJECT-TYPE
+    SYNTAX      NetPrefix
+    ACCESS      read-only
+    STATUS      mandatory
+    DESCRIPTION
+              "The network prefix for ATM addresses which is in effect
+	       on the user-side of the ATM UNI port."
+    ::= { atmNetPrefixEntry 2 }
+
+axisAtmNetPrefixAdminStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    valid(1),
+                    invalid(2)
+                }
+    ACCESS      read-write
+    STATUS      mandatory
+    DESCRIPTION
+              "An indication of the validity of the network prefix for ATM addresses,
+	      on the user-side of the UNI port."
+    ::= { atmNetPrefixEntry 3 }
+
+axisAtmNetPrefixOperStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    registering(1),
+                    de-registering(2),
+		    registered(3),
+		    de-registered(4),
+		    failRegistering(5),
+		    failDe-registering(6)
+                }
+    ACCESS      read-only
+    STATUS      mandatory
+    DESCRIPTION
+              "An indication of the current registration state for the prefix:
+	      registering, de-registering, success, fail."
+    ::= { atmNetPrefixEntry 4 }
+
+
+
+
+
+-- ------------------------------------------------------------------
+--
+-- BASIS project  CARD SPECIFIC SM MIB
+-- 
+-- 
+-- Created by Shawn K. 5/17/95 
+--
+-- ------------------------------------------------------------------
+
+
+
+
+cardResourcePartition	OBJECT IDENTIFIER ::= {cardGeneric 9}
+
+-- ------------------------------------------------------------------
+--
+--  Group "cardResourcePartition"
+--  Service Module Card Resource Partition Related MIB.
+--
+-- ------------------------------------------------------------------
+cardLcnPartitionType	OBJECT-TYPE
+	SYNTAX 	INTEGER
+	{
+	  noPartition (1),
+	  controllerBased (2),
+	  portControllerBased (3)
+	}
+	ACCESS 	read-write
+	STATUS 	mandatory
+	DESCRIPTION
+		"This object specified the type of partition on LCN:
+		 1. noPartition -- means that all controllers compete for
+		    		    the totoal (G)LCNs limited by the card
+
+		 2. controllerBased -- means that the total number of (G)LCNs
+					available to each controller is
+					fixed but no reservation on each port.
+					The number for each controller is 
+					specified in the smCardResPartGrpTable.
+					
+		 3. portControllerBased -- means that a certain number of 
+					(G)LCNs available on each port for each
+					controller is reserved, it is 
+					specified in the port resouce 
+					partition table.
+		 NOTE: This object has to be configured before adding any 
+		       connections and once a connection is added, this object
+		       cannot be changed until all of the connections are
+		       deleted.
+		"
+	DEFVAL {noPartition}
+	::= {cardResourcePartition 1}
+
+
+cardResPartGrpTable	OBJECT-TYPE
+	SYNTAX	SEQUENCE OF CardResPartGrpEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"This table contains the configuration of all 
+		 the resource partition(s) that are on the card level, 
+		 such as (G)LCN (if the object cardLcnPartitionType is 
+		 configured as controller-based, if not, there is no
+		 need to configure this table since it'll be useless).
+		"
+	::= {cardResourcePartition 2}
+
+cardResPartGrpEntry	OBJECT-TYPE
+	SYNTAX	CardResPartGrpEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"This is an entry for a controller
+		"
+	INDEX { cardResPartCtrlrNum }
+	::= {cardResPartGrpTable 1}
+
+CardResPartGrpEntry ::=
+	SEQUENCE {
+		cardResPartCtrlrNum		INTEGER,
+		cardResPartRowStatus		INTEGER,
+		cardResPartNumOfLcnAvail	INTEGER
+	}
+
+cardResPartCtrlrNum	OBJECT-TYPE
+	SYNTAX	INTEGER
+		{
+		par (1),
+		pnni (2),
+		tag (3)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"This object is the index to the table
+		"
+	::= { cardResPartGrpEntry 1 }
+
+cardResPartRowStatus	OBJECT-TYPE
+	SYNTAX	INTEGER
+		{
+		add (1),
+		del (2),
+		mod (3)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"This object is records the status of this entry
+		"
+	::= {cardResPartGrpEntry 2 }
+
+cardResPartNumOfLcnAvail	OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"This object is configured to reserve the number of 
+		 (G)LCNs for one controller on a SM card, it can be used
+		 on any port but the total number of connections added
+		 on all of the ports for that particular controller
+		 cannot exceed this number.
+		"
+	::= {cardResPartGrpEntry 3 }
+
+-- ----------------------------------------------------------------------
+--
+-- AXIS project  ONLINE DIAGNOSTICS MIB
+--
+--  MIB dated  11/01/99
+--  for ONLINE DIAGNOSTICS
+--
+-- ----------------------------------------------------------------------
+
+
+
+onlineDiagnostics         OBJECT IDENTIFIER ::= { axisDiagnostics 3 }
+
+
+diagType        OBJECT-TYPE
+        SYNTAX  INTEGER {
+                            post(1),
+                            onlinediag(2)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This is used to identify the type of diagnostics.
+                 When a trap is sent to report diagnostics results
+                 this is used as a varbind to indicate the type of diagnostics.
+                "
+        ::= { onlineDiagnostics 1 }
+
+
+diagResult     OBJECT-TYPE
+        SYNTAX  INTEGER {
+                            passed(1),
+                            failed(2)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This is used to indicate the result of the diagnostics
+                 tests in traps.
+                "
+        ::= { onlineDiagnostics 2 }
+
+
+diagTestId     OBJECT-TYPE
+        SYNTAX  INTEGER 
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This is used to indicate the test number of the
+                 diagnostics test that failed.
+                "
+        ::= { onlineDiagnostics 3 }
+
+-- ----------------------------------------------------------------------
+--
+-- AXIS project  DIAGNOSTICS MIB
+--
+--  MIB dated  12/12/1996.  Rev 2.0
+--  for BERT
+--
+-- ----------------------------------------------------------------------
+ 
+ 
+ 
+bert                       OBJECT IDENTIFIER ::= { axisDiagnostics   1 }
+ 
+bertControl  OBJECT-TYPE
+        SYNTAX  INTEGER {
+                acquireBert        (1),
+                releaseBert        (2),
+                cnfBert            (3),
+                startBert          (4),
+                modBert            (5),
+                delBert            (6)
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "This object controls all the SET operations on this MIB group. 
+              acquireBert :  Acquire BERT resources.
+              cnfBert     :  Configure the required BERT test.
+              startBert   :  The configured test has to be started.
+              modBert     :  Modify parameters for the ongoing BERT test.
+              delBert     :  Running BERT test has to be stopped.
+              The above list shows the sequence in which the SET operations 
+              on this group need to be done, ideally.
+	      Bert can be operated upon only with bertUserId and bertSlotNumber.
+	      The default value is 0, means no action.
+             " 
+
+        ::= { bert 1 }
+
+
+
+bertResourceStatus   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        free(1),
+                        inUse(2),
+                        cleanupPending(3)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "All of bert resources can be used by only one user at a time.
+              This gives the status of the resources.
+             " 
+        DEFVAL { free }
+
+        ::= { bert 2 }
+
+
+
+bertOwner   OBJECT-TYPE
+        SYNTAX        DisplayString 
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             "This refers to the user who owns the BERT resources.
+              If the user is a CLI user, then this is username.
+              If it is SV+, then this would be the IP address.
+              For example, this value can be, 192.9.209.157 within quotes.
+             "
+
+        ::= { bert 3 }
+
+
+
+bertUserId  OBJECT-TYPE
+        SYNTAX        DisplayString 
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             "This identifies the user who wants to do a SET operation
+              on this group. This will be compared against bertOwner
+              and access will be given only if it matches. Hence, for
+              every SET request, this object should have a valid value.
+              If the user is a CLI user, then this is username.
+              If it is SV+, then this would be the IP address.
+              For example, this value can be, 192.9.209.157 within quotes.
+	      Required for bert operations.
+             "
+
+        ::= { bert 4 }
+
+
+
+bertStatus   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        inactive(1),
+                        bertInSync(2),
+                        bertOutOfSync(3),
+                        searchingDDSCommands(4),
+                        farEndInLoop(5),
+                        facilityInLoop(6),
+                        portFacilityFifoFault(7),
+                        portFacilityFifoOutOfSync(8),
+                        metallicInLoop(9),
+                        bertFailed(10)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "This variable provides the status of BERT in the shelf.
+             " 
+        DEFVAL { inactive }
+
+        ::= { bert 5 }
+
+
+
+bertSlotNumber    OBJECT-TYPE
+        SYNTAX  INTEGER (1..30)
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies the physical slot number of the Service Module 
+              which is to run BERT 
+	      For MGX 8220, the range is 5-14.
+	      For MGX 8850, the range is 1-6, 9-14, 17-22, 25-30.
+	      Required for bert operations.
+
+             " 
+
+        ::= { bert 6 }
+
+bertTestMedium  OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        port(1),
+                        line(2)
+                        }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies whether the bert is to test a port or an 
+              entire T1/E1 line.
+	      No default value for this, it has to be set if bert is configured.
+             " 
+
+        ::= { bert 7 }
+
+
+
+bertPort   OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies the port number for BERT.
+             " 
+
+        ::= { bert 8 }
+
+
+
+
+bertLine   OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies the line number for BERT. If the test medium
+              is port, this represents the line to which the port belongs.
+             " 
+        ::= { bert 9 }
+
+
+
+
+bertMode   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        bertPatternTest(1),
+                        ddsSeek(2),
+                        loopback(3)
+                        }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies the mode, the BERT module is to be configured for.
+             " 
+        ::= { bert 10 }
+
+
+
+bertDeviceToLoop  OBJECT-TYPE
+                SYNTAX  INTEGER  {
+                        noLatchOCUwith1         (1),
+                        noLatchOCUwitout1       (2),
+                        noLatchCSU              (3),
+                        noLatchDSU              (4),
+                        latchDS0Drop            (5),
+                        latchDS0Line            (6),
+                        latchOCU                (7),
+                        latchCSU                (8),
+                        latchDSU                (9),
+                        latchHL96               (10),
+                        v54Polynomial           (11),
+                        inband                  (12),
+                        esf                     (13),
+                        metallic                (14),
+                        noDevice                (15),
+                        smartJackInband         (16)
+                }
+                ACCESS  read-write
+                STATUS  mandatory
+                DESCRIPTION
+                     "This shows the type of the end device and the type of the 
+                      loopback used (latching/nonlatching/polynomial).
+                     " 
+
+        ::= { bert 11 }
+
+
+bertDS0DPIterationCount   OBJECT-TYPE
+        SYNTAX        INTEGER (1..32) 
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             "The Iteration Register needs to be programmed in SRM when
+              DSO drop loop option is selected in bertDeviceToLoop. The
+              value to be programmed there is minus one of this object value, 
+              since the register is 0 based.  DSP-OP devices can be cross 
+              connected in the centeral office. By this, the user has 
+              capablitiy to put any of the devices in the chain in loopback 
+              mode.  This is done by repeating the latching activation 
+              code in a specific manner.  The binary number in the 
+              iterataion register determines how many times the first portion 
+              of a latching loop activation code needs to be repeated as per 
+              user request and according to the Bellcore spec.  A value of 0 
+              results in no iteration and will cause the very first device in 
+              chain to go into loop back.  A value of 1 will result into one 
+              iteration and will cause the second device to go into loopback 
+              and so on. The range of this count is 1 to 32, and it would 
+              translate to a range of 0 to 31 for the iteration register.
+             " 
+
+        ::= { bert   12 }
+
+
+bertPattern   OBJECT-TYPE
+                SYNTAX  INTEGER {
+                            allZeros (1),
+                            allOnes (2),
+                            alternateONeZero (3),
+                            doubleOneZero (4),
+                            fifteenBit (5),
+                            twentyBit (6),
+                            twentyBitQRSS (7),
+                            twentythreeBit (8),
+                            oneInEight (9),
+                            threeIntwentyfour (10),
+                            dds-1 (11),
+                            dds-2 (12),
+                            dds-3 (13),
+                            dds-4 (14),
+                            dds-5 (15),
+                            nineBit (16),
+                            elevenBit (17)
+                        }
+                ACCESS  read-write
+                STATUS  mandatory
+                DESCRIPTION
+                     "This variable determines BERT pattern to be transmitted.
+                     "
+
+        ::= { bert 13 }
+
+
+bertLoopback   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        farEndLoopback(1),
+                        facilityLoopback(2),
+                        metallicLoopback(3)
+                        }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies the type of loopback to be (d)established.
+             " 
+
+        ::= { bert 14 }
+
+
+bertLoopbackOperation   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        loopUp(1),
+                        loopDown(2)
+                        }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "specifies the operation of loopback (up or down).
+             " 
+
+        ::= { bert 15 }
+
+bertDS0Speed   OBJECT-TYPE
+        SYNTAX INTEGER {
+               speed56k (1),
+               speed64k (2)
+            }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "represents the ds0 speed of the test running.
+             " 
+
+        ::= { bert 16 }
+
+
+bertTimeSlots   OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "represents the number of ds0s in the test medium chosen.
+             " 
+
+        ::= { bert 17 }
+
+bertStartTime   OBJECT-TYPE
+        SYNTAX  DisplayString (SIZE (8))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The syntax is hh:mm:ss
+              The time zone is as configured in the shelf.
+             "
+
+        ::= { bert 18 }
+
+
+
+bertStartDate   OBJECT-TYPE
+        SYNTAX  DisplayString (SIZE (10))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "On MGX 8220, the syntax is mm/dd/yy
+              On MGX 8850, the syntax is mm/dd/yyyy
+             "
+
+        ::= { bert 19 }
+
+
+
+bertBitCount   OBJECT-TYPE
+        SYNTAX  INTEGER 
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "This shows the number of bits transmitted.
+             " 
+
+        ::= { bert 20 }
+
+bertBitErrorCount OBJECT-TYPE
+        SYNTAX  INTEGER 
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "This shows the number of bits received in error.
+             " 
+
+        ::= { bert 21 }
+
+
+bertErrorInjectCount OBJECT-TYPE
+        SYNTAX  INTEGER 
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "This shows the number of times error was injected.
+             " 
+
+        ::= { bert 22 }
+
+bertCleanupAction   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        noAction                             (1),
+                        smCleanup                            (2),
+                        latchDS0DropLoopdown                 (3),
+                        latchDS0LineLoopdown                 (4),
+                        latchOCULoopdown                     (5),
+                        latchCSULoopdown                     (6),
+                        latchDSULoopdown                     (7),
+                        latchHL96Loopdown                    (8),
+                        v54PolynomialLoopdown                (9),
+                        inbandLoopdown                       (10),
+                        esfLoopdown                          (11),
+                        facilityLoopdown                     (12),
+                        metallicLoopdown                     (13),
+                        smartJackInbandLoopdown              (14)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "When the BERT has to be stopped or aborted (due to card state 
+              changes), this object would give the exact action to take. 
+              The bert related changes to  the shelf, then, can be cleaned up. 
+              When its value is a Loopdown, it implies smCleanup plus the 
+              corresponding Loopdown. 
+             "
+        DEFVAL { noAction }
+
+        ::= { bert   23 }
+
+
+bertAbortReason   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        ascStateChange                (1),
+                        smStateChange                 (2),
+                        srmStateChange                (3),
+                        coreCardSwitch                (4),
+                        smRedundancySwitch            (5)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "when the BERT is aborted, this object would give the 
+              reason for that.
+             "
+
+        ::= { bert   24 }
+
+-- ----------------------------------------------------------------------
+--
+-- This table consists of the last 20 DDS codes that were detected during 
+-- DDS seek. 
+-- ----------------------------------------------------------------------
+
+-- ----------------------------------------------------------------------
+--
+-- If one of the indices to the table is 0, it means that there are no 
+-- entries in the table. This table is a circular one and the first and
+-- last indices refer to the beginning and the end of the circular list 
+-- respectively. If there are more than 20 codes detected, the table
+-- enrties will be overwritten to keep only the last 20 codes detected.
+--
+-- ----------------------------------------------------------------------
+
+
+bertDDSSeekResultsTableFirstIndex   OBJECT-TYPE
+        SYNTAX    INTEGER (0..20) 
+        ACCESS    read-only
+        STATUS    mandatory
+        DESCRIPTION
+             "Denotes the index of the oldest entry in the table.
+              A value of zero means that there are no entries in the table.
+             " 
+
+        ::= { bert   25 }
+
+
+
+bertDDSSeekResultsTableLastIndex   OBJECT-TYPE
+        SYNTAX    INTEGER (0..20) 
+        ACCESS    read-only
+        STATUS    mandatory
+        DESCRIPTION
+             "Denotes the index of the latest entry in the table.
+              A value of zero means that there are no entries in the table.
+             " 
+
+        ::= { bert   26 }
+
+
+bertDDSSeekResultsTable   OBJECT-TYPE 
+    SYNTAX      SEQUENCE OF  BertDDSSeekResultsTableEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION 
+         "A list of detected DDS codes.
+         "
+     ::= { bert   27  }
+
+
+
+bertDDSSeekResultsTableEntry   OBJECT-TYPE
+    SYNTAX      BertDDSSeekResultsTableEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION
+         "An entry in the detected DDS codes table.
+         "
+    INDEX {  bertDDSSeekResultsTableIndex   }
+
+    ::= { bertDDSSeekResultsTable   1  }
+
+
+BertDDSSeekResultsTableEntry  ::=
+SEQUENCE   {
+           bertDDSSeekResultsTableIndex                INTEGER,
+           bertDDSCode                                INTEGER
+           }           
+
+
+
+bertDDSSeekResultsTableIndex   OBJECT-TYPE
+        SYNTAX        INTEGER (1..20) 
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             "Denotes the serial number of the entry in the table.
+             " 
+
+        ::= { bertDDSSeekResultsTableEntry   1 }
+
+
+
+bertDDSCode   OBJECT-TYPE
+        SYNTAX        INTEGER { 
+                        abnormalStationCondition(30), -- ('1E'h),
+                        block(10), -- ('0A'h),
+                        channelLoopback(40), -- ('28'h),
+                        dsuLoopback(44), -- ('2C'h),
+                        farEndVoice(90), -- ('5A'h),
+                        idle(126), -- ('7E'h),
+                        loopbackEnable(86), -- ('56'h),
+                        mjuAlert(114), -- ('72'h),
+                        muxOutOfSync(26), -- ('1A'h),
+                        ocuLoopback(42), -- ('2A'h),
+                        release(120), -- ('78'h),
+                        test(28), -- ('1C'h),
+                        testAlert(108), -- ('6C'h),
+                        transitionInProgress(58), -- ('3A'h),
+                        unassignedMuxChannel(24), -- ('18'h),
+                        unnamed(50) -- ('32'h)
+                        }
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             "Denotes the type of DDS code detected.
+             " 
+
+        ::= { bertDDSSeekResultsTableEntry   2 }
+
+
+
+-- --------------------------------------------------------------------
+--
+-- This table contains the list of supported tests for each SM in
+-- the shelf.
+--
+-- --------------------------------------------------------------------
+
+bertSupportedTestsTable OBJECT-TYPE 
+    SYNTAX      SEQUENCE OF   BertSupportedTestsTableEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION 
+         "A list of supported tests for a given SM.
+         "
+    ::= { bert   28  }
+
+bertSupportedTestsTableEntry   OBJECT-TYPE
+    SYNTAX      BertSupportedTestsTableEntry
+    ACCESS      not-accessible
+    STATUS      mandatory
+    DESCRIPTION 
+         "A general supported tests entry.
+         "
+    INDEX { bertSupportedTestsTableIndex  }
+
+    ::= { bertSupportedTestsTable   1  }
+
+
+
+BertSupportedTestsTableEntry ::=
+SEQUENCE {
+          bertSupportedTestsTableIndex        INTEGER,    
+          bertSupportFlag                     INTEGER,
+          bertTestMediumMask                  INTEGER,
+          bertModeMask                        INTEGER,
+          bertDeviceToLoopMask                INTEGER,
+          bertPatternMask                     INTEGER,
+          bertLoopbackMask                    INTEGER,
+          bertCardT1E1Type                    INTEGER
+         }
+ 
+
+
+bertSupportedTestsTableIndex    OBJECT-TYPE
+        SYNTAX        INTEGER (1..30)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             "This index is the physical slot number of the Service 
+              Module whose entry it represents in the table.
+	      For MGX 8220, the range is 5-14.
+	      For MGX 8850, the range is 1-6, 9-14, 17-22, 25-30. 
+             " 
+
+        ::= { bertSupportedTestsTableEntry   1 }
+
+
+bertSupportFlag OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        yes(1),
+                        no(2)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "'yes' if the table entry correctly represents the supported
+              tests for the SM on the corresponding slot. 'no' if no tests
+              at all are supported.
+             "
+
+        ::= { bertSupportedTestsTableEntry   2 }
+
+bertTestMediumMask   OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Every test medium is represented by a bit of mask. Bits 0-1 are
+              valid in this integer. The meaning of the mask can be 
+              understood from the example below:
+
+                 --------------------------
+                  TestMedium  |   SM        
+                              | support
+                 --------------------------
+                    port      |    1
+                    line      |    1
+                 --------------------------
+                 (Table contents applicable to FRSM-4T1)
+                 bertTestMediumMask = 11 binary
+
+              The column titles represent the variables bertTestMedium  
+              depends on. The mask is represented in column major order.
+             "
+
+        ::= { bertSupportedTestsTableEntry   3 }
+
+bertModeMask    OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Every mode is represented by 2 bits of mask. Bits 0-5 are
+              valid in this integer. The meaning of the mask can be 
+              understood from the example below:
+                -----------------------------------------------------------
+                 Mode        |  SM support     | Test Medium:
+                             |                 |  Multiple
+                             |                 | T1 time slots
+                -----------------------------------------------------------
+                Pattern test |       1         |      1
+                DDS seek     |       1         |      0
+                Loopback     |       1         |      1
+                -----------------------------------------------------------
+                (Table contents applicable to FRSM-4T1)
+                bertModeMask = 101111 binary
+                 
+              The column titles represent the variables bertMode depends on.
+              The mask is represented in column major order.
+             "
+
+        ::= { bertSupportedTestsTableEntry   4 }
+
+
+
+
+bertDeviceToLoopMask   OBJECT-TYPE
+        SYNTAX        INTEGER
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             "Every class of devices to loop is represented by 6 bits 
+              of mask. Bits 0-29 are valid in this integer. The meaning 
+              of the mask can be understood from the example below:
+
+                 -----------------------------------------------------------
+                           |     |         |       Test Medium
+                 Class of  | SM  |   MODE  |________________________________
+                 devices   |supp | Loopback|Line |multiple T1 | 64k |  56k
+                           |     |         |     | time slots |     |
+                 -----------------------------------------------------------
+                 noLatch   |  1        0      0        0         0      1
+                 latch     |  1        1      0        0         1      1
+                 v54       |  1        1      0        1         1      1
+                 inband/esf|  1        1      1        0         0      0
+                 metallic  |  1        0      1        0         0      0
+                 -----------------------------------------------------------
+                 (Table contents applicable to FRSM-4T1)
+                 bertDeviceToLoopMask = 001110011000100110000111011111 binary
+
+              The column titles represent the variables bertDeviceToLoop  
+              depends on. The mask is represented in column major order.
+              Due to the limitation on the length of the mask, 'noDevice'
+              option is not represented in this mask. But, the mask for 
+              it, is assumed to be a row of ones except for a zero on 
+              'MODE Loopback' column.
+             "
+
+        ::=  { bertSupportedTestsTableEntry   5 }
+
+
+bertPatternMask   OBJECT-TYPE
+        SYNTAX       INTEGER
+        ACCESS       read-only
+        STATUS       mandatory
+        DESCRIPTION
+             "Every class of patterns is represented by 2 bits of mask. 
+              Bits 0-3 are valid in this integer. The meaning of the 
+              mask can be understood from the example below:
+
+                ----------------------------------------------
+                   Class of       |   SM      | Non latching
+                   patterns       | support   |device to loop
+                ----------------------------------------------
+                  Other patterns  |    1      |    0
+                ----------------------------------------------
+                     Patterns     |    1      |    1
+                  power 9 and 11  |           |
+                ----------------------------------------------
+                (Table contents applicable to FRSM-4T1)
+                bertPatternMask = 1011 binary
+
+              The column titles represent the variables bertPattern  
+              depends on. The mask is represented in column major order.
+             "
+
+        ::= { bertSupportedTestsTableEntry   6 }
+
+
+bertLoopbackMask   OBJECT-TYPE
+        SYNTAX        INTEGER
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             "Every loopback is represented by 2 bits of mask. Bits 0-5 are
+              valid in this integer. The meaning of the mask can be 
+              understood from the example below:
+                 ----------------------------------------------
+                      Loopback     |   SM       |  Test Medium
+                                   | support    |     Port
+                 ----------------------------------------------
+                 Far End Loopback  |     1      |    1
+                 Facility Loopback |     1      |    1
+                 Metallic Loopback |     1      |    0
+                 ----------------------------------------------
+                 (Table contents applicable to FRSM-4T1)
+                 bertLoopbackMask = 011111 binary
+
+              The column titles represent the variables bertLoopback  
+              depends on. The mask is represented in column major order.
+             "
+
+        ::= { bertSupportedTestsTableEntry   7 }
+
+
+bertCardT1E1Type   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        t1(1),
+                        e1(2)
+                        }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Specifies whether a t1 or e1 card.
+             "
+
+        ::= { bertSupportedTestsTableEntry   8 }
+
+-- ------------------------------------------------------------------
+--
+-- BASIS project SRM 3T3 MIB
+-- 
+-- Created by Sheng Lee, modified by Jenny W.
+--
+-- ------------------------------------------------------------------
+
+
+
+srm3T3CnfGrp          OBJECT IDENTIFIER ::= {cardSpecific 10}
+
+-- ------------------------------------------------------------------
+-- 
+-- Group srm3T3Config 
+-- This group contains DS1 mapping configuration for SRM-3T3 card. 
+-- This group is card specific for SRM-3T3 card.
+-- 
+-- ------------------------------------------------------------------
+srm3T3CnfGrpTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF Srm3T3CnfGrpEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"The SRM 3T3 configuration table, it is the
+		 distribution of a T3 line.
+		"
+	::= { srm3T3CnfGrp 1 }
+
+srm3T3CnfGrpEntry OBJECT-TYPE
+	SYNTAX	Srm3T3CnfGrpEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"an entry in the T3 configuration table
+		"
+	INDEX	{ srmT3LineNum, srmStartT1LineNum }
+	::= { srm3T3CnfGrpTable 1 }
+
+Srm3T3CnfGrpEntry ::=
+	SEQUENCE {
+		srmT3LineNum 
+			INTEGER,
+		srmStartT1LineNum 
+			INTEGER,
+		srmT1RowStatus 
+			INTEGER,
+		srmTargetSlotNum 
+			INTEGER,
+		srmTargetSlotLineNum 
+			INTEGER
+		}
+
+srmT3LineNum   OBJECT-TYPE
+    SYNTAX INTEGER (1..3)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Select T3 line number.
+     There is no default value for this object."
+    ::= { srm3T3CnfGrpEntry 1 }
+    
+srmStartT1LineNum OBJECT-TYPE
+    SYNTAX INTEGER (1..28) 
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "The start T1 number to be affected.
+     There is no default value for this object."
+    ::= { srm3T3CnfGrpEntry 2 }
+
+srmT1RowStatus OBJECT-TYPE
+    SYNTAX INTEGER { 
+        add(1),
+        delete(2),
+        modify(3)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "a command is used to add, delete, or modify
+     one or more DS1 mapping. 
+     Default value is delete."
+    ::= { srm3T3CnfGrpEntry 3 }
+
+srmTargetSlotNum OBJECT-TYPE
+    SYNTAX INTEGER (1..32) 
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    " specify the target slot number to be linked.
+     There is no default value for this object.
+     For MGX8850:    SRM01 services slots 1 - 6 and 9 - 14,
+                     SRM02 services slots 17 - 22 and 25 - 30
+     For MGX8220: SYNTAX  INTEGER (5 ..14)
+     "
+    ::= { srm3T3CnfGrpEntry 4 }
+
+srmTargetSlotLineNum OBJECT-TYPE
+    SYNTAX INTEGER (0..8) 
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "0 means not assigned.
+     There is no default value for this object."
+    ::= { srm3T3CnfGrpEntry 5 }
+-- ------------------------------------------------------------------
+--
+-- BASIS project SRME MIB
+-- 
+-- Created by Anand G.
+--
+-- ------------------------------------------------------------------
+
+
+
+srmeCnfGrp          OBJECT IDENTIFIER ::= {cardSpecific 22}
+
+-- ------------------------------------------------------------------
+-- 
+-- Group srmeConfig 
+-- This group contains DS1 and E1 mapping configuration for SRME card. 
+-- This group is card specific for SRME card.
+-- 
+-- ------------------------------------------------------------------
+srmeCnfGrpTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SrmeCnfGrpEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"The SRME configuration table for bulk distribution of SRME lines.
+		"
+	::= { srmeCnfGrp 1 }
+
+srmeCnfGrpEntry OBJECT-TYPE
+	SYNTAX	SrmeCnfGrpEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"an entry in the SRME Distribution configuration table
+		"
+	INDEX	{ srmeLineNum, srmeStartVtNum }
+	::= { srmeCnfGrpTable 1 }
+
+SrmeCnfGrpEntry ::=
+	SEQUENCE {
+		srmeLineNum 
+			INTEGER,
+		srmeStartVtNum 
+			INTEGER,
+		srmeRowStatus 
+			INTEGER,
+		srmeTargetSlotNum 
+			INTEGER,
+		srmeTargetSlotLineNum 
+			INTEGER,
+                srmeVtFramingType
+                        INTEGER
+		}
+
+srmeLineNum   OBJECT-TYPE
+    SYNTAX INTEGER (1..3)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Select SRME line number.
+     For OC3/STM1: SYNTAX INTEGER 1
+     There is no default value for this object."
+    ::= { srmeCnfGrpEntry 1 }
+    
+srmeStartVtNum OBJECT-TYPE
+    SYNTAX INTEGER (1..84) 
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "The start T1 or E1 number (virtual tributary) to be affected.
+     For OC3  with T1 tributaries: SYNTAX INTEGER (1 .. 84)
+     For STM1 with E1 tributaries: SYNTAX INTEGER (1 .. 63) 
+     There is no default value for this object."
+    ::= { srmeCnfGrpEntry 2 }
+
+srmeRowStatus OBJECT-TYPE
+    SYNTAX INTEGER { 
+        add(1),
+        delete(2),
+        modify(3)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "Command used to add, delete, or modify
+     one or more T1 or E1 mappings. Only the 
+     srmeVtFramingType object can be modified once the
+     distribution link is added. To modify all other
+     objects, user should first delete the link and 
+     add it again.
+
+     Default value is modify."
+    ::= { srmeCnfGrpEntry 3 }
+
+srmeTargetSlotNum OBJECT-TYPE
+    SYNTAX INTEGER (1..32) 
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    " specify the target slot number to be linked.
+     There is no default value for this object.
+     For MGX8x50:    SRM01 services slots 1 - 6 and 9 - 14,
+                     SRM02 services slots 17 - 22 and 25 - 30
+     For MGX8x30:    service slots 3-6 and 10-13
+     "
+    ::= { srmeCnfGrpEntry 4 }
+
+srmeTargetSlotLineNum OBJECT-TYPE
+    SYNTAX INTEGER (0..8) 
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "Specify the target slot's line to be linked.
+     0 means not assigned.
+     There is no default value for this object."
+    ::= { srmeCnfGrpEntry 5 }
+
+srmeVtFramingType OBJECT-TYPE
+    SYNTAX INTEGER {
+        notApplicable(1),
+        sf(2),
+        esf(3)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "Specifies the Framing Type of the target slot line.
+     This is applicable only if the target module is a
+     T1 Service Module and byte sync mapping is used on
+     SRME. Not applicable to E1 Service Modules.
+
+     sf: Superframe or D4
+     esf: Extended Superframe. 
+
+     Default is esf if SRME lines are configured for byte-synchronous mapping.
+     Else, the default is notApplicable.
+    "
+    ::= { srmeCnfGrpEntry 6 }
+
+ 
+-- ------------------------------------------------------------------
+--
+-- BASIS project  LINEs  MIB .. specifically serial
+--
+--
+-- ------------------------------------------------------------------
+ 
+ 
+ 
+-- ----------------------------------------------------------------
+--
+-- Group "basisLines""
+-- This group contains information on serial lines
+-- Other lines like ds1 etc are in different files
+-- ----------------------------------------------------------------
+
+serialInterface         OBJECT IDENTIFIER ::= {basisLines 1}
+
+-- ----------------------------------------------------------------
+--
+--
+-- serial interface table                                      
+--
+--
+-- ----------------------------------------------------------------
+
+serialPortNumOfValidEntries   OBJECT-TYPE
+    SYNTAX INTEGER
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Number of rows in serialPortTable.
+     This number is equal to the number of serial ports on the module.
+    "
+    ::= { serialInterface 2 }
+
+serialInterfaceTable   OBJECT-TYPE
+    SYNTAX  SEQUENCE OF SerialInterfaceEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+        "This table represents Physical serial interfaces on the module
+        "
+    ::= { serialInterface 1 }
+
+serialInterfaceEntry   OBJECT-TYPE
+    SYNTAX  SerialInterfaceEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+        "An entry for the serial interface
+        "
+    INDEX   { serialPortNum }
+    ::= { serialInterfaceTable 1}
+ 
+SerialInterfaceEntry ::=
+    SEQUENCE {
+        serialPortNum
+            INTEGER,
+        serialPortType
+            INTEGER,
+        serialPortEnable
+            INTEGER,
+         serialPortbps 
+             INTEGER
+    }
+
+serialPortNum OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+         "serial interface number 
+         port 1. is always defined as debug port
+         port 2. on BSC can perform SLIP.
+         "
+    ::= { serialInterfaceEntry 1 }
+
+serialPortType OBJECT-TYPE
+    SYNTAX  INTEGER {
+       main (1),
+       debug (2)
+    }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+        "On the BSC board IP stack is mounted on the manager port,
+         on the debug port dumb terminal can be connected
+         function of the ports cannot be changed, except for enabling
+         and disabling
+        "
+    ::= { serialInterfaceEntry 2 }
+
+
+serialPortEnable OBJECT-TYPE
+    SYNTAX  INTEGER {
+       disable (1),
+       enable  (2)
+    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+        "ports can be enabled or diabled
+        "
+    ::= { serialInterfaceEntry 3 }
+
+serialPortbps OBJECT-TYPE
+    SYNTAX  INTEGER {
+        bps9600     (1),
+        bps2400     (2),
+        bps19200    (3)
+    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+        "baud rate of the ports, each port can be config
+         different
+        "
+    DEFVAL { bps9600 }
+    ::= { serialInterfaceEntry 4 }
+
+-- ------------------------------------------------------------------
+--
+-- BASIS project  LINEs  MIB .. specifically ethernet
+--
+--
+-- ------------------------------------------------------------------
+ 
+ 
+ 
+-- ----------------------------------------------------------------
+--
+-- Group "basisLines""
+-- This group contains information on ethernet lines
+-- ----------------------------------------------------------------
+
+ethernetInterface       OBJECT IDENTIFIER ::= {basisLines 2}
+
+ethernetPhysicaAddress   OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE (0..8))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "ethernet address stored in the BSC BRAM, entered by
+             manfacturing.
+            "
+    ::= { ethernetInterface 1 }
+ 
+
+-- --------------------------------------------------------------
+--
+-- Group "ASM"
+--
+-- --------------------------------------------------------------
+
+
+-- --------------------------------------------------------------
+-- 
+-- ASM group
+-- This group contains ASM Alarm table
+-- 
+-- --------------------------------------------------------------
+asmAlarmTable OBJECT-TYPE
+		SYNTAX	SEQUENCE OF AsmAlarmEntry
+		ACCESS	not-accessible
+		STATUS	mandatory
+		DESCRIPTION
+			"The ASM Alarm table. The table size is
+			 given by the value of ASMNumOfValidEntries."
+		::= { basisAsm 1 }
+
+	asmAlarmEntry OBJECT-TYPE
+		SYNTAX	AsmAlarmEntry
+		ACCESS	not-accessible
+		STATUS	mandatory
+		DESCRIPTION
+			"An entry in the Basis ASM Alarm Table."
+		INDEX	{ asmAlarmNum }
+		::= { asmAlarmTable 1 }
+
+	AsmAlarmEntry ::=
+		SEQUENCE {
+			asmAlarmNum INTEGER,
+			asmAlarmType INTEGER,
+			asmAlarmUnitNum INTEGER,
+			asmAlarmThreshold INTEGER,
+			asmAlarmSeverity INTEGER,
+                        asmUnitMeasurable INTEGER,
+                        asmUnitMeasuredValue INTEGER,
+			asmPhysicalAlarmState INTEGER,
+			asmClrButton INTEGER
+         		}
+	asmAlarmNum OBJECT-TYPE
+		SYNTAX	INTEGER
+		ACCESS	read-only
+		STATUS	mandatory
+		DESCRIPTION
+              "This object is the identifier of a ASM alarm
+               entry. The Alarm is further identified by the 
+               objects ASMAlarmType & ASMAlarmUnitNum."
+		::= { asmAlarmEntry 1 }
+
+	asmAlarmType OBJECT-TYPE
+		SYNTAX	INTEGER {
+                       alarmOther (1),
+                       alarmTemperature (2),
+                       alarmPSU (3),
+                       alarmDCLevel (4),
+                       alarmFanUnit (5)
+                       }
+		ACCESS	read-only
+		STATUS	mandatory
+		DESCRIPTION
+			"The value for this object indicates the type
+          of Alarm represented in the entry of ASMAlarmTable
+			 indexed by ASMAlarmNum."
+		::= { asmAlarmEntry 2 }
+
+	asmAlarmUnitNum OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"This object identifies one unit among a number of
+          identical units represented in ASMAlarmTable having the
+          same ASMAlarmType."
+		::= { asmAlarmEntry 3 }
+
+	asmAlarmThreshold OBJECT-TYPE
+		SYNTAX  INTEGER (1..2147483647)
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"This object specifies the threshold beyond which
+			 the alarmable unit is said to be in an abnormal state."
+		::= { asmAlarmEntry 4 }
+
+	asmAlarmSeverity OBJECT-TYPE
+		SYNTAX  INTEGER 
+		              {
+				        alarmMinor (1),
+				        alarmMajor (2)
+			           }
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"This variable specifies the severity of the alarm
+          to be declared when the ASMAlarmThreshold specified is
+          exceeded for the entry of ASMAlarmTable indexed by
+			 ASMAlarmNum."
+		::= { asmAlarmEntry 5 }
+
+        asmUnitMeasurable OBJECT-TYPE
+                SYNTAX  INTEGER
+                                  {
+                                  no (1),
+                                  yes (2)
+                                  }
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                        "This object indicates if the alarm unit is measurable
+                         by the AXIS shelf."  
+                ::= { asmAlarmEntry 6 }
+
+        asmUnitMeasuredValue OBJECT-TYPE
+                SYNTAX  INTEGER
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                        "This object gives the mesaured value of the entity
+                         addressed by asmAlarmNum if it is measurable." 
+                ::= { asmAlarmEntry 7 }
+ 
+	asmPhysicalAlarmState OBJECT-TYPE
+		SYNTAX  INTEGER 
+		ACCESS	read-only
+		STATUS  mandatory
+		DESCRIPTION
+                        "This object indicates the status of the ASM alarm
+                         represented in this entry. It is a bitmap where a
+                         set bit indicates an abnormal condition. A reset bit
+                         signifies normal operation."
+		::= { asmAlarmEntry 8 }
+
+	asmClrButton OBJECT-TYPE
+		SYNTAX  INTEGER {
+                                asmAlarmNoAction(1),
+                                asmAlarmClear(2)
+                                }
+      ACCESS  read-write
+		STATUS  mandatory
+		DESCRIPTION
+			"This object when set to ASMAlarmClear causes the entry
+                         in the ASMAlarmTable represented by ASMAlarmNum to be
+			 cleared."
+		::= { asmAlarmEntry 9 }
+
+	asmNumOfValidEntries OBJECT-TYPE
+		SYNTAX	INTEGER
+		ACCESS	read-only
+		STATUS	mandatory
+		DESCRIPTION
+			"The number of valid ASMAlarmTable entries (regardless
+			 of how many are actually configured) in the table."
+		::= { basisAsm 2 }
+
+	asmShelfAlarmState OBJECT-TYPE
+		SYNTAX	INTEGER
+                        {
+                        alarmOff(1),
+                        alarmOn(2)
+                        }
+		ACCESS	read-only
+		STATUS	mandatory
+		DESCRIPTION
+			"This object indicates whether any Shelf Alarm has been 
+          declared in the BASIS system."
+		::= { basisAsm 3 }
+
+-- ------------------------------------------------------------------
+--
+-- BASIS project 
+-- 
+--
+-- ------------------------------------------------------------------
+
+
+aumClockConfig          OBJECT IDENTIFIER ::= {cardSpecific 1}
+aumAddressTranslation   OBJECT IDENTIFIER ::= {cardSpecific 2}
+bnmCounters             OBJECT IDENTIFIER ::= {cardSpecific 3}
+bnmLineInterfaceMode    OBJECT IDENTIFIER ::= {cardSpecific 12}
+-- ------------------------------------------------------------------
+-- 
+-- Group aumClockConfig
+-- This group contains clock source for AUM card. 
+-- This group is card specific for AUM card.
+-- 
+-- ------------------------------------------------------------------
+primaryMuxClockSource   OBJECT-TYPE
+    SYNTAX INTEGER {
+        internalOscillator (1),
+        aumInbandClock (2),
+        externalClock (3)
+--      clockFromTIM (4)
+--      clockFromSM (5)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "Primary Mux Clock source for AUM card."
+    ::= { aumClockConfig 1 }
+    
+secondaryMuxClockSource OBJECT-TYPE
+    SYNTAX INTEGER {
+        internalOscillator (1),
+        aumInbandClock (2),
+        externalClock (3)
+--      clockFromTIM (4)
+--      clockFromSM (5)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "Secondary clock source for AUM card."
+    ::= { aumClockConfig 2 }
+
+currentClock    OBJECT-TYPE
+    SYNTAX INTEGER {
+        primary (1),
+        secondary (2),
+        intOscillator(3)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "clock source currently selected for AUM card."
+    ::= { aumClockConfig 3 }
+
+clockSwitchState    OBJECT-TYPE
+    SYNTAX INTEGER {
+        noChange (1),
+        clockSrcChanged (2)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "clock source switched."
+    ::= { aumClockConfig 4 }
+
+extClockPresent    OBJECT-TYPE
+    SYNTAX INTEGER {
+        clkNotPresent (1),
+        clkPresent (2)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Status of External T1/E1 Clock on AUM card."
+    ::= { aumClockConfig 5 }
+
+extClkSrcImpedance    OBJECT-TYPE
+    SYNTAX INTEGER {
+                      ohms75(1),
+                      ohms100(2),
+                      ohms120(3)
+                   }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "Impedance on external clock input for AUM card."
+    ::= { aumClockConfig 6 }
+
+extClkConnectorType   OBJECT-TYPE
+    SYNTAX INTEGER {
+                        db15Type(1),
+                        bncType(2)
+                   }
+    ACCESS read-write
+	 STATUS mandatory
+	 DESCRIPTION
+	 "This object describes the type of connector available for connecting
+	  the external clock source to the AUM-LM. The T3 and E3
+	cards are separate hence this field is not configurable
+	for any BNM card type except bnm-155"
+    ::= { aumClockConfig 7 }
+
+-- ------------------------------------------------------------------
+--
+-- Group "aumAddressTranslation"
+-- Has slot.LCN mapping
+-- This group is card specific to AUM card.
+--
+-- ------------------------------------------------------------------
+aumAddressTranslationTable  OBJECT-TYPE
+    SYNTAX SEQUENCE OF AumAddressTranslationEntry
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+    "This table contains address translation parameters for AXIS connections."
+    ::= { aumAddressTranslation 1 }
+
+aumAddressTranslationEntry  OBJECT-TYPE
+    SYNTAX AumAddressTranslationEntry
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+    "This entry exists when the connection specified by connShelfNum,
+	  connSlotNum and connChanNum exists."
+    INDEX  { connShelfNum,connSlotNum,connChanNum }
+    ::= { aumAddressTranslationTable 1 }
+
+AumAddressTranslationEntry ::=
+    SEQUENCE {
+        connShelfNum   INTEGER,
+        connSlotNum    INTEGER,
+        connChanNum    INTEGER,
+	aumConnType       INTEGER,
+	connVPINum     INTEGER
+        }
+
+connShelfNum  OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION 
+    "Index to shelf list on BASIS."
+    ::= { aumAddressTranslationEntry 1 }
+    
+connSlotNum  OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION 
+    "Index to slot list on BASIS."
+    ::= { aumAddressTranslationEntry 2 }
+ 
+connChanNum  OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION 
+    "Index to channel list on BASIS."
+    ::= { aumAddressTranslationEntry 3 }
+
+aumConnType  OBJECT-TYPE
+    SYNTAX INTEGER {
+                    vpConnection(1),
+                    vcConnection(2)
+                   }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION 
+    "Virtual channel connection or Virtual Path Connection"
+    ::= { aumAddressTranslationEntry 4 }
+
+connVPINum  OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION 
+    "Virtual channel connection or Virtual Path Connection"
+    ::= { aumAddressTranslationEntry 5 }
+
+aumAddressTranslationDeleteTable  OBJECT-TYPE
+    SYNTAX SEQUENCE OF AumAddressTranslationDeleteEntry
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+    "This table contains address translation parameters for AXIS connections."
+    ::= { aumAddressTranslation 2 }
+
+aumAddressTranslationDeleteEntry  OBJECT-TYPE
+    SYNTAX AumAddressTranslationDeleteEntry
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+    "This entry controls bulk deletion of connections on a given AXIS slot."
+    INDEX  { delShelfNum,delSlotNum }
+    ::= { aumAddressTranslationDeleteTable 1 }
+
+AumAddressTranslationDeleteEntry ::=
+    SEQUENCE {
+        delShelfNum   INTEGER,
+        delSlotNum    INTEGER
+        }
+
+delShelfNum  OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION 
+    "Index to shelf list on AXIS."
+    ::= { aumAddressTranslationDeleteEntry 1 }
+    
+delSlotNum  OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION 
+    "Index to slot list on BASIS."
+    ::= { aumAddressTranslationDeleteEntry 2 }
+
+connNumOfValidEntries  OBJECT-TYPE
+    SYNTAX INTEGER (0..1024)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Number of rows in aumAddressTranslationTable."
+    ::= { aumAddressTranslation 3 }
+
+-- ------------------------------------------------------------------
+--
+--  Group "bnmCounters"
+--  ATM layer Ete, Ite & CellBus Master counters on BNM card.
+--
+-- ------------------------------------------------------------------
+
+bnmPortCounterTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF BnmPortCounterEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+        "The counter table is for the ATM interface, initially there 
+         is only one interface, but by making it a table multiple ATM interfaces
+         can be accommodated later."
+    ::= { bnmCounters 1 }
+
+bnmPortCounterEntry OBJECT-TYPE
+    SYNTAX  BnmPortCounterEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+        " An entry for DS3 ATM counters "
+    INDEX   { bnmPortCounterIndex }
+    ::= { bnmPortCounterTable 1}
+
+BnmPortCounterEntry ::=
+    SEQUENCE {
+          bnmPortCounterIndex       INTEGER,
+          bnmPortRcvCells           Counter,
+          bnmPortXmtCells           Counter,
+          bnmPortCounterClrButton   INTEGER,
+          bnmPortRcvCellRate        Gauge,
+          bnmPortRcvUtilization     Gauge,
+          bnmPortXmtCellRate        Gauge,
+          bnmPortXmtUtilization     Gauge
+             }
+
+bnmPortCounterIndex   OBJECT-TYPE 
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION       
+        "This specifies the BNM port being referenced."
+    ::= { bnmPortCounterEntry 1 }
+
+bnmPortRcvCells   OBJECT-TYPE 
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION       
+        "The count of Received cells at the BNM port."
+    ::= { bnmPortCounterEntry 2 }
+
+bnmPortXmtCells   OBJECT-TYPE 
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION       
+        "The count of cells transmitted by the BNM port."
+    ::= { bnmPortCounterEntry 3 }
+
+bnmPortCounterClrButton   OBJECT-TYPE 
+    SYNTAX  INTEGER {
+	             bnmPortCounterNoAction(1),
+                     bnmPortCounterClear(2)
+                    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION       
+        "This object when set to bnmPortCounterClear causes all counters in the row
+         referenced by bnmPortCounterIndex to be cleared."
+    ::= { bnmPortCounterEntry 4 }
+
+bnmPortRcvCellRate   OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+        "The number of cells received from the BNM port (trunk) per second ."
+    ::= { bnmPortCounterEntry 5 }
+ 
+bnmPortRcvUtilization   OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+        "The received percentage utilization of the BNM port (trunk)"
+    ::= { bnmPortCounterEntry 6 }
+ 
+bnmPortXmtCellRate   OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+        "The number of cells transmitted to the BNM port (trunk) per second."
+    ::= { bnmPortCounterEntry 7 }
+ 
+bnmPortXmtUtilization   OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+        "The transmitted  percentage utilization of the BNM port (trunk)"
+    ::= { bnmPortCounterEntry 8 }
+
+bnmPortCounterNumOfValidEntries   OBJECT-TYPE 
+    SYNTAX  INTEGER 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION       
+        "This object specifies the number of rows in bnmPortCounterTable."
+    ::= { bnmCounters 2 }
+
+bnmCellbusXmtCellCount      OBJECT-TYPE
+    SYNTAX Counter 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This objects is a count of cells transmitted by the BNM Cell Bus Master
+          to the cell bus."
+    ::= { bnmCounters 3 }
+
+bnmCellbusNoAckCellCount        OBJECT-TYPE
+    SYNTAX Counter 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object is a count of cells transmitted by the BNM Cell Bus Master
+          to the cell bus for which no acknowledgement was received i.e the slave
+          card was missing or inactive."
+    ::= { bnmCounters 4 }
+
+bnmCellbusGrantCount        OBJECT-TYPE
+    SYNTAX Counter 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object is a count of receiver grants given by the BNM Cell Bus Master"
+    ::= { bnmCounters 5 }
+
+bnmEgressXmtCellCountDuringAlarm        OBJECT-TYPE
+    SYNTAX Counter 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object is a count of cells transmitted by the Egress Engine to the port
+i         while a T3 Alarm condition was in effect."
+    ::= { bnmCounters 6 }
+
+bnmEgressInvalidCellCount      OBJECT-TYPE
+    SYNTAX Counter 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object is a count of cells with disabled channel headers, received by
+          the Egress Engine on the BNM and dropped." 
+    ::= { bnmCounters 7 }
+
+bnmEgressInvalidCellHdr        OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object gives the header of the first invalid cell that
+          was dropped by the Egress Engine on the BNM since this object was
+          last read and/or cleared." 
+    ::= { bnmCounters 8 }
+
+bnmIngressInvalidCellCount        OBJECT-TYPE
+    SYNTAX Counter 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object is a count of cells from disabled channels received by the
+          Ingress Engine on the BNM. This is not available in Release 1." 
+    ::= { bnmCounters 9 }
+
+bnmIngressInvalidCellHdr        OBJECT-TYPE
+    SYNTAX INTEGER 
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object gives the header of the first invalid cell that
+          was dropped by the Ingress Engine on the BNM since this object was
+          last read and/or cleared. This is not available in Release 1." 
+    ::= { bnmCounters 10 }
+
+bnmCountersClrButton        OBJECT-TYPE
+    SYNTAX INTEGER {
+                    bnmCountersNoAction(1),
+                    bnmCountersClear   (2)
+                   }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION 
+         "This object clears the BNM counters" 
+    ::= { bnmCounters 11 }
+
+bnmLineInterfaceFormat   OBJECT-TYPE
+    SYNTAX INTEGER {
+        bnmSti(1),
+        bnmUni(2),
+        bnmNni(3)
+        }
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+    "This indicates the format of the cells going out on the BNM trunk
+	For T3 and E3 cards its currently fixed at STI mode. BNM-155 
+	sonet cards can take on UNI or NNI options"
+    ::= { bnmLineInterfaceMode 1 }
+
+-- ------------------------------------------------------------------
+--
+-- BASIS project 
+-- file Name: pxmclk.my
+-- ------------------------------------------------------------------
+
+        
+pxmClockConfig          OBJECT IDENTIFIER ::= {cardSpecific 16}
+-- ------------------------------------------------------------------
+-- 
+-- Group pxmClockConfig
+-- This group contains clock source for PXM card. 
+-- This group is card specific for PXM  card.
+-- 
+-- ------------------------------------------------------------------
+pxmPrimaryMuxClockSource   OBJECT-TYPE
+    SYNTAX INTEGER {
+        pxmInbandClock1 (1),
+        pxmServiceModuleClock1 (2),
+        pxmTopSRMClock (3),
+        pxmExternalClock (4),
+        pxmInbandClock2 (5),
+        pxmServiceModuleClock2 (6),
+        pxmBottomSRMClock (7),
+        pxmInternalOscillator (8),
+        pxmExternalClock2 (9)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Primary Mux Clock source for PXM card.
+     For pxmInbandClock1 and pxmInbandClock2, the pxmPrimaryInbandClockSourceLineNumber
+     described the Line number that the clock is derived from.
+     For pxmServiceModuleClock1 and pxmServiceModuleClock2, the 
+     pxmPrimarySMClockSourceSlotNumber described the SM slot number
+     For pxmExternalClock and pxmExternalClock2,
+     pxmPrimaryExternalClockSourcePortNumber describes the Port number from
+     where the clock is derived. Also the pxmExtClockPresent and
+     pxmExtClkConnectorType are used with the pxmExternalClock. And
+     pxmExtClock2Present and pxmExtClk2ConnectorType are used with
+     pxmExternalClock2."
+    ::= { pxmClockConfig 1 }
+
+pxmPrimaryInbandClockSourceLineNumber   OBJECT-TYPE
+    SYNTAX INTEGER (0..4)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "If pxmPrimaryMuxClockSource is pxmInbandClock1 (1) or pxmServiceModuleClock2 (5),
+    then this entry indicates Inband Line number."
+    ::= { pxmClockConfig 2 }    
+
+pxmPrimarySMClockSourceSlotNumber   OBJECT-TYPE
+    SYNTAX INTEGER (0..32)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "If pxmPrimaryMuxClockSource is pxmServiceModuleClock1(2) or pxmServiceModuleClock2 (6),
+    then this entry indicates SM slot number."
+    ::= { pxmClockConfig 3 }    
+
+pxmSecondaryMuxClockSource OBJECT-TYPE
+    SYNTAX INTEGER {
+        pxmInbandClock1 (1),
+        pxmServiceModuleClock1 (2),
+        pxmTopSRMClock (3),
+        pxmExternalClock (4),
+        pxmInbandClock2 (5),
+        pxmServiceModuleClock2 (6),
+        pxmBottomSRMClock (7),
+        pxmInternalOscillator (8),
+        pxmExternalClock2 (9)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Secondary clock source for PXM card.
+    For pxmInbandClock1 and pxmInbandClock2, the pxmSecondaryInbandClockSourceLineNumber
+     described the Line number that the clock is derived from.
+     For pxmServiceModuleClock1 and pxmServiceModuleClock2, the 
+     pxmSecondarySMClockSourceSlotNumber described the SM slot number
+     pxmSecondaryExternalClockSourcePortNumber describes the Port number from
+     where the clock is derived. Also the pxmExtClockPresent and
+     pxmExtClkConnectorType are used with the pxmExternalClock. And
+     pxmExtClockPresent2 and pxmExtClkConnectorType2 are used with
+     pxmExternalClock2."
+    ::= { pxmClockConfig 4 }
+
+pxmSecondaryInbandClockSourceLineNumber   OBJECT-TYPE
+    SYNTAX INTEGER (0..4)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "If pxmSecondaryMuxClockSource is pxmInbandClock1 (1) or pxmServiceModuleClock2 (5),
+    then this entry indicates Inband Line number ."
+    ::= { pxmClockConfig 5 }    
+
+pxmSecondarySMClockSourceSlotNumber   OBJECT-TYPE
+    SYNTAX INTEGER (0..32)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "If pxmSecondaryMuxClockSource is pxmServiceModuleClock1(2) or pxmServiceModuleClock2 (6),
+    then this entry indicates SM slot number ."
+    ::= { pxmClockConfig 6 }  
+
+pxmCurrentClock  OBJECT-TYPE
+    SYNTAX INTEGER {
+        primary (1),
+        secondary (2),
+        intOscillator(3)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Clock source currently selected for PXM card.
+    If the pxmCurrentClock is primary then the pxmPrimaryMuxClockSource
+    described further the source of the clock.
+    If the pxmCurrentClock is secondary then the pxmSecondaryMuxClockSource
+    described further the source of the clock."
+    ::= { pxmClockConfig 7 }
+
+pxmPreviousClock  OBJECT-TYPE
+    SYNTAX INTEGER {
+        primary (1),
+        secondary (2),
+        intOscillator(3)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Clock source Previously selected for PXM card."
+    ::= { pxmClockConfig 8 }
+
+pxmExtClockPresent    OBJECT-TYPE
+    SYNTAX INTEGER {
+        clkNotPresent (1),
+        clkPresent (2)
+        }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Status of External T1/E1 Clock on PXM card."
+    ::= { pxmClockConfig 9 }
+
+pxmExtClkSrcImpedance    OBJECT-TYPE
+    SYNTAX INTEGER {
+                      ohms75(1),
+                      ohms100(2),
+                      ohms120(3)
+                   }
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+    "Impedance on external clock input for PXM card."
+    ::= { pxmClockConfig 10 }
+
+pxmExtClkConnectorType   OBJECT-TYPE
+    SYNTAX INTEGER {
+                        rj45Type (1),
+                        smbType (2)
+                   }
+    ACCESS read-only
+     STATUS mandatory
+     DESCRIPTION
+     "This object describes the type of connector available for connecting
+      the external clock source to the PXM-LM."
+     ::= { pxmClockConfig 11 }
+
+pxmClkStratumLevel    OBJECT-TYPE
+    SYNTAX INTEGER {
+                        stratumUnknown (1),
+                        stratumLevel1 (2),
+                        stratumLevel2 (3),
+                        stratumLevel3E (4),
+                        stratumLevel3 (5),
+                        stratumLevel4 (6),
+                        stratumLevel4E (7)
+                   }
+     ACCESS read-only
+     STATUS mandatory
+     DESCRIPTION
+     "This object describes the lowest stratum level provided by the interface
+      the external clock source to the PXM-LM."
+     ::= { pxmClockConfig 12 }
+
+pxmClkErrReason          OBJECT-TYPE
+    SYNTAX INTEGER {
+                        goodClk (1),
+                        unknownReason (2),
+                        noClkSignal (3),
+                        freqTooHigh (4),
+                        freqTooLow (5),
+                        excessiveJitter (6),
+                        missingCard (7),
+                        missingLogicalIf (8),
+                        noClock (9)
+                   }
+     ACCESS read-only
+     STATUS mandatory
+     DESCRIPTION
+     "This object gives more information about clock status (if known)."
+     ::= { pxmClockConfig 13 }
+
+pxmExtClock2Present    OBJECT-TYPE
+	 SYNTAX INTEGER {
+		 clkNotPresent (1),
+		 clkPresent (2)
+	 }
+	 ACCESS read-only
+	 STATUS mandatory
+	 DESCRIPTION
+	 "Status of External T1/E1 Clock on port 2 of UI-S3 back card of PXM card."
+	 ::= { pxmClockConfig 14 }

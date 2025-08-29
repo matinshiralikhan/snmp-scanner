@@ -1,0 +1,626 @@
+ALCATEL-IND1-PIM-STD-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    routingIND1Pim                  FROM ALCATEL-IND1-BASE
+    MODULE-IDENTITY, OBJECT-TYPE,
+    NOTIFICATION-TYPE, Unsigned32,
+    Counter32, Counter64, Gauge32, 
+    TimeTicks                        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION,
+    RowStatus, TruthValue,
+    StorageType                      FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP,
+    NOTIFICATION-GROUP               FROM SNMPv2-CONF
+    InterfaceIndexOrZero,
+    InterfaceIndex                   FROM IF-MIB
+    InetAddressType,
+    InetAddressPrefixLength,
+    InetAddress, InetVersion         FROM INET-ADDRESS-MIB
+    IANAipRouteProtocol              FROM IANA-RTPROTO-MIB;
+
+alaPimStdMIB MODULE-IDENTITY
+    LAST-UPDATED "200707020000Z"  -- 2 July 2007
+    ORGANIZATION "Alcatel-Lucent" 
+    CONTACT-INFO
+        "Please consult with Customer Service to insure the most appropriate
+         version of this document is used with the products in question:
+
+                 Alcatel-Lucent, Enterprise Solutions Division
+                (Formerly Alcatel Internetworking, Incorporated)
+                           26801 West Agoura Road
+                        Agoura Hills, CA  91301-5122
+                          United States Of America
+
+        Telephone:               North America  +1 800 995 2696
+                                 Latin America  +1 877 919 9526
+                                 Europe         +31 23 556 0100
+                                 Asia           +65 394 7933
+                                 All Other      +1 818 878 4507
+
+        Electronic Mail:         support@ind.alcatel.com
+        World Wide Web:          http://alcatel-lucent.com/wps/portal/enterprise
+        File Transfer Protocol:  ftp://ftp.ind.alcatel.com/pub/products/mibs"
+
+    DESCRIPTION
+        "This module describes an authoritative enterprise-specific Simple
+         Network Management Protocol (SNMP) Management Information Base (MIB):
+
+             This proprietary MIB contains management information for
+             the configuration of PIM routers.  This MIB is based on the
+             Internet Draft <draft-ietf-pim-mib-v2-10.txt> developed by
+             the IETF PIM Working Group. 
+
+         The right to make changes in specification and other information
+         contained in this document without prior notice is reserved.
+
+         No liability shall be assumed for any incidental, indirect, special, or
+         consequential damages whatsoever arising from or related to this
+         document or the information contained herein.
+
+         Vendors, end-users, and other interested parties are granted
+         non-exclusive license to use this specification in connection with
+         management of the products for which it is intended to be used.
+
+           Copyright (C) 1995-2007 Alcatel-Lucent
+                         ALL RIGHTS RESERVED WORLDWIDE"
+
+    REVISION     "200707020000Z" 
+    DESCRIPTION  "The latest version of this MIB Module."
+    ::= { routingIND1Pim 2 }
+
+--
+-- Textual Conventions
+--
+
+AlaPimMode ::= TEXTUAL-CONVENTION
+    STATUS     current
+    DESCRIPTION
+            "The PIM mode in which a group is operating.
+
+            none(1)      The group is not using PIM, which may be the
+                         case if, for example, it is a link-local or
+                         unroutable group address.
+
+            ssm(2)       Source-Specific Multicast (SSM) with PIM Sparse
+                         Mode.
+
+            asm(3)       Any Source Multicast (ASM), with PIM Sparse
+                         Mode.
+
+            bidir(4)     Bi-directional PIM.
+
+            dm(5)        PIM Dense Mode.
+
+            other(6)     Any other PIM mode."
+
+    SYNTAX     INTEGER {
+                  none(1),
+                  ssm(2),
+                  asm(3),
+                  bidir(4),
+                  dm(5),
+                  other(6)
+               }
+
+AlaPimGroupMappingOriginType ::= TEXTUAL-CONVENTION
+    STATUS     current
+    DESCRIPTION
+            "The mechanism by which a PIM group mapping was learned.
+
+            fixed(1)     Link-local or unroutable group mappings.
+
+            configRp(2)  Local static RP configuration.
+
+            configSsm(3) Local SSM Group configuration.
+
+            bsr(4)       The PIM Bootstrap Router (BSR) mechanism.
+
+            autoRP(5)    Cisco's Auto-RP mechanism.
+
+            embedded(6)  The Embedded-RP mechanism where the RP address
+                         is embedded in the multicast group address.
+
+            other(7)     Any other mechanism."
+
+    REFERENCE "RFC 3596, RFC 3956 and I-D.ietf-pim-sm-bsr"
+    SYNTAX     INTEGER {
+                  fixed(1),
+                  configRp(2),
+                  configSsm(3),
+                  bsr(4),
+                  autoRP(5),
+                  embedded(6),
+                  other(7)
+               }
+
+--
+-- Top-level structure
+--
+
+alaPimNotifications   OBJECT IDENTIFIER ::= { alaPimStdMIB 0 }
+alaPim                OBJECT IDENTIFIER ::= { alaPimStdMIB 1 }
+
+alaPimKeepalivePeriod OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The duration of the Keepalive Timer.  This is the period
+            during which the PIM router will maintain (S,G) state in the
+            absence of explicit (S,G) local membership or (S,G) join
+            messages received to maintain it.  This timer period is
+            called the Keepalive_Period in the PIM-SM specification.  It
+            is called the SourceLifetime in the PIM-DM specification.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    REFERENCE "RFC 4601 section 4.11"
+    DEFVAL { 210 }
+    ::= { alaPim 14 }
+
+alaPimRegisterSuppressionTime OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The duration of the Register Suppression Timer.  This is
+            the period during which a PIM Designated Router (DR) stops
+            sending Register-encapsulated data to the Rendezvous Point
+            (RP) after receiving a Register-Stop message.  This object
+            is used to run timers both at the DR and at the RP.  This
+            timer period is called the Register_Suppression_Time in the
+            PIM-SM specification.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    REFERENCE "RFC 4601 section 4.11"
+    DEFVAL { 60 }
+    ::= { alaPim 15 }
+
+alaPimStarGEntries OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the alaPimStarGTable."
+    ::= { alaPim 16 }
+
+alaPimStarGIEntries OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the alaPimStarGITable."
+    ::= { alaPim 17 }
+
+alaPimSGEntries OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the alaPimSGTable."
+    ::= { alaPim 18 }
+
+alaPimSGIEntries OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the alaPimSGITable."
+    ::= { alaPim 19 }
+
+alaPimSGRptEntries OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the alaPimSGRptTable."
+    ::= { alaPim 20 }
+
+alaPimSGRptIEntries OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the alaPimSGRptITable."
+    ::= { alaPim 21 }
+
+alaPimOutAsserts OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of Asserts sent by this router.
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "RFC 4601 section 4.6"
+    ::= { alaPim 22 }
+
+alaPimInAsserts OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of Asserts received by this router.  Asserts
+            are multicast to all routers on a network.  This counter is
+            incremented by all routers that receive an assert, not only
+            those routers that are contesting the assert.
+            
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "RFC 4601 section 4.6"
+    ::= { alaPim 23 }
+
+alaPimLastAssertInterface OBJECT-TYPE
+    SYNTAX     InterfaceIndexOrZero
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The interface on which this router most recently sent or
+            received an assert, or zero if this router has not sent or
+            received an assert."
+    REFERENCE "RFC 4601 section 4.6"
+    ::= { alaPim 24 }
+
+alaPimLastAssertGroupAddressType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The address type of the multicast group address in the most
+            recently sent or received assert.  If this router has not
+            sent or received an assert then this object is set to
+            unknown(0)."
+    ::= { alaPim 25 }
+
+alaPimLastAssertGroupAddress OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The multicast group address in the most recently sent or
+            received assert.  The InetAddressType is given by the
+            alaPimLastAssertGroupAddressType object."
+    ::= { alaPim 26 }
+
+alaPimLastAssertSourceAddressType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The address type of the multicast source address in the
+            most recently sent or received assert.  If the most recent
+            assert was (*,G), or if this router has not sent or received
+            an assert, then this object is set to unknown(0)."
+    ::= { alaPim 27 }
+
+alaPimLastAssertSourceAddress OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The multicast source address in the most recently sent or
+            received assert.  The InetAddressType is given by the
+            alaPimLastAssertSourceAddressType object."
+    ::= { alaPim 28 }
+
+alaPimNeighborLossNotificationPeriod OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The minimum time that must elapse between alaPimNeighborLoss
+            notifications originated by this router.  The maximum value
+            65535 represents an 'infinite' time, in which case no
+            alaPimNeighborLoss traps are ever sent.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    DEFVAL { 0 }
+    ::= { alaPim 29 }
+
+alaPimNeighborLossCount OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of neighbor loss events that have occurred.
+
+            This count is incremented when the neighbor timer expires,
+            and the router has no other neighbors on the same interface
+            with the same IP version and a lower IP address than itself.
+
+            This counter is incremented whenever a alaPimNeighborLoss 
+            notification would be generated.
+
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "RFC 4601 section 4.3.2"
+    ::= { alaPim 30 }
+
+alaPimInvalidRegisterNotificationPeriod OBJECT-TYPE
+    SYNTAX     Unsigned32 (10..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The minimum time that must elapse between
+            alaPimInvalidRegister notifications originated by this router. 
+            The default value of 65535 represents an 'infinite' time, in
+            which case no alaPimInvalidRegister notifications  are ever 
+            sent.
+
+            The non-zero minimum allowed value provides resilience
+            against propagation of denial-of-service attacks from the
+            data and control planes to the network management plane.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    DEFVAL { 65535 }
+    ::= { alaPim 31 }
+
+alaPimInvalidRegisterMsgsRcvd OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of invalid PIM Register messages that have been
+            received by this device.
+
+            A PIM Register message is invalid if either
+
+            o the destination address of the Register message does not
+            match the Group to RP mapping on this device, or
+
+            o this device believes the group address to be within an
+            SSM address range, but this Register implies ASM usage.
+
+            These conditions can occur transiently while RP mapping
+            changes propagate through the network.  If this counter is
+            incremented repeatedly over several minutes, then there is a
+            persisting configuration error that requires correction.
+
+            The active Group to RP mapping on this device is specified
+            by the object alaPimGroupMappingPimMode.  If there is no such
+            mapping, then the object alaPimGroupMappingPimMode is absent.
+            The RP address contained in the invalid Register is
+            alaPimInvalidRegisterRp.
+
+            Multicast data carried by invalid Register messages is
+            discarded.  The discarded data is from a source directly
+            connected to alaPimInvalidRegisterOrigin, and is addressed to
+            alaPimInvalidRegisterGroup.
+
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "RFC 4601 section 4.4.2, RFC 3569 and
+               I-D.ietf-mboned-ip-mcast-mib ipMcastSsmRangeTable"
+    ::= { alaPim 32 }
+
+alaPimInvalidRegisterAddressType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The address type stored in alaPimInvalidRegisterOrigin,
+            alaPimInvalidRegisterGroup and alaPimInvalidRegisterRp.
+
+            If no unexpected Register messages have been received, then
+            this object is set to unknown(0)."
+    ::= { alaPim 33 }
+
+alaPimInvalidRegisterOrigin OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The source address of the last unexpected Register message
+            received by this device."
+    ::= { alaPim 34 }
+
+alaPimInvalidRegisterGroup OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The IP multicast group address to which the last unexpected
+            Register message received by this device was addressed."
+    ::= { alaPim 35 }
+
+alaPimInvalidRegisterRp OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The RP address to which the last unexpected Register
+            message received by this device was delivered."
+    ::= { alaPim 36 }
+
+alaPimInvalidJoinPruneNotificationPeriod OBJECT-TYPE
+    SYNTAX     Unsigned32 (10..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The minimum time that must elapse between
+            alaPimInvalidJoinPrune notifications originated by this router. 
+            The default value of 65535 represents an 'infinite' time, in
+            which case no alaPimInvalidJoinPrune notifications are ever 
+            sent.
+
+            The non-zero minimum allowed value provides resilience
+            against propagation of denial-of-service attacks from the
+            control plane to the network management plane.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    DEFVAL { 65535 }
+    ::= { alaPim 37 }
+
+alaPimInvalidJoinPruneMsgsRcvd OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of invalid PIM Join/Prune messages that have
+            been received by this device.
+
+            A PIM Join/Prune message is invalid if either
+
+            o the Group to RP mapping specified by this message does not
+            match the Group to RP mapping on this device, or
+
+            o this device believes the group address to be within an
+            SSM address range, but this Join/Prune (*,G) or (S,G,rpt)
+            implies ASM usage.
+
+            These conditions can occur transiently while RP mapping
+            changes propagate through the network.  If this counter is
+            incremented repeatedly over several minutes, then there is a
+            persisting configuration error that requires correction.
+
+            The active Group to RP mapping on this device is specified
+            by the object alaPimGroupMappingPimMode.  If there is no such
+            mapping, then the object alaPimGroupMappingPimMode is absent.
+            The RP address contained in the invalid Join/Prune is
+            alaPimInvalidJoinPruneRp.
+
+            Invalid Join/Prune messages are discarded.  This may result
+            in loss of multicast data affecting listeners downstream of
+            alaPimInvalidJoinPruneOrigin, for multicast data addressed to
+            alaPimInvalidJoinPruneGroup.
+
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "RFC 4601 section 4.5.2, RFC 3569 and
+               I-D.ietf.mboned-ip-mcast-mib ipMcastSsmRangeTable"
+    ::= { alaPim 38 }
+
+alaPimInvalidJoinPruneAddressType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The address type stored in alaPimInvalidJoinPruneOrigin,
+            alaPimInvalidJoinPruneGroup and alaPimInvalidJoinPruneRp.
+
+            If no unexpected Join/Prune messages have been received,
+            this object is set to unknown(0)."
+    ::= { alaPim 39 }
+
+alaPimInvalidJoinPruneOrigin OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The source address of the last unexpected Join/Prune
+            message received by this device."
+    ::= { alaPim 40 }
+
+alaPimInvalidJoinPruneGroup OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The IP multicast group address carried in the last
+            unexpected Join/Prune message received by this device."
+    ::= { alaPim 41 }
+
+alaPimInvalidJoinPruneRp OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|8|16|20))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The RP address carried in the last unexpected Join/Prune
+            message received by this device."
+    ::= { alaPim 42 }
+
+alaPimRPMappingNotificationPeriod OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The minimum time that must elapse between
+            alaPimRPMappingChange notifications originated by this router. 
+            The default value of 65535 represents an 'infinite' time, in
+            which case no alaPimRPMappingChange notifications are ever 
+            sent.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    DEFVAL { 65535 }
+    ::= { alaPim 43 }
+
+alaPimRPMappingChangeCount OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of changes to active RP mappings on this device.
+
+            Information about active RP mappings is available in
+            alaPimGroupMappingTable.  Only changes to active mappings cause
+            this count to be incremented.  That is, changes that modify
+            the alaPimGroupMappingEntry with the highest precedence for a
+            group (lowest value of alaPimGroupMappingPrecedence).
+
+            Such changes may result from manual configuration of this
+            device, or from automatic RP mapping discovery methods
+            including the PIM Bootstrap Router (BSR) mechanism.
+
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "I-D.ietf-pim-sm-bsr"
+    ::= { alaPim 44 }
+
+alaPimInterfaceElectionNotificationPeriod OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "The minimum time that must elapse between
+            alaPimInterfaceElection notifications originated by this 
+            router.  The default value of 65535 represents an 'infinite'
+            time, in which case no alaPimInterfaceElection notifications 
+            are ever sent.
+
+            The storage type of this object is determined by
+            alaPimDeviceConfigStorageType."
+    DEFVAL { 65535 }
+    ::= { alaPim 45 }
+
+alaPimInterfaceElectionWinCount OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of times this device has been elected DR or DF
+            on any interface.
+
+            Elections occur frequently on newly-active interfaces, as
+            triggered Hellos establish adjacencies.  This counter is not
+            incremented for elections on an interface until the first
+            periodic Hello has been sent.  If this router is the DR or
+            DF at the time of sending the first periodic Hello after
+            interface activation, then this counter is incremented
+            (once) at that time.
+
+            Discontinuities in the value of this counter can occur at
+            re-initialization of the management system, for example
+            when the device is rebooted."
+    REFERENCE "RFC 4601 section 4.3.2 and
+               I-D.ietf-pim-bidir section 3.5.2"
+    ::= { alaPim 46 }
+
+alaPimRefreshInterval OBJECT

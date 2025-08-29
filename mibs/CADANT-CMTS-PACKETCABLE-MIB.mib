@@ -1,0 +1,574 @@
+--
+-- Cadant CMTS PacketCable MIB
+--
+
+CADANT-CMTS-PACKETCABLE-MIB DEFINITIONS ::= BEGIN
+
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Integer32,
+    IpAddress,
+    Unsigned32,
+    Counter32
+        FROM SNMPv2-SMI
+
+    TEXTUAL-CONVENTION,
+    RowStatus,
+    TruthValue,
+    DisplayString,
+    TimeStamp
+        FROM SNMPv2-TC
+
+    ifIndex,
+    InterfaceIndex
+        FROM IF-MIB
+    IfDirection
+        FROM DOCS-QOS3-MIB
+
+    cadCable
+        FROM CADANT-PRODUCTS-MIB
+
+    CardId,
+    AdminState
+        FROM CADANT-TC
+
+    cadOvSysCpuStatus
+        FROM CADANT-CMTS-PROCESS-MIB
+
+    cadIfCmtsCardNumber
+        FROM CADANT-CMTS-DOWNCHANNEL-MIB;
+
+cadPCMIB   MODULE-IDENTITY
+        
+
+    LAST-UPDATED    "201512210000Z" -- December 21, 2015
+    ORGANIZATION    "Arris Internaional"
+    CONTACT-INFO    "Kathy Ashe"
+    DESCRIPTION     "PacketCable general-purpose management MIB. This MIB
+                     contains objects which are specific to PacketCable but
+                     not covered in any of the more-specialized MIBS."
+
+    REVISION        "201512210000Z" -- December 21, 2015
+    DESCRIPTION     "Add cadPCPEPIDHostname"
+
+    REVISION        "201108040000Z" -- Aug 4, 2011
+    DESCRIPTION     "Replace cerCardId with cadPCCardId in cadPCCAMEntry.
+                     Replace cerCardId with cadPCConnRateOverloadRejCardId in cadPCConnRateOverloadRejEntry."
+
+    REVISION        "201107260000Z" -- July 26, 2011
+    DESCRIPTION     "Replace cardId with cerCardId"
+
+    REVISION        "200902260000Z" -- February 26, 2009
+    DESCRIPTION     "For DQOS1.5-N-06.0339-4, added cadPCSendSubId."
+
+    REVISION        "200711120000Z" -- November 12, 2007
+    DESCRIPTION     "Removed cadPCAuthModuleEnabled. No longer needed in R7.0.
+                     For I-CMTS, added cadPCCAMCblMacTable for populating 12U cards"
+
+    REVISION        "200710240000Z" -- October 24, 2007
+    DESCRIPTION     "Move from cadExperimental tree to cadCable in the hierarchy"
+
+    REVISION        "200709060000Z" -- September 6, 2007
+    DESCRIPTION     "Replace DOCS-QOS-MIB with DOCS-QOS3-MIB"
+
+    REVISION        "200508100000Z" -- August 10, 2005
+    DESCRIPTION     "Add admission control for PacketCable MultiMedia."
+
+    REVISION        "200505160000Z" -- May 16, 2005
+    DESCRIPTION     "For bug 68227, added gateReportState to CadPCGateCtlCountEntry opcodes. Steve Nolle"
+
+    REVISION        "200411100000Z" -- November 10, 2004
+    DESCRIPTION     "Add MIB entries for improved deployment troubleshooting (phase 1)"
+
+    REVISION        "200410040000Z" -- October 4, 2004
+    DESCRIPTION     "Obsoleting cadPCMaxOverloadCalls, cadPCMaxYellowOverloadCalls,
+                     and cadPCMaxRedOverloadCalls and replacing them with
+                     cadPCMaxOverloadGateMsgs, cadPCMaxYellowOverloadGateMsgs, and
+                     cadPCMaxRedOverloadGateMsgs."
+
+    REVISION        "200402190000Z" -- February 19, 2004
+    DESCRIPTION     "Change defaults to match those in down/up channel mibs."
+
+    REVISION        "200402180000Z" -- February 18, 2004
+    DESCRIPTION     "Change preemption default to true."
+
+    REVISION        "200402150000Z" -- February 15, 2004
+    DESCRIPTION     "Rename some variables to support setting channel
+                     default values from the global settings."
+
+    REVISION        "200309040000Z" -- September 4, 2003
+    DESCRIPTION     "Add cadPCMaxRedOverloadDSaCalls, cadPCMaxYellowOverloadDSaCalls,
+                    and cadPCMaxOverloadDSaCalls -- by Brian Barker"
+         
+    REVISION        "200307280000Z" -- July 25, 2003
+    DESCRIPTION     "Add cadPCMaxRedOverloadCalls, cadPCMaxYellowOverloadCalls,
+                    and cadPCMaxOverloadCalls -- by Steve Nolle"
+
+    REVISION        "200305200000Z" --  May 20, 2003
+    DESCRIPTION     "Add cadPCAdminState, obsoleted cadPCMixedDQoSFlag"
+
+    REVISION        "200208260000Z" -- August 26, 2002
+    DESCRIPTION     "Put cadPCAuthModuleEnabled into a table to make it per-CAM"
+
+    REVISION        "200107240000Z" -- July 24, 2001
+    DESCRIPTION     "Original Version"
+
+        ::= { cadCable 115 }
+
+
+CadPCAnomalyCode ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION     "Corresponds to the PacketCable Reason and PacketCable 
+                     Error codes documented in PKT-SP-DQOS-I06-030415.
+         
+                     To get index for PacketCable Error, mask off the low-order 
+                     16-bit Error Sub-code.
+                    
+                     The PacketCable Reasons match the combination Reason-Code 
+                     and Reason Sub-code.
+         
+                     Normal operation is not pegged and therefor is not 
+                     included below."
+    SYNTAX INTEGER {
+        deletedLocalGateCoordinationFailure     (1),        -- 0x00000001
+        deletedRemoteGateCoordinationFailure    (2),        -- 0x00000002
+        deletedRevokedAuthorization             (3),        -- 0x00000003
+        deletedUnexpectedGateOpen               (4),        -- 0x00000004
+        deletedLocalGateCloseFailure            (5),        -- 0x00000005
+        deletedUnknownReason                    (127),      -- 0x0000007f
+        failedNoGatesAvailable                  (65535),    -- 0x00010000
+        closedPreemptionOfResources             (65537),    -- 0x00010001
+        closedLackOfReservationMaintenance      (65538),    -- 0x00010002
+        closedMTADeregistration                 (65539),    -- 0x00010003
+        closedTimerT0Expiry                     (65540),    -- 0x00010004
+        closedTimerT1Rxpiry                     (65541),    -- 0x00010005
+        closedTimerT7Rxpiry                     (65542),    -- 0x00010006
+        closedTimerT8Rxpiry                     (65543),    -- 0x00010007
+        closedUnknownReason                     (65663),    -- 0x0001007f
+        failedUnknownGateId                     (131072),   -- 0x00020000
+        failedIllegalSessionClassValue          (196608),   -- 0x00030000
+        failedMTAExceededGateLimit              (262144),   -- 0x00040000
+        failedGateAlreadySet                    (327680),   -- 0x00050000
+        failedMissingRequiredObject             (393216),   -- 0x00060000
+        failedInvalidObject                     (458752),   -- 0x00070000
+        failedUnknownReason                     (8323072)   -- 0x007f0000
+    }
+
+CadPCAdmCtlPriority ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION     "Symbolic description of CAC priority levels for PacketCable
+                     sessions.  Note that the MIB values are one greater than
+                     the Session Class priority values defined in the
+                     PacketCable MultiMedia Specification."
+    SYNTAX INTEGER {
+        eightPriority     (1),
+        seventhPriority   (2),
+        sixthPriority     (3),
+        fifthPriority     (4),
+        fourthPriority    (5),
+        thirdPriority     (6),
+        secondPriority    (7),
+        firstPriority     (8)
+    }
+
+cadPCMibObjects OBJECT IDENTIFIER ::= { cadPCMIB 1 }
+cadPCMibBase OBJECT IDENTIFIER ::= { cadPCMibObjects 1 }
+
+--==============================================================================
+--
+-- Resource Usage Limits
+--
+-- There are two admission policies that must be implemented. One is for general 
+-- telephony use, the otheris for higher priority (E911) use. The upstream and 
+-- downstream portions of a particular policy are managed independently. The 
+-- policies may overlap or they may be disjoint.
+--
+--  The bandwidth map would look like
+--
+--  0.......................................................................100
+--  |======NormMin=====|
+--  |================NormMax===========|
+--                     |==EmergMin==|
+--                     |========EmergMax=======|
+--
+--
+--  If all minimums are zero, the bandwidth map would look like:
+--
+--  0.......................................................................100
+--  |================NormMax===========|
+--  |===============EmergMax=============|
+--
+--  Notice that there are cases when invalid combinations may result. Therefore,
+--  the following rules MUST be enforced
+--
+--  NormMin MUST be less than or equal to NormMax
+--
+--  EmergMin MUST be less than or equal to EmergMax
+--
+--  NormMin + EmergMin MUST be less than or equal to Total Allowed
+--
+--      
+--
+--==============================================================================
+
+cadPCPreemptionAllowed OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Indicates whether the system will preempt another 
+                     session for an emergency call."
+    DEFVAL          { true }
+    ::= { cadPCMibBase 3 }
+    
+cadPCUpNormAllowedUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Maximum percentage of upstream resources that may be used by
+                     non-emergency telephony services. This is also the maximum 
+                     amount of resources non-exclusively allocated to sessions of 
+                     this type"
+    REFERENCE       "Cadant CMTS Requirements for PacketCable requirement 3.3.3.0.2"
+    DEFVAL          { 50 }
+    ::= { cadPCMibBase 4 }
+
+cadPCUpNormResUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Minimum percentage of upstream resources that may be used by
+                     non-emergency telephony services. This is also the maximum amount 
+                     of resources exclusively allocated to sessions of this type. If
+                     the value of this object is non-zero, then a portion of the upstream
+                     bandwidth will be set aside for normal telephony use only - reducing
+                     the bandwidth that is available for normal data."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 0 }
+    ::= { cadPCMibBase 5 }
+
+cadPCUpEmerAllowedUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Maximum percentage of upstream resources that may be used by
+                     emergency telephony services."
+    REFERENCE       "Cadant CMTS Requirements for PacketCable requirement 3.3.3.0.2"
+    DEFVAL          { 70 }
+    ::= { cadPCMibBase 6 }
+
+cadPCUpEmerResUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Minimum percentage of upstream resources that may be used by
+                     emergency telephony services. If the value of this object is 
+                     non-zero, then a portion of the upstream bandwidth will be set 
+                     aside for emercency telephony use only - reducing the bandwidth 
+                     that is available for normal data."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 0 }
+    ::= { cadPCMibBase 7 }
+
+cadPCDownNormAllowedUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Maximum percentage of downstream resources that may be used by
+                     non-emergency telephony services. This is also the maximum 
+                     amount of resources non-exclusively allocated to sessions of 
+                     this type"
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 50 }
+    ::= { cadPCMibBase 8 }
+
+cadPCDownNormResUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Minimum percentage of downstream resources that may be used by
+                     non-emergency telephony services. This is also the maximum amount 
+                     of resources exclusively allocated to sessions of this type. If
+                     the value of this object is non-zero, then a portion of the upstream
+                     bandwidth will be set aside for normal telephony use only - reducing
+                     the bandwidth that is available for normal data."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 0 }
+    ::= { cadPCMibBase 9 }
+
+cadPCDownEmerAllowedUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Maximum percentage of downstream resources that may be used by
+                     emergency telephony services."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 70 }
+    ::= { cadPCMibBase 10 }
+
+cadPCDownEmerResUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Minimum percentage of downstream resources that may be used by
+                     emergency telephony services. If the value of this object is non-zero, 
+                     then a portion of the upstream bandwidth will be set aside for normal 
+                     telephony use only - reducing the bandwidth that is available for 
+                     normal data."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 0 }
+    ::= { cadPCMibBase 11 }
+
+
+--=============================================================================
+--  cadPCCAMTable
+--
+--  The cadPCCAMTable provides the ability to manage PacketCable parameters on
+--  a per-CAM basis for 2D12U only.
+--
+--  All objects are read-write
+--
+--=============================================================================
+cadPCCAMTable   OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CadPCCAMEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "Table of Per-CAM PacketCable Data for 2D12U only"
+    ::= { cadPCMibBase 12 }
+
+cadPCCAMEntry   OBJECT-TYPE
+    SYNTAX      CadPCCAMEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "This entry contains all of the PacketCable data that
+                is to be managed on a per-CAM basis."
+    INDEX { cadPCCardId }    --  cardIds are 1-based!
+    ::= { cadPCCAMTable 1 }
+
+CadPCCAMEntry ::= SEQUENCE {
+    cadFreeDSxAllowed               TruthValue,
+    cadPCMaxOverloadDSaCalls        Unsigned32,
+    cadPCMaxYellowOverloadDSaCalls  Unsigned32,
+    cadPCMaxRedOverloadDSaCalls     Unsigned32,
+    cadPCCardId                         CardId
+    }
+
+cadFreeDSxAllowed OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Indicates whether the authorization module will allow a
+                    DOCSIS MAC Messaging Dynamic Services request (DSx) without
+                    a gate-ID in an authorization block."
+    DEFVAL          { true }
+    ::= { cadPCCAMEntry 1 }
+
+cadPCMaxOverloadDSaCalls  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "connections per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "the max number of connections we will allow per 10 second interval
+                           when the system cpu is in a normal condition, i.e. no overload."
+    DEFVAL          { 10000 }
+    ::= { cadPCCAMEntry 2 }
+
+cadPCMaxYellowOverloadDSaCalls  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "connections per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "the max number of connections we will allow per 10 second interval
+                           when the system cpu is in a yellow overload condition."
+    DEFVAL          { 10000 }
+    ::= { cadPCCAMEntry 3 }
+
+cadPCMaxRedOverloadDSaCalls  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "connections per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "the max number of connections we will allow per 10 second interval
+                           when the system cpu is in a red overload condition."
+    DEFVAL          { 3000 }
+    ::= { cadPCCAMEntry 4 }
+
+cadPCCardId OBJECT-TYPE
+        SYNTAX      CardId
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "The unique id of this card within the shelf."
+    ::= { cadPCCAMEntry 5 }
+
+cadPCAdminState OBJECT-TYPE
+    SYNTAX          AdminState
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The administrative state of PacketCable services on the CMTS."
+    DEFVAL          { down }
+    ::= { cadPCMibBase 13 }
+
+cadPCMaxOverloadCalls  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "connections per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          obsolete
+    DESCRIPTION     "the max number of connections we will allow per 10 second interval
+                           when the system cpu is in a normal condition, i.e. no overload."
+    DEFVAL          { 450 }
+    ::= { cadPCMibBase 14 }
+
+cadPCMaxYellowOverloadCalls  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "connections per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          obsolete
+    DESCRIPTION     "the max number of connections we will allow per 10 second interval
+                           when the system cpu is in a yellow overload condition."
+    DEFVAL          { 450 }
+    ::= { cadPCMibBase 15 }
+
+cadPCMaxRedOverloadCalls  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "connections per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          obsolete
+    DESCRIPTION     "the max number of connections we will allow per 10 second interval
+                           when the system cpu is in a red overload condition."
+    DEFVAL          { 41 }
+    ::= { cadPCMibBase 16 }
+
+cadPCDownTotalAllowedUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Maximum percentage of downstream resources that may be
+                     used by both normal and emergency telephony services."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 70 }
+    ::= { cadPCMibBase 17 }
+
+cadPCUpTotalAllowedUsage OBJECT-TYPE
+    SYNTAX          INTEGER (0..100)
+    UNITS           "percent"       
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "Maximum percentage of upstream resources that may be
+                     used by both normal and emergency telephony services."
+    REFERENCE       "'Cadant CMTS Requirements for PacketCable' requirement 3.3.3.0.2"
+    DEFVAL          { 70 }
+    ::= { cadPCMibBase 18 }
+
+cadPCMaxOverloadGateMsgs  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "gate messages per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "the max number of gate messages that the system will process per 10 
+                     second interval when the system cpu is in a normal condition, i.e. 
+                     no overload."
+    DEFVAL          { 900 }
+    ::= { cadPCMibBase 19 }
+
+cadPCMaxYellowOverloadGateMsgs  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "gate messages per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "the max number of gate messages that the system will process per 10 
+                     second interval when the system cpu is in a yellow overload condition."
+    DEFVAL          { 900 }
+    ::= { cadPCMibBase 20 }
+
+cadPCMaxRedOverloadGateMsgs  OBJECT-TYPE
+    SYNTAX          Unsigned32(1..10000)
+    UNITS           "gate messages per 10 seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "the max number of gate messages that the system will process per 10 
+                     second interval when the system cpu is in a red overload condition."
+    DEFVAL          { 300 }
+    ::= { cadPCMibBase 21 }
+
+cadPCClearGateCounts  OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "set to true to clear the gate counts, always false when read"
+    DEFVAL          { false }
+    ::= { cadPCMibBase 25 }
+
+cadPCClearAnomalyCounts  OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "set to true to clear the anomaly counts, always false when read"
+    DEFVAL          { false }
+    ::= { cadPCMibBase 26 }
+
+cadPCClearConnRateOverloadCounts  OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "set to true to clear the connection rate overload counts, always false when read"
+    DEFVAL          { false }
+    ::= { cadPCMibBase 27 }
+
+cadPCClearEvMsgCounts  OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "set to true to clear the event messaging counts, always false when read"
+    DEFVAL          { false }
+    ::= { cadPCMibBase 28 }
+
+cadPCClearCopsCounts  OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "set to true to clear the COPS counts, always false when read"
+    DEFVAL          { false }
+    ::= { cadPCMibBase 29 }
+
+cadPCClearGateCtlCounts  OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "set to true to clear the gate control counts, always false when read"
+    DEFVAL          { false }
+    ::= { cadPCMibBase 30 }
+
+
+--=============================================================================
+--
+--  cadPCMibGateCounts
+--
+--=============================================================================
+cadPCMibGateCounts OBJECT IDENTIFIER ::= { cadPCMibBase 40 }
+
+cadPCTotalGateCount  OBJECT-TYPE
+    SYNTAX          Counter32
+    UNITS           "gates"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "Total number of gates that have been created since the last reboot 
+                     of the system or since the last time that this counter was manually 
+                     reset."
+    REFERENCE       "'C4 Product Specification Agreement: PacketCable Deployment Tools 
+                     on the C4 CMTS' requirement 2.3.1.2-30"
+    ::= { cadPCMibGateCounts 1 }
+
+cadPCGateAllocatedStateCount OBJECT-TYPE
+    SYNTAX          Counter32
+    UNI

@@ -1,0 +1,196 @@
+-- *****************************************************************
+-- CISCO-NAT-CGN-EXT-MIB
+-- Definitions of managed objects describing Carrier Grade NAT
+--   
+-- March 2014, Jagadish Shivamurthy
+--   
+-- Copyright (c) 2014 by Cisco Systems, Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+CISCO-NAT-CGN-EXT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Integer32,
+    Unsigned32,
+    Counter64,
+    Gauge32,
+    NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    NOTIFICATION-GROUP,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    NatBehaviorType,
+    NatPoolingType,
+    natInstanceIndex,
+    natInstanceEntry,
+    natCountersEntry
+        FROM NAT-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoNatCgnExtMIB MODULE-IDENTITY
+    LAST-UPDATED    "201404030000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB module extends the IETF draft NAT MIB available at
+        http://tools.ietf.org/html/draft-ietf-behave-nat-mib-11 
+        The extensions are intended to address the needs of the Carrier
+        Grade NAT (CGN), also known as Large Scale NAT (LSN).
+
+        GLOSSARY
+        ==========
+        Address mapping - is used to refer to association between
+        a private IP to public IP (in case of NAT44 and DS Lite)
+        or source IPv6 address to IPv4 address in case of NAT64 
+        stateful application.
+
+        Mapping - A mapping used to refer to a NAT translation record.
+        It is a record held in memory that maps a private IP address
+        and port to a public IP address and port.
+
+        Subscriber - A subscriber is a record held in memory that
+        provides IP address and other details of an end user device
+        which has one or more mappings.
+
+        Session - A session is a record maintained in memory that
+        identifies a flow. The flow is uniquely identified by the
+        source IPv4/IPv6 address, source port, translated IP address,
+        translated source port, destination IPv4/IPv6 address and
+        destination port.
+
+        In to Out packet - A packet originating from a subscriber,
+        with a private source address (or with an IPv6 address in
+        case of NAT64), destined to a host with a public IP address.
+        This packet needs NAT (or NAPT) service.
+
+        Out to In packet - A packet originating from a host on the
+        public Internet (or any host with a routable/public) source
+        address, whose destination address is a mapped (translated)
+        IP address. This packet needs reverse-NAT.
+
+        Bulk port allocation - A NAT instance can be configured
+        pre-allocate a range of contiguous ports instead of a single
+        port. A mapping log record is created indicating the range of
+        ports allocated to this subscriber. This is done in anticipation
+        that the subscriber is likely to send packets that require more
+        mappings to be created. For the subsequent mapping requests, one
+        of the pre-allocated port is used and no additional log entries
+        need to be created. This is a technique used to reduce the
+        volume of translation record data."
+    REVISION        "201404030000Z"
+    DESCRIPTION
+        "Latest version of this MIB module."
+    ::= { ciscoMgmt 818 }
+
+
+-- Textual Conventions definition will be defined before this line
+
+ciscoNatCgnExtMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoNatCgnExtMIB 0 }
+
+ciscoNatCgnExtMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoNatCgnExtMIB 1 }
+
+ciscoNatCgnExtMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoNatCgnExtMIB 2 }
+
+
+-- textual conventions
+
+NatCgnInstanceType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "A value that represents a type of NAT instance.
+
+        nat44(1): This is the traditional Network Address Translation
+        from IPv4 to IPv4, explained in RFC 4787.
+
+        nat64Stateful(2): This is the IPv6 to IPv4 translation (that
+        is, Address Family translation), explained in RFC 6146.
+
+        dsLite(3): This is the Dual Stack Lite, explained in RFC 6333."
+    SYNTAX          INTEGER  {
+                        nat44(1),
+                        nat64Stateful(2),
+                        dsLite(3)
+                    }
+
+NatCgnALGType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "A value that represents ALG (Application Level Gateway)
+        protocol type."
+    SYNTAX          INTEGER  {
+                        algActiveFTP(1),
+                        algDNS(2),
+                        algH323(3),
+                        algHTTP(4),
+                        algLDAP(5),
+                        algMSRPC(6),
+                        algNetBIOS(7),
+                        algPCP(8),
+                        algPPTP(9),
+                        algRCMD(10),
+                        algRTSP(11),
+                        algSCCP(12),
+                        algSIP(13),
+                        algSunRPC(14)
+                    }
+-- MIB Objects
+
+cNatCgnInstanceTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CNatCgnInstanceEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the NAT instances configured on the device."
+    ::= { ciscoNatCgnExtMIBObjects 1 }
+
+cNatCgnInstanceEntry OBJECT-TYPE
+    SYNTAX          CNatCgnInstanceEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes a NAT instance configured on the device.
+        The parameters include the type of the NAT instance and the
+        important configuration elements."
+    AUGMENTS           { natInstanceEntry  } 
+    ::= { cNatCgnInstanceTable 1 }
+
+CNatCgnInstanceEntry ::= SEQUENCE {
+        cNatCgnInstanceType                         NatCgnInstanceType,
+        cNatCgnInstanceServiceName                  SnmpAdminString,
+        cNatCgnInstanceVrf                          SnmpAdminString,
+        cNatCgnInstanceInterface                    SnmpAdminString,
+        cNatCgnInstanceBehaviorType                 NatBehaviorType,
+        cNatCgnInstancePoolingType                  NatPoolingType,
+        cNatCgnInstanceProtocolPortLimit            Unsigned32,
+        cNatCgnInstanceProtocolPortBulkAllocControl Unsigned32
+}
+
+cNatCgnInstanceType OBJECT-TYPE
+    SYNTAX          NatCgnInstanceType
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object speci

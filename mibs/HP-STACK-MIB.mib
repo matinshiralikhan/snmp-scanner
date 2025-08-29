@@ -1,0 +1,108 @@
+HP-STACK-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        OBJECT-TYPE, MODULE-IDENTITY, Integer32,
+        TimeTicks, NOTIFICATION-TYPE
+            FROM SNMPv2-SMI
+    OBJECT-GROUP, MODULE-COMPLIANCE, NOTIFICATION-GROUP
+            FROM SNMPv2-CONF
+    RowStatus, TruthValue, DisplayString
+            FROM SNMPv2-TC
+    SnmpAdminString
+            FROM SNMP-FRAMEWORK-MIB
+    PhysicalIndex 
+           FROM ENTITY-MIB 
+    hpSwitchBaseMACAddress
+            FROM NETSWITCH-MIB
+    hpSwitch
+            FROM HP-ICF-OID;
+
+    hpStackMIB MODULE-IDENTITY
+        LAST-UPDATED "201001030000Z"  -- January 3, 2010
+        ORGANIZATION "HP Networking"
+        CONTACT-INFO "Hewlett Packard Company
+                      8000 Foothills Blvd.
+                      Roseville, CA 95747"
+        DESCRIPTION  "This MIB module describes objects for managing
+                      the stacking features."
+
+        REVISION     "201001030000Z"  -- January 3, 2010
+        DESCRIPTION  "Initial version of this MIB."
+
+        ::= { hpSwitch 69 }
+
+
+    -- Configuration support for Stacking
+    hpStackNotifications       OBJECT IDENTIFIER ::= { hpStackMIB 0 }
+    hpStackObjects             OBJECT IDENTIFIER ::= { hpStackMIB 1 }
+    hpStackConformance         OBJECT IDENTIFIER ::= { hpStackMIB 2 }    
+
+    hpStackConfig              OBJECT IDENTIFIER ::= { hpStackObjects 1 }             
+
+
+    --*************************************************************
+    --*    Scalar Group
+    --*************************************************************
+     hpStackId   OBJECT-TYPE
+            SYNTAX          OCTET STRING (SIZE (1..255))
+            MAX-ACCESS      read-only
+            STATUS          current
+            DESCRIPTION
+                  "The stack ID uniquely identifies the stack; all
+                   members of the stack have the same stack ID. A
+                   switch is considered to be a part of a stack
+                   When it has the same stack ID as the stack
+                   commander. The stack ID is valid only when
+                   hpStackSwitchAdminStatus is true (1).  This
+                   value is set by the first elected commander and
+                   stays with the stack until the user sets the
+                   hpStackSwitchAdminStatus to 'false (2)' or when
+                   hpStackSetStacking is set to 'true (1)' in an
+                   inactive fragment."
+   
+    ::= {  hpStackConfig 1 } 
+       
+    hpStackOperStatus   OBJECT-TYPE
+         SYNTAX      INTEGER {
+                          unAvailable (0),
+                          disabled (1),
+                          active (2),
+                          fragmentInactive (3),
+                          fragmentActive (4)
+                     }
+         MAX-ACCESS  read-only
+         STATUS      current
+         DESCRIPTION 
+               "This is the current operational status of 
+                the stack. "
+    ::= { hpStackConfig 2 }
+
+    hpStackSetStacking   OBJECT-TYPE
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-write    
+       STATUS      current 
+       DESCRIPTION  
+             "This variable allows configuration of a stack
+              fragment created by a stack split. 
+              When set to 'true (1)' in the greater fragment, the
+              physically present members of the current stack
+              become the only members, and the configuration of
+              the missing members is converted to strict
+              provisioned configuration.
+
+              When set to 'true (1)' on a lesser fragment, the
+              existing stack information is cleared and a new
+              stack ID is created.  The switches in the stack will
+              become 'active' and retain their configuration.
+ 
+               No action is taken when set to  'false (2)' in any
+               stack."   
+    ::= {  hpStackConfig 3 }
+
+    hpStackTopology   OBJECT-TYPE 
+         SYNTAX      INTEGER {
+                          unKnown (0),
+                          chain (1),
+                          ring (2),
+                          mesh (3),
+           

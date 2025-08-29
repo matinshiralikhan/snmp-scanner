@@ -1,0 +1,217 @@
+-- -----------------------------------------------------------------------------
+-- DES-3810-28-L2MGMT-MIB
+-- ------------------------------------------------------------------------------  
+-- Version 1.07, 2009/09/25, Carl Zeng
+-- 2009/09/25
+-- Add object swL2DhcpLocalRelayMgmt
+-- -----------------------------------------------------------------------------
+-- Version 1.06, 2009/09/18, Rechird zhu
+-- 2009/09/18   
+-- add port security trap
+-- ------------------------------------------------------------------------------  
+-- Version 1.05, 2009/09/10, Phoenix Xie
+-- 2009/09/10   
+-- modify object swL2MulticastFilterVlanMode, not support forward_all_groups   
+-- -----------------------------------------------------------------------------
+-- Version 1.04, 2009/08/21, Sprind Xiong
+-- 2009/08/21   
+-- remove object swL2DevCtrlStpState
+-- -----------------------------------------------------------------------------
+-- Version 1.03
+-- 2009/08/25   
+-- Requset By LiangFeng for project DES3810.
+-- 2009/08/25
+-- Add ddm, and bpdu_protection SYNTX for swL2PortErrPortReason.
+-- -----------------------------------------------------------------------------
+-- Version 1.02
+-- 2009/05/24   
+-- Requset By LiangFeng for project DES3810, portping from project DGS3700, and according with format of project DGS3700.
+-- 2009/06/02
+-- remove LBD mib to LBD.mib
+-- ------------------------------------------------------------------------------       
+-- -----------------------------------------------------------------------------
+-- Version 1.01, 2009/06/10, Tom Jin
+-- 2009/06/10   
+-- add object swL2TrunkVLANTable in swL2TrunkMgmt
+-- add object swL2DevCtrlVLANTrunkState in swL2DevCtrl
+-- Requested by Tom for project DES3810.
+-- remove LBD mib to LBD.mib
+-- ------------------------------------------------------------------------------       
+
+DES3810-28-L2MGMT-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        IpAddress , TimeTicks , Integer32, Unsigned32,
+        MODULE-IDENTITY , OBJECT-TYPE			FROM SNMPv2-SMI
+        DisplayString,RowStatus,TruthValue		FROM SNMPv2-TC
+	--PortList					FROM Q-BRIDGE-MIB
+	AgentNotifyLevel				FROM DLINK-ID-REC-MIB
+	des3810-28 	          	 		FROM SW3810PRIMGMT-MIB
+        swPortSecPortIndex                             FROM PORT-SECURITY-MIB;
+        
+	  swL2MgmtMIB MODULE-IDENTITY
+	    LAST-UPDATED "0803100000Z"
+	    ORGANIZATION "D-Link Corp."
+	    CONTACT-INFO
+	        "http://support.dlink.com"
+	    DESCRIPTION
+		    "The Structure of Layer 2 Network Management Information."
+        ::= { des3810-28 2 }
+
+	MacAddress ::= OCTET STRING (SIZE (6))    -- a 6 octet address
+                                                  -- in the
+                                                  -- "canonical"
+                                                  -- order, copy from RFC1493
+
+		VlanId					::= INTEGER (1..4094)
+    	PortList                ::= OCTET STRING(SIZE (0..127))
+	Ipv6Address ::= TEXTUAL-CONVENTION
+		DISPLAY-HINT "2x:"
+		STATUS       current
+		DESCRIPTION
+			"This data type is used to model IPv6 addresses.
+			This is a binary string of 16 octets in network
+			byte-order."
+		SYNTAX       OCTET STRING (SIZE (16))
+
+    swL2DevMgmt                 OBJECT IDENTIFIER ::= { swL2MgmtMIB 1 }
+    swL2VLANMgmt                OBJECT IDENTIFIER ::= { swL2MgmtMIB 2 }
+    swL2PortMgmt                OBJECT IDENTIFIER ::= { swL2MgmtMIB 3 }
+--  swL2DiffServMgmt		OBJECT IDENTIFIER ::= { swL2MgmtMIB 4 }
+--  swL2LimitedMulticastMgmt    OBJECT IDENTIFIER ::= { swL2MgmtMIB 5 }
+--  swL2QOSMgmt 	            OBJECT IDENTIFIER ::= { swL2MgmtMIB 6 }
+--    swL2PortSecurityMgmt		OBJECT IDENTIFIER ::= { swL2MgmtMIB 7 }
+	swL2DhcpRelayMgmt			OBJECT IDENTIFIER ::= { swL2MgmtMIB 8 }
+    swL2TrunkMgmt               OBJECT IDENTIFIER ::= { swL2MgmtMIB 9 }
+    swL2MirrorMgmt              OBJECT IDENTIFIER ::= { swL2MgmtMIB 10 }
+--  swL2IGMPMgmt                OBJECT IDENTIFIER ::= { swL2MgmtMIB 11 }
+--  swL2TrafficMgmt             OBJECT IDENTIFIER ::= { swL2MgmtMIB 13 }
+    swL2TrafficSegMgmt          OBJECT IDENTIFIER ::= { swL2MgmtMIB 14 }
+--  swL2StpMgmt                 OBJECT IDENTIFIER ::= { swL2MgmtMIB 15 }
+--  swL2CosMgmt			OBJECT IDENTIFIER ::= { swL2MgmtMIB 16 }
+    swL2MulticastFilterMode	OBJECT IDENTIFIER ::= { swL2MgmtMIB 17 }
+    swL2DhcpLocalRelayMgmt      OBJECT IDENTIFIER ::= { swL2MgmtMIB 24 }
+    swL2MgmtMIBTraps            OBJECT IDENTIFIER ::= { swL2MgmtMIB 100 }
+
+
+
+
+-- -----------------------------------------------------------------------------
+--  swL2DevMgmt             OBJECT IDENTIFIER ::= { swL2MgmtMIB 1 }
+-- -----------------------------------------------------------------------------
+
+    swL2DevInfo             OBJECT IDENTIFIER ::= { swL2DevMgmt 1 }
+
+
+    swDevInfoTotalNumOfPort OBJECT-TYPE
+        SYNTAX  INTEGER (0..65535)
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "The number of ports within this switch. This value is the sum
+             of the ports within this switch."
+        ::= { swL2DevInfo 1 }
+
+    swDevInfoNumOfPortInUse OBJECT-TYPE
+        SYNTAX  INTEGER (0..65535)
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "The number of ports in this switch connected to the segment or
+             the end stations."
+        ::= { swL2DevInfo 2 }
+
+    swDevInfoFrontPanelLedStatus OBJECT-TYPE
+       SYNTAX  OCTET STRING (SIZE (0..127))
+       MAX-ACCESS  read-only
+       STATUS  current
+       DESCRIPTION
+         "This object is a set of system LED indications.
+
+         The first six octets are defined as system LED. The first two
+         octets are currently unused and must be set to zero. The third
+         octet indicates the power LED. The fourth octet indicates the
+         console LED. The fifth LED is RPS (Redundancy Power Supply) LED.
+         The sixth LED is Master(Stacking Master Device) LED.
+
+         For the byte range form 7 to 8, it reflect the MGMT port.
+         Every two bytes are presented to a port.
+         
+	 For the byte range from 9 to 56, it reflect the 1~24FE ports.
+	 Every two bytes are presented to a port.
+	  
+	 For the byte range from 57 to 64, it reflect the 25~26GE Combol ports.
+	 Every four bytes are presented to a port. The byte range from 57 
+	 to 60, it reflect copper ports. The byte range from 61 to 64, it 
+	 reflect fiber ports.
+	 
+	 For the byte range from 65 to 72, it reflect the 27~28GE Combol ports.
+	 Every four bytes are presented to a port. The byte range from 65 
+	 to 68, it reflect copper ports. The byte range from 69 to 72, it 
+	 reflect fiber ports.
+	 
+	 Every two bytes are presented to a port. The first byte is presented 
+	 as the Link/Activity LED. The second byte is presented as the Speed LED.
+
+	 Power LED:
+	 01 = fail/error/non existence
+	 02 = work normal
+	 
+	 Console LED:
+	 01 = Console LED OFF
+	 02 = Console LED ON
+	 	 
+	 RPS LED:
+	 01 = RPS LED OFF
+	 02 = RPS LED ON
+	 
+	 Master LED:
+	 01 = Master LED OFF
+	 02 = Master LED ON
+	 
+	 Link/Activity LED :
+	 The most significant bit is used for blink/solid:
+	 8 = The LED blinks.
+
+	 The second most significant bit is used for link status:
+	 1 = link fail.
+	 2 = link pass.
+
+	 Speed LED :
+	 01 = 10Mbps.
+	 02 = 100Mbps.
+	 03 = 1000Mbps.
+
+	 The remaining bytes are currently unused and must be 0."
+       ::= { swL2DevInfo 4 }
+
+-- -----------------------------------------------------------------------------
+    swL2DevCtrl             OBJECT IDENTIFIER ::= { swL2DevMgmt 2 }
+
+
+    swL2DevCtrlSnmpTrapState OBJECT-TYPE
+    	SYNTAX	INTEGER {
+    		enabled(1),
+    		disabled(2)
+    		}
+    	MAX-ACCESS read-write
+    	STATUS	current
+    	DESCRIPTION
+    		"This object controls the SNMP trap status."
+    	::= { swL2DevCtrl 5 }
+
+    swL2DevCtrlCleanAllStatisticCounter OBJECT-TYPE
+        SYNTAX  INTEGER {
+               normal(1),
+               active(2)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "When the object is set to active, all statistical counters will
+             be cleared. If set to normal, no action."
+        ::= { swL2DevCtrl 6 }
+
+    swL2DevCtrlVlanIdOfFDBTbl OBJECT-TYPE
+        SYNTAX      VlanId
+        MAX-ACCESS  

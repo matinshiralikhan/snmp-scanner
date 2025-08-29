@@ -1,0 +1,150 @@
+Dell-RMON DEFINITIONS ::= BEGIN
+
+-- Title:      Dell Rmon Private Extension
+-- Version:    7.37.00.00
+-- Date:       17 May 2004
+
+IMPORTS
+    rnd                                                     FROM Dell-MIB
+    OwnerString, EntryStatus                                FROM RMON-MIB
+    Unsigned32, Integer32, Counter32, TimeTicks,
+    MODULE-IDENTITY, OBJECT-TYPE                            FROM SNMPv2-SMI
+    DisplayString, RowStatus, TruthValue,
+    TEXTUAL-CONVENTION                                      FROM SNMPv2-TC;
+
+
+rlRmonControl  MODULE-IDENTITY
+                 LAST-UPDATED "200406010000Z"
+                 ORGANIZATION "Dell"
+                 CONTACT-INFO
+                      "www.dell.com"
+                 DESCRIPTION
+                      "The private MIB module definition for RND RMON MIB."
+                 REVISION "200406010000Z"
+                 DESCRIPTION
+                      "Initial version of this MIB."
+                 ::= { rnd 49 }
+
+
+rlRmonControlMibVersion OBJECT-TYPE
+   SYNTAX INTEGER
+   MAX-ACCESS   read-only
+   STATUS       current
+   DESCRIPTION
+       "The MIB's version. The current version is 1"
+   ::= {rlRmonControl 1}
+
+rlRmonControlHistoryControlQuotaBucket OBJECT-TYPE
+   SYNTAX INTEGER (1..65535)
+   MAX-ACCESS   read-write
+   STATUS       current
+   DESCRIPTION
+       "Maximum number of buckets to be used by each
+        History Control group entry.
+        changed to read only, value is derived from
+        rsMaxRmonEtherHistoryEntrie"
+   DEFVAL  { 8 }
+   ::= {rlRmonControl 2}
+
+rlRmonControlHistoryControlMaxGlobalBuckets OBJECT-TYPE
+   SYNTAX INTEGER (1..65535)
+   MAX-ACCESS   read-only
+   STATUS       current
+   DESCRIPTION
+       "Maximum number of buckets to be used by all
+        History Control group entries together."
+   DEFVAL  { 300 }
+   ::= {rlRmonControl 3}
+
+rlHistoryControlTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF RlHistoryControlEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A list of rlHistory control entries. This table is exactly like the
+        corresponding RMON I History control group table, but is used to sample
+        statistics of counters not specified by the RMON I statistics group."
+    ::= {rlRmonControl 4}
+
+rlHistoryControlEntry OBJECT-TYPE
+    SYNTAX RlHistoryControlEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A list of parameters that set up a periodic sampling
+        of statistics.  As an example, an instance of the
+        rlHistoryControlInterval object might be named
+        rlHistoryControlInterval.2"
+    INDEX { rlHistoryControlIndex }
+    ::= { rlHistoryControlTable 1 }
+
+RlHistoryControlEntry ::= SEQUENCE {
+    rlHistoryControlIndex             INTEGER (1..65535),
+    rlHistoryControlDataSource        OBJECT IDENTIFIER,
+    rlHistoryControlBucketsRequested  INTEGER (1..65535),
+    rlHistoryControlBucketsGranted    INTEGER (1..65535),
+    rlHistoryControlInterval          INTEGER (1..3600),
+    rlHistoryControlOwner             OwnerString,
+    rlHistoryControlStatus            EntryStatus
+}
+
+rlHistoryControlIndex OBJECT-TYPE
+    SYNTAX INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "An index that uniquely identifies an entry in the
+        rlHistoryControl table.  Each such entry defines a
+        set of samples at a particular interval for a sampled counter."
+    ::= { rlHistoryControlEntry 1 }
+
+rlHistoryControlDataSource OBJECT-TYPE
+    SYNTAX OBJECT IDENTIFIER
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object identifies the source of the data for
+        which historical data was collected and
+        placed in the rlHistory table.
+
+        This object may not be modified if the associated
+        rlHistoryControlStatus object is equal to valid(1)."
+    ::= { rlHistoryControlEntry 2 }
+
+rlHistoryControlBucketsRequested OBJECT-TYPE
+    SYNTAX INTEGER (1..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The requested number of discrete time intervals
+        over which data is to be saved in the part of the
+        rlHistory table associated with this rlHistoryControlEntry.
+
+        When this object is created or modified, the probe
+        should set rlHistoryControlBucketsGranted as closely to
+        this object as is possible for the particular probe
+        implementation and available resources."
+    DEFVAL { 50 }
+    ::= { rlHistoryControlEntry 3 }
+
+rlHistoryControlBucketsGranted OBJECT-TYPE
+    SYNTAX INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of discrete sampling intervals
+        over which data shall be saved in the part of
+        the rlHistory table associated with this
+        rlHistoryControlEntry.
+
+        When the associated rlHistoryControlBucketsRequested
+        object is created or modified, the probe
+        should set this object as closely to the requested
+        value as is possible for the particular
+        probe implementation and available resources.  The
+        probe must not lower this value except as a result
+        of a modification to the associated
+        rlHistoryControlBucketsRequested object.
+
+        There will be times when the actual number of
+        buc

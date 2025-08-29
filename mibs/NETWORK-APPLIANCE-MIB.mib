@@ -1,0 +1,2187 @@
+	-- ======================================================== --
+	-- Network Appliance Custom MIB                             --
+	--                                                          --
+	-- This MIB contains only information specific to           --
+	-- Network Appliance products. Other supported mibs are     --
+	-- not included in this file.                               --
+	-- =======================================================  --
+
+	-- Version 2.0, December 2007 (See NOTE below)
+
+	-- Copyright (c) 1995-2007 Network Appliance, Inc.
+	-- All rights reserved.
+
+	-- This Network Appliance SNMP Management Information Base
+	-- (Specification) embodies Network Appliance's confidential
+	-- and proprietary intellectual property.  Network Appliance
+	-- retains all title and ownership in the Specification,
+	-- including any revisions.
+
+	-- This Specification is supplied "AS IS," and Network Appliance
+	-- makes no warranty, either express or implied, as to the use,
+	-- operation, condition, or performance of the Specification.
+
+	-- NOTE:   Please maintain the format of the line above
+		-- containing the MIB's version number as:
+		--
+		-- Version <version #>, <Date> (See NOTE below)
+		--
+		-- This line is parsed during the release process
+		-- to extract the version of the MIB.
+	        -- Keep the MODULE-IDENTITY in sync with the Version Date.
+	        -- 
+
+	-- =======================================================  --
+	-- List of modifications for upgrade to SMIv2 (RFC2578):
+	--
+	-- Standardized capitalization for grmMonitor
+	-- subtyping not allowed in SEQUENCE
+	-- hyphens not allowed in value types.
+	-- Changed dmpSubtreeEntry to dmpEntry
+	-- Removed lastdump and placed entries in dmpEntry
+	-- Removed lastsuccess and placed entries in dmpEntry
+	-- Renamed initiatorListMemberEntry to initiatorListEntry
+	-- Moved enclTempSensorsCurrentTemp to correct location in enclEntry
+	-- Added Counter64 support
+	-- Renamed the following netcache OIDS:
+	--  ncStreamingOndemandBytesToClients to ncStreamingOBTClients
+	--  ncStreamingOndemandBytesFromClients to ncStreamingOBFClients
+	--  ncStreamingOndemandBytesToServers to ncStreamingOBTServers
+	--  ncStreamingOndemandBytesFromServers to ncStreamingOBFServers
+	--  ncStreamingQuickTimeBytesToClients to ncStreamingQTBTClients
+	--  ncStreamingQuickTimeBytesFromClients to ncStreamingQTBFClients
+	--  ncStreamingQuickTimeBytesToServers to ncStreamingQTBTServers
+	--  ncStreamingQuickTimeBytesFromServers to ncStreamingQTBFServers
+	--  ncStreamingRtspWMBytesFromClients to ncStreamingRtspWMBFClients
+	--  ncStreamingRtspWMBytesFromServers to ncStreamingRtspWMBFServers
+	
+	-- Conform to RFC3584 "Coexistence between V1, V2, and V3 of 
+	--         the Internet-standard Network Management Framework
+	-- 2.1.1. Required changes
+	-- 1 - IMPORTS statement must reference SNMPv2-SMI
+	-- 2 - The MODULE-IDENTITY macro must be invoked.
+	-- 3 - SYNTAX Counter32 replaces Counter
+	-- 4 - SYNTAX Gauge32 replaces Gauge
+	-- 5 - MAX-ACCESS replaces ACCESS
+	-- 6 - STATUS current replaces STATUS mandatory
+	--     STATUS current replaces STATUS optional
+	-- 2.1.1 - Desirable changes
+	-- 2 - Integer32 replaces INTEGER in places that don't have ranges
+	-- 2.1.2 - Trap and Notification Definitions
+	-- 1 - IMPORTS must reference SMIv2-SMI
+	-- 2 - ENTERPRISE is removed
+	-- 3 - VARIABLES clause must be renamed to OBJECTS clause
+	-- 4 - STATUS clause must be added
+	-- =======================================================  --
+
+	NETWORK-APPLIANCE-MIB DEFINITIONS ::= BEGIN
+
+	IMPORTS
+		enterprises, Counter32, IpAddress, TimeTicks, Gauge32, 
+		NOTIFICATION-TYPE, MODULE-IDENTITY, snmpModules, 
+		OBJECT-TYPE, Counter64, Integer32
+			FROM SNMPv2-SMI
+		PhysAddress, DisplayString
+			FROM RFC1213-MIB;
+
+	--  MIB-II (same prefix as MIB-I)
+
+        netappModuleId  MODULE-IDENTITY
+	LAST-UPDATED      "200703010000Z"
+        ORGANIZATION      "Network Appliance"
+        CONTACT-INFO      "www.netapp.com"
+        DESCRIPTION       "The mib module for netapp SNMPv2 entities"
+	
+	::= { snmpModules 789 }
+
+	-- the Network Appliance MIB
+
+	-- NetApp conventions
+
+	netapp OBJECT IDENTIFIER ::= { enterprises 789 }
+
+	-- the current netapp mib
+
+	netapp1	OBJECT IDENTIFIER ::= { netapp 1 }
+
+	-- 
+	-- This is the tree under which values for the sysObjectID
+	-- are allocated.
+	--
+
+	netappProducts OBJECT IDENTIFIER ::= { netapp 2 }
+
+	-- 
+	-- This is the tree under which values for the DataFabric Manager
+	-- are allocated. Those values are defined in separate mib file,
+	-- distributed with DataFabric Manager product.
+	--
+
+	netappDataFabricManager OBJECT IDENTIFIER ::= { netapp 3 }
+
+	-- 
+	-- This is the tree under which values for the NetApp Support Console
+	-- are allocated. Those values are defined in separate mib file,
+	-- distributed with the Support Console
+	--
+
+	netappSupportConsole OBJECT IDENTIFIER ::= { netapp 4 }
+
+	--
+	-- We distinguish between filers and NetCaches.
+	--
+
+	netappFiler	OBJECT IDENTIFIER ::= { netappProducts 1 }
+	netappNetCache	OBJECT IDENTIFIER ::= { netappProducts 2 }
+	netappClusteredFiler	OBJECT IDENTIFIER ::= { netappProducts 3 }
+	netappNode	OBJECT IDENTIFIER ::= { netappProducts 4 }
+
+	-- top-level netapp groups
+
+	product	                        OBJECT IDENTIFIER ::= { netapp1 1 }
+
+	sysStat	                        OBJECT IDENTIFIER ::= { netapp1 2 }
+
+	nfs	                        OBJECT IDENTIFIER ::= { netapp1 3 }
+
+	quota	                        OBJECT IDENTIFIER ::= { netapp1 4 }
+
+	filesys	                        OBJECT IDENTIFIER ::= { netapp1 5 }
+
+	raid	                        OBJECT IDENTIFIER ::= { netapp1 6 }
+
+	cifs	                        OBJECT IDENTIFIER ::= { netapp1 7 }
+
+	netcache      	                OBJECT IDENTIFIER ::= { netapp1 8 }
+
+	snapmirror     	                OBJECT IDENTIFIER ::= { netapp1 9 }
+
+	ndmp     	                OBJECT IDENTIFIER ::= { netapp1 10 }
+
+	fabric     	                OBJECT IDENTIFIER ::= { netapp1 11 }
+
+	dafs		                OBJECT IDENTIFIER ::= { netapp1 12 }
+
+	vi		                OBJECT IDENTIFIER ::= { netapp1 13 }
+
+	backup		                OBJECT IDENTIFIER ::= { netapp1 14 }
+
+        vfiler                          OBJECT IDENTIFIER ::= { netapp1 16 }
+
+	blocks		                OBJECT IDENTIFIER ::= { netapp1 17 }
+
+	nfscache	                OBJECT IDENTIFIER ::= { netapp1 18 }
+
+	snapvault     	                OBJECT IDENTIFIER ::= { netapp1 19 }
+
+	ftpd		                OBJECT IDENTIFIER ::= { netapp1 20 }
+
+	storage   	                OBJECT IDENTIFIER ::= { netapp1 21 }
+
+	network		                OBJECT IDENTIFIER ::= { netapp1 22 }
+
+	sis		                OBJECT IDENTIFIER ::= { netapp1 23 }
+
+	compress			OBJECT IDENTIFIER ::= { netapp1 24 }
+
+	-- -- -- -- -- -- -- --
+	-- the product group --
+	-- -- -- -- -- -- -- --
+
+	productType                     OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             eisaBased(1),
+                                             pciBased(2)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The product type representing the target platform."
+	::= { product 1 }
+
+	productVersion                  OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Version String for the Software Running on
+			 this platform."
+	::= { product 2 }
+
+	productId                       OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The System ID of this system."
+	::= { product 3 }
+
+	productVendor                   OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             netapp(1),
+                                             dell(2),
+                                             ibm(3)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The vendor id of this system, indicating the company
+			that has supplied the product."
+	::= { product 4 }
+
+	productModel                    OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The model name of the system.  Examples
+			 are FAS980 and FAS3050."
+	::= { product 5 }
+
+	productFirmwareVersion          OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Version string for the Firmware running on
+			 this platform."
+	::= { product 6 }
+
+	productGuiUrl                   OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The complete URL used to access the administrative GUI
+			 for a browser-based interface."
+	::= { product 7 }
+
+	productApiUrl                   OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The complete URL used to access the administrative API
+			 for a programmatic interface."
+	::= { product 8 }
+	
+	productSerialNum                OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			  "The product serial number. Returns unknown if it 
+			   cannot be determined."
+	::= { product 9 }
+
+	productPartnerSerialNum         OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				  "The partner's serial number, not applicable
+				   if there is no partner, and unknown if it
+				   cannot be determined."
+	::= { product 10 }
+
+	productCPUArch                  OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             x86(1),
+                                             alpha(2),
+                                             mips(3),
+                                             sparc(4)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+	                "The CPU architecture type of this appliance"
+
+
+			
+        ::= { product 11 }
+
+	productTrapData                 OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"This returns a static string. This object is used
+			as a placeholder for enterprise traps."
+	::= { product 12 }
+
+	productMachineType              OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The machine type of the system.  Examples
+			 are FAS980 and FAS3050."
+	::= { product 13 }
+
+	-- -- -- -- -- -- -- --
+	-- the sysStat group --
+	-- -- -- -- -- -- -- --
+
+	cpu	OBJECT IDENTIFIER ::=	{ sysStat 1 }
+
+	misc	OBJECT IDENTIFIER ::=	{ sysStat 2 }
+
+	cf	OBJECT IDENTIFIER ::=	{ sysStat 3 }
+
+	environment OBJECT IDENTIFIER ::= { sysStat 4 }
+
+	nvram	OBJECT IDENTIFIER ::= { sysStat 5 }
+
+	cp	OBJECT IDENTIFIER ::= { sysStat 6 }
+
+	autosupport OBJECT IDENTIFIER ::= { sysStat 7 }
+
+
+	-- the cpu group for sysStat
+
+	cpuUpTime                       OBJECT-TYPE
+	SYNTAX                          TimeTicks
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The time (in hundredths of a second) that the
+			 CPU has been up since the last boot."
+	::= { cpu 1 }
+
+	cpuBusyTime                     OBJECT-TYPE
+	SYNTAX                          TimeTicks
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The time (in hundredths of a second) that the
+			 CPU has been doing useful work since the last
+			 boot."
+	::= { cpu 2 }
+
+	cpuBusyTimePerCent              OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The percent of time that the CPU has been doing
+			 useful work since the last time a client requested
+			 the cpuBusyTimePerCent."
+	::= { cpu 3 }
+
+	cpuIdleTime                     OBJECT-TYPE
+	SYNTAX                          TimeTicks
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The time (in hundredths of a second) that the
+			 CPU has been idle since the last boot."
+	::= { cpu 4 }
+
+	cpuIdleTimePerCent              OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The percent of time that the CPU has been idle
+			 since the last time a client requested the
+			 cpuBusyTimePerCent."
+	::= { cpu 5 }
+
+	cpuCount                        OBJECT-TYPE
+	SYNTAX                          Integer32 (1..16)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of CPUs in the system."
+	
+	::= { cpu 6 }
+
+        cpuSwitchInvocations            OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION	
+			"The number of sk_switch invocations."
+	::= { cpu 7 }
+
+	cpuContextSwitches              OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION		
+			"The number of hardware context switches."
+	::= { cpu 8 }
+
+	cpuInterrupts                   OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION		
+			"The number of interrupts during a CP."
+	::= { cpu 9 }
+
+
+	cpuNonCPInterrupts              OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION		
+			"The number of interrupts not during a CP."
+	::= { cpu 10 }
+
+	cpuCPInterruptPercent           OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION	
+			" The percentage of time handling CP interrupts."
+	::= { cpu 11 }
+
+        cpuNonCPInterruptPercent        OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION	
+			" The percentage of time handling non-cp interrupts."
+        ::= { cpu 12 }
+	
+        cpuTotalDomainSwitches          OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION	
+			" The total number of Domain Switches."
+        ::= { cpu 13 }
+
+ 	-- the misc group for sysStat
+
+	miscNfsOps                      OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          deprecated
+	DESCRIPTION
+			"The total number of Server side NFS calls since
+			 the last boot"
+	::= { misc 1 }
+
+	miscNetRcvdKB                   OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          deprecated
+	DESCRIPTION
+			"The total number of KBytes received on all the
+			 network interfaces, since the last boot."
+	::= { misc 2 }
+
+	miscNetSentKB                   OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          deprecated
+	DESCRIPTION
+			"The total number of KBytes transmitted on all the
+			 network interfaces, since the last boot."
+	::= { misc 3 }
+
+	miscGlobalStatus                OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             other(1),
+                                             unknown(2),
+					     ok(3),
+					     nonCritical(4),
+					     critical(5),
+                                             nonRecoverable(6)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"This indicates the overall status of the appliance.
+			The algorithm to determine the value uses both
+			hardware status (e.g. the number of failed fans) and
+			volume status (e.g. number of volumes that are full).
+			The algorithm is subject to change in future releases,
+			but the range of values will not change."
+	::= { misc 4 }
+
+	miscHighNfsOps                  OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of Server side NFS calls since
+			 the last boot.  This object returns the most
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 5 }
+
+	miscLowNfsOps                   OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of Server side NFS calls since
+			 the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+
+	::= { misc 6 }
+
+	miscHighCifsOps                 OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of Server side CIFS calls since
+			 the last boot.  This object returns the most
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 7 }
+
+	miscLowCifsOps                  OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of Server side CIFS calls since
+			 the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+
+	::= { misc 8 }
+
+	miscHighHttpOps                 OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of HTTP operations received
+			 since the last boot.  This object returns the most
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 9 }
+
+	miscLowHttpOps                  OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of HTTP operations received
+			 since the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+
+	::= { misc 10 }
+
+
+	miscHighNetRcvdBytes            OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes received on all the
+			 network interfaces, since the last boot.  This
+			 object returns the most significant 32 bits
+			 of the 64 bit unsigned integer."
+	::= { misc 11 }
+
+	miscLowNetRcvdBytes             OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes received on all the
+			 network interfaces, since the last boot.  This
+			 object returns the least significant 32 bits
+			 of the 64 bit unsigned integer."
+	::= { misc 12 }
+
+	miscHighNetSentBytes            OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes transmitted on all the
+			 network interfaces, since the last boot.  This
+			 object returns the most significant 32 bits
+			 of the 64 bit unsigned integer."
+	::= { misc 13 }
+
+	miscLowNetSentBytes             OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes transmitted on all the
+			 network interfaces, since the last boot.  This
+			 object returns the least significant 32 bits
+			 of the 64 bit unsigned integer."
+	::= { misc 14 }
+
+	miscHighDiskReadBytes           OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes read from disk
+			 since the last boot.  This object returns
+			 the most significant 32 bits of the 64 bit unsigned 
+			 integer."
+	::= { misc 15 }
+
+	miscLowDiskReadBytes            OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes read from disk since
+			 the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 16 }
+
+
+	miscHighDiskWriteBytes          OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes written to disk
+			 since the last boot.  This object returns
+			 the most significant 32 bits of the 64 bit unsigned
+			 integer."
+	::= { misc 17 }
+
+	miscLowDiskWriteBytes           OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes written to disk since
+			 the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 18 }
+
+	miscHighTapeReadBytes           OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes read from tape
+			 since the last boot.  This object returns
+			 the most significant 32 bits of the 64 bit unsigned 
+			 integer."
+	::= { misc 19 }
+
+	miscLowTapeReadBytes            OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes read from tape since
+			 the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 20 }
+
+	miscHighTapeWriteBytes          OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes written to tape
+			 since the last boot.  This object returns
+			 the most significant 32 bits of the 64 bit unsigned 
+			 integer."
+	::= { misc 21 }
+
+	miscLowTapeWriteBytes           OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes written to tape since
+			 the last boot.  This object returns the least
+			 significant 32 bits of the 64 bit unsigned integer."
+	::= { misc 22 }
+
+	miscCacheAge                    OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Age in minutes of the oldest read-only blocks
+			 in the buffer cache.  This indicates how fast
+			 read operations are cycling through system
+			 memory; when the appliance is reading very
+			 large files (larger than the machine's memory
+			 size), buffer cache age will be very low."
+	::= { misc 23 }
+
+	miscCorrectedMachineChecks      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Number of corrected machine checks since
+			the last boot."
+
+	::= { misc 24 }
+
+	miscGlobalStatusMessage         OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"A string describing the global status,
+			including a description of the condition (if
+			any) that caused the status to be anything
+			other than ok(3)."
+	::= { misc 25 }
+
+	miscWindowsSetupWizardVersion   OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The version number of Windows Setup Wizard 
+			required to configure the appliance.  Windows
+			Setup Wizard with a version number lower than 
+			this integer is not capable of configuring the 
+			appliance."
+	::= { misc 26 }
+
+	misc64NfsOps                    OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of Server side NFS calls since
+			 the last boot.  This object returns all of the
+			 64 bit unsigned integer."
+	::= { misc 27 }
+
+	misc64CifsOps                   OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of Server side CIFS calls since
+			 the last boot.  This object returns all of the 
+			 64 bit unsigned integer."
+	::= { misc 28 }
+
+	misc64HttpOps                   OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of HTTP operations received
+			 since the last boot.  This object returns all of
+			 the 64 bit unsigned integer."
+	::= { misc 29 }
+
+	misc64NetRcvdBytes              OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes received on all the
+			 network interfaces, since the last boot.  This
+			 object returns all of the 64 bit unsigned integer."
+	::= { misc 30 }
+
+	misc64NetSentBytes              OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes transmitted on all the
+			 network interfaces, since the last boot.  This
+			 object returns all of the 64 bit unsigned integer."
+	::= { misc 31 }
+
+	misc64DiskReadBytes             OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes read from disk
+			 since the last boot.  This object returns
+			 all of the 64 bit unsigned integer."
+	::= { misc 32 }
+
+	misc64DiskWriteBytes            OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes written to disk
+			 since the last boot.  This object returns
+			 all of the 64 bit unsigned integer."
+	::= { misc 33 }
+
+	misc64TapeReadBytes             OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes read from tape
+			 since the last boot.  This object returns
+			 all of the 64 bit unsigned integer."
+	::= { misc 34 }
+
+	misc64TapeWriteBytes            OBJECT-TYPE
+	SYNTAX                          Counter64
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of bytes written to tape
+			 since the last boot.  This object returns
+			 all of the 64 bit unsigned integer."
+	::= { misc 35 }
+
+	-- the Clustered Failover group
+
+	cfSettings                      OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             notConfigured(1),
+                                             enabled(2),
+					     disabled(3),
+					     takeoverByPartnerDisabled(4),
+                                             thisNodeDead(5)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"Clustered Failover configuration settings.
+				 The value notConfigured(1) indicates that the
+				 cluster is not licensed. The thisNodeDead(5)
+				 setting indicates that this node has been 
+				 taken over."
+	::= { cf 1 }
+
+	cfState                         OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             dead(1),
+                                             canTakeover(2),
+					     cannotTakeover(3),
+                                             takeover(4)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"Clustered Failover state."
+	::= { cf 2 }
+
+	cfCannotTakeoverCause           OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             ok(1),
+                                             unknownReason(2),
+					     disabledByOperator(3),
+					     interconnectOffline(4),
+					     disabledByPartner(5),
+                                             takeoverFailed(6)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"The reason this node cannot takeover its
+				 partner"
+	::= { cf 3 }
+
+	cfPartnerStatus                 OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             maybeDown(1),
+                                             ok(2),
+                                             dead(3)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"This is the status last returned by the
+				 Clustered Failover partner."
+	::= { cf 4 }
+
+	cfPartnerLastStatusUpdate       OBJECT-TYPE
+	SYNTAX                          TimeTicks
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"If non-zero, the absolute time of the last
+				 update from the Clustered Failover partner."
+	::= { cf 5 }
+
+	cfPartnerName                   OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"Hostname for Clustered Failover partner."
+	::= { cf 6 }
+
+	cfPartnerSysid                  OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"System ID for Clustered Failover partner."
+	::= { cf 7 }
+	
+	cfInterconnectStatus            OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             notPresent(1),
+                                             down(2),
+					     partialFailure(3),
+                                             up(4)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+				"The current status of the interconnect.
+				 The partialFailure(3) status indicates that
+				 one of the links in the interconnect hardware
+				 is down." 
+	::= { cf 8 }
+
+	-- the environment group for sysStat
+
+	envOverTemperature              OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             no(1),
+                                             yes(2)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"An indication of whether the hardware is
+			 currently operating outside of its recommended
+			 temperature range.  The hardware will shutdown
+			 if the temperature exceeds critical thresholds."
+
+	::= { environment 1 }
+
+	envFailedFanCount               OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Count of the number of chassis fans which
+			 are not operating within the recommended
+			 RPM range."
+
+	::= { environment 2 }
+
+	envFailedFanMessage             OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Text message describing the current condition of
+			 chassis fans.  This is useful only if
+			 envFailedFanCount is not zero."
+
+	::= { environment 3 }
+
+
+	envFailedPowerSupplyCount       OBJECT-TYPE
+	SYNTAX                          Integer32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Count of the number of power supplies which
+			 are in degraded mode."
+
+	::= { environment 4 }
+
+	envFailedPowerSupplyMessage     OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Text message describing the state of any
+			 power supplies which are currently degraded.
+			 This is useful only if envFailedPowerSupplyCount
+			 is not zero."
+
+	::= { environment 5 }
+
+	-- -- -- -- -- -- --
+	-- the nvram group for sysStat
+
+	nvramBatteryStatus              OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             ok(1),
+                                             partiallyDischarged(2),
+					     fullyDischarged(3),
+					     notPresent(4),
+					     nearEndOfLife(5),
+					     atEndOfLife(6),
+					     unknown(7),
+					     overCharged(8),
+                                             fullyCharged(9)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"An indication of the current status of the
+			 NVRAM battery or batteries.  Batteries which
+			 are fully or partially discharged may not
+			 fully protect the system during a crash.
+
+			 The end-of-life status values are based on
+			 the manufacturer's recommended life for the
+			 batteries."
+
+	::= { nvram 1 }
+
+	-- -- -- -- -- -- --
+	-- the cp group for sysStat
+
+	cpTime                          OBJECT-TYPE
+	SYNTAX                          TimeTicks
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The time (in hundredths of a second) since boot
+			 during which the system has had a consistency point
+			 (cp) operation in progress."
+	::= { cp 1 }
+
+	cpFromTimerOps                  OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			 that were caused by timer."
+	::= { cp 2 }
+
+	cpFromSnapshotOps               OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			 that were caused by snapshot operation."
+	::= { cp 3 }
+
+	cpFromLowWaterOps               OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			 that were caused by low water mark."
+	::= { cp 4 }
+
+	cpFromHighWaterOps              OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			 that were caused by high water mark."
+	::= { cp 5 }
+
+	cpFromLogFullOps                OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			 that were caused by nv-log full."
+	::= { cp 6 }
+
+	cpFromCpOps                     OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of back to back consistency point 
+			operations since boot."
+	::= { cp 7 }
+
+	cpTotalOps                      OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of consistency point operations
+			 since boot."
+	::= { cp 8 }
+
+	cpFromFlushOps                  OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			that were caused by flushing unlogged write data."
+	::= { cp 9 }
+
+	cpFromSyncOps                   OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			that were caused by file system sync requests."
+	::= { cp 10 }
+
+	cpFromLowVbufOps                OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			that were caused by low virtual buffers."
+	::= { cp 11 }
+
+	cpFromCpDeferredOps             OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of back to back consistency point
+			operations since boot that were deferred."
+	::= { cp 12 }
+
+	cpFromLowDatavecsOps            OBJECT-TYPE
+	SYNTAX                          Counter32	
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of consistency point operations since boot
+			that were caused by low datavecs."
+	::= { cp 13 }
+
+	-- -- -- -- -- -- --
+	-- the autosupport group for sysStat
+
+	autosupportStatus               OBJECT-TYPE
+	SYNTAX                          INTEGER {
+                                             ok(1),
+                                             smtpFailure(2),
+					     postFailure(3),
+					     smtpPostFailure(4),
+                                             unknown(5)
+                                        }
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"An indication of the current status of
+			 autosupport on the appliance.  describes
+			 the success or failure of most recent 
+			 attempts to send autosupports."
+	
+	::= { autosupport 1 }
+
+	autosupportStatusMessage        OBJECT-TYPE
+	SYNTAX                          DisplayString
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"A string describing the autosupport status,
+			including a description of the condition (if
+			any) that caused the status to be anything
+			other than ok(1)."
+
+	::= { autosupport 2 }
+
+	autosupportSuccessfulSends      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"Count of the number of autosupport messages
+			 successfully sent since the last reset."
+	
+	::= { autosupport 3 }
+
+	autosupportFailedSends          OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+	                 "Count of the number of autosupport messages
+			 not sent successfully since the last reset."
+
+	::= { autosupport 4 }
+
+
+	-- -- -- -- -- -- --
+	-- the NFS group  --
+	-- -- -- -- -- -- --
+
+	curNfs		OBJECT IDENTIFIER ::= { nfs 1 }
+
+	totNfs		OBJECT IDENTIFIER ::= { nfs 2 }
+
+	nfsOptions	OBJECT IDENTIFIER ::= { nfs 3 }
+
+
+	-- the curNfs group
+
+		-- this group contains NFS statistics since the last
+		-- time the statistics were cleared
+
+	rpcServ		OBJECT IDENTIFIER ::= { curNfs 1 }
+
+	nfsServ		OBJECT IDENTIFIER ::= { curNfs 2 }
+
+	nfsPerClient	OBJECT IDENTIFIER ::= { curNfs 3 }
+
+
+
+	-- the rpcServ group
+
+ 	rpcCalls                        OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of RPC calls received, since
+			 the last time the statistics were cleared."
+	::= { rpcServ 1 }
+
+	rpcBadCalls                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of calls rejected by the RPC
+			 layer, since the last time the statistics were
+			 cleared."
+	::= { rpcServ 2 }
+
+	rpcNullRecvs                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of times an RPC call was not available
+			 when it was thought to be received, since the
+			 last time the statistics were cleared."
+	::= { rpcServ 3 }
+
+	rpcBadLens                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of RPC calls received with a length
+			 shorter than a minimum-sized RPC call, since the
+			 last time the statistics were cleared."
+	::= { rpcServ 4 }
+
+	rpcServXDRCalls                 OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of RPC calls received whose header
+			 could not be XDR decoded, since the last time
+			 the statistics were cleared."
+	::= { rpcServ 5 }
+
+ 	rcpTcpCalls                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of RPC calls received for the
+			 TCP protocol, since the last time the statistics
+			 were cleared."
+	::= { rpcServ 6 }
+
+	rcpTcpBadCalls                  OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of calls rejected by the RPC
+			 layer for the TCP protocol, since the last 
+			 time the statistics were cleared."
+	::= { rpcServ 7 }
+
+	rcpTcpNullRecvs                 OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of times an RPC call for the TCP 
+			 protocol was not available when it was thought 
+			 to be received, since the last time the 
+			 statistics were cleared."
+	::= { rpcServ 8 }
+
+	rcpTcpBadLens                   OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of RPC calls for the TCP protocol
+			 received with a length shorter than a minimum-sized 
+			 RPC call, since the last time the statistics 
+			 were cleared."
+	::= { rpcServ 9 }
+
+	rcpTcpServXDRCalls              OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of RPC calls for the TCP protocol
+			 received whose header could not be XDR decoded, 
+			 since the last time the statistics were cleared."
+	::= { rpcServ 10 }
+
+ 	rpcUdpCalls                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of RPC calls received for the
+			 UDP protocol, since the last time the statistics
+			 were cleared."
+	::= { rpcServ 11 }
+
+	rpcUdpBadCalls                  OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of calls rejected by the RPC
+			 layer for the UDP protocol, since the last 
+			 time the statistics were cleared."
+	::= { rpcServ 12 }
+
+	rpcUdpNullRecvs                 OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of times an RPC call for the UDP 
+			 protocol was not available when it was thought 
+			 to be received, since the last time the 
+			 statistics were cleared."
+	::= { rpcServ 13 }
+
+	rpcUdpBadLens                   OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of RPC calls for the UDP protocol
+			 received with a length shorter than a minimum-sized 
+			 RPC call, since the last time the statistics 
+			 were cleared."
+	::= { rpcServ 14 }
+
+	rpcUdpServXDRCalls              OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of RPC calls for the UDP protocol
+			 received whose header could not be XDR decoded, 
+			 since the last time the statistics were cleared."
+	::= { rpcServ 15 }
+
+
+	-- the nfsServ group
+
+	nfsCalls                        OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of NFS calls received, since
+			 the last time the statistics were cleared."
+	::= { nfsServ 1 }
+
+	nfsServBadCalls                 OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The total number of received NFS calls rejected,
+			 since the last time the statistics were cleared."
+	::= { nfsServ 2 }
+
+	nfsV2		OBJECT IDENTIFIER ::= { nfsServ 3 }
+
+	nfsV3		OBJECT IDENTIFIER ::= { nfsServ 4 }
+
+	replyCache	OBJECT IDENTIFIER ::= { nfsServ 5 }
+
+	nfsrwStats	OBJECT IDENTIFIER ::= { nfsServ 6 }
+
+
+	-- the nfsV2 group
+
+		-- this group contains statistics for NFS
+		-- Version 2 calls processed since the last
+		-- time the statistics were cleared
+
+	v2Calls		OBJECT IDENTIFIER ::= { nfsV2 1 }
+
+	v2Percent	OBJECT IDENTIFIER ::= { nfsV2 2 }
+
+	v2CachedCalls	OBJECT IDENTIFIER ::= { nfsV2 3 }
+
+	v2CachedPerCent	OBJECT IDENTIFIER ::= { nfsV2 4 }
+
+
+
+	-- the v2Calls group
+
+		-- this group contains statistics for the number of
+		-- calls received for each NFS Version 2 procedure
+		-- since the last time the statistics were cleared
+
+	v2cNulls                        OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_NULL (Do Nothing) procedure,
+			 since the last time the statistics were cleared."
+	::= { v2Calls 1 }
+
+	v2cGetattrs                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_GETATTR (Get File Attributes)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 2 }
+
+	v2cSetattrs                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SETATTR (Set File Attributes)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 3 }
+
+	v2cRoots                        OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_ROOT (Get Filesystem Root)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 4 }
+
+	v2cLookups                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LOOKUP (Look Up File Name)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 5 }
+
+	v2cReadlinks                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READLINK (Read From Symbolic
+			 Link) procedure, since the last time the
+			 statistics were cleared."
+	::= { v2Calls 6 }
+
+	v2cReads                        OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READ (Read From File)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 7 }
+
+	v2cWrcaches                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_WRITECACHE (Write to Cache)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 8 }
+
+	v2cWrites                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_WRITE (Write to File)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 9 }
+
+	v2cCreates                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_CREATE (Create File)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 10 }
+
+	v2cRemoves                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_REMOVE (Remove File)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 11 }
+
+	v2cRenames                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_RENAME (Rename File)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 12 }
+
+	v2cLinks                        OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LINK (Create Link to File)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 13 }
+
+	v2cSymlinks                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SYMLINK (Create Symbolic Link)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 14 }
+
+	v2cMkdirs                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_MKDIR (Create Directory)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 15 }
+
+	v2cRmdirs                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_RMDIR (Remove Directory)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 16 }
+
+	v2cReaddirs                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READDIR (Read From Directory)
+			 procedure, since the last time the statistics
+			 were cleared."
+	::= { v2Calls 17 }
+
+	v2cStatfss                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_STATFS (Get Filesystem
+			 Attributes) procedure, since the last time
+			 the statistics were cleared."
+	::= { v2Calls 18 }
+
+
+
+	-- the v2Percent group
+
+		-- this group contains statistics for the number of
+		-- calls received for each NFS Version 2 procedure,
+		-- as a percentage of total NFS calls received,
+		-- since the last time the statistics were cleared
+
+	v2pNulls                        OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_NULL (Do Nothing) procedure
+			 as a percentage of total NFS calls received,
+			 since the last time the statistics were cleared."
+	::= { v2Percent 1 }
+
+	v2pGetattrs                     OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_GETATTR (Get File Attributes)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 2 }
+
+	v2pSetattrs                     OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SETATTR (Set File Attributes)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 3 }
+
+	v2pRoots                        OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_ROOT (Get Filesystem Root)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 4 }
+
+	v2pLookups                      OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LOOKUP (Look Up File Name)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 5 }
+
+	v2pReadlinks                    OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READLINK (Read From Symbolic
+			 Link) procedure as a percentage of total NFS
+			 calls received, since the last time the
+			 statistics were cleared."
+	::= { v2Percent 6 }
+
+	v2pReads                        OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READ (Read From File)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 7 }
+
+	v2pWrcaches                     OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_WRITECACHE (Write to Cache)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 8 }
+
+	v2pWrites                       OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_WRITE (Write to File)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 9 }
+
+	v2pCreates                      OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_CREATE (Create File)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 10 }
+
+	v2pRemoves                      OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_REMOVE (Remove File)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 11 }
+
+	v2pRenames                      OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_RENAME (Rename File)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 12 }
+
+	v2pLinks                        OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LINK (Create Link to File)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 13 }
+
+	v2pSymlinks                     OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SYMLINK (Create Symbolic Link)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 14 }
+
+	v2pMkdirs                       OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_MKDIR (Create Directory)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 15 }
+
+	v2pRmdirs                       OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_RMDIR (Remove Directory)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 16 }
+
+	v2pReaddirs                     OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READDIR (Read From Directory)
+			 procedure as a percentage of total NFS calls
+			 received, since the last time the statistics
+			 were cleared."
+	::= { v2Percent 17 }
+
+	v2pStatfss                      OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_STATFS (Get Filesystem
+			 Attributes) procedure as a percentage of
+			 total NFS calls received, since the last
+			 time the statistics were cleared."
+	::= { v2Percent 18 }
+
+
+
+	-- the v2CachedCalls group
+
+		-- this group contains statistics for the number of
+		-- calls received for each NFS Version 2 procedure,
+		-- that did not result in the filesystem blocking to
+		-- read from disk, since the last time the statistics
+		-- were cleared
+
+	v2ccNulls                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_NULL (Do Nothing) procedure,
+			 that did not result in the filesystem
+			 blocking to read from disk, since the last
+			 time the statistics were cleared."
+	::= { v2CachedCalls 1 }
+
+	v2ccGetattrs                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_GETATTR (Get File Attributes)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 2 }
+
+	v2ccSetattrs                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SETATTR (Set File Attributes)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 3 }
+
+	v2ccRoots                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_ROOT (Get Filesystem Root)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 4 }
+
+	v2ccLookups                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LOOKUP (Look Up File Name)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 5 }
+
+	v2ccReadlinks                   OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READLINK (Read From Symbolic
+			 Link) procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 6 }
+
+	v2ccReads                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READ (Read From File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 7 }
+
+	v2ccWrcaches                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_WRITECACHE (Write to Cache)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 8 }
+
+	v2ccWrites                      OBJECT-TYPE
+	SYNTAX                          Counter32 
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_WRITE (Write to File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 9 }
+
+	v2ccCreates                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_CREATE (Create File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 10 }
+
+	v2ccRemoves                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_REMOVE (Remove File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 11 }
+
+	v2ccRenames                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_RENAME (Rename File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 12 }
+
+	v2ccLinks                       OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LINK (Create Link to File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 13 }
+
+	v2ccSymlinks                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SYMLINK (Create Symbolic Link)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 14 }
+
+	v2ccMkdirs                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_MKDIR (Create Directory)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 15 }
+
+	v2ccRmdirs                      OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_RMDIR (Remove Directory)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 16 }
+
+	v2ccReaddirs                    OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READDIR (Read From Directory)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, since
+			 the last time the statistics were cleared."
+	::= { v2CachedCalls 17 }
+
+	v2ccStatfss                     OBJECT-TYPE
+	SYNTAX                          Counter32
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_STATFS (Get Filesystem
+			 Attributes) procedure, that did not result
+			 in the filesystem blocking to read from disk,
+			 since the last time the statistics were cleared."
+	::= { v2CachedCalls 18 }
+
+
+
+	-- the v2CachedPerCent group
+
+		-- this group contains statistics for the number of
+		-- calls received for each NFS Version 2 procedure,
+		-- that did not result in the filesystem blocking to
+		-- read from disk, as a percentage of the total
+		-- number of calls received for that procedure,
+		-- since the last time the statistics were cleared
+
+	v2cpNulls                       OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_NULL (Do Nothing) procedure,
+			 that did not result in the filesystem
+			 blocking to read from disk, as a percentage
+			 of the total number of calls received for
+			 this procedure, since the last time the
+			 statistics were cleared."
+	::= { v2CachedPerCent 1 }
+
+	v2cpGetattrs                    OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_GETATTR (Get File Attributes)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, as a
+			 percentage of the total number of calls
+			 received for this procedure, since the last
+			 time the statistics were cleared."
+	::= { v2CachedPerCent 2 }
+
+	v2cpSetattrs                    OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_SETATTR (Set File Attributes)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, as a
+			 percentage of the total number of calls
+			 received for this procedure, since the last
+			 time the statistics were cleared."
+	::= { v2CachedPerCent 3 }
+
+	v2cpRoots                       OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_ROOT (Get Filesystem Root)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, as a
+			 percentage of the total number of calls
+			 received for this procedure, since the last
+			 time the statistics were cleared."
+	::= { v2CachedPerCent 4 }
+
+	v2cpLookups                     OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_LOOKUP (Look Up File Name)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, as a
+			 percentage of the total number of calls
+			 received for this procedure, since the last
+			 time the statistics were cleared."
+	::= { v2CachedPerCent 5 }
+
+	v2cpReadlinks                   OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READLINK (Read From Symbolic
+			 Link) procedure, that did not result in the
+			 filesystem blocking to read from disk, as a
+			 percentage of the total number of calls
+			 received for this procedure, since the last
+			 time the statistics were cleared."
+	::= { v2CachedPerCent 6 }
+
+	v2cpReads                       OBJECT-TYPE
+	SYNTAX                          Integer32 (0..100)
+        MAX-ACCESS                      read-only
+        STATUS                          current
+	DESCRIPTION
+			"The number of NFS Version 2 calls received
+			 for the NFSPROC_READ (Read From File)
+			 procedure, that did not result in the
+			 filesystem blocking to read from disk, as a
+			 percentage of the total number of calls
+			 received for this procedure, since the last
+			 time the statistics were cle

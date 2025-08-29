@@ -1,0 +1,432 @@
+
+AC-LAG-MIB DEFINITIONS ::= BEGIN
+
+-- -------------------------------------------------------------
+-- Very similiar to IEEE 802.3ad MIB
+-- The indexing has been changed, instead of IF-MIB's ifIndex,
+-- it uses the heirarchical node/slot/port
+-- -------------------------------------------------------------
+
+IMPORTS
+
+    acPport, AcOpStatus, AcAdminStatus,
+    AcSlotNumber, AcPortNumber, AcNodeId
+        FROM APPIAN-SMI-MIB
+
+    MODULE-IDENTITY, OBJECT-TYPE, Counter32, TimeTicks
+        FROM SNMPv2-SMI
+    DisplayString, MacAddress, TEXTUAL-CONVENTION, TruthValue
+        FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF
+--    InterfaceIndex
+--        FROM IF-MIB
+--    PortList
+--        FROM Q-BRIDGE-MIB
+    ;
+
+
+acLagMIB MODULE-IDENTITY
+    LAST-UPDATED    "0002231600Z"
+    ORGANIZATION "Appian Communications, Inc."
+    CONTACT-INFO
+        " David Ward"
+    DESCRIPTION
+        "The Appian Communications Link Aggregation module for managing
+         IEEE Std 802.3ad."
+
+-- The standard IEEE LAG MIB lives at -
+--    ::= { iso(1) member-body(2) us(840) 802dot3(10006)
+--          snmpmibs(300) 43 }
+-- Ours is tied into Pport -
+    ::= { acPport 8 }
+
+lagMIBObjects OBJECT IDENTIFIER ::= { acLagMIB 1 }
+
+
+-- -------------------------------------------------------------
+-- Textual Conventions
+-- -------------------------------------------------------------
+
+
+LacpKey ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The Actor or Partner Key value."
+    SYNTAX      INTEGER (0..65535)
+
+
+LacpState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The Actor and Partner State values from the LACPDU."
+    SYNTAX      BITS {
+                    lacpActivity(0),
+                    lacpTimeout(1),
+                    aggregation(2),
+                    synchronization(3),
+                    collecting(4),
+                    distributing(5),
+                    defaulted(6),
+                    expired(7)
+                }
+
+
+ChurnState ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The state of the Churn Detection machine."
+    SYNTAX      INTEGER {
+                    noChurn(1),
+                    churn(2),
+                    churnMonitor(3)
+                }
+
+
+-- Copied from Q-BRIDGE-MIB
+--
+PortList ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Each octet within this value specifies a set of eight
+        ports, with the first octet specifying ports 1 through
+        8, the second octet specifying ports 9 through 16, etc.
+        Within each octet, the most significant bit represents
+        the lowest numbered port, and the least significant bit
+        represents the highest numbered port.  Thus, each port
+        of the bridge is represented by a single bit within the
+        value of this object.  If that bit has a value of '1'
+        then that port is included in the set of ports; the port
+        is not included if its bit has a value of '0'."
+    SYNTAX      OCTET STRING
+
+
+-- Added (instead of using ifIndex)
+---
+AcAggInstanceIndex    ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+                "An instance of an aggregation group within this OSAP
+                which is within the range of (1..64)."
+    SYNTAX  INTEGER (1..64)
+
+
+AcAggInstanceValue    ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+                "An instance of an aggregation group within this OSAP
+                which is within the range of (1..64).  A value of zero
+                indicates the aggregator instance has not been determined."
+    SYNTAX  INTEGER (0..64)
+
+
+-- -------------------------------------------------------------
+
+
+-- -------------------------------------------------------------
+-- groups in the LAG MIB
+-- -------------------------------------------------------------
+
+
+acDot3adAgg OBJECT IDENTIFIER ::= { lagMIBObjects 1 }
+acDot3adAggPort OBJECT IDENTIFIER ::= { lagMIBObjects 2 }
+
+
+-- -------------------------------------------------------------
+
+-- -------------------------------------------------------------
+-- The Tables Last Changed Object
+-- -------------------------------------------------------------
+
+acDot3adTablesLastChanged OBJECT-TYPE
+    SYNTAX      TimeTicks
+    MAX-ACCESS read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the time of the most recent
+        change to the acDot3adAggTable, acDot3adAggPortListTable, or
+        acDot3adAggPortTable."
+::= { lagMIBObjects 3 }
+
+-- -------------------------------------------------------------
+-- The Aggregator Configuration Table
+-- -------------------------------------------------------------
+
+
+acDot3adAggTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AcDot3adAggEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table that contains information about every
+        Aggregator that is associated with this System."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1"
+    ::= { acDot3adAgg 1 }
+
+
+acDot3adAggEntry OBJECT-TYPE
+    SYNTAX      AcDot3adAggEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A list of the Aggregator parameters.
+        This is indexed by OSAP node ID - supporting one
+        Aggregator per OSAP."
+    INDEX { acDot3adAggNodeIdIndex, acDot3adAggInstanceIndex }
+    ::= { acDot3adAggTable 1 }
+
+
+AcDot3adAggEntry ::=
+    SEQUENCE {
+        acDot3adAggNodeIdIndex       AcNodeId,
+        acDot3adAggInstanceIndex     AcAggInstanceIndex,
+        acDot3adAggMACAddress
+            MacAddress,
+        acDot3adAggActorSystemPriority
+            INTEGER,
+        acDot3adAggActorSystemID
+            MacAddress,
+        acDot3adAggAggregateOrIndividual
+            TruthValue,
+        acDot3adAggActorAdminKey
+            LacpKey,
+        acDot3adAggActorOperKey
+            LacpKey,
+        acDot3adAggPartnerSystemID
+            MacAddress,
+        acDot3adAggPartnerSystemPriority
+            INTEGER,
+        acDot3adAggPartnerOperKey
+            LacpKey,
+        acDot3adAggCollectorMaxDelay
+            INTEGER
+    }
+
+
+acDot3adAggNodeIdIndex OBJECT-TYPE
+    SYNTAX       AcNodeId
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION
+    "The node id is the id for this specific node in the OSAP ring."
+    ::= { acDot3adAggEntry 1 }
+
+
+acDot3adAggInstanceIndex OBJECT-TYPE
+    SYNTAX       AcAggInstanceIndex
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION
+    "The instance of this aggregator within this OSAP."
+    ::= { acDot3adAggEntry 2 }
+
+
+acDot3adAggMACAddress OBJECT-TYPE
+    SYNTAX       MacAddress
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "A 6-octet read-only value carrying the individual
+       MAC address assigned to the Aggregator."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.9"
+    ::= { acDot3adAggEntry 3 }
+
+
+acDot3adAggActorSystemPriority OBJECT-TYPE
+    SYNTAX       INTEGER (0..65535)
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        "A 2-octet read-write value indicating the priority
+        value associated with the Actor's System ID."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.5"
+    ::= { acDot3adAggEntry 4 }
+
+
+acDot3adAggActorSystemID OBJECT-TYPE
+    SYNTAX       MacAddress
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "A 6-octet read-write MAC address value used as a unique
+        identifier for the System that contains this Aggregator.
+        NOTE-From the perspective of the Link Aggregation
+        mechanisms described in Clause 43, only a single
+        combination of Actor's System ID and System Priority are
+        considered, and no distinction is made between the
+        values of these parameters for an Aggregator and the
+        port(s) that are associated with it; i.e., the protocol
+        is described in terms of the operation of aggregation
+        within a single System. However, the managed objects
+        provided for the Aggregator and the port both allow
+        management of these parameters. The result of this is to
+        permit a single piece of equipment to be configured by
+        management to contain more than one System from the
+        point of view of the operation of Link Aggregation. This
+        may be of particular use in the configuration of
+        equipment that has limited aggregation capability (see
+        43.6)."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.4"
+    ::= { acDot3adAggEntry 5 }
+
+
+acDot3adAggAggregateOrIndividual OBJECT-TYPE
+    SYNTAX       TruthValue
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "A read-only Boolean value indicating whether the
+        Aggregator represents an Aggregate (`TRUE') or
+        an Individual link (`FALSE')."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.6"
+    ::= { acDot3adAggEntry 6 }
+
+
+acDot3adAggActorAdminKey OBJECT-TYPE
+    SYNTAX       LacpKey
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        "The current administrative value of the Key for the
+        Aggregator. The administrative Key value may differ from
+        the operational Key value for the reasons discussed in
+        43.6.2. This is a 16-bit, read-write value. The meaning
+        of particular Key values is of local significance."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.7"
+    ::= { acDot3adAggEntry 7 }
+
+
+acDot3adAggActorOperKey OBJECT-TYPE
+    SYNTAX       LacpKey
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The current operational value of the Key for the
+        Aggregator. The administrative Key value may differ from
+        the operational Key value for the reasons discussed in
+        43.6.2.  This is a 16-bit read-only value. The meaning
+        of particular Key values is of local significance."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.8"
+    ::= { acDot3adAggEntry 8 }
+
+
+acDot3adAggPartnerSystemID OBJECT-TYPE
+    SYNTAX       MacAddress
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "A 6-octet read-only MAC address value consisting of the
+        unique identifier for the current protocol Partner of
+        this Aggregator. A value of zero indicates that there is
+        no known Partner. If the aggregation is manually
+        configured, this System ID value will be a value
+        assigned by the local System."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.10"
+    ::= { acDot3adAggEntry 9 }
+
+
+acDot3adAggPartnerSystemPriority OBJECT-TYPE
+    SYNTAX       INTEGER (0..65535)
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "A 2-octet read-only value that indicates the priority
+        value associated with the Partner's System ID. If the
+        aggregation is manually configured, this System Priority
+        value will be a value assigned by the local System."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.11"
+    ::= { acDot3adAggEntry 10 }
+
+
+acDot3adAggPartnerOperKey OBJECT-TYPE
+    SYNTAX       LacpKey
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The current operational value of the Key for the
+        Aggregator's current protocol Partner. This is a 16-bit
+        read-only value. If the aggregation is manually
+        configured, this Key value will be a value assigned by
+        the local System."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.12"
+    ::= { acDot3adAggEntry 11 }
+
+
+acDot3adAggCollectorMaxDelay OBJECT-TYPE
+    SYNTAX       INTEGER (0..65535)
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        "The value of this 16-bit read-write attribute defines
+        the maximum delay, in tens of microseconds, that may be
+        imposed by the Frame Collector between receiving a frame
+        from an Aggregator Parser, and either delivering the
+        frame to its MAC Client or discarding the frame (see
+        43.2.3.1.1)."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.32"
+    ::= { acDot3adAggEntry 12 }
+
+
+-- -------------------------------------------------------------
+-- The Aggregation Port List Table
+-- -------------------------------------------------------------
+
+
+acDot3adAggPortListTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AcDot3adAggPortListEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table that contains a list of all the ports
+        associated with each Aggregator."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.30"
+    ::= { acDot3adAgg 2 }
+
+
+acDot3adAggPortListEntry OBJECT-TYPE
+    SYNTAX      AcDot3adAggPortListEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A list of the ports associated with a given Aggregator.
+         This is indexed by OSAP node ID - supporting one Aggregator
+         per OSAP."
+    INDEX { acDot3adAggNodeIdIndex, acDot3adAggInstanceIndex}
+    ::= { acDot3adAggPortListTable 1 }
+
+
+AcDot3adAggPortListEntry ::=
+    SEQUENCE {
+        acDot3adAggPortListPorts
+            PortList
+    }
+
+
+acDot3adAggPortListPorts OBJECT-TYPE
+    SYNTAX      PortList
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The complete set of ports currently associated with
+        this Aggregator.  Each bit set in this list represents
+        an Actor Port member of this Link Aggregation."
+    REFERENCE
+        "IEEE 802.3 Subclause 30.7.1.1.30"
+    ::= { acDot3adAggPortListEntry 1 }
+
+
+-- -------------------------------------------------------------
+-- The Aggregation Port Table
+-- ---------------------------------------

@@ -1,0 +1,2036 @@
+-- ********************************************************************************
+-- File         : cme.mib
+-- Description  : Chassis Management Module (CMM) MIB for SNMP
+-- Version      : v21
+-- Date         : April 2014
+-- Copyright (c) 2014 IBM  All Rights Reserved.
+-- ********************************************************************************
+
+CME-MIB DEFINITIONS ::= BEGIN
+
+        IMPORTS
+            OBJECT-TYPE                          FROM RFC-1212
+            enterprises                          FROM RFC1155-SMI
+            IpAddress                            FROM RFC1155-SMI
+            TRAP-TYPE                            FROM RFC-1215;
+
+            -- textual conventions
+
+            InetAddressIPv6 ::= TEXTUAL-CONVENTION
+                        DISPLAY-HINT "2x:2x:2x:2x:2x:2x:2x:2x"
+                        STATUS       current
+                        DESCRIPTION
+                        "Represents an IPv6 network address. Since MIB browsers
+                         may require different formats, the address is
+                         expected to be the 16 byte address in network-byte order,
+                         and shortened formats such as 0::0 are not accepted in SET
+                         operations. Two common examples are:
+
+                         The NetSNMP command line will accept SET requests like:
+                           snmpset -v1 -cprivate <host> s 2001:00:00:00:FFFF:CCC4:BBB2:AAA6
+
+                         Other MIB browsers may require the SET request value to be formatted as:
+                           # 0x20 0x01 0x00 0x00 0x00 0x00 0x00 0x00 0xFF 0xFF 0xCC 0xC4 0xBB 0xB2 0xAA 0xA6"
+                        SYNTAX       OCTET STRING (SIZE (16)) 
+
+            EntryStatus ::= INTEGER
+                         { valid(1),
+                           createRequest(2),
+                           underCreation(3),
+                           invalid(4)
+                         }
+
+              -- The status of a table entry.
+              --
+              -- Setting this object to the value invalid(4) has the
+              -- effect of invalidating the corresponding entry.
+              -- That is, it effectively disassociates the mapping
+              -- identified with said entry.
+              -- It is an implementation-specific matter as to whether
+              -- the agent removes an invalidated entry from the table.
+              -- Accordingly, management stations must be prepared to
+              -- receive tabular information from agents that corresponds
+              -- to entries currently not in use.  Proper
+              -- interpretation of such entries requires examination
+              -- of the relevant EntryStatus object.
+              --
+              -- An existing instance of this object cannot be set to
+              -- createRequest(2).  This object may only be set to
+              -- createRequest(2) when this instance is created.  When
+              -- this object is created, the agent may wish to create
+              -- supplemental object instances to complete a conceptual
+              -- row in this table.  Immediately after completing the
+              -- create operation, the agent must set this object to
+              -- underCreation(3).
+              --
+              -- Entries shall exist in the underCreation(3) state until
+
+              -- the management station is finished configuring the
+              -- entry and sets this object to valid(1) or aborts,
+              -- setting this object to invalid(4).  If the agent
+              -- determines that an entry has been in the
+              -- underCreation(3) state for an abnormally long time,
+              -- it may decide that the management station has
+              -- crashed.  If the agent makes this decision,
+              -- it may set this object to invalid(4) to reclaim the
+              -- entry.  A prudent agent will understand that the
+              -- management station may need to wait for human input
+              -- and will allow for that possibility in its
+              -- determination of this abnormally long period.
+
+        -- IBM enterprise group
+        ibm         OBJECT IDENTIFIER ::=   { enterprises 2 }
+
+        -- IBM products group
+        ibmAgents      OBJECT IDENTIFIER ::=   { ibm 3 }
+
+        -- IBM Advanced System Management Support Processor (SP) agent group
+        netfinitySupportProcessorAgent OBJECT IDENTIFIER ::= { ibmAgents 51 }
+
+        -- IBM BladeCenter Management Module (MM)
+        bladeCenterSnmpMIB     OBJECT IDENTIFIER ::= { netfinitySupportProcessorAgent 2 }
+
+  -- This group of objects provides the various environmental monitors for 
+  -- chassis
+  monitors OBJECT IDENTIFIER ::= { bladeCenterSnmpMIB 2 }
+
+  -- This group of objects provides the error log information
+  errorLogs OBJECT IDENTIFIER ::= { bladeCenterSnmpMIB 3 }
+
+  -- This group of objects provides configuration functions for the CME
+  configureSP     OBJECT IDENTIFIER ::= { bladeCenterSnmpMIB 4 }
+
+  -- This group of objects provides functions to boot the CME
+  restartReset      OBJECT IDENTIFIER ::= { bladeCenterSnmpMIB 7 }
+
+  -- This group of objects provides information specific to various
+  -- components in the chassis
+  components OBJECT IDENTIFIER ::= { bladeCenterSnmpMIB 22 }
+
+  -- This group of objects provides information specific to service
+  service OBJECT IDENTIFIER ::= { bladeCenterSnmpMIB 23 }
+
+    -- ********************************************************************************
+    -- Temperature
+    -- ********************************************************************************
+    temperature OBJECT IDENTIFIER ::= { monitors 1 }
+
+    -- ********************************************************************************
+    -- Internal Temperature  (was planarTemp)
+    -- ********************************************************************************
+     internalTemp OBJECT IDENTIFIER ::= { temperature 1 }
+
+     cmmTemp      OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  deprecated
+                   DESCRIPTION
+                   "This field is deprecated. The return value of this field is the same as rearLEDCardTemp.
+		   Chassis management module temperature in degrees centigrade(C).
+                   An octet string expressed as 'sddd.dd Centigrade' where:
+                   s is the sign ('-' for negative or blank space for positive)
+                   d is a decimal digit or blank space for leading zeroes.
+                   The string 'Not Readable!' indicates that the given monitor
+                   is not supported on this system."
+                   ::= { internalTemp 2 }
+
+    -- ********************************************************************************
+    -- System Ambient Temperature  (was ambient frontPanelTemp)
+    -- ********************************************************************************
+     ambientTemp OBJECT IDENTIFIER ::= { temperature 5 }
+
+     rearLEDCardTempAvg    OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The average rear LED card temperature in degrees centigrade(C).
+                   This is surrounding temperature where the system is installed.
+                   An octet string expressed as 'sddd.dd Centigrade' where:
+                   s is the sign ('-' for negative or blank space for positive)
+                   d is a decimal digit or blank space for a leading zero.
+                   The string 'Not Readable!' indicates that the given monitor
+                   is not supported on this system."
+                   ::= { ambientTemp 1 }
+
+     rearLEDCardTempMin    OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The minimum rear LED card temperature in degrees centigrade(C).
+                   This is surrounding temperature where the system is installed.
+                   An octet string expressed as 'sddd.dd Centigrade' where:
+                   s is the sign ('-' for negative or blank space for positive)
+                   d is a decimal digit or blank space for a leading zero.
+                   The string 'Not Readable!' indicates that the given monitor
+                   is not supported on this system."
+                   ::= { ambientTemp 2 }
+
+     rearLEDCardTempMax    OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The maximum rear LED card temperature in degrees centigrade(C).
+                   This is surrounding temperature where the system is installed.
+                   An octet string expressed as 'sddd.dd Centigrade' where:
+                   s is the sign ('-' for negative or blank space for positive)
+                   d is a decimal digit or blank space for a leading zero.
+                   The string 'Not Readable!' indicates that the given monitor
+                   is not supported on this system."
+                   ::= { ambientTemp 3 }
+
+    -- ********************************************************************************
+    -- System monitor Temperature
+    -- ********************************************************************************
+     monitorTemp OBJECT IDENTIFIER ::= { temperature 9 }
+
+     hotAirRecircMonitoring OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                      disable(0),
+                      enable(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "If this is enabled, the management module will monitor for Hot Air
+                    Recirculation by detecting non-uniform air temperature(s) that may
+                    be entering the front of the chassis.
+
+                    This could be due to either localized hot or cold air reaching at
+                    least one of the node's or chassis temperature sensors and it
+                    exceeding the acceptable range. When enabled, this monitor will
+                    generate an event and be transmitted to any configured remote
+                    alert recipient."
+
+                   ::= { monitorTemp 3 }
+
+     hotAirRecircTempDeltaThresh OBJECT-TYPE
+                   SYNTAX  INTEGER
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "This object is used to read or change the temperature delta threshold for
+                    Hot Air Recirculation detection. Values are enforced to be in the inclusive
+                    range between 5.00C and 9.00C and are specified as hundreths of a degree. For
+                    example, a value of 659 would equate to a threshold of 6.59 degrees C."
+
+                   ::= { monitorTemp 5 }
+
+     hotAirRecircStatusTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF HotAirRecircStatusEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of hot air recirculation status information."
+                    ::= { monitorTemp 7 }
+
+     hotAirRecircStatusEntry OBJECT-TYPE
+                     SYNTAX HotAirRecircStatusEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Hot air recirculation status entry"
+                     INDEX { hotAirRecircStatusTopologyPath, hotAirRecircStatusIndex }
+                     ::= { hotAirRecircStatusTable 1 }
+
+
+     HotAirRecircStatusEntry ::= SEQUENCE {
+                   hotAirRecircStatusTopologyPath OCTET STRING,
+                   hotAirRecircStatusIndex INTEGER,
+                   hotAirRecircStatusName OCTET STRING,
+                   hotAirRecircStatusSensorLabel OCTET STRING,
+                   hotAirRecircStatusSensorReading OCTET STRING,
+                   hotAirRecircStatusExceeded INTEGER
+                   }
+
+     hotAirRecircStatusTopologyPath  OBJECT-TYPE
+                   SYNTAX  OCTET STRING  (SIZE (0..100))
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The unique identifier for a component in this table. The chassis and each
+                    installed component is represented by a hardware topology tree, where
+                    each node in the tree represents a component. The path to a particular
+                    component consists of one or more <component>,<instance> pairs, where
+                    each successive pair is a child of the previous parent pair.
+
+                    As an example, the root of the tree is the chassis and is represented
+                    by the pair 'CHASSIS, 1'. This pair indicates the first instance of
+                    the chassis. If a blade is inserted in slot 4 of the chassis, its
+                    topology path is 'CHASSIS, 1, BLADE, 4'. With this format, the
+                    components in the chassis can be determined along with their relative
+                    hierarchy to each other.
+
+                    Note that this TP is preceded by a single octet that specifies the TP length.
+                    This is required since this table is indexed with two indices and, therefore,
+                    the TP length must be explicitly provided.
+
+                    This component firmware table is indexed by this unique topology
+                    path and the numeric designations for the components are:
+
+                     CHASSIS,                0x01   Chassis
+                     MM,                     0x02   Management Module
+                     BLADE,                  0x03   Main system board of a blade
+                     POWER,                  0x04   Power Supply, Power Module, etc
+                     COOLING,                0x05   Fan, blower, or other cooling device
+                     IO_MODULE,              0x06   Has I/O interface, i.e. - switch or bridge
+                     MEDIA,                  0x07   Media device
+                     PROCESSOR,              0x08   Any processor, processor module, etc
+                     STORAGE,                0x09   Any type of storage device
+                     EXPANSION,              0x0A   Expansion Card (not covered by more specific type)
+                     MEMORY,                 0x0B   Any memory device, module, etc
+                     MFRU,                   0x0C   Managed FRU Device
+                     PANEL,                  0x0D   Any sort of panel device, such as a front panel
+                     BLADE_EXPANSION_MODULE, 0x0E   Expansion option (BEM) such as PEU, BSE, etc
+                     CARD_EXPANSION,         0x0F   Expansion card, ie. daughter card
+                     CARD_HS_EXPANSION,      0x10   High Speed Expansion card, ie. daughter card
+                     INTERPOSER,             0x11   Interposer device
+                     CLOCK,                  0x12   Clock card
+                     MUX,                    0x13   Mulitplexer card
+                     ADDIN,                  0x14   cKVM card & other addin cards
+                     STORAGE_MODULE,         0x15   Container of one or more Storage Devices
+                     SYS_EXPANSION_CARD,     0x16   Management card
+                     BATTERY,                0x17   A single battery
+                     BATTERY_MODULE,         0x18   Container of one or more batteries
+                     REAR_LED,               0x19   Rear LED card
+                     MEMORY_BANK,            0x1A   Memory banks
+                     AIR_FILTER,             0x1B   Filter mechanism (bezel)
+                     SERIAL_PORT_MODULE,     0x1C   Container of one or more serial ports
+                     PARENT,                 0x1D   Reference to parent for multi-parent support
+                     PHY_PORT,               0x1E   Physical port
+                     IO_EXPANDER,            0x1F   RAID card
+                     CABLE,                  0x20   Cable/Interconnect
+                     FAN_MUX                 0x29   Fan multiplexer card
+                     PCI_EXPRESS,            0x32   PCI express card on (PEN)
+                     FLASH_DIMM,             0x33   Used for SPD devices that matches the silkscreen of the DIMM slot
+                     RACK,                   0x50   Rack
+                     PLATFORM,               0x51   Generic Platform like rack mounted server/appliance
+                     DATAPLEX,               0x52   DataPlex
+                     OTHER,                  0x53   Other unknown etc.
+                     PERIPHERAL_MODULE,      0x54 
+                     SYSTEM_BOARD,           0x55   System board
+                     PROCESSOR_MODULE,       0x56 
+                     BACK_PANEL,             0x57 
+                     POWER_SYSTEM_BOARD,     0x58 
+                     STORAGE_BACKPLANE,      0x59   Drive back plane
+                     PROC_BOARD,             0x5A   Holds 1 or more processors
+                     POWER_DI,               0x5B   Power mgt / power distribution board
+                     CHASSIS_BACK_PANEL,     0x5C 
+                     SUB_CHASSIS,            0x5D 
+                     OTHER_CHASSIS_BOARD,    0x5E 
+                     DEVICE_MODULE,          0x5F 
+                     REMOTE_DEVICE,          0x60   Remote mgt communication device
+                     EXTERNAL_ENVIRONMENT,   0x61   Such as external temp sensor for outside box temps
+                     PROC_MEMORY_MODULE,     0x62   Processors and memory on same module"
+                   ::= { hotAirRecircStatusEntry 2 }
+
+     hotAirRecircStatusIndex OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Each component may have one or more sensor associated with it, this index object
+                   identifies the particular instance."
+                  ::= { hotAirRecircStatusEntry 3 }
+
+     hotAirRecircStatusName OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The name of the component as a null terminated string"
+                  ::= { hotAirRecircStatusEntry 4 }
+
+     hotAirRecircStatusSensorLabel    OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The text label of the sensor as a null terminated string"
+                  ::= { hotAirRecircStatusEntry 5 }
+
+     hotAirRecircStatusSensorReading    OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Ambient temperature reading for this component in degrees centigrade(C).
+                   The string is formatted as 'dd.dd Centigrade'."
+                  ::= { hotAirRecircStatusEntry 6 }
+
+     hotAirRecircStatusExceeded    OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     no(0),
+                     yes(1)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether this component has exceeded the threshold
+                    of the acceptable temperature being monitored for hot air recirculation."
+                   ::= { hotAirRecircStatusEntry 7 }
+
+
+    -- ********************************************************************************
+    -- Chassis Fans 
+    -- ********************************************************************************
+    chassisFans OBJECT IDENTIFIER ::= { monitors 3 }
+
+    -- ********************************************************************************
+    -- Chassis Fans Information Table 
+    -- ********************************************************************************
+    chassisFansTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF ChassisFansEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of chassis Fan information."
+                    ::= { chassisFans 50 }
+
+     chassisFansEntry OBJECT-TYPE
+                     SYNTAX ChassisFansEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Chassis Fan information entry"
+                     INDEX { chassisFanIndex }
+                     ::= { chassisFansTable 1 }
+
+
+     ChassisFansEntry ::= SEQUENCE {
+                   chassisFanIndex INTEGER,
+                   chassisFanId INTEGER,
+                   chassisFanSpeed OCTET STRING,
+                   chassisFanState INTEGER,
+                   chassisFanSpeedRPM OCTET STRING, 
+                   chassisFanControllerState INTEGER,
+                   chassisFanCoolingZone INTEGER
+                   }
+
+     chassisFanIndex OBJECT-TYPE
+                   SYNTAX  INTEGER (0..128)
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Chassis Fans table index.  "
+                   ::= { chassisFansEntry 1 }
+
+     chassisFanId OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                   chassisfan1(1),
+                   chassisfan2(2),
+                   chassisfan3(3),
+                   chassisfan4(4),
+                   chassisfan5(5),
+                   chassisfan6(6),
+                   chassisfan7(7),
+                   chassisfan8(8),
+                   chassisfan9(9),
+                   chassisfan10(10)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The numeric chassis fan ID."
+                   ::= { chassisFansEntry 2 }
+
+     chassisFanSpeed OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Chassis fan speed expressed in percent(%) of maximum RPM.
+                  An octet string expressed as 'ddd% of maximum' where:
+                  d is a decimal digit or blank space for a leading zero.
+                  If the chassis fan is determined not to be running or
+                  the chassis fan speed cannot be determined, the string will
+                  indicate 'Offline'.
+                  The string 'Not Readable!' indicates that the given monitor
+                  is not supported on this system."
+                  ::= { chassisFansEntry 3 }
+
+     chassisFanState  OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     unknown(0),
+                     good(1),
+                     warning(2),
+                     bad(3)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The health state for the chassis fan.
+
+                    Note that the other UIs may use slightly different terminology for the 
+                    three health state values, as such:
+
+                      WEB - Normal, Attention, Critical
+                      CLI - OK, Non-critical, Critical   
+                   "
+                   ::= { chassisFansEntry 4}
+
+     chassisFanSpeedRPM    OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Chassis fan speed expressed in RPM.
+                  If the chassis fan is determined not to be running or
+                  the chassis fan speed cannot be determined, the string will
+                  indicate 'Offline'.
+                  The string 'Not Readable!' indicates that the given monitor
+                  is not supported on this system."
+                  ::= { chassisFansEntry 5 }
+
+     chassisFanControllerState    OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     operational(0),
+                     flashing(1),
+                     notPresent(2),
+                     communicationError(3),
+                     unknown(255)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The controller health state for the chassis fan."
+                   ::= { chassisFansEntry 6}
+
+     chassisFanCoolingZone    OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     unknown(0),
+                     coolingZone1(1),
+                     coolingZone2(2),
+                     coolingZone3(3),
+                     coolingZone4(4)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The cooling zone for the chassis fan."
+                   ::= { chassisFansEntry 7}
+
+    -- ********************************************************************************
+    -- Chassis Fans Zone Table 
+    -- ********************************************************************************
+    chassisCoolingZoneTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF ChassisCoolingZoneEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of chassis cooling zone information."
+                    ::= { chassisFans 51 }
+
+     chassisCoolingZoneEntry OBJECT-TYPE
+                     SYNTAX ChassisCoolingZoneEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Chassis cooling zone information entry"
+                     INDEX { chassisCoolingIndex }
+                     ::= { chassisCoolingZoneTable 1 }
+
+     ChassisCoolingZoneEntry ::= SEQUENCE {
+                   chassisCoolingIndex INTEGER,
+                   chassisCoolingZone INTEGER,
+                   chassisCoolingZoneStatus INTEGER,
+                   chassisCoolingZoneComponent INTEGER
+                   }
+
+     chassisCoolingIndex OBJECT-TYPE
+                   SYNTAX  INTEGER (0..128)
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Chassis Cooling Zones table index."
+                   ::= { chassisCoolingZoneEntry 1 }
+
+     chassisCoolingZone    OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     coolingZone1(1),
+                     coolingZone2(2),
+                     coolingZone3(3),
+                     coolingZone4(4)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The cooling zone for the chassis component."
+                   ::= { chassisCoolingZoneEntry 2 }
+
+     chassisCoolingZoneStatus    OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     unknown(0),
+                     good(1),
+                     warning(2),
+                     bad(3)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The health state of the chassis cooling zone.
+                   Note: This is the health of the cooling zone, not the health
+                   status of the component in chassisCoolingZoneComponent.
+
+                    Note that the other UIs may use slightly different terminology for the 
+                    three health state values, as such:
+
+                      WEB - Normal, Attention, Critical
+                      CLI - OK, Non-critical, Critical   
+                   "
+                   ::= { chassisCoolingZoneEntry 3 }
+
+     chassisCoolingZoneComponent    OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     blade1(1),
+                     blade2(2),
+                     blade3(3),
+                     blade4(4),
+                     blade5(5),
+                     blade6(6),
+                     blade7(7),
+                     blade8(8),
+                     blade9(9),
+                     blade10(10),
+                     blade11(11),
+                     blade12(12),
+                     blade13(13),
+                     blade14(14),
+                     switchModule1(41),
+                     switchModule2(42),
+                     switchModule3(43),
+                     switchModule4(44),
+                     mgmtModule1(61),
+                     mgmtModule2(62),
+                     fan1(81),
+                     fan2(82),
+                     fan3(83),
+                     fan4(84),
+                     fan5(85),
+                     fan6(86),
+                     fan7(87),
+                     fan8(88),
+                     fan9(89),
+                     fan10(90)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "A component within a cooling zone."
+                   ::= { chassisCoolingZoneEntry 4 }
+
+    -- ********************************************************************************
+    -- Power Module Health State
+    -- ********************************************************************************
+    powerModuleHealth OBJECT IDENTIFIER ::= { monitors 4 }
+
+      powerModuleHealthTable OBJECT-TYPE
+                     SYNTAX  SEQUENCE OF PowerModuleHealthEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Table of power module health information.  Contains
+                     the power health information for each power module."
+                     ::= { powerModuleHealth 1 }
+
+       powerModuleHealthEntry OBJECT-TYPE
+                     SYNTAX PowerModuleHealthEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Power Module health entry"
+                     INDEX { powerModuleIndex }
+                     ::= { powerModuleHealthTable 1 }
+
+       PowerModuleHealthEntry ::= SEQUENCE {
+                   powerModuleIndex INTEGER,
+                   powerModuleExists INTEGER,
+                   powerModuleState INTEGER,
+                   powerModuleDetails OCTET STRING,
+                   powerModuleDescription OCTET STRING
+                   }
+
+       powerModuleIndex  OBJECT-TYPE
+                   SYNTAX  INTEGER
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Power module index."
+                   ::= { powerModuleHealthEntry 1 }
+
+       powerModuleExists OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     false(0),
+                     true(1)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the power module specified exists or not."
+                   ::= { powerModuleHealthEntry 2 }
+
+       powerModuleState OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     unknown(0),
+                     good(1),
+                     warning(2),
+                     notAvailable(3),
+                     critical(4)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The health state for the power module.
+
+                    Note that the other UIs may use slightly different terminology for the 
+                    three health state values, as such:
+
+                      WEB - Normal, Attention, Critical
+                      CLI - OK, Non-critical, Critical   
+                   "
+                   ::= { powerModuleHealthEntry 3}
+
+       powerModuleDetails OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The details for this power module."
+                   ::= { powerModuleHealthEntry 4 }
+
+       powerModuleDescription OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The description for this power module."
+                   ::= { powerModuleHealthEntry 9 }
+
+    -- ********************************************************************************
+    -- MM Status
+    -- ********************************************************************************
+    spStatus OBJECT IDENTIFIER ::= { monitors 5 }
+
+    -- ********************************************************************************
+    -- Primary BIST
+    -- ********************************************************************************
+     mmBistAndChassisStatus OBJECT IDENTIFIER ::= { spStatus 2 }
+
+      bistRtc OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Real Time Clock test result."
+                  ::= { mmBistAndChassisStatus 5 }
+
+      bistLocalI2CBus OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Local I2C bus test result."
+                  ::= { mmBistAndChassisStatus 7 }
+
+      bistPrimaryMainAppFlashImage  OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Primary Main Application Firmware test result."
+                  ::= { mmBistAndChassisStatus 8 }
+
+      bistSecondaryMainAppFlashImage  OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Secondary Main Application test result."
+                  ::= { mmBistAndChassisStatus 9 }
+
+      bistBootRomFlashImage  OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Boot Firmware test result."
+                  ::= { mmBistAndChassisStatus 10 }
+
+      bistEthernetPort1 OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST external eth0 ethernet port test result."
+                  ::= { mmBistAndChassisStatus 11 }
+
+      bistExternalI2CDevices OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST external I2C devices test result."
+                  ::= { mmBistAndChassisStatus 14 }
+
+      bistInternalEthernetSwitch OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST internal external switch test result."
+                  ::= { mmBistAndChassisStatus 19 }
+
+      bistPrimaryKernel OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST primary kernel test result."
+                  ::= { mmBistAndChassisStatus 25 }
+
+      bistSecondaryKernel OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST secondary kernel test result."
+                  ::= { mmBistAndChassisStatus 26 }
+
+      bistPhysicalNetworkLink OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Physical Network Link test result."
+                  ::= { mmBistAndChassisStatus 29 }
+
+      bistLogicalNetworkLink OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "MM BIST Logical Network Link test result."
+                  ::= { mmBistAndChassisStatus 30 }
+
+      bistBladesInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The blades that are installed on the chassis.
+                  The blades are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of blades supported.  If a blade is installed in a
+                  bay, a 1 is present in the string in the position representing
+                  the bay ID as read from left to right.  For example, if blades
+                  are installed in bays 1, 5, and 13, and 14 blades are supported,
+                  the string would look like '10001000000010'."
+                  ::= { mmBistAndChassisStatus 33 }
+
+      bistBladesCommunicating OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The blades that are communicating on the chassis.
+                  The blades are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of blades supported.  If a blade installed in a
+                  bay is communicating, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if blades are communicating in bays 1, 5, and 13, and 14 blades
+                  are supported, the string would look like '10001000000010'."
+                  ::= { mmBistAndChassisStatus 49 }
+
+      bistChassisFansInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The chassis fans that are installed on the chassis.
+                  They are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number supported.  If one is installed in a
+                  bay, a 1 is present in the string in the position representing
+                  the bay ID as read from left to right.  For example, if it
+                  is installed in bay 1, and 2 are supported, the string
+                  would look like '10'."
+                  ::= { mmBistAndChassisStatus 65 }
+
+      bistChassisFansFunctional OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The chassis fans installed on the chassis that are functional.
+                  They are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number supported.  If one is installed in a
+                  bay, a 1 is present in the string in the position representing
+                  the bay ID as read from left to right.  For example, if it
+                  is installed in bay 1, and 2 are supported, the string
+                  would look like '10'."
+                  ::= { mmBistAndChassisStatus 73 }
+
+      bistRearLEDCardInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a rear LED card is installed"
+                  ::= { mmBistAndChassisStatus 74 }
+
+      bistRearLEDCardCommunicating OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a rear LED card is communicating"
+                  ::= { mmBistAndChassisStatus 75 }
+
+      bistOtherMMInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a redundant MM is installed."
+                  ::= { mmBistAndChassisStatus 76 }
+
+      bistOtherMMCommunicating OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a redundant MM is communicating."
+                  ::= { mmBistAndChassisStatus 77 }
+
+      bistPowerModulesInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The power modules that are installed on the chassis.
+                  The power modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of power modules supported.  If a power module is
+                  installed in a bay, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if power modules are installed in bays 1 and 3, and 4 power modules
+                  are supported, the string would look like '1010'."
+                  ::= { mmBistAndChassisStatus 81 }
+
+      bistPowerModulesFunctional OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The power modules that are functional on the chassis.
+                  The power modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of power modules supported.  If a power module is
+                  installed and functioning in a bay, a 1 is present in the string
+                  in the position representing the bay ID as read from left to right.
+                  For example, if power modules are installed and functioning in bays
+                  1 and 3, and 4 power modules are supported, the string would look
+                  like '1010'."
+                  ::= { mmBistAndChassisStatus 89 }
+
+      bistSwitchModulesInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The switch modules that are installed on the chassis.
+                  The switch modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of switch modules supported.  If a switch module is
+                  installed in a bay, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if switch modules are installed in bays 1 and 3, and 4 switch modules
+                  are supported, the string would look like '1011'."
+                  ::= { mmBistAndChassisStatus 97 }
+
+      bistSwitchModulesCommunicating OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The switch modules that are communicating on the chassis.
+                  The switch modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of switch modules supported.  If a switch module is
+                  installed and functioning in a bay, a 1 is present in the string
+                  in the position representing the bay ID as read from left to right.
+                  For example, if switch modules are installed and functioning in bays
+                  1 and 3, and 4 switch modules are supported, the string would look
+                  like '1011'."
+                  ::= { mmBistAndChassisStatus 113 }
+
+      bistChassisFansMUXAInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX A is installed"
+                  ::= { mmBistAndChassisStatus 120 }
+
+      bistChassisFansMUXAFunctional OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX A is functional"
+                  ::= { mmBistAndChassisStatus 121 }
+
+      bistChassisFansMUXBInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX B is installed"
+                  ::= { mmBistAndChassisStatus 122 }
+
+      bistChassisFansMUXBFunctional OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX B is functional"
+                  ::= { mmBistAndChassisStatus 123 }
+
+      bistLastUpdate OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "It is the time when the primary MM updated the last BIST results."
+                  ::= { mmBistAndChassisStatus 200 }
+
+    -- ********************************************************************************
+    -- Standby BIST
+    -- ********************************************************************************
+     rmmBistAndChassisStatus OBJECT IDENTIFIER ::= { spStatus 3 }
+
+
+      rbistRtc OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST Real Time Clock test result. The time of the last update
+                  can be obtained by querying rbistUpdateTime object."
+                  ::= { rmmBistAndChassisStatus 5 }
+
+      rbistLocalI2CBus OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST Local I2C bus test result. The time of the last update
+                  can be obtained by querying rbistUpdateTime object."
+                  ::= { rmmBistAndChassisStatus 7 }
+
+      rbistEthernetPort1 OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST external ethernet port test result. The time of the last update
+                  can be obtained by querying rbistUpdateTime object."
+                  ::= { rmmBistAndChassisStatus 11 }
+
+      rbistExternalI2CDevices OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST external I2C devices test result collected
+                  when the standby MM was primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object."
+                  ::= { rmmBistAndChassisStatus 14 }
+
+      rbistInternalEthernetSwitch OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST internal external switch test result.
+                  The time of the last update can be obtained by querying rbistUpdateTime object."
+                  ::= { rmmBistAndChassisStatus 19 }
+
+
+      rbistPhysicalNetworkLink OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST Physical Network Link test result collected
+                  when the standby MM was primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object."
+                  ::= { rmmBistAndChassisStatus 29 }
+
+      rbistLogicalNetworkLink OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    testSucceeded(0),
+                    testFailed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Standby MM BIST Logical Network Link test result collected
+                  when the standby MM was primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object."
+                  ::= { rmmBistAndChassisStatus 30 }
+
+      rbistBladesInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The blades that were installed on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+                  The blades are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of blades supported.  If a blade is installed in a
+                  bay, a 1 is present in the string in the position representing
+                  the bay ID as read from left to right.  For example, if blades
+                  are installed in bays 1, 5, and 13, and 14 blades are supported,
+                  the string would look like '10001000000010'. "
+                  ::= { rmmBistAndChassisStatus 33 }
+
+      rbistBladesCommunicating OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The blades that were communicating on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+                  The blades are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of blades supported.  If a blade installed in a
+                  bay is communicating, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if blades are communicating in bays 1, 5, and 13, and 14 blades
+                  are supported, the string would look like '10001000000010'."
+                  ::= { rmmBistAndChassisStatus 49 }
+
+      rbistChassisFansInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The chassis fans that were installed on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+
+                  They are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of chassis fans supported.  If it is installed in a
+                  bay, a 1 is present in the string in the position representing
+                  the bay ID as read from left to right.  For example, if it
+                  is installed in bay 1, and 2 are supported, the string
+                  would look like '10'."
+                  ::= { rmmBistAndChassisStatus 65 }
+
+      rbistChassisFansFunctional OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The chassis fans installed on the chassis that were functional when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+
+                  They are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number supported.  If it is installed and
+                  functional in a bay, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if one is installed and functional only in bay 1, and 2 
+                  are supported, the string would look like '10'."
+                  ::= { rmmBistAndChassisStatus 73 }
+
+       rbistRearLEDCardInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a rear LED card is installed"
+                  ::= { rmmBistAndChassisStatus 74 }
+
+      rbistRearLEDCardCommunicating OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a rear LED card is communicating"
+                  ::= { rmmBistAndChassisStatus 75 }
+
+       rbistOtherMMInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a standby MM was installed when the
+                  standby MM was once primary.The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object."
+                  ::= { rmmBistAndChassisStatus 76 }
+
+      rbistOtherMMCommunicating OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether a standby MM was communicating when the
+                  standby MM was once primary. The time of the last update can be
+                  gotten from the object 'rbistUpdateTimePrimary'."
+                  ::= { rmmBistAndChassisStatus 77 }
+
+      rbistPowerModulesInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The power modules that were installed on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+                  The power modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of power modules supported.  If a power module was
+                  installed in a bay, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if power modules were installed in bays 1 and 3, and 4 power modules
+                  were supported, the string would look like '1010'."
+                  ::= { rmmBistAndChassisStatus 81 }
+
+      rbistPowerModulesFunctional OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The power modules that were functional on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+                  The power modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of power modules supported.  If a power module was
+                  installed and functioning in a bay, a 1 is present in the string
+                  in the position representing the bay ID as read from left to right.
+                  For example, if power modules were installed and functioning in bays
+                  1 and 3, and 4 power modules were supported, the string would look
+                  like '1010'."
+                  ::= { rmmBistAndChassisStatus 89 }
+
+      rbistSwitchModulesInstalled OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The switch modules that were installed on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+                  The switch modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of switch modules supported.  If a switch module was
+                  installed in a bay, a 1 is present in the string in the position
+                  representing the bay ID as read from left to right.  For example,
+                  if switch modules were installed in bays 1 and 3, and 4 switch modules
+                  were supported, the string would look like '1011'."
+                  ::= { rmmBistAndChassisStatus 97 }
+
+      rbistSwitchModulesCommunicating OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The switch modules that are communicating on the chassis when the
+                  standby MM was once primary. The time of the last update
+                  can be obtained by querying rbistUpdateTimePrimary object.
+                  The switch modules are listed as a bitmap.  The bitmap is a
+                  string containing a list of 1's and 0's that is as long as
+                  the number of switch modules supported.  If a switch module was
+                  installed and functioning in a bay, a 1 is present in the string
+                  in the position representing the bay ID as read from left to right.
+                  For example, if switch modules were installed and functioning in bays
+                  1 and 3, and 4 switch modules were supported, the string would look
+                  like '1011'."
+                  ::= { rmmBistAndChassisStatus 113 }
+
+      rbistChassisFansMUXAInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX A is installed"
+                  ::= { rmmBistAndChassisStatus 120 }
+
+      rbistChassisFansMUXAFunctional OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX A is functional"
+                  ::= { rmmBistAndChassisStatus 121 }
+
+      rbistChassisFansMUXBInstalled OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX B is installed"
+                  ::= { rmmBistAndChassisStatus 122 }
+
+      rbistChassisFansMUXBFunctional OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    no(0),
+                    yes(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether chassis fan MUX B is functional"
+                  ::= { rmmBistAndChassisStatus 123 }
+
+      rbistUpdateTime OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "It is the time when the standby MM updated the last BIST results."
+                  ::= { rmmBistAndChassisStatus 200 }
+
+      rbistLastUpdatePrimary OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "It is the time when the standby MM updated the last BIST results
+                   when it was still primary."
+                  ::= { rmmBistAndChassisStatus 201 }
+
+    -- ********************************************************************************
+    -- Power Module Fan Pack Health State
+    -- ********************************************************************************
+    fanPack OBJECT IDENTIFIER ::= { monitors 6 }
+
+      fanPackTable OBJECT-TYPE
+                  SYNTAX  SEQUENCE OF FanPackEntry
+                  ACCESS  not-accessible
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Table of fan pack information.  Contains
+                  the information for each fan pack.
+
+                  NOTE: Fan packs are also referred to as Power Module Cooling Devices."
+                  ::= { fanPack 1 }
+
+       fanPackEntry OBJECT-TYPE
+                  SYNTAX FanPackEntry
+                  ACCESS  not-accessible
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Fan Pack entry"
+                  INDEX { fanPackIndex }
+                  ::= { fanPackTable 1 }
+
+       FanPackEntry ::= SEQUENCE {
+                  fanPackIndex INTEGER,
+                  fanPackExists INTEGER,
+                  fanPackState INTEGER,
+                  fanPackFanCount INTEGER,
+                  fanPackAverageSpeed OCTET STRING,
+                  fanPackAverageSpeedRPM OCTET STRING,
+                  fanPackControllerState INTEGER
+                  }
+
+       fanPackIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Fan Pack sequence index."
+                  ::= { fanPackEntry 1 }
+
+       fanPackExists OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    false(0),
+                    true(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates whether the fan pack specified exists or not."
+                  ::= { fanPackEntry 2 }
+
+       fanPackState OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    unknown(0),
+                    good(1),
+                    warning(2),
+                    bad(3)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The health state for the fan pack.
+
+                    Note that the other UIs may use slightly different terminology for the 
+                    three health state values, as such:
+
+                      WEB - Normal, Attention, Critical
+                      CLI - OK, Non-critical, Critical   
+                  "
+                  ::= { fanPackEntry 3}
+
+       fanPackFanCount OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    unknown(255)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The number of fans in the fan pack."
+                  ::= { fanPackEntry 4 }
+
+       fanPackAverageSpeed    OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The average speed of all fans in the fan pack expressed in percent(%)
+                  of maximum RPM. If the fan pack is determined not to be running or
+                  the fan pack speed cannot be determined, the string will
+                  indicate 'Offline'.  The string 'Not Readable!' indicates that the
+                  given monitor is not supported on this system."
+                  ::= { fanPackEntry 5 }
+
+       fanPackAverageSpeedRPM    OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The average speed of all fans in the fan pack expressed in RPM.
+                  If the fan pack is determined not to be running or the fan pack speed
+                  cannot be determined, the string will indicate 'Offline'. The string
+                  'Not Readable!' indicates that the given monitor is not supported on
+                  this system."
+                  ::= { fanPackEntry 6 }
+
+       fanPackControllerState    OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                     operational(0),
+                     flashing(1),
+                     notPresent(2),
+                     communicationError(3),
+                     unknown(255)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The health state for the controller for the fan pack."
+                  ::= { fanPackEntry 7}
+
+    -- ********************************************************************************
+    -- System Health
+    -- ********************************************************************************
+    systemHealth OBJECT IDENTIFIER ::= { monitors 7 }
+
+     -- ********************************************************************************
+     -- System Health Status
+     -- ********************************************************************************
+     systemHealthStat  OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                                    critical(0),
+                                    nonCritical(2),
+                                    systemLevel(4),
+                                    normal(255)
+                                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates status of system health for the
+                  system in which the MM resides.
+                  Value of 'critical' indicates a severe error has occurred
+                  and the system may not be functioning. A value of
+                  'nonCritical' indicates that a error has occurred but
+                  the system is currently functioning properly.  A value of
+                  'systemLevel' indicates that a condition has occurred
+                  that may change the state of the system in the future but currently
+                  the system is working properly. A value of
+                  'normal' indicates that the system is operating normally."
+                  ::= { systemHealth 1 }
+
+     -- ********************************************************************************
+     -- System Health Summary
+     -- ********************************************************************************
+     systemHealthSummaryTable OBJECT-TYPE
+                   SYNTAX  SEQUENCE OF SystemHealthSummaryEntry
+                   ACCESS  not-accessible
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Table of System Health summary. Contains more detailed
+                   information about the reasons for the overall system
+                   health status."
+                   ::= { systemHealth 2 }
+
+     systemHealthSummaryEntry OBJECT-TYPE
+                   SYNTAX SystemHealthSummaryEntry
+                   ACCESS  not-accessible
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "System Health Summary entry"
+                   INDEX { systemHealthSummaryIndex }
+                   ::= { systemHealthSummaryTable 1 }
+
+
+     SystemHealthSummaryEntry ::= SEQUENCE {
+                 systemHealthSummaryIndex INTEGER,
+                 systemHealthSummarySeverity OCTET STRING,
+                 systemHealthSummaryDescription OCTET STRING,
+                 systemHealthSummaryDateTime OCTET STRING,
+                 systemHealthSummaryAuxData OCTET STRING,
+                 systemHealthSummaryEventID OCTET STRING
+                 }
+
+     systemHealthSummaryIndex  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary index."
+                 ::= { systemHealthSummaryEntry 1 }
+
+     systemHealthSummarySeverity  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary severity."
+                 ::= { systemHealthSummaryEntry 2 }
+
+     systemHealthSummaryDescription  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary description."
+                 ::= { systemHealthSummaryEntry 3 }
+
+     systemHealthSummaryDateTime  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary date time."
+                 ::= { systemHealthSummaryEntry 4 }
+
+     systemHealthSummaryAuxData  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary auxilliary event data.  If auxilliary
+                  event data is available, it is device-specific event data
+                  provided to the CMM by the device."
+                 ::= { systemHealthSummaryEntry 11 }
+
+     systemHealthSummaryEventID  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary event ID."
+                 ::= { systemHealthSummaryEntry 12 }
+
+    -- ********************************************************************************
+    -- LEDs
+    -- ********************************************************************************
+    leds OBJECT IDENTIFIER ::= { monitors 8 }
+
+     -- ********************************************************************************
+     -- Front Panel LEDs
+     -- ********************************************************************************
+     frontPanelLEDs OBJECT IDENTIFIER ::= { leds 1 }
+
+      faultLED OBJECT-TYPE
+                   SYNTAX INTEGER {
+                     off(0),
+                     on(1)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the front panel system error LED is on or off."
+                   ::= { frontPanelLEDs 1 }
+
+      checkLogLED OBJECT-TYPE
+                   SYNTAX INTEGER {
+                     off(0),
+                     on(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the front panel system information LED
+                   is on or off.  For Write access, the LED can be turned off
+                   only."
+                   ::= { frontPanelLEDs 2 }
+
+      identifyLED OBJECT-TYPE
+                   SYNTAX INTEGER {
+                     off(0),
+                     on(1),
+                     blinking(2),
+                     notAvailable(3)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the front panel identity LED is on or off."
+                   ::= { frontPanelLEDs 4 }
+
+     -- ********************************************************************************
+     -- Blade LEDs
+     -- ********************************************************************************
+     bladeLEDs OBJECT IDENTIFIER ::= { leds 2 }
+
+     -- ********************************************************************************
+     -- Blade Main LEDs
+     -- ********************************************************************************
+      bladeLEDsTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF BladeLEDsEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of blade status information.
+                    
+                     NOTE: Querying objects in this table may take significantly longer
+                     than normal, so it is recommended that the query timeout be set to 
+                     a large value. On a fully populated chassis, the timeout should be set
+                     to 120 seconds or more."
+                    ::= { bladeLEDs 1 }
+
+       bladeLEDsEntry OBJECT-TYPE
+                     SYNTAX BladeLEDsEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Blade system status entry"
+                     INDEX { ledBladeIndex }
+                     ::= { bladeLEDsTable 1 }
+
+       BladeLEDsEntry ::= SEQUENCE {
+                   ledBladeIndex INTEGER,
+                   ledBladeId INTEGER,
+                   ledBladeExists INTEGER,
+                   ledBladePowerState INTEGER,
+                   ledBladeHealthState INTEGER,
+                   ledBladeName OCTET STRING,
+                   ledBladeFault INTEGER,
+                   ledBladeCheckLog INTEGER,
+                   ledBladeIdentify INTEGER
+                   }
+
+       ledBladeIndex OBJECT-TYPE
+                   SYNTAX  INTEGER
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Blade LED table index."
+                   ::= { bladeLEDsEntry 1 }
+
+       ledBladeId OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                       blade1(1),
+                       blade2(2),
+                       blade3(3),
+                       blade4(4),
+                       blade5(5),
+                       blade6(6),
+                       blade7(7),
+                       blade8(8),
+                       blade9(9),
+                       blade10(10),
+                       blade11(11),
+                       blade12(12),
+                       blade13(13),
+                       blade14(14)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The numeric blade ID."
+                   ::= { bladeLEDsEntry 2 }
+
+       ledBladeExists OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     false(0),
+                     true(1)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the blade specified exists or not."
+                   ::= { bladeLEDsEntry 3 }
+
+       ledBladePowerState  OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     off(0),
+                     on(1),
+                     standby(3),
+                     hibernate(4),
+                     unknown(255)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates the power state of the blade specified."
+                   ::= { bladeLEDsEntry 4 }
+
+       ledBladeHealthState  OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     unknown(0),
+                     good(1),
+                     warning(2),
+                     critical(3),
+                     kernelMode(4),
+                     discovering(5),
+                     commError(6),
+                     noPower(7),
+                     flashing(8),
+                     initFailure(9),
+                     insufficientPower(10),
+                     powerDenied(11),
+                     maintMode(12),
+                     firehoseDump(13)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The system health state for the blade.
+
+                    Unknown: Blade is in an undefined state.
+                    Good: Blade is operating normally.
+                    Warning: One or more outstanding warnings exist for this blade.
+                    Critical: One or more outstanding critical events for this blade.
+                    Kernel Mode: Blade is in kernel mode.
+                    Discovering: The MM is currently in the process of discovering this blade.
+                    Communications Error: The MM failed to communicate with this blade.
+                    No Power: No power to the blade's domain.
+                    Flashing: Flashing in progress.
+                    Initialization Failure: Blade failed to initialized.
+                    Insufficient Power: Not enough power is left in the blade's domain to power the blade.
+                    Power Denied: Power was denied to the blade."
+                   ::= { bladeLEDsEntry 5 }
+
+       ledBladeName OBJECT-TYPE
+                   SYNTAX  OCTET STRING
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The name of the blade as a null terminated string."
+                   ::= { bladeLEDsEntry 6 }
+
+       ledBladeFault  OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     off(0),
+                     on(1)
+                   }
+                   ACCESS  read-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the blade fault LED is on or off."
+                   ::= { bladeLEDsEntry 7 }
+
+       ledBladeCheckLog  OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     off(0),
+                     on(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the blade check log information LED is on or off.
+                   For Write access, the LED can be turned off only."
+                   ::= { bladeLEDsEntry 8 }
+
+       ledBladeIdentify OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     off(0),
+                     on(1),
+                     blinking(2)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the blade identify LED is on, off, or blinking."
+                   ::= { bladeLEDsEntry 11 }
+
+
+     -- ********************************************************************************
+     -- Blade Detailed LEDs
+     -- ********************************************************************************
+      bladeLEDsDetailsTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF BladeLEDsDetailsEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of blade LEDs detailed information.
+                    
+                     NOTE: Querying objects in this table may take significantly longer
+                     than normal, so it is recommended that the query timeout be set to 
+                     a large value. On a fully populated chassis, the timeout should be set
+                     to 120 seconds or more."
+                    ::= { bladeLEDs 2 }
+
+       bladeLEDsDetailsEntry OBJECT-TYPE
+                     SYNTAX  BladeLEDsDetailsEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Blade LEDs Details entry"
+                     INDEX { ledIndex }
+                     ::= { bladeLEDsDetailsTable 1 }
+
+       BladeLEDsDetailsEntry ::= SEQUENCE {
+                   ledIndex INTEGER,
+                   ledBladeBayNumber OCTET STRING,
+                   ledBladeComponentType OCTET STRING,
+                   ledBladeLabel OCTET STRING,
+                   ledBladeState INTEGER,
+                   ledBladeLocation OCTET STRING
+                   }
+
+       ledIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The LED index number."
+                  ::= { bladeLEDsDetailsEntry 1 }
+
+       ledBladeBayNumber  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The bay number of the main server blade that the LED is grouped into."
+                  ::= { bladeLEDsDetailsEntry 2 }
+
+       ledBladeComponentType OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Type of the component/subcomponent grouping for this LED."
+                  ::= { bladeLEDsDetailsEntry 3 }
+
+       ledBladeLabel OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Text label for a LED."
+                  ::= { bladeLEDsDetailsEntry 4 }
+
+       ledBladeState OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                     off(0),
+                     on(1),
+                     blinking(2)
+                   }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Text description which denotes color or on/off/blink state for a LED."
+                  ::= { bladeLEDsDetailsEntry 5 }
+
+       ledBladeLocation OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Location of this LED."
+                  ::= { bladeLEDsDetailsEntry 6 }
+
+     -- ********************************************************************************
+     -- Switch Module LEDs
+     -- ********************************************************************************
+     smLEDs OBJECT IDENTIFIER ::= { leds 4 }
+
+     smLEDsTable   OBJECT-TYPE
+                       SYNTAX  SEQUENCE OF SMLEDsEntry
+                       ACCESS  not-accessible
+                       STATUS  mandatory
+                       DESCRIPTION
+                       "Table of switch module LEDs information."
+                       ::= { smLEDs 2 }
+
+       smLEDsEntry   OBJECT-TYPE
+                        SYNTAX SMLEDsEntry
+                        ACCESS  not-accessible
+                        STATUS  mandatory
+                        DESCRIPTION
+                        "Switch module LEDs information entry"
+                        INDEX { ledSMSlot, ledSMIndex }
+                        ::= { smLEDsTable 1 }
+
+       SMLEDsEntry ::= SEQUENCE {
+                      ledSMIndex      INTEGER,
+                      ledSMSlot       INTEGER,
+                      ledSMLabel      OCTET STRING,
+                      ledSMState      INTEGER,
+                      ledSMLocation   OCTET STRING
+                      }
+
+       ledSMIndex  OBJECT-TYPE
+                      SYNTAX  INTEGER
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Switch module LEDs table index."
+                      ::= { smLEDsEntry 1 }
+
+       ledSMSlot   OBJECT-TYPE
+                      SYNTAX  INTEGER (0..128)
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "The bay number of the switch."
+                      ::= { smLEDsEntry 2 }
+
+       ledSMLabel   OBJECT-TYPE
+                       SYNTAX  OCTET STRING (SIZE(256))
+                       ACCESS  read-only
+                       STATUS  mandatory
+                       DESCRIPTION
+                       "The name associated with the LED."
+                       ::= { smLEDsEntry 3 }
+
+       ledSMState  OBJECT-TYPE
+                      SYNTAX  INTEGER {
+                        off(0),
+                        on(1),
+                        blinking(2)
+                        }
+                      ACCESS  read-write
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "NOTE:  This table entry is read-write ONLY when Label = 'Enclosure Identity'.
+                      All other Label values have read-only access."
+                      ::= { smLEDsEntry 4 }
+
+       ledSMLocation   OBJECT-TYPE
+                          SYNTAX  OCTET STRING (SIZE(256))
+                          ACCESS  read-only
+                          STATUS  mandatory
+                          DESCRIPTION
+                          "The physical location where the LED can be found on the Switch."
+                          ::= { smLEDsEntry 5 }
+
+     -- ********************************************************************************
+     -- Chassis Fan LEDs
+     -- *************************

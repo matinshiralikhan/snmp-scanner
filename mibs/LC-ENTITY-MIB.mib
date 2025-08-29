@@ -1,0 +1,404 @@
+--	================================================================
+-- 	LANCAST PROPRIETARY ENTITY MIB
+--	================================================================
+
+--	================================================================
+   LC-ENTITY-MIB
+
+-- NOTES:
+--
+--    1) The mib compiler renames a MIB Module name by adding
+--       an extension of -A.  This results in the following error:
+--       The module identity for "LC-ENTITIEy-MIB-A" conflicts with 
+--       the one for "LC-ENTITy-MIB" which prevents the generation
+--       of an output file.  
+--
+--       This is resolved by commenting out the following in the control file:
+--       a) the IMPORT statement of MODULE-IDENTITY
+--       b) the full MODULE-IDENTITY clause AND replace it with:
+--
+--       entityMIB OBJECT IDENTIFIER ::= { lancastMibModulesA 5 }  
+--       
+--       You will get the following warning but it can be ignored.
+--         "Warning:  A MIB module must start with exactly one invocation of
+--         the MODULE-IDENTITY macro immediately following an optional IMPORTS
+--         clause."
+--
+--   2) SNMPV2 specifies that the row/index MAX-ACCESS clause should be 
+--      not-accessible.  HPOV includes the table row/index as a var bind in a 
+--      getnext request for a column.  But the Epilogue mib compiler
+--      sees th not-accessible status so it does not create a LEAF_NT_ASYS in
+--      the generation of the lancast mib tree (-mib.c option).  Thus a GEN_ERR
+--      is returned to HOPOV due to SA_UNKNOWN_NODE during the processing of 
+--      the getnext pdu.  Therefore we must specify the table rows as read-only.
+       
+--
+
+   DEFINITIONS ::= BEGIN
+
+   IMPORTS
+   
+   MODULE-IDENTITY, OBJECT-TYPE,  NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+   TDomain, TAddress, DisplayString, TEXTUAL-CONVENTION,
+   AutonomousType, RowPointer, TimeStamp
+        FROM SNMPv2-TC
+   MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+   lancastMibModulesA, lancastTraps
+        FROM LANCAST-MIB;
+
+-- ================================================================
+-- MODULE IDENTITY & REVISION HISTORY
+-- ================================================================
+   entityMIB MODULE-IDENTITY
+   	LAST-UPDATED		"9903031200Z"
+			ORGANIZATION		"Lancast Inc"
+			CONTACT-INFO		"Contact:
+											 Customer Service
+											 Tel:	1-877-526-2278 ext 136
+											 Fax:	1-603-594-2887
+											 Web:	info@lancast.com"
+			DESCRIPTION
+							"This is the enterprise MIB definition file for the 
+             representing the entity MIB RFC 2037 for Lancast Managed products.
+             
+							Copyright 1999 Lancast Inc."
+							
+		  REVISION "9903031200Z"
+		  				
+		  DESCRIPTION	  				
+		  				"REV 1.0  original Draft"
+
+     ::= { lancastMibModulesA 5 }  
+     
+-- ================================================================
+-- LANCAST ENTITY MIB BRANCH  OID:    1.3.6.1.4.1.2745.1.5
+-- ================================================================
+   entityMIBObjects  OBJECT IDENTIFIER ::= { entityMIB 1 }
+   entityPhysical    OBJECT IDENTIFIER ::= { entityMIBObjects 1 }
+   entityLogical     OBJECT IDENTIFIER ::= { entityMIBObjects 2 }
+   entityMapping     OBJECT IDENTIFIER ::= { entityMIBObjects 3 }
+   entityGeneral     OBJECT IDENTIFIER ::= { entityMIBObjects 4 }
+
+-- ================================================================
+-- Textual Conventions
+-- ================================================================
+PhysicalIndex ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+            "An arbitrary value which uniquely identifies the physical
+            entity.  The value is a small positive integer; index values
+            for different physical entities are not necessarily
+            contiguous."
+    SYNTAX          INTEGER (1..2147483647)
+
+PhysicalClass ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+            "An enumerated value which provides an indication of the
+            general hardware type of a particular physical entity."
+    SYNTAX      INTEGER  {
+        other(1),
+        unknown(2),
+        chassis(3),
+        backplane(4),
+        container(5),   -- e.g. slot or daughter-card holder
+        powerSupply(6),
+        fan(7),
+        sensor(8),
+        module(9),      -- e.g. plug-in card or daughter-card
+        port(10)
+    }
+    
+-- ================================================================
+-- The Physical Entity Table
+-- ================================================================
+
+entPhysicalTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF EntPhysicalEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "This table contains one row per physical entity.  There is
+            always at least one row for an 'overall' physical entity."
+    ::= { entityPhysical 1 }
+
+entPhysicalEntry       OBJECT-TYPE
+    SYNTAX      EntPhysicalEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+
+
+    DESCRIPTION
+            "Information about a particular physical entity.
+
+            Each entry provides objects (entPhysicalDescr,
+            entPhysicalVendorType, and entPhysicalClass) to help an NMS
+            identify and characterize the entry, and objects
+            (entPhysicalContainedIn and entPhysicalParentRelPos) to help
+            an NMS relate the particular entry to other entries in this
+            table."
+    INDEX   { entPhysicalIndex }
+    ::= { entPhysicalTable 1 }
+
+EntPhysicalEntry ::= SEQUENCE {
+      entPhysicalIndex          PhysicalIndex,
+      entPhysicalDescr          DisplayString,
+      entPhysicalVendorType     AutonomousType,
+      entPhysicalContainedIn    INTEGER,
+      entPhysicalClass          PhysicalClass,
+      entPhysicalParentRelPos   INTEGER,
+      entPhysicalName           DisplayString
+}
+
+entPhysicalIndex    OBJECT-TYPE
+    SYNTAX      PhysicalIndex
+--    MAX-ACCESS  not-accessible
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The index for this entry."
+    ::= { entPhysicalEntry 1 }
+
+entPhysicalDescr OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "A textual description of physical entity.  This object
+            should contain a string which identifies the manufacturer's
+            name for the physical entity, and should be set to a
+            distinct value for each version or model of the physical
+            entity. "
+    ::= { entPhysicalEntry 2 }
+
+entPhysicalVendorType OBJECT-TYPE
+    SYNTAX      AutonomousType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "An indication of the vendor-specific hardware type of the
+
+
+            physical entity. Note that this is different from the
+            definition of MIB-II's sysObjectID.
+
+            An agent should set this object to a enterprise-specific
+            registration identifier value indicating the specific
+            equipment type in detail.  The associated instance of
+            entPhysicalClass is used to indicate the general type of
+            hardware device.
+
+            If no vendor-specific registration identifier exists for
+            this physical entity, or the value is unknown by this agent,
+            then the value { 0 0 } is returned."
+    ::= { entPhysicalEntry 3 }
+
+entPhysicalContainedIn OBJECT-TYPE
+    SYNTAX      INTEGER (0..2147483647)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The value of entPhysicalIndex for the physical entity which
+            'contains' this physical entity.  A value of zero indicates
+            this physical entity is not contained in any other physical
+            entity.  Note that the set of 'containment' relationships
+            define a strict hierarchy; that is, recursion is not
+            allowed."
+    ::= { entPhysicalEntry 4 }
+
+entPhysicalClass OBJECT-TYPE
+    SYNTAX      PhysicalClass
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "An indication of the general hardware type of the physical
+            entity.
+
+            An agent should set this object to the standard enumeration
+            value which most accurately indicates the general class of
+            the physical entity, or the primary class if there is more
+            than one.
+
+            If no appropriate standard registration identifier exists
+            for this physical entity, then the value 'other(1)' is
+            returned. If the value is unknown by this agent, then the
+            value 'unknown(2)' is returned."
+    ::= { entPhysicalEntry 5 }
+
+entPhysicalParentRelPos OBJECT-TYPE
+    SYNTAX      INTEGER (-1..2147483647)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "An indication of the relative position of this 'child'
+            component among all its 'sibling' components. Sibling
+            components are defined as entPhysicalEntries which share the
+            same instance values of each of the entPhysicalContainedIn
+            and entPhysicalClass objects.
+
+            An NMS can use this object to identify the relative ordering
+            for all sibling components of a particular parent
+            (identified by the entPhysicalContainedIn instance in each
+            sibling entry).
+
+            This value should match any external labeling of the
+            physical component if possible. For example, for a module
+            labeled as 'card #3', entPhysicalParentRelPos should have
+            the value '3'.
+
+            If the physical position of this component does not match
+            any external numbering or clearly visible ordering, then
+            user documentation or other external reference material
+            should be used to determine the parent-relative position. If
+            this is not possible, then the the agent should assign a
+            consistent (but possibly arbitrary) ordering to a given set
+            of 'sibling' components, perhaps based on internal
+            representation of the components.
+
+            If the agent cannot determine the parent-relative position
+            for some reason, or if the associated value of
+            entPhysicalContainedIn is '0', then the value '-1' is
+            returned. Otherwise a non-negative integer is returned,
+            indicating the parent-relative position of this physical
+            entity.
+
+            Parent-relative ordering normally starts from '1' and
+            continues to 'N', where 'N' represents the highest
+            positioned child entity.  However, if the physical entities
+            (e.g. slots) are labeled from a starting position of zero,
+            then the first sibling should be associated with a
+            entPhysicalParentRelPos value of '0'.  Note that this
+            ordering may be sparse or dense, depending on agent
+            implementation.
+
+            The actual values returned are not globally meaningful, as
+            each 'parent' component may use different numbering
+            algorithms. The ordering is only meaningful among siblings
+            of the same parent component.
+
+
+            The agent should retain parent-relative position values
+            across reboots, either through algorithmic assignment or use
+            of non-volatile storage."
+    ::= { entPhysicalEntry 6 }
+
+entPhysicalName OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The textual name of the physical entity.  The value of this
+            object should be the name of the component as assigned by
+            the local device and should be suitable for use in commands
+            entered at the device's `console'.  This might be a text
+            name, such as `console' or a simple component number (e.g.
+            port or module number), such as `1', depending on the
+            physical component naming syntax of the device.
+
+            If there is no local name, or this object is otherwise not
+            applicable, then this object contains a zero-length string.
+
+            Note that the value of entPhysicalName for two physical
+            entities will be the same in the event that the console
+            interface does not distinguish between them, e.g., slot-1
+            and the card in slot-1."
+    ::= { entPhysicalEntry 7 }
+
+-- ================================================================
+--           The Logical Entity Table
+-- ================================================================
+entLogicalTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF EntLogicalEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "This table contains one row per logical entity.  At least
+            one entry must exist."
+    ::= { entityLogical 1 }
+
+entLogicalEntry       OBJECT-TYPE
+    SYNTAX      EntLogicalEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Information about a particular logical entity.  Entities
+            may be managed by this agent or other SNMP agents (possibly)
+            in the same chassis."
+    INDEX       { entLogicalIndex }
+    ::= { entLogicalTable 1 }
+
+
+EntLogicalEntry ::= SEQUENCE {
+      entLogicalIndex            INTEGER,
+      entLogicalDescr            DisplayString,
+      entLogicalType             AutonomousType,
+      entLogicalCommunity        OCTET STRING,
+      entLogicalTAddress         TAddress,
+      entLogicalTDomain          TDomain
+}
+
+entLogicalIndex OBJECT-TYPE
+    SYNTAX      INTEGER (1..2147483647)
+--    MAX-ACCESS  not-accessible
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The value of this object uniquely identifies the logical
+            entity. The value is a small positive integer; index values
+            for different logical entities are are not necessarily
+            contiguous."
+    ::= { entLogicalEntry 1 }
+
+entLogicalDescr OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "A textual description of the logical entity.  This object
+            should contain a string which identifies the manufacturer's
+            name for the logical entity, and should be set to a distinct
+            value for each version of the logical entity. "
+    ::= { entLogicalEntry 2 }
+
+entLogicalType OBJECT-TYPE
+    SYNTAX      AutonomousType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "An indication of the type of logical entity.  This will
+            typically be the OBJECT IDENTIFIER name of the node in the
+            SMI's naming hierarchy which represents the major MIB
+            module, or the majority of the MIB modules, supported by the
+            logical entity.  For example:
+               a logical entity of a regular host/router -> mib-2
+               a logical entity of a 802.1d bridge -> dot1dBridge
+               a logical entity of a 802.3 repeater -> snmpDot3RptrMgmt
+            If an appropriate node in the SMI's naming hierarchy cannot
+            be identified, the value 'mib-2' should be used."
+    ::= { entLogicalEntry 3 }
+
+
+entLogicalCommunity OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE (1..255))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "An SNMPv1 or SNMPv2C community-string which can be used to
+            access detailed management information for this logical
+            entity.  The agent should allow read access with this
+            community string (to an appropriate subset of all managed
+            objects) and may also choose to return a community string
+            based on the privileges of the request used to read this
+            object.  Note that an agent may choose to return a community
+            string with read-only privileges, even if this object is
+            accessed with a read-write community string. However, the
+            agent must take care not to return a community string which
+            allows more privileges than the community string used to
+            access this object.
+
+            A compliant SNMP agent may wish to conserve naming scopes by
+            representing multiple logical entities in a single 'main'
+            naming scope.  This is possible when the logical entities
+          

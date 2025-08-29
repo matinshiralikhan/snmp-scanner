@@ -1,0 +1,1400 @@
+FSC-SERVERCONTROL2-MIB DEFINITIONS ::= BEGIN
+
+--#FILENAME        "SC2.MIB"
+--#DESCRIPTION     "ServerControl MIB, edition 2 - for systemboard and server hardware monitoring"
+--#REVISION        "8.50.04"
+--#VENDOR          "Fujitsu Technology Solutions"
+--#TRAP-ENTERPRISE sc2Notifications
+--#TRAP-VARIABLES  sc2NotificationsTrapInfo
+
+-- Copyright 2018 FUJITSU LIMITED
+-- All rights reserved
+
+IMPORTS
+   OBJECT-TYPE                FROM RFC-1212
+   mib-2                      FROM RFC1213-MIB
+   DisplayString              FROM RFC1213-MIB
+   Counter, Gauge, IpAddress  FROM RFC1155-SMI;
+
+   PhysAddress   ::= OCTET STRING
+
+   enterprises       OBJECT IDENTIFIER   ::= { iso org(3) dod(6) internet(1) private(4) 1 }
+   sni               OBJECT IDENTIFIER   ::= { enterprises    231 }
+   sniProductMibs    OBJECT IDENTIFIER   ::= { sni              2 }
+   sniExtensions     OBJECT IDENTIFIER   ::= { sniProductMibs  10 }
+   sniServerMgmt     OBJECT IDENTIFIER   ::= { sniExtensions    2 }
+   sniInventory      OBJECT IDENTIFIER   ::= { sniServerMgmt    1 }
+   sniCommon         OBJECT IDENTIFIER   ::= { sniServerMgmt    2 }
+
+   fscServerControl2 OBJECT IDENTIFIER   ::= { sniCommon 10 }
+   sc2Notifications OBJECT IDENTIFIER   ::= { fscServerControl2 20 }
+
+   --
+   -- Textual conventions
+   --
+
+   TrueFalse ::= INTEGER
+   {
+      false(1),
+      true(2)
+   }
+
+   TrueFalseUnknown ::= INTEGER
+   {
+      unknown(1),
+      false(2),
+      true(3)
+   }
+
+   UnitClass ::= INTEGER
+   {
+      unknown(1),
+      standardServer(2),
+      storageExtension(3),
+      bladeServerChassis(4),
+      bladeServer(5),
+      clusterNode(6),
+      multiNodeChassis(7),
+      multiNodeServer(8),
+      virtualServer(9),
+      virtualPartition(10),
+      systemboardInPartition(11),
+      virtualServerVmware(20),      -- obsolete, virtualServer(9) used instead --
+      virtualServerHyperV(21),      -- obsolete, virtualServer(9) used instead --
+      virtualServerXen(22),         -- obsolete, virtualServer(9) used instead --
+      virtualServerPan(23)          -- obsolete, virtualServer(9) used instead --
+   }
+
+   CompStatus ::= INTEGER
+   {
+      ok(1),
+      warning(2),
+      error(3),
+      unknown(5),
+      notPresent(6),
+      notManageable(7)
+   }
+
+   LogSeverity ::= INTEGER
+   {
+      informational(1),
+      minor(2),
+      major(3),
+      critical(4)
+   }
+
+   OsLogSeverity ::= INTEGER
+   {
+      ok(1),
+      warning(2),
+      error(3)
+   }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        sc2AgentInfo
+-- DESCRIPTION  "This group defines agent specific objects like agent name,
+--               vendor name and versions as well as the agent's write and
+--               shutdown permission by SET commands"
+--
+--      sc2AgentInfo group: 1.3.6.1.4.1.231.2.10.2.2.10.1
+--
+-- **********************************************************************************************
+
+sc2AgentInfo OBJECT IDENTIFIER		::= { fscServerControl2 1 }
+
+sc2AgentId OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent identification string"
+    ::= { sc2AgentInfo 1 }
+
+sc2AgentCompany OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent's company name (e.g. Fujitsu Technology Solutions)"
+    ::= { sc2AgentInfo 2 }
+
+sc2AgentVersion OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent's version string (e.g. 1.05)"
+    ::= { sc2AgentInfo 3 }
+
+sc2AgentBuild OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Compilation time and date of agent program"
+    ::= { sc2AgentInfo 4 }
+
+sc2AgentWriteAllowed OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        write-not-allowed(2),
+        write-allowed(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Defines whether writable objects can be written
+                  (except shutdown/power-off operations)"
+    ::= { sc2AgentInfo 5 }
+
+sc2AgentShutdownAllowed OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        shutdown-not-allowed(2),
+        shutdown-allowed(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Defines whether shutdown/power-off objects can be written"
+    ::= { sc2AgentInfo 6 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        sc2UnitInformation
+-- DESCRIPTION  "This group describes the units and their dependencies"
+--
+--      sc2UnitInformation group: 1.3.6.1.4.1.231.2.10.2.2.10.2
+--
+-- **********************************************************************************************
+
+sc2UnitInformation OBJECT IDENTIFIER		::= { fscServerControl2 2 }
+
+sc2LocalServerUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier number of the local server (usually is ID 1).
+                  This ID can be used as index into the sc2Units table."
+    ::= { sc2UnitInformation 1 }
+
+sc2NumberUnits OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Number of available units (size of sc2Units table)."
+    ::= { sc2UnitInformation 2 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2UnitTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Description of all units in this MIB"
+--
+--      sc2UnitTable: 1.3.6.1.4.1.231.2.10.2.2.10.2.3
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2UnitTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2Units
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Description of all units in this MIB"
+    ::= { sc2UnitInformation 3 }
+
+sc2Units OBJECT-TYPE
+    SYNTAX       Sc2Units
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2uUnitId }
+    ::= { sc2UnitTable 1 }
+
+Sc2Units ::= SEQUENCE
+{
+    sc2uUnitId
+        INTEGER,
+    sc2UnitClass
+        UnitClass,
+    sc2UnitCabinetNr
+        INTEGER,
+    sc2UnitDesignation
+        DisplayString,
+    sc2UnitModelName
+        DisplayString,
+    sc2UnitManufacturer
+        DisplayString,
+    sc2UnitSerialNumber
+        DisplayString,
+    sc2UnitLocation
+        DisplayString,
+    sc2UnitContact
+        DisplayString,
+    sc2UnitAdminURL
+        DisplayString,
+    sc2FrontDoorStatus
+        INTEGER,
+    sc2HousingOpenStatus
+        INTEGER,
+    sc2MsgLogLanguages
+        DisplayString,
+    sc2UnitWorldWideName
+        DisplayString,
+    sc2RemcsId
+        DisplayString,
+    sc2AssetTag
+        DisplayString,
+    sc2MsgLogAvailable
+        TrueFalse,
+    sc2ManagementIpAddress
+        DisplayString,
+    sc2HasUefiFirmware
+        TrueFalse,
+    sc2ManagementIpAddressV6
+        DisplayString
+}
+
+sc2uUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2Units 1 }
+
+sc2UnitClass OBJECT-TYPE
+    SYNTAX       UnitClass
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit classification (type)"
+    ::= { sc2Units 2 }
+
+sc2UnitCabinetNr OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit cabinet number (used for addressing storage extension cabinets
+                  or server blades). The ID of the local server is usually 0."
+    ::= { sc2Units 3 }
+
+sc2UnitDesignation OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit designation / housing type (e.g. 'H200R')"
+    ::= { sc2Units 4 }
+
+sc2UnitModelName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit model name (e.g. 'PRIMERGY RX100')"
+    ::= { sc2Units 5 }
+
+sc2UnitManufacturer OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit manufacturer name (e.g. 'Fujitsu Technology Solutions')"
+    ::= { sc2Units 6 }
+
+sc2UnitSerialNumber OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit serial number (e.g. 'YBCL123456')"
+    ::= { sc2Units 7 }
+
+sc2UnitLocation OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit location string (e.g. 'ServerCenter Room 17, Rack 9')"
+    ::= { sc2Units 8 }
+
+sc2UnitContact OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit contact name (e.g. 'Mr. Bond')"
+    ::= { sc2Units 9 }
+
+sc2UnitAdminURL OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "URL of administration HTML interface (e.g. 'http://MyServer/admin')"
+    ::= { sc2Units 10 }
+
+sc2FrontDoorStatus OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        open(2),
+        closed(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Status describing whether the front door is open or closed"
+    ::= { sc2Units 11 }
+
+sc2HousingOpenStatus OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        open(2),
+        closed(3),
+        opened-and-closed(4)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Status describing whether the housing is open or closed"
+    ::= { sc2Units 12 }
+
+sc2MsgLogLanguages OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Supported languages of text message log (comma-seperated list of
+                    decimal language codes, see sc2MessageTextLogTable).
+                  e.g. '1031,1033' means German and English are supported.
+                  English (1033) is the default language and is always available."
+    ::= { sc2Units 13 }
+
+sc2UnitWorldWideName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit World Wide Name. A 64-bit sized address for storage devices (e.g. '6661E2B0A00B88FB')"
+    ::= { sc2Units 14 }
+
+sc2RemcsId OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "REMCS system identification string (binary data):
+                     Format of Fujitsu REMCS ID (40byte)
+                     Format = TTMMMMMMMMMMMMmmmmmmmmmmmmCCnnnnnnnnnnnn
+                     TT     :  2byte : Type ID for Company Name
+                     MM...M : 12byte : Model Name
+                     mm...m : 12byte : Device Name
+                     CC     :  2byte : Checksum
+                     nn...n : 12byte : Serial number"
+    ::= { sc2Units 15 }
+
+sc2AssetTag OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Customer specific asset tag (40 bytes)"
+    ::= { sc2Units 16 }
+
+sc2MsgLogAvailable OBJECT-TYPE
+    SYNTAX       TrueFalse
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Replies whether a message log is available on this unit"
+    ::= { sc2Units 17 }
+
+sc2ManagementIpAddress OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "IPv4 address of the server for management purpose with PRIMEQUEST systems only.
+                  This is the interface address for managing a server by external management clients
+                  when the server has more than one LAN interfaces (represented by an IPv4 address string)."
+    ::= { sc2Units 18 }
+
+sc2HasUefiFirmware OBJECT-TYPE
+    SYNTAX       TrueFalse
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Replies whether the system is equipped with UEFI firmware"
+    ::= { sc2Units 19 }
+
+sc2ManagementIpAddressV6 OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "IPv6 address of the server for management purpose with PRIMEQUEST systems only.
+                  This is the interface address for managing a server by external management clients
+                  when the server has more than one LAN interfaces (represented by an IPv6 address string)."
+    ::= { sc2Units 20 }
+
+
+sc2UnitTableUpdateCount OBJECT-TYPE
+    SYNTAX       Counter
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Counter defining the update revision of the unit table.
+                  This counter is incremented with every table contents change/update."
+    ::= { sc2UnitInformation 4 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2UnitParentTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Parent-child relationship of all units: list the parent of all available units.
+--               Only units that have a parent are listed in this table."
+--
+--      sc2UnitParentTable: 1.3.6.1.4.1.231.2.10.2.2.10.2.5
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2UnitParentTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2UnitParents
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Parent-child relationship of all units: list the parent of all available units.
+                  Only units that have a parent are listed in this table."
+    ::= { sc2UnitInformation 5 }
+
+sc2UnitParents OBJECT-TYPE
+    SYNTAX       Sc2UnitParents
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2pUnitId }
+    ::= { sc2UnitParentTable 1 }
+
+Sc2UnitParents ::= SEQUENCE
+{
+    sc2pUnitId
+        INTEGER,
+    sc2ParentUnit
+        INTEGER,
+    sc2ParentUnitClass
+        UnitClass
+}
+
+sc2pUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2UnitParents 1 }
+
+sc2ParentUnit OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier of this unit's parent"
+    ::= { sc2UnitParents 2 }
+
+sc2ParentUnitClass OBJECT-TYPE
+    SYNTAX       UnitClass
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Parent unit classification (type). This is the same value as in sc2Units
+                  table, but can be used for easy class detection."
+    ::= { sc2UnitParents 3 }
+
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2UnitChildTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Parent-child relationship of all units: list all children of all available units.
+--               Only units that have children are listed in this table."
+--
+--      sc2UnitChildTable: 1.3.6.1.4.1.231.2.10.2.2.10.2.6
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2UnitChildTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2UnitChilds
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Parent-child relationship of all units: list all children of all available units.
+                  Only units that have children are listed in this table."
+    ::= { sc2UnitInformation 6 }
+
+sc2UnitChilds OBJECT-TYPE
+    SYNTAX       Sc2UnitChilds
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2cUnitId, sc2cChildNr }
+    ::= { sc2UnitChildTable 1 }
+
+Sc2UnitChilds ::= SEQUENCE
+{
+    sc2cUnitId
+        INTEGER,
+    sc2cChildNr
+        INTEGER,
+    sc2ChildUnit
+        INTEGER,
+    sc2ChildUnitClass
+        UnitClass
+}
+
+sc2cUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2UnitChilds 1 }
+
+sc2cChildNr OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Child number (index, 1..n)"
+    ::= { sc2UnitChilds 2 }
+
+sc2ChildUnit OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Child unit"
+    ::= { sc2UnitChilds 3 }
+
+sc2ChildUnitClass OBJECT-TYPE
+    SYNTAX       UnitClass
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit classification (type). This is the same value as in sc2Units
+                  table, but can be used for easy class detection."
+    ::= { sc2UnitChilds 4 }
+
+
+
+-- **********************************************************************************************
+--
+-- GROUP        sc2Management
+-- DESCRIPTION  "This group contains information needed for system management"
+--
+--      sc2Management group: 1.3.6.1.4.1.231.2.10.2.2.10.3
+--
+-- **********************************************************************************************
+
+sc2Management OBJECT IDENTIFIER		::= { fscServerControl2 3 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2ManagementNodeTable
+-- STATUS       mandatory
+-- DESCRIPTION  "SNMP management node addresses (how to address the units)"
+--
+--      sc2ManagementNodeTable: 1.3.6.1.4.1.231.2.10.2.2.10.3.1
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2ManagementNodeTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2ManagementNodes
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "SNMP management node addresses (how to address the units)"
+    ::= { sc2Management 1 }
+
+sc2ManagementNodes OBJECT-TYPE
+    SYNTAX       Sc2ManagementNodes
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2mnUnitId, sc2mnNodeNr }
+    ::= { sc2ManagementNodeTable 1 }
+
+Sc2ManagementNodes ::= SEQUENCE
+{
+    sc2mnUnitId
+        INTEGER,
+    sc2mnNodeNr
+        INTEGER,
+    sc2UnitNodeIfType
+        INTEGER,
+    sc2UnitNodeAddress
+        DisplayString,
+    sc2UnitNodeIpNetmask
+        DisplayString,
+    sc2UnitNodeGateway
+        DisplayString,
+    sc2UnitNodeName
+        DisplayString,
+    sc2UnitNodeClass
+        INTEGER,
+    sc2UnitNodeMacAddress
+        PhysAddress,
+    sc2UnitNodeUseDHCP
+        INTEGER,
+    sc2UnitNodeControllerType
+        DisplayString,
+    sc2UnitNodeControllerModel
+        DisplayString,
+    sc2UnitNodeControllerFWVersion
+        DisplayString,
+    sc2UnitNodeControllerStorage
+        INTEGER,
+    sc2UnitNodeSNMPEnabled
+        TrueFalseUnknown,
+    sc2UnitNodeCIMEnabled
+        TrueFalseUnknown,
+    sc2UnitNodeRemoteIPMIEnabled
+        TrueFalseUnknown
+}
+
+sc2mnUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2ManagementNodes 1 }
+
+sc2mnNodeNr OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node address number (index, 1..n)"
+    ::= { sc2ManagementNodes 2 }
+
+sc2UnitNodeIfType OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        ip(2),
+        ipx(3),
+        ip-v6(4)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node interface type"
+    ::= { sc2ManagementNodes 3 }
+
+sc2UnitNodeAddress OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node address (e.g. 192.168.0.100)"
+    ::= { sc2ManagementNodes 4 }
+
+sc2UnitNodeIpNetmask OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node address (e.g. 255.255.255.128)"
+    ::= { sc2ManagementNodes 5 }
+
+sc2UnitNodeGateway OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node address (e.g. 192.168.0.126)"
+    ::= { sc2ManagementNodes 6 }
+
+sc2UnitNodeName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node name (DNS name, e.g. apollo.ts.fujitsu.com)"
+    ::= { sc2ManagementNodes 7 }
+
+sc2UnitNodeClass OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        primary(2),
+        secondary(3),
+        management-blade(4),
+        secondary-remote(5),
+        secondary-remote-backup(6),
+        baseboard-controller(7)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node class:
+                    primary:                 local operating system interface
+                    secondary:               local management controller LAN interface
+                    management-blade:        management blade interface (in a blade server chassis)
+                    secondary-remote:        remote management controller (in an RSB concentrator environment)
+                                      secondary-remote-backup: backup remote management controller
+                                      baseboard-controller:    local baseboard management controller (BMC)"
+    ::= { sc2ManagementNodes 8 }
+
+sc2UnitNodeMacAddress OBJECT-TYPE
+    SYNTAX       PhysAddress
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node hardware (MAC) address"
+    ::= { sc2ManagementNodes 9 }
+
+sc2UnitNodeUseDHCP OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        use-fixed-address(2),
+        use-dhcp(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Management node uses DHCP to obtain its address"
+    ::= { sc2ManagementNodes 10 }
+
+sc2UnitNodeControllerType OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "The type of the remote management controller (for identification),
+                  like 'RSB', 'RSB S2', 'RSB S2 LP'... These names will not be changed
+                  if defined once."
+    ::= { sc2ManagementNodes 11 }
+
+sc2UnitNodeControllerModel OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "The model name of the remote management controller (for displaying),
+                  like 'Remote Service Board', 'RemoteView Service Board S2'...
+                  This name should not be used for identification, only for displaying
+                  (can be changed in different firmware versions)!"
+    ::= { sc2ManagementNodes 12 }
+
+sc2UnitNodeControllerFWVersion OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "The FW version of the remote management controller"
+    ::= { sc2ManagementNodes 13 }
+
+sc2UnitNodeControllerStorage OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        not-available(2),
+        available-sdcard(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Status of the controller specific external storage used for the system management."
+    ::= { sc2ManagementNodes 14 }
+
+sc2UnitNodeSNMPEnabled OBJECT-TYPE
+    SYNTAX       TrueFalseUnknown
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "SNMP interface is enabled at management node"
+    ::= { sc2ManagementNodes 15 }
+
+sc2UnitNodeCIMEnabled OBJECT-TYPE
+    SYNTAX       TrueFalseUnknown
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "CIM protocol is enabled at management node"
+    ::= { sc2ManagementNodes 16 }
+
+sc2UnitNodeRemoteIPMIEnabled OBJECT-TYPE
+    SYNTAX       TrueFalseUnknown
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Remote IPMI is enabled at management node"
+    ::= { sc2ManagementNodes 17 }
+
+
+sc2NodeTableUpdateCount OBJECT-TYPE
+    SYNTAX       Counter
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Counter defining the update revision of the management node table.
+                  This counter is incremented with every table contents change/update."
+    ::= { sc2Management 2 }
+
+sc2ManagementChannelType OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        primary(2),
+        secondary(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "The type of the management channel currently used (this MIB instance)."
+    ::= { sc2Management 3 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2ManagementProcessorTable
+-- STATUS       mandatory
+-- DESCRIPTION  "System management service processors"
+--
+--      sc2ManagementProcessorTable: 1.3.6.1.4.1.231.2.10.2.2.10.3.4
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2ManagementProcessorTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2ManagementProcessors
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "System management service processors"
+    ::= { sc2Management 4 }
+
+sc2ManagementProcessors OBJECT-TYPE
+    SYNTAX       Sc2ManagementProcessors
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2spUnitId, sc2spProcessorNr }
+    ::= { sc2ManagementProcessorTable 1 }
+
+Sc2ManagementProcessors ::= SEQUENCE
+{
+    sc2spUnitId
+        INTEGER,
+    sc2spProcessorNr
+        INTEGER,
+    sc2spModelName
+        DisplayString,
+    sc2spFirmwareVersion
+        DisplayString,
+    sc2spBatteryStatus
+        INTEGER,
+    sc2spBatteryDischargeTime
+        INTEGER,
+    sc2spTimeOnBattery
+        Counter,
+    sc2spDoBatteryChargeCycle
+        INTEGER,
+    sc2spBatteryChargeLevel
+        Gauge
+}
+
+sc2spUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2ManagementProcessors 1 }
+
+sc2spProcessorNr OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Service processor number (index, 1..n)"
+    ::= { sc2ManagementProcessors 2 }
+
+sc2spModelName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Service processor model name"
+    ::= { sc2ManagementProcessors 3 }
+
+sc2spFirmwareVersion OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Service processor firmware version / revision"
+    ::= { sc2ManagementProcessors 4 }
+
+sc2spBatteryStatus OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        not-present(2),
+        ok(3),
+        on-battery(4),
+        recharging(5),
+        failed(6),
+        discharging(7)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Service processor backup battery status"
+    ::= { sc2ManagementProcessors 5 }
+
+sc2spBatteryDischargeTime OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Maximum time (in seconds) this backup battery can discharged,
+                  after that a shutdown will be performed (-1 = unknown)"
+    ::= { sc2ManagementProcessors 6 }
+
+sc2spTimeOnBattery OBJECT-TYPE
+    SYNTAX       Counter
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Time (in seconds) the service processor is running on battery
+                  since power fail (will be cleared on power recovery)"
+    ::= { sc2ManagementProcessors 7 }
+
+sc2spDoBatteryChargeCycle OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Perform a discharge/charge cycle on the backup battery by writing
+                  a non-zero value. Reading this object just returns the value 0."
+    ::= { sc2ManagementProcessors 8 }
+
+sc2spBatteryChargeLevel OBJECT-TYPE
+    SYNTAX       Gauge
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Reads the current charge level of the rechargeable battery
+                  (in percent of the maximum capacity)."
+    ::= { sc2ManagementProcessors 9 }
+
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2ManagedUpsNodeTable
+-- STATUS       mandatory
+-- DESCRIPTION  "UPS nodes managed by the units"
+--
+--      sc2ManagedUpsNodeTable: 1.3.6.1.4.1.231.2.10.2.2.10.3.5
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2ManagedUpsNodeTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2ManagedUpsNodes
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "UPS nodes managed by the units"
+    ::= { sc2Management 5 }
+
+sc2ManagedUpsNodes OBJECT-TYPE
+    SYNTAX       Sc2ManagedUpsNodes
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2upsUnitId, sc2upsNr }
+    ::= { sc2ManagedUpsNodeTable 1 }
+
+Sc2ManagedUpsNodes ::= SEQUENCE
+{
+    sc2upsUnitId
+        INTEGER,
+    sc2upsNr
+        INTEGER,
+    sc2upsVendorName
+        DisplayString,
+    sc2upsModelName
+        DisplayString,
+    sc2upsMgmtAddress
+        DisplayString,
+    sc2upsMibRoot
+        DisplayString,
+    sc2upsSnmpCommunity
+        DisplayString
+}
+
+sc2upsUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2ManagedUpsNodes 1 }
+
+sc2upsNr OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "UPS number (index, 1..n)"
+    ::= { sc2ManagedUpsNodes 2 }
+
+sc2upsVendorName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "UPS vendor name"
+    ::= { sc2ManagedUpsNodes 3 }
+
+sc2upsModelName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "UPS model name"
+    ::= { sc2ManagedUpsNodes 4 }
+
+sc2upsMgmtAddress OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "UPS management interface target address (represented as string; may contain an IP V4 address, IP V6 address or a URL)"
+    ::= { sc2ManagedUpsNodes 5 }
+
+sc2upsMibRoot OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "UPS MIB root OID; specifies the root OID of the MIB to be used to
+                  query UPS via SNMP (empty string if no SNMP agent available)"
+    ::= { sc2ManagedUpsNodes 6 }
+
+sc2upsSnmpCommunity OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "UPS SNMP community name (empty string if no SNMP agent available)"
+    ::= { sc2ManagedUpsNodes 7 }
+
+
+sc2UpsNodeTableUpdateCount OBJECT-TYPE
+    SYNTAX       Counter
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Counter defining the update revision of the UPS node table.
+                  This counter is incremented with every table contents change/update."
+    ::= { sc2Management 6 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        sc2ServerInformation
+-- DESCRIPTION  "This group contains information about server units"
+--
+--      sc2ServerInformation group: 1.3.6.1.4.1.231.2.10.2.2.10.4
+--
+-- **********************************************************************************************
+
+sc2ServerInformation OBJECT IDENTIFIER		::= { fscServerControl2 4 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2ServerTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Table containing information about the available servers"
+--
+--      sc2ServerTable: 1.3.6.1.4.1.231.2.10.2.2.10.4.1
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2ServerTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2Servers
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Table containing information about the available servers"
+    ::= { sc2ServerInformation 1 }
+
+sc2Servers OBJECT-TYPE
+    SYNTAX       Sc2Servers
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2srvUnitId }
+    ::= { sc2ServerTable 1 }
+
+Sc2Servers ::= SEQUENCE
+{
+    sc2srvUnitId
+        INTEGER,
+    sc2srvPhysicalMemory
+        INTEGER,
+    sc2srvLastBootResult
+        INTEGER,
+    sc2srvCurrentBootStatus
+        INTEGER,
+    sc2srvShutdownCommand
+        INTEGER,
+    sc2srvShutdownDelay
+        INTEGER,
+    sc2srvUUID
+        DisplayString,
+    sc2srvPhysicalMemoryOs
+        INTEGER,
+    sc2srvUUIDWireFormat
+        DisplayString,
+    sc2srvOsPlatform
+        INTEGER,
+    sc2srvBiosVersion
+        DisplayString,
+    sc2srvHasEncryptedPartitions
+        TrueFalseUnknown,
+    sc2srvTrustedExecutionTechnologyEnabled
+        TrueFalseUnknown
+}
+
+sc2srvUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2Servers 1 }
+
+sc2srvPhysicalMemory OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Size of physical main memory installed (MBytes)"
+    ::= { sc2Servers 2 }
+
+sc2srvLastBootResult OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        os-boot-successful(2),
+        diagnostic-boot-successful(3),
+        no-boot-cpu(4),
+        no-bootable-media(5),
+        os-failed-to-load(6),
+        diagnostic-boot-failed(7),
+        hardware-failure(8)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Result of last system boot"
+    ::= { sc2Servers 3 }
+
+sc2srvCurrentBootStatus OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        off(2),
+        no-boot-cpu(3),
+        self-test(4),
+        setup(5),
+        os-boot(6),
+        diagnostic-boot(7),
+        os-running(8),
+        diagnostic-running(9),
+        os-shutdown(10),
+        diagnostic-shutdown(11),
+        reset(12)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Status of the current boot"
+    ::= { sc2Servers 4 }
+
+sc2srvShutdownCommand OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        power-off(2),
+        power-on(3),
+        power-cycle(4),
+        shutdown-and-off(5),
+        shutdown-and-reset(6),
+        shutdown-and-power-cycle(7),
+        raise-nmi(8),
+        abort-pending-command(9),
+        reset(10)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Shutdown the server and switch off or reset; a delay (see object below) 
+                  can be defined before the command is being executed;
+                  when reading that value, always unknown(1) is replied;
+                  argument tells what kind of action:
+                      power-on: switch power on
+                      power-off: switch power off
+                      power-cycle: switch power off and switch power on again.
+                      shutdown-and-off: execute a shutdown then power off
+                      shutdown-and-reset: execute a shutdown then reset
+                      shutdown-and-power-cycle: execute a shutdown then power off and on again
+                      raise-nmi: raise an NMI (normally causes debugger to start)
+                      reset: execute a reset (without shutdown)
+                  The value unknown(1) cannot be set."
+    ::= { sc2Servers 5 }
+
+sc2srvShutdownDelay OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Delay time (seconds) the agent waits before executing the shutdown command
+                  (see previous command).
+                   0 = immediate action, no delay
+                  -1 = unknown (delay not supported)
+                  The value unknown(-1) cannot be set."
+    ::= { sc2Servers 6 }
+
+sc2srvUUID OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Universal Unique ID (UUID) number (as specified in RFC 4122; shown in network byte order, big-endian) -
+                  this is a world-wide unique ID number of the server.
+                  Can be used for identifying a server. The format is like this: '33221100-5544-7766-8899-AABBCCDDEEFF'"
+    ::= { sc2Servers 7 }
+
+sc2srvPhysicalMemoryOs OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Size of physical main memory available to the operating system (MBytes).
+                  This value is similar to 'sc2srvPhysicalMemory', but may be less if the system
+                  has mirror or hot spare memory modules."
+    ::= { sc2Servers 8 }
+
+sc2srvUUIDWireFormat OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Universal Unique ID (UUID) number (shown in the wire format; little-endian for the first three fields,
+                  as consistently used in the PC industry) - this is a world-wide unique ID number of the server.
+                  Can be used for identifying a server. The format is like this: '00112233-4455-6677-8899-AABBCCDDEEFF'"
+    ::= { sc2Servers 9 }
+
+sc2srvOsPlatform OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        other(1),
+        intel-x86(2),
+        intel-x64(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Reports about the current operating system platform (x86, x64)"
+    ::= { sc2Servers 10 }
+
+sc2srvBiosVersion OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "System BIOS version"
+    ::= { sc2Servers 11 }
+
+sc2srvHasEncryptedPartitions OBJECT-TYPE
+    SYNTAX       TrueFalseUnknown
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Specifies whether encrypted file systems (e.g. by Windows BitLocker) are used (may prevent from BIOS updates)"
+    ::= { sc2Servers 12 }
+
+sc2srvTrustedExecutionTechnologyEnabled OBJECT-TYPE
+    SYNTAX       TrueFalseUnknown
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Specifies whether Intel Trusted Execution Technology (TXT) is enabled (may prevent from BIOS updates)"
+    ::= { sc2Servers 13 }
+
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        sc2UnitPowerOnOffTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Unit power-on and -off information"
+--
+--      sc2UnitPowerOnOffTable: 1.3.6.1.4.1.231.2.10.2.2.10.4.2
+--
+-- ----------------------------------------------------------------------------------------------
+
+sc2UnitPowerOnOffTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF Sc2UnitPowerOnOff
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Unit power-on and -off information"
+    ::= { sc2ServerInformation 2 }
+
+sc2UnitPowerOnOff OBJECT-TYPE
+    SYNTAX       Sc2UnitPowerOnOff
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { sc2ooUnitId }
+    ::= { sc2UnitPowerOnOffTable 1 }
+
+Sc2UnitPowerOnOff ::= SEQUENCE
+{
+    sc2ooUnitId
+        INTEGER,
+    sc2PowerOnOffStatus
+        INTEGER,
+    sc2LastPowerOffSource
+        INTEGER,
+    sc2LastPowerOnSource
+        INTEGER,
+    sc2LastPowerOnTime
+        INTEGER,
+    sc2PowerOnCounts
+        INTEGER,
+    sc2PowerOnDuration
+        INTEGER,
+    sc2PowerOffDuration
+        INTEGER,
+    sc2PowerFailRecovery
+        INTEGER,
+    sc2PowerCommand
+        INTEGER,
+    sc2PowerSupplyRedundancy
+        TrueFalseUnknown,
+    sc2PowerSupplyMatchStatus
+        INTEGER
+}
+
+sc2ooUnitId OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Unit identifier (index, 1..n)"
+    ::= { sc2UnitPowerOnOff 1 }
+
+sc2PowerOnOffStatus OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        off(2),
+        on(3)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Current power on/off status"
+    ::= { sc2UnitPowerOnOff 2 }
+
+sc2LastPowerOffSource OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        swoff-command(2),
+        power-button(3),
+        ac-fail(4),
+        clock(5),
+        fan-fail(6),
+        temperature-critical(7),
+        temperature-damage(8),
+        power-supply-failure(9),
+        watchdog(10),
+        remote-off(11),
+        hardware-fail(12),
+        peripheral-bus-error(13),
+        cpu-error(14),
+        nmi(20),
+        hardware-reset(23),
+        warmstart(24),
+        reset-button(25),
+        ac-fail-reboot(26),
+        keyboard(29),
+        remote-manager(31),
+        remote-manager-reset(32),
+        power-cycle(33),
+        power-limiting(35),
+        mmb-continuous-operation(36),
+        watchdog-power-cycle(37),
+        viom-inventory-board(38),
+        viom-init-boot(39),
+        repeated-fan-fail(40),
+        repeated-temperature-critical(41),
+        firmware-restart(242),
+        housing-opened(243)
+    }
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Reason why the system was switched off last time"
+    ::= { sc2UnitPowerOnOff 3 }
+
+sc2LastPowerOnSource OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        unknown(1),
+        swoff-command(2),
+        power-button(3),
+        ac-fail(4),
+        clock(5),
+        fan-fail(6),
+        temperature-critical(7),
+        temperature-damage(8),
+        power-supply-failure(9),
+        watchdog(10),
+        remote-on(11),
+        hardware-fail(12),
+        peripheral-bus-error(13),
+        cpu-error(14),
+        nmi(20),
+        hardware-reset(23),
+        warmstart(24),
+        reset-button(25),
+        ac-fail-reboot(26),
+        mgmt-processor-fail(27),
+        pci-pme(28),
+        keyboard(29),
+        chipcard-reader(30),
+        remote-manager(31),
+        remote-manager-reset(32),
+        power-cy

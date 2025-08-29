@@ -1,0 +1,517 @@
+AVICI-MODULE-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+   MODULE-IDENTITY, OBJECT-TYPE, Integer32, TimeTicks, Gauge32, Counter64,
+   NOTIFICATION-TYPE
+      FROM SNMPv2-SMI
+   DisplayString
+      FROM SNMPv2-TC
+   MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+      FROM SNMPv2-CONF
+   aviciBayIndex, aviciSlotIndex
+      FROM AVICI-BAY-MIB
+   AviciPartNumberType, AviciRevisionType, AviciSerialNumberType,
+   AviciProductIdType, AviciHighAvailabilityType 
+      FROM AVICI-TC
+   aviciMibs
+      FROM AVICI-SMI
+   aviciSysTrapDescr
+      FROM AVICI-SYSTEM-MIB;   
+
+aviciModuleMIB MODULE-IDENTITY
+--  Should be: LAST-UPDATED   "200003031812Z"
+   LAST-UPDATED   "010316134800Z"
+   ORGANIZATION   "Avici Systems, Inc."
+   CONTACT-INFO   "
+                  Avici Systems, Inc.
+                  101 Billerica Avenue
+                  North Billerica, MA 01862-1256
+ 
+                  (978) 964-2000
+                  (978) 964-2100 (fax)
+ 
+                  snmp@avici.com"
+   DESCRIPTION
+      "This MIB module specifies those managed objects that monitor and
+       control a forwarding module."
+   REVISION      "010316134800Z"
+   DESCRIPTION
+      "Added new aviciModuleIncompatibleSW trap."
+   REVISION      "000303181200Z"
+   DESCRIPTION
+      "Added two new enumerated values to the aviciModuleOperStatus object."
+   REVISION      "000523151500Z"
+   DESCRIPTION
+      "Cleaned up mib."
+   REVISION      "990330095500Z"
+   DESCRIPTION
+      "Created MIB module."
+   ::= { aviciMibs 5 }
+
+
+aviciModuleObjects       OBJECT IDENTIFIER ::= { aviciModuleMIB 1 }
+
+aviciModuleNotifications OBJECT IDENTIFIER ::= { aviciModuleMIB 2 }
+
+aviciModuleNotificationPrefix OBJECT IDENTIFIER ::=
+     { aviciModuleNotifications 0 }
+
+aviciServerAccessModuleNotifications OBJECT IDENTIFIER ::= { aviciModuleMIB 4 }
+
+aviciServerAccessModuleNotificationPrefix OBJECT IDENTIFIER ::= 
+     { aviciServerAccessModuleNotifications 0 }
+
+--  the Module table
+--        
+--  This table contains parameters and state variables
+--  for modules within the System.
+
+aviciModuleTable    OBJECT-TYPE
+        SYNTAX      SEQUENCE OF AviciModuleEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "This table contains parameters and state variables
+             for all modules in the system."
+        ::= { aviciModuleObjects 1 }
+
+aviciModuleEntry    OBJECT-TYPE
+        SYNTAX      AviciModuleEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "The status and parameter values for a module
+             in the TSR bay."
+        INDEX       { aviciBayIndex, aviciSlotIndex }
+        ::= { aviciModuleTable 1 }
+    
+AviciModuleEntry ::= SEQUENCE {
+         aviciModuleAdminStatus      INTEGER,
+         aviciModuleOperStatus       INTEGER,
+         aviciModuleUpTime           TimeTicks,
+         aviciModuleCurrTemp         Integer32,
+         aviciModuleMaxTemp          Gauge32,
+         aviciModuleDescr            DisplayString,
+         aviciModuleAssySerialNumber AviciSerialNumberType,
+         aviciModuleLineSerialNumber AviciSerialNumberType,
+         aviciModuleMbSerialNumber   AviciSerialNumberType,
+         aviciModuleAssyRevision     AviciRevisionType,
+         aviciModuleLineRevision     AviciRevisionType,
+         aviciModuleMbRevision       AviciRevisionType,
+         aviciModuleSoftwareVersion  DisplayString,
+         aviciModuleFirmwareVersion  DisplayString,
+         aviciModuleAssyProductId    AviciProductIdType,
+         aviciModuleLinePartNumber   AviciPartNumberType,
+         aviciModuleMbPartNumber     AviciPartNumberType
+    }
+    
+aviciModuleAdminStatus OBJECT-TYPE
+   	SYNTAX INTEGER {                  
+       		up (1),                  
+        	down (2)
+   	}                          
+   	MAX-ACCESS   read-write   
+   	STATUS       current     
+   	DESCRIPTION                          
+       		"The administrative state of this module."
+   	DEFVAL { down }        
+     ::= { aviciModuleEntry 1 }
+
+aviciModuleOperStatus OBJECT-TYPE
+        SYNTAX INTEGER {
+               up(1),
+               down(2),
+               unconfigured(3),
+               unknown(4),
+               testing(5),
+               failed(6),
+	       misconfigured(7),
+	       incompatibleSW(8),
+	       upgrading(9)
+        }
+        MAX-ACCESS   read-only
+        STATUS       current
+        DESCRIPTION
+                "The operating state of the module."
+     ::= { aviciModuleEntry 2 }
+ 
+aviciModuleUpTime   OBJECT-TYPE
+        SYNTAX      TimeTicks
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The time in 100ths of seconds since the the
+             module booted."
+        ::= { aviciModuleEntry 3 }
+    
+aviciModuleCurrTemp OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The current temperature of the module in degrees C."
+        ::= { aviciModuleEntry 4 }
+    
+aviciModuleMaxTemp  OBJECT-TYPE
+        SYNTAX      Gauge32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The maximum temperature reported by the module in
+             degrees C."
+        ::= { aviciModuleEntry 5 }
+
+aviciModuleDescr    OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE (0..255))
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "A text string containing a description of the type
+             of module card in the slot."
+        ::= { aviciModuleEntry 6 }
+    
+aviciModuleAssySerialNumber   OBJECT-TYPE
+        SYNTAX      AviciSerialNumberType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The serial number of the module assembly in the slot."
+        ::= { aviciModuleEntry 7 }
+    
+aviciModuleLineSerialNumber   OBJECT-TYPE
+        SYNTAX      AviciSerialNumberType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The serial number of the line card attached to
+             the module in the slot."
+        ::= { aviciModuleEntry 8 }
+
+aviciModuleMbSerialNumber     OBJECT-TYPE
+        SYNTAX      AviciSerialNumberType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The serial number of the mother board in the slot."
+        ::= { aviciModuleEntry 9 }    
+
+aviciModuleAssyRevision       OBJECT-TYPE
+        SYNTAX      AviciRevisionType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The revision number of the module assembly in the slot."
+        ::= { aviciModuleEntry 10 }    
+    
+aviciModuleLineRevision       OBJECT-TYPE
+        SYNTAX      AviciRevisionType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The revision number of the line card attached
+             to the module in the slot."
+        ::= { aviciModuleEntry 11 }
+
+aviciModuleMbRevision         OBJECT-TYPE
+        SYNTAX      AviciRevisionType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The revision number of the mother board in the slot."
+        ::= { aviciModuleEntry 12 }    
+
+aviciModuleSoftwareVersion    OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE (0..255))
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The version of the software running on the module in the slot."
+        ::= { aviciModuleEntry 13 }  
+
+aviciModuleFirmwareVersion    OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE (0..255))
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The version of the firmware running on the module in the slot."
+        ::= { aviciModuleEntry 14 }  
+
+aviciModuleAssyProductId      OBJECT-TYPE
+        SYNTAX      AviciProductIdType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The product identification number of the module assembly in
+             the slot."
+        ::= { aviciModuleEntry 15 }      
+
+aviciModuleLinePartNumber     OBJECT-TYPE
+        SYNTAX      AviciPartNumberType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The part number of the line card attached to the module in
+             the slot."
+        ::= { aviciModuleEntry 16 }  
+
+aviciModuleMbPartNumber       OBJECT-TYPE
+        SYNTAX      AviciPartNumberType
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The part number of the mother board in the slot."
+        ::= { aviciModuleEntry 17 }         
+        
+
+--
+--  the Module IP table
+--
+
+aviciModuleIpTable     OBJECT-TYPE
+        SYNTAX      SEQUENCE OF AviciModuleIpEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+                "This table contains the per-module Avici proprietary
+                 IP counters."
+        ::= { aviciModuleObjects 2 }
+    
+aviciModuleIpEntry     OBJECT-TYPE
+        SYNTAX      AviciModuleIpEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+                "The per module aggregate IP counters."
+        INDEX       { aviciBayIndex, aviciSlotIndex }
+        ::= { aviciModuleIpTable 1 }
+    
+AviciModuleIpEntry ::= SEQUENCE {
+        aviciModuleIpInReceives      Counter64,
+        aviciModuleIpInHdrErrors     Counter64,
+        aviciModuleIpInAddrErrors    Counter64,
+        aviciModuleIpForwDatagrams   Counter64,
+        aviciModuleIpInUnknownProtos Counter64,
+        aviciModuleIpInDiscards      Counter64,
+        aviciModuleIpInDelivers      Counter64,
+        aviciModuleIpOutRequests     Counter64,
+        aviciModuleIpOutDiscards     Counter64,
+        aviciModuleIpOutNoRoutes     Counter64,
+        aviciModuleIpFragOKs         Counter64,
+        aviciModuleIpFragFails       Counter64,
+        aviciModuleIpFragCreates     Counter64
+    }
+
+aviciModuleIpInReceives OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The total number of input datagrams received from
+            interfaces, including those received in error."
+    ::= { aviciModuleIpEntry 1 }
+
+
+aviciModuleIpInHdrErrors OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of input datagrams discarded due to errors in
+            their IP headers, including bad checksums, version number
+            mismatch, other format errors, time-to-live exceeded, errors
+            discovered in processing their IP options, etc."
+    ::= { aviciModuleIpEntry 2 }
+
+aviciModuleIpInAddrErrors OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of input datagrams discarded because the IP
+            address in their IP header's destination field was not a
+            valid address to be received at this entity.  This count
+            includes invalid addresses (e.g., 0.0.0.0) and addresses of
+            unsupported Classes (e.g., Class E).  For entities which are
+            not IP routers and therefore do not forward datagrams, this
+            counter includes datagrams discarded because the destination
+            address was not a local address."
+    ::= { aviciModuleIpEntry 3 }
+
+aviciModuleIpForwDatagrams OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of input datagrams for which this entity was not
+            their final IP destination, as a result of which an attempt
+            was made to find a route to forward them to that final
+            destination.  In entities which do not act as IP routers,
+            this counter will include only those packets which were
+            Source-Routed via this entity, and the Source-Route option
+            processing was successful."
+    ::= { aviciModuleIpEntry 4 }
+
+aviciModuleIpInUnknownProtos OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of locally-addressed datagrams received
+            successfully but discarded because of an unknown or
+            unsupported protocol."
+
+    ::= { aviciModuleIpEntry 5 }
+
+aviciModuleIpInDiscards OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of input IP datagrams for which no problems were
+            encountered to prevent their continued processing, but which
+            were discarded (e.g., for lack of buffer space).  Note that
+            this counter does not include any datagrams discarded while
+            awaiting re-assembly."
+    ::= { aviciModuleIpEntry 6 }
+
+aviciModuleIpInDelivers OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The total number of input datagrams successfully delivered
+            to IP user-protocols (including ICMP)."
+    ::= { aviciModuleIpEntry 7 }
+
+aviciModuleIpOutRequests OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The total number of IP datagrams which local IP user-
+            protocols (including ICMP) supplied to IP in requests for
+            transmission.  Note that this counter does not include any
+            datagrams counted in ipForwDatagrams."
+    ::= { aviciModuleIpEntry 8 }
+
+aviciModuleIpOutDiscards OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of output IP datagrams for which no problem was
+            encountered to prevent their transmission to their
+            destination, but which were discarded (e.g., for lack of
+            buffer space).  Note that this counter would include
+            datagrams counted in ipForwDatagrams if any such packets met
+            this (discretionary) discard criterion."
+    ::= { aviciModuleIpEntry 9 }
+
+aviciModuleIpOutNoRoutes OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of IP datagrams discarded because no route could
+            be found to transmit them to their destination.  Note that
+            this counter includes any packets counted in ipForwDatagrams
+            which meet this `no-route' criterion.  Note that this
+            includes any datagrams which a host cannot route because all
+            of its default routers are down."
+    ::= { aviciModuleIpEntry 10 }
+
+aviciModuleIpFragOKs OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of IP datagrams that have been successfully
+            fragmented at this entity."
+    ::= { aviciModuleIpEntry 11 }
+
+aviciModuleIpFragFails OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of IP datagrams that have been discarded because
+            they needed to be fragmented at this entity but could not
+            be, e.g., because their Don't Fragment flag was set."
+    ::= { aviciModuleIpEntry 12 }
+
+aviciModuleIpFragCreates OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The number of IP datagram fragments that have been
+            generated as a result of fragmentation at this entity."
+    ::= { aviciModuleIpEntry 13 }
+
+--
+--  the Module ICMP table
+--
+
+aviciModuleIcmpTable   OBJECT-TYPE
+        SYNTAX      SEQUENCE OF AviciModuleIcmpEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+                "This table contains the per-module Avici proprietary
+                 ICMP counters."
+        ::= { aviciModuleObjects 3 }
+    
+aviciModuleIcmpEntry   OBJECT-TYPE
+        SYNTAX      AviciModuleIcmpEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+                ""
+        INDEX       { aviciBayIndex, aviciSlotIndex}
+        ::= { aviciModuleIcmpTable 1 }
+    
+AviciModuleIcmpEntry ::= SEQUENCE {
+        aviciModuleIcmpInMsgs           Counter64,
+        aviciModuleIcmpInErrors         Counter64,
+        aviciModuleIcmpInDestUnreachs   Counter64,
+        aviciModuleIcmpInTimeExcds      Counter64,
+        aviciModuleIcmpInParmProbs      Counter64,
+        aviciModuleIcmpInSrcQuenchs     Counter64,
+        aviciModuleIcmpInRedirects      Counter64,
+        aviciModuleIcmpInEchos          Counter64,
+        aviciModuleIcmpInEchoReps       Counter64,
+        aviciModuleIcmpInTimestamps     Counter64,
+        aviciModuleIcmpInTimestampReps  Counter64,
+        aviciModuleIcmpInAddrMasks      Counter64,
+        aviciModuleIcmpInAddrMaskReps   Counter64,
+        aviciModuleIcmpOutMsgs          Counter64,
+        aviciModuleIcmpOutErrors        Counter64,
+        aviciModuleIcmpOutDestUnreachs  Counter64,
+        aviciModuleIcmpOutTimeExcds     Counter64,
+        aviciModuleIcmpOutParmProbs     Counter64,
+        aviciModuleIcmpOutSrcQuenchs    Counter64,
+        aviciModuleIcmpOutRedirects     Counter64,
+        aviciModuleIcmpOutEchos         Counter64,
+        aviciModuleIcmpOutEchoReps      Counter64,
+        aviciModuleIcmpOutTimestamps    Counter64,
+        aviciModuleIcmpOutTimestampReps Counter64,
+        aviciModuleIcmpOutAddrMasks     Counter64,
+        aviciModuleIcmpOutAddrMaskReps  Counter64
+    }
+aviciModuleIcmpInMsgs OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The total number of ICMP messages which the entity
+             received.  Note that this counter includes all those counted
+             by aviciModuleIcmpInErrors."
+        ::= { aviciModuleIcmpEntry 1 }
+
+aviciModuleIcmpInErrors OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The number of ICMP messages which the entity received but
+            determined

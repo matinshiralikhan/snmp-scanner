@@ -1,0 +1,1396 @@
+-- For an overview of this MIB, see the DESCRIPTION of the module.
+--
+-- References
+--
+-- G.964    ITU-T Recommendation G.964, V Interfaces at the digital local
+--          exchange (LE) - V5.1-interface (based on 2048 kbit/s) for the
+--          support of access network (AN), June 1994
+--
+-- G.965    ITU-T Recommendation G.965, V-interfaces at the digital local
+--          exchange (LE) - V5.2 interface (based on 2048 kbit/s) for the
+--          support of access network (AN), March 1995
+--
+-- X.721    ITU-T Recommendation X.721, Information Technology - Open Systems
+--          Interconnection - Structure of Management Information: Definition of
+--          Management Information, 1992
+--          The identical text is also published as ISO/IEC International
+--          Standard 10165-2.
+--
+-- X.731    ITU-T Recommendation X.731, Information Technology - Open Systems
+--          Interconnection - Systems Management: State Management Function,
+--          January 1992
+--          The identical text is also published as ISO/IEC International
+--          Standard 10164-2.
+--
+-- SDSL     Symmetrical single pair high bitrate Digital Subscriber Line (SDSL),
+--          ETSI TS 101 524, V1.1.1 (2001-04).
+--
+-- RFC 1597 Address Allocation for Private Internets
+--
+-- 802.3    Carrier Sense multiple access with collision detection (CSMA/CD)
+--          access method and physical layer specifications.
+--          IEEE Std 802.3, 1998 Edition
+--
+-- This MIB has been tested with the following SNMP tools:
+--
+-- AdventNet SnmpUtilities 4.0.0 Standard Editition (Evaluation)
+--
+-- Castle Rock Computing SNMPc 6.0.9 Workgroup Edition
+--
+-- net-snmp 5.0.6
+--
+-- MG-Soft MIB Browser 8.0.0.3893 Professional Edition (Evaluation)
+--
+
+PEGASUS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+
+  enterprises,
+  Integer32,
+  Counter32,
+  IpAddress,
+  OBJECT-TYPE,
+  MODULE-IDENTITY
+    FROM SNMPv2-SMI
+
+  DisplayString,
+  TruthValue,
+  RowStatus,
+  TEXTUAL-CONVENTION
+    FROM SNMPv2-TC;
+
+pegasusMibModule  MODULE-IDENTITY
+  LAST-UPDATED "200412170000Z"  -- 17 December, 2004
+  ORGANIZATION "Schmid Telecom, Zurich"
+  CONTACT-INFO
+    "Schmid Telecom AG
+     Binzstrasse 35, CH-8048 Zurich
+     Switzerland
+
+     Email: xdslsupport@schmid-telecom.ch"
+  DESCRIPTION
+    "This MIB applies to the PEGASUS SDSL product manufactured by Schmid
+    Telecom Zurich. The MIB is modelled after the PEM management model, so
+    object hierarchy and individual variables agree with the PEM client.
+
+    The overall structure is five groups, one for each of DSL, V5 and Data
+    cards, one with global parameters for the whole rack, and finally one group
+    for performance history measurement.
+
+    The DSL group contains four tables:
+
+    - dslCardTable       one entry for each DSL card (line card) configured.
+    - dslLinkTable       one entry for each DSL link.
+    - dslInterfaceTable  one entry per DSL interface, i.e. two per DSL link.
+    - iadTable           one entry per DSL link.
+    - dslLinkCosTable    one entry per DSL link.
+
+    The V5 group contains five tables:
+
+    - v5CardTable        one entry for each V5 card configured.
+    - v5LinkTable        one entry for each V5 link.
+    - v5InterfaceTable   one entry for each V5 interface.
+    - v5IsdnPortTable    one entry per ISDN User Port (S0 interface on IAD).
+    - v5LccTable         one entry per Logical Communication Channel.
+
+    The data switch group contains two tables:
+
+    - dataCardTable      one entry per data card (normally one)
+    - dataPortTable      one entry per trunk interface.
+
+    The Pegasus System group contains individual variables related to the
+    rack as a whole.
+
+    The perf group for performance histories contains two tables and one extra
+    variable:
+
+    - perfSweeperCyclePeriod  how soon are unused perfDataTable entries cleared
+    - perfControlTable        configuration of performance history monitoring
+    - perfDataTable           performance history registers
+
+    Note
+
+    - Notification definitions are singled out to their own MIB, to allow for
+      alternative sets of notification styles.
+    - Tables in this MIB are indexed hierarchically with physical attributes.
+      E.g. all cards are indexed by the slot number. DSL links are indexed by
+      two variables: first the slot number of the DSL card which carries the
+      link, then the number of the link within that card.
+    - Unlike the PEM client, this MIB does not model V5 Physical Communication
+      Channels explicitely. They have no interesting variables of their own.
+      Rather, the user allots a range of these objects through the V5 link
+      configuration, and then maps the Logical Communication Channels to them
+      (using indexes within the alloted range, of course). These objects are
+      then created, deleted and managed under the hood.
+    - V5 interfaces are logical entities, unlike DSL interfaces.
+    - ISDN user ports are physically part of the IAD, and are indexed by DSL
+      attributes. Their configuration, though, belongs to V5, so the user port
+      tables are in the V5 group, not in the DSL group."
+
+  REVISION "200412170000Z"  -- 17 December, 2004
+  DESCRIPTION
+    "A new table dslLinkCosTable has been added to the dsl branch to allow 
+    the configuration of the Class of Service (COS) attributes. Each row 
+    within this table corresponds to a DSL link.
+    Besides, some missing type and variable descriptions have been added."
+  REVISION "200406140000Z"  -- 14 June, 2004
+  DESCRIPTION
+    "Line identifiers are have been added for ISDN user ports and V5 links."
+  REVISION "200404080000Z"  -- 8 April, 2004
+  DESCRIPTION
+    "Maximum size of dslLinkAddress and trapDestination have been increased."
+  REVISION "200312110000Z"  -- 11 December, 2003
+  DESCRIPTION
+    "Improved the description of DslLinkLoopEnum. The variables 
+    v5IsdnPortActiveLoop and authRespEnabled are now obsolete. The agent never 
+    sends an error message if the request contains a wrong community string."
+  REVISION "200310300000Z"  -- 30 October, 2003
+  DESCRIPTION
+    "Corrected the value range of perfSweepCyclePeriod. The new maximum value 
+    is 604800 seconds (1 week)."
+  REVISION "200310240000Z"  -- 24 October, 2003
+  DESCRIPTION
+    "Declared perfControlEffectiveUpdatePeriod as obsolete. The definition 
+    would be now redundant to perfControlUpdatePeriod.
+    The behaviour of v5LccPccV5LinkNumber/v5LccPccTimeslot has been modified.
+    The assignment of a PCC becomes active after both attributes have been set.
+    To erase the PCC, only one of these attributes has to be set to 0. Write 
+    access is allowed for RowStatus active now. The comments of attributes and 
+    table habe been aapted."
+  REVISION "200310020000Z"  -- 2 October, 2003
+  DESCRIPTION
+    "Declared hwAdaptionPolicy as obsolete. The definition of DataPortSpeedEnum
+    and DataPortFlowConrtolEnum has been moved within the MIB file to make 
+    possible the compilation without errors using the MG-Soft MIB Compiles.
+    This revision of the MIB is compatible with the preceeding revision."
+  REVISION "200303140000Z"  -- 14 March, 2003
+  DESCRIPTION
+    "Deleted all IP base address objects: dslCardIPBaseAddress,
+    dataCardIPBaseAddress, and v5CardIPBaseAddress.  The base address of a
+    card can no longer be set through Pegasus Management, but only through
+    the CLI on the card itself.
+    The remaining objects were renumbered to keep the numbering compact, so
+    this revision of the MIB is again NOT COMPATIBLE with preceeding revisions!
+    Changed the type of perfControlIndex and perfDataIndex from INTEGER to
+    Integer32, with range (1..2147483647), which is the set of positive values
+    possible for an Integer32.  This change is rather formal (Integer32 is
+    indistinguishable from INTEGER, as SNMPv2-SMI puts it, that is, its
+    serialisation is identical to INTEGER), but it makes certain parsers happy.
+    In fact, the value is always chosen by the client, and the agent gladly
+    takes what it gets - including 0 and negative values."
+  REVISION "200303110000Z"  -- 11 March, 2003
+  DESCRIPTION
+    "Deleted all config version objects: dslCardConfigVersion,
+    v5CardConfigVersion, and dataCardConfigVersion.  These objects were never
+    really useful for customers, and so have been removed.  Objects following
+    them were renumbered, so this revision of the MIB is NOT COMPATIBLE with
+    preceeding revisions!
+    Added new literals at end of DataPortSpeedEnum and DataPortFlowControlEnum
+    to convey that the value of a (read-only) status variable is currently
+    unknown (for example because a sub-device like the Iad cannot be queried
+    because is not connected).
+    Added four new objects to the Iad table, to describe configuration and
+    corresponding status of the Ethernet port on the Iad.  This was mandated
+    by the Iad Rev. B, which can control its Ethernet port and also report its
+    status.  For the older Iad Rev. B, control and status of the Ethernet port
+    are not available, and the new objects will read with fixed values. The
+    objects are: iadEthPortSpeed, iadEthCurrentPortSpeed, iadEthFlowControl,
+    iadEthCurrentFlowControl."
+  REVISION "200210090000Z"  -- 9 October, 2002
+  DESCRIPTION
+    "SignalQuality and Attenuation were prefixed with dslLink in
+    dslInterfaceEntry sequence, changed to dslInterface.
+    Type DslLinkNumber was defined as 1..8, but V5 configurations already hold
+    user port parameters for future DSL cards with 16 DSL links. This caused
+    problems with some clients, so the definition was changed to 1..16.
+    Revamped description of writeCommunity."
+  REVISION "200209190000Z"  -- 19 September, 2002
+  DESCRIPTION
+    "The following objects were added or changed:
+
+    dataPortSpeed         New literal autoCrossoverAndPortSpeed(1) was added to
+                          type DataPortSpeedEnum. Warning: existing literals
+                          have changed their ordinal numbers.
+                          Revamped description, added reference.
+
+    v5CardFlags           Four new objects added to table v5CardTable, and
+    v5CardETSIRelease     the new type V5CardFlagSet.
+    v5CardE1LineCode
+    v5CardFrameFormat
+
+    v5LinkAlarmStatus     New literal v5LinkAlarmIdFailure(6) was added to type
+                          V5LinkAlarmStatusElem (at the end, without changing
+                          the ordinal numbers of existing literals).
+
+    iadAlarmStatus        New literal dcContinuity(2) was added to type
+                          IadAlarmStatusElem (at the end, without changing the
+                          ordinal numbers of existing literals).
+
+    dslInterfaceSignalQuality  Three new objects added to dslInterfaceTable.
+    dslInterfaceAttenuation
+    v5InterfaceAlarmStatus"
+  REVISION "200208230000Z"  -- 23 August, 2002
+  DESCRIPTION
+    "Fixed a number of typos and formatting problems. Renamed l2 group to data
+    group. (Input from BBe)."
+  REVISION "200207160000Z"  -- 16 July, 2002
+  DESCRIPTION
+    "Changed all type assignments with BITS to textual conventions (BITS is part
+    of the OBJECT-TYPE and TEXTUAL-CONVENTION macros (for SMI v2 only), but not
+    a ASN.1 builtin or DefinedType, and so cannot be used in a type assignment
+    or sequence definition). The types are:
+    AvailabilityStatusElem, DslLinkAlarmElem, DslCardAlarmStatus,
+    IadAlarmStatusElem, DslPerformanceStatusElem, V5LinkAlarmStatusElem,
+    V5IsdnPortAlarmStatusElem, RackAlarmStatusElem, PerfControlStatus.
+    Added import clause for TEXTUAL-CONVENTION.
+    Changed dataCardAvailabilityStatus in DataCardEntry from BITS to
+    AvailabilityStatusElem.
+    Changed spelling bit-names of AvailabilityStatusElem to agree with ASN.1
+    definitions in X.721.
+    Added description for the AvailabilityStatusElem textual convention (taken
+    from attributes, with updates).
+    In v5CardTable and v5LccTable, changed all read-write access clauses to
+    read-create.
+    Improved list of references in initial comment.
+    Added list of tools tested with this MIB to initial comment.
+    Constrained type Priority to (0..7).
+    Constrained dslLinkNumberOfZBits to (0..1)."
+  REVISION "200207030000Z"  -- 3 July, 2002
+  DESCRIPTION
+    "dslLinkAssignedTrunk was TrunkNumber in its Object-Type definition, fixed
+    to TrunkNumberOrZero. For dslCardIPBaseAddress, v5CardIPBaseAddress and
+    dataCardIPBaseAddress: corrected descriptions and examples to have plausible
+    slot-numbers. ipBaseAddress adapted, with general examples."
+  REVISION "200206240000Z"  -- 24 June, 2002
+  DESCRIPTION
+    "User manual realignment with syntax errors fixed, raw version."
+  REVISION "200206200000Z"  -- 20 June, 2002
+  DESCRIPTION
+    "Changed all ...IPAddressPrefix variable names to ...IPBaseAddress (dslCard,
+    v5Card, dataCard, pegasusSystem. Changed the variable in pegasusSystem from
+    DisplayString to IpAddress, to agree with other variables.
+    Renamed dataCardAlarmStatus to rackAlarmStatus (also renamed the associated
+    BITS type to RackAlarmStatusElem). Moved to pegasusSystem.
+    Renamed dslLinkAssociatedTrunk to dslLinkAssignedTrunk, to realign with
+    PEMClient.
+    Eliminated type DataPortNumber, used TrunkNumber in its place. Also created
+    type TrunkNumberOrZero, to allow reference to 'no trunk'.
+    Renamed ...ProgramVersion to ...FirmwareVersion: dslCard, dslCardM16, iad,
+    v5Card, dataCard.
+    Removed dataPortVLAN (and its type VLanId): is automatically computed as
+    part of the enhanced switching configuration. For future general VLAN
+    switching, it will be configured through standard MIBs.
+    Removed FilterBroadcast and FilterUnknown for both dslLink and dataPort:
+    present in the devices, but not in the PEMClient. It was not clear if these
+    are useful, and according to PSt it was decided to 'hide' them.
+    Removed special(4) from DslLinkLoopEnum - no longer supported."
+  REVISION "200206070000Z"  -- 7 June, 2002
+  DESCRIPTION
+    "Removed ProceduralStatus and its enumeration type from all three cards and
+    IAD. Fixed spelling of 'v5LccIsProteced' to 'v5LccIsProtected'. Improved
+    various descriptions."
+  REVISION "200205220000Z"  -- 22 May, 2002
+  DESCRIPTION
+    "Changed Gauge32 in perfData to Integer32, removed import for Gauge32.
+    Added description for v5CardRowStatus."
+  REVISION "200205100000Z"  -- 10 May, 2002
+  DESCRIPTION
+    "Improved descriptions for dslLink{DataRate,LinkRate,NumberOfBRA} and
+    dslLinkDynamicSlotAllocation.
+    Added 6 remaining objects for SNMP configuration to group pegasusSystem
+    (read/write/trapCommunity, agentPort, authRespEnabled, trapDestination).
+    Improved description of objects in perf group.
+    DslCard, dataCard: removed AdminState, renumbered attributes contiguously.
+    v5Lcc: renumbered objects contiguously, starting at 1.
+    v5Interface: added RowStatus, changed all read-write objects to read-create,
+    renumbered objects contigously, starting at 1.
+    v5Link: added RowStatus, changed all read-write objects to read-create.
+    iad: removed AdminState, renumbered attributes contiguously."
+  REVISION "200204250000Z"  -- 25 Apr, 2002
+  DESCRIPTION
+    "Added group for performance history of V5 links and DSL interfaces.
+    Added description for dslLinkNumberOfBRA, dslLinkDataRate, and
+    dslLinkLineRate."
+  REVISION "200204160000Z"  -- 16 Apr, 2002
+  DESCRIPTION
+    "Changed numbering scheme. { schmidtelecom 1 } is now reserved for a
+    centralized registry, and the pegasusMibModule is { schmidtelecom 2 }.
+    All groups and objects in this and other Pegasus MIBs are below
+    pegasusMibModule."
+  REVISION "200204030000Z"  -- 3 Apr, 2002
+  DESCRIPTION
+    "v5CardTable and V5LccTable (LogCommChan) now have a RowStatus. For 
+    v5CardTable, this controls provisioning mode, but it does not yet
+    support creation. For v5LccTable, it controls verification of the
+    v5LccPccV5LinkNumber and and v5LccPccTimeslot columns, which define
+    the Pcc (PhysCommChan) (i.e. the RowStatus supports transactions on
+    these values). Again, creation is not yet supported for v5LccTable.
+    The new object mibRevision holds the revision number of the MIB with
+    which the agent was compiled."
+  REVISION "200203190000Z"  -- 19 Mar, 2002
+  DESCRIPTION
+    "Added missing import of DisplayString. Changed definitions of dslInterface
+    counter values to Counter32 consistently. Added one missing variable to
+    V5IsdnPortEntry sequence."
+  REVISION "200203140000Z"  -- 14 Mar, 2002
+  DESCRIPTION
+    "Initial comments updated and moved to the module description, where they
+    are more useful for typical browsers."
+  REVISION "200203010000Z"  -- 1 Mar, 2002
+  DESCRIPTION
+    "Added PegasusSystem."
+  REVISION "200202280000Z"  -- 28 Feb, 2002
+  DESCRIPTION
+    "Removed dslInterfaceIsRestartEnabled. Renumbered dslInterfaceEntry and
+    dslLinkEntry columns to start with one and form a compact sequence."
+  REVISION "200202180000Z"  -- 18 Feb, 2002
+  DESCRIPTION
+    "Added initial comment with overview and additional hints.
+    Corrected spelling of CommStateEnum literals to comply with SNMPv2 (dashes
+    were replaced by mixed-case spelling).
+    Added VLAN support (DSL link and data card port). Presently only for
+    enhanced mode, transparent and VLAN modes to come.
+    Removed some VLAN related definitions which are not yet used."
+  REVISION "200202140000Z"  -- 14 Feb, 2002
+  DESCRIPTION
+    "Added definitions for data switch and data switch port."
+  REVISION "200201250000Z"  -- 25 Jan, 2002
+  DESCRIPTION
+    "Added object-type definition of v5IsdnPortAlarmStatus. Renumbered
+     remaining objects."
+  REVISION "200201230000Z"  -- 23 Jan, 2002
+  DESCRIPTION
+    "Changed all occurrences of NetworkAddress to IpAddress (imported
+    from SNMPv2-SMI). NetworkAddress was in SNMPv1, but was replaced
+    by IpAddress for SNMPv2.
+
+    Corrected dataCardVLANMode to SYNTAX TruthValue - it erronously
+    used NetworkAddress.
+
+    Correct the year on the previous revision clause."
+  REVISION "200012210000Z"  -- 21 Dec, 2001
+  DESCRIPTION
+    "Initial revision."
+  ::= { schmidtelecom 2 }
+
+schmidtelecom      OBJECT IDENTIFIER ::= { enterprises 6368 }
+--pegasus            OBJECT IDENTIFIER ::= { schmidtelecom 2 }
+
+-- groups
+
+dsl            OBJECT IDENTIFIER ::= { pegasusMibModule 1 }
+v5             OBJECT IDENTIFIER ::= { pegasusMibModule 2 }
+data           OBJECT IDENTIFIER ::= { pegasusMibModule 3 }
+pegasusSystem  OBJECT IDENTIFIER ::= { pegasusMibModule 4 }
+-- reserve { pegasusMibModule 5 } for leanTrapModule
+-- reserve { pegasusMibModule 6 } for oldTrapModule
+perf           OBJECT IDENTIFIER ::= { pegasusMibModule 7 }
+
+-- General Pegasus Enumerations and Subranges
+
+AdminStateEnum ::= INTEGER {
+    locked(1),
+    unlocked(2),
+    shutdown(3)
+  }
+
+OperStateEnum ::= INTEGER {
+    enabled(1),
+    disabled(2)
+  }
+
+AvailabilityStatusElem ::= TEXTUAL-CONVENTION
+  STATUS      current
+  DESCRIPTION
+          "The availability status gives more detailed information about
+          failures within a device. An empty status set means that no error
+          exists. Possible status are:
+          inTest        The device is under test.
+          failed        The device has an internal fault that prevents it from 
+                        operating.
+          powerOff      The device requires power to be applied and is not 
+                        powered on.
+          offLine       The device requires a routine operation to be performed
+                        to place it online and make it available for use.
+          offDuty       The device has been made inactive by an internal control
+                        process in accordance with a predetermined time
+                        schedule.
+          dependency    The device can not operate because some other resource 
+                        on which it depends is unavailable.
+          degraded      The device is partially defective but still operable.
+          notInstalled  The device is not present, or incomplete.
+          logFull       The log is full."
+  REFERENCE
+          "X.731, section 8.1.2.3 (explanation)
+           X.721, section 14.2 (formal definition of values)"
+  SYNTAX      BITS {
+                inTest(0),
+                failed(1),
+                powerOff(2),
+                offLine(3),
+                offDuty(4),
+                dependency(5),
+                degraded(6),
+                notInstalled(7),
+                logFull(8)
+              }
+
+CommStateEnum ::=        -- literals: must lc initial, no _
+  INTEGER {
+    disconnected(1),     -- agent-device connection not established
+    init(2),             -- slot-card side only: wait for agent to connect
+    identification(3),   -- identification of detected device
+    checkHw(4),          -- substate of identification: compare HW version
+    hwAdaption(5),       -- agent side only: MBean is adapted to match HW
+    checkHwVers(6),      -- substate of identification: compare program version
+    wrongProgram(7),     -- program update is initiated
+    checkConfig(8),      -- substate of identification: compare config version
+    downloadConfig(9),   -- configuration is downloaded from remote object
+    uploadConfig(10),    -- configuration is uploaded to remote object
+    statusSynch(11),     -- dynamic attributes are being synchronised
+    resetting(12),       -- the device is going to be reset
+    inactive(13),        -- object is in inactive state
+    active(14)           -- connection was successfully established
+  }
+
+DataPortSpeedEnum ::= INTEGER {
+    autoCrossoverAndPortSpeed(1),
+    autoNegotiationPortSpeed(2),
+    base100TFullDuplex(3),
+    base100THalfDuplex(4),
+    base10TFullDuplex(5),
+    base10THalfDuplex(6),
+    unknown(7)
+  }
+
+DataPortFlowControlEnum ::= INTEGER {
+    autoNegotiationFlowControl(1),
+    onFlowControl(2),
+    offFlowControl(3),
+    unknown(4)
+  }
+
+SlotNumber         ::= INTEGER(1..12)
+DataCardSlotNumber ::= INTEGER(1..2)
+V5SlotNumber       ::= INTEGER(3..4)
+DslSlotNumber      ::= INTEGER(5..12)
+DslLinkNumber      ::= INTEGER(1..16)
+TrunkNumber        ::= INTEGER(1..5)
+TrunkNumberOrZero  ::= INTEGER(0..5)
+Priority           ::= INTEGER(0..7) -- for VLANs
+
+-- *******************************************************************
+-- dsl card group
+--
+-- This group contains four tables:
+-- - dslCardTable
+-- - dslLinkTable
+-- - iadTable
+-- - dslInterfaceTable
+-- *******************************************************************
+-- Dsl Card Enumerations and Subranges
+
+DslLinkLoopEnum ::= INTEGER {
+    none(1),
+    loop1(2),   -- Loopback at the output of the LTU DSL circuits
+    loop2(3)    -- Loopback at the input of the IAD DSL circuits
+  }
+
+DslLinkAlarmElem ::= TEXTUAL-CONVENTION
+  STATUS      current
+  DESCRIPTION
+      "Bitset to represent alarms on a DSL link."
+  SYNTAX      BITS {
+                config(0),
+                service(1)
+              }
+
+DslLinkPSDMaskEnum ::= INTEGER {
+    symmetric(1),
+    asymmetric(2)
+  }
+
+
+-- DSL Card: DSL Card Table
+
+DslCardAlarmStatus ::= TEXTUAL-CONVENTION
+  STATUS      current
+  DESCRIPTION
+      "Bitset to represent alarms on a DSL card."
+  SYNTAX      BITS {
+                intercom(0)
+              }
+
+dslCardTable OBJECT-TYPE
+  SYNTAX      SEQUENCE OF DslCardEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "A table containing line card specific information."
+  ::= { dsl 1 }
+
+dslCardEntry OBJECT-TYPE
+  SYNTAX      DslCardEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "Row and index definition for line card table."
+  INDEX   { dslCardSlotNumber }
+  ::= { dslCardTable 1 }
+
+DslCardEntry ::= SEQUENCE {
+    dslCardSlotNumber          DslSlotNumber,
+
+--Device Part, without AdminState
+    dslCardAvailabilityStatus  AvailabilityStatusElem,
+    dslCardHardwareVersion     DisplayString,
+    dslCardManufacturer        DisplayString,
+    dslCardName                DisplayString,
+    dslCardOperState           OperStateEnum,
+    dslCardFirmwareVersion     DisplayString,
+    dslCardSerialNumber        DisplayString,
+  --action installNewSoftware
+--SlotCard Part
+    dslCardCommState           CommStateEnum,
+--DslCard Specific Part
+    dslCardAlarmStatus         DslCardAlarmStatus,
+    dslCardM16FirmwareVersion  DisplayString
+  }
+
+dslCardSlotNumber OBJECT-TYPE
+  SYNTAX      DslSlotNumber
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "Slot number for line card."
+  ::= { dslCardEntry 1 }
+
+dslCardAvailabilityStatus OBJECT-TYPE
+  SYNTAX      AvailabilityStatusElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The availability status gives more detailed information about
+          failures within a device. An empty status set means that no error
+          exists. Possible status are:
+          in test       The device is under test.
+          failed        The device has an internal fault that prevents it from 
+                        operating.
+          power off     The device requires power to be applied and is not 
+                        powered on.
+          off line      The device requires a routine operation to be performed
+                        to place it online and make it available for use.
+          off duty      The device has been made inactive by an internal control
+                        process in accordance with a predetermined time
+                        schedule.
+          dependency    The device can not operate because some other resource 
+                        on which it depends is unavailable.
+          degraded      The device is partially defective but still operable.
+          not installed The device is not present, or incomplete.
+          log full      The log is full."
+  ::= { dslCardEntry 2 }
+
+dslCardHardwareVersion OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Hardware version of the Line card. This is also called CHM-number (it
+          always starts with the letters 'CHM'). Example: CHM40510WA0A2. The
+          number '405' after the 'CHM' identifies the card as a line card."
+  ::= { dslCardEntry 3 }
+
+dslCardManufacturer OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Name of company which manufactured this line card/ltu."
+  ::= { dslCardEntry 4 }
+
+dslCardName OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "User defined ame of line card."
+  ::= { dslCardEntry 5 }
+
+dslCardOperState OBJECT-TYPE
+  SYNTAX      OperStateEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The operational state is a status property indicating whether or 
+          not a device is physically installed and working.
+          enabled   The device is partially or fully operable and available 
+                    for use.
+          disabled  The device is totally inoperable and unavailable to provide 
+                    service."
+  ::= { dslCardEntry 6 }
+
+dslCardFirmwareVersion OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Version number and build date of the firmware running on the line
+          card. This applies to the PPC part, the M16 firmware part has its own
+          version attribute, dslCardM16FirmwareVersion.
+          Example:
+            '1.3 20020607 16:34'
+          The format is 'major.minor YYYYMMDD hh:mm', where the fields are:
+          major     Major and minor version numbers, separated by a dot. Take at
+          minor     most 5 characters together, including the space. Both major
+                    and minor consist of digits only.
+          YYYYMMDD  Date (year YYYY, month MM 1-12 and day DD 1-31) of firmware
+                    build. Preceded and followed by exactly one space to
+                    separate it from the version numbers and time.
+          hh:mm     Time (hour hh 0-23 and minute mm 0-59) of firmware build."
+  ::= { dslCardEntry 7 }
+
+dslCardSerialNumber OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Serial number of the line card. Also called HM-number, as it always
+          starts with 'HM'. Example: HMVSS014810294."
+  ::= { dslCardEntry 8 }
+
+dslCardCommState OBJECT-TYPE
+  SYNTAX      CommStateEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The Management Comm State indicates the state of the management
+          connection between the PEM Server and the line card.
+          disconnected            No connection has been established.
+          init                    A connection has freshly been established on
+                                  the underlying protocol, but no management
+                                  information has been transmitted so far.
+          identification          The connected device is being identified.
+          check hardware          The connected hardware is compared to the one
+                                  stored in the configuration.
+          hardware adaptation     If the configured and the existing device do
+                                  not match, an adoption is made. The behaviour
+                                  in this case can be configured with the 'HW
+                                  Adaptation Policy' option.
+          check program version   The program version of the connected hardware
+                                  is compared to the one stored in the
+                                  configuration.
+          check config version    The configuration version of the connected
+                                  hardware is compared to the one stored in the
+                                  configuration.
+          download config         If a configuration version mismatch has been
+                                  detected and the 'Config Priority' of 'PEGASUS
+                                  system' is set to 'Device', the configuration
+                                  is downloaded from the device to the PEM
+                                  Server.
+          upload config           If a configuration version mismatch has been
+                                  detected and the 'Config Priority' of 'PEGASUS
+                                  system' is set to 'Server', the configuration
+                                  is uploaded from the PEM Server to the device.
+          status synch            The values of the status properties are being
+                                  synchronised.
+          resetting               The device is resetting.
+          inactive                The device is connected, but it is inactive,
+                                  that is not operational. This may be due to a
+                                  hardware mismatch.
+          active                  The management connection between the device
+                                  and the PEM Server is fully established and
+                                  the device is active."
+  ::= { dslCardEntry 9 }
+
+dslCardAlarmStatus OBJECT-TYPE
+  SYNTAX      DslCardAlarmStatus
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Alarm status of the line card. Bits assigned as follows:
+           bit 0    intercom    The intercom line between the PPC and M16
+                                has failed."
+  ::= { dslCardEntry 10 }
+
+dslCardM16FirmwareVersion OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current  -- optional? (future versions have no M16?)
+  DESCRIPTION
+          "Version number and build date of the firmware running on the line
+          card. This applies to the M16 part, the PPC firmware part has its own
+          version attribute, dslCardFirmwareVersion.
+          Example:
+            '1.3 20020607 16:34'
+          The format is 'major.minor YYYYMMDD hh:mm', where the fields are:
+          major     Major and minor version numbers, separated by a dot. Take at
+          minor     most 5 characters together, including the space. Both major
+                    and minor consist of digits only.
+          YYYYMMDD  Date (year YYYY, month MM 1-12 and day DD 1-31) of firmware
+                    build. Preceded and followed by exactly one space to
+                    separate it from the version numbers and time.
+          hh:mm     Time (hour hh 0-23 and minute mm 0-59) of firmware build."
+  ::= { dslCardEntry 11 }
+
+
+-- DSL Card: DSL Link Table
+
+dslLinkTable OBJECT-TYPE
+  SYNTAX      SEQUENCE OF DslLinkEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "A table containing dsl link specific information."
+  ::= { dsl 2 }
+
+dslLinkEntry OBJECT-TYPE
+  SYNTAX      DslLinkEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "Information about a particular dsl link."
+  INDEX   { dslCardSlotNumber, dslLinkNumber }
+  ::= { dslLinkTable 1 }
+
+-- DSL Link Table Entry
+
+DslLinkEntry ::=  SEQUENCE {
+    dslLinkNumber                DslLinkNumber,
+-- DSL Link
+    dslLinkActiveLoop            DslLinkLoopEnum,
+    dslLinkAddress               DisplayString,
+    dslLinkAdminState            AdminStateEnum,
+    dslLinkAlarmStatus           DslLinkAlarmElem,
+    dslLinkAvailabilityStatus    AvailabilityStatusElem,
+    dslLinkContact               DisplayString,
+    dslLinkCustomerId            DisplayString,
+    dslLinkDynamicSlotAllocation TruthValue,
+    dslLinkIsRemotePower         TruthValue,
+    dslLinkLineRate              INTEGER,
+    dslLinkDataRate              INTEGER,
+    dslLinkName                  DisplayString,
+    dslLinkNotes                 DisplayString,
+    dslLinkNumberOfBRA           INTEGER,
+    dslLinkOperState             OperStateEnum,
+    dslLinkNumberOfZBits         INTEGER,
+    dslLinkPSDMask               DslLinkPSDMaskEnum,
+    dslLinkAssignedTrunk         TrunkNumberOrZero,
+    dslLinkPriority              Priority
+  }
+
+dslLinkNumber OBJECT-TYPE
+  SYNTAX      DslLinkNumber
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "Number 1-8 of link on line card."
+  ::= { dslLinkEntry 1 }
+
+dslLinkActiveLoop OBJECT-TYPE
+  SYNTAX      DslLinkLoopEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Loop back (test) setup currently active. Disconnect the DSL link 
+          before activating the maintenance loop on the LTU (loop1)."
+  ::= { dslLinkEntry 2 }
+
+dslLinkAddress OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..80))
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Customer address stored in configuration file of agent."
+  ::= { dslLinkEntry 3 }
+
+dslLinkAdminState OBJECT-TYPE
+  SYNTAX      AdminStateEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+         "This configuration attribute allows the administrator to enable or
+         disable the operability of a device.
+         unlocked   The device is administratively permitted to perform services
+                    for its users.
+         locked     The device is administratively prohibited from performing
+                    services for users."
+  ::= { dslLinkEntry 4 }
+
+dslLinkAlarmStatus OBJECT-TYPE
+  SYNTAX      DslLinkAlarmElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Alarms on the link. Bit assignments as follows:
+           Bit 0    Configuration Alarm present on link. Some configuration
+                    attribute is invalid.
+           Bit 1    User Service Alarm present on link. This could be for
+                    example the IAD being locked (admin-state), or a mis-
+                    configuration which keeps the LTU-NTU from operating."
+  ::= { dslLinkEntry 5 }
+
+dslLinkAvailabilityStatus OBJECT-TYPE
+  SYNTAX      AvailabilityStatusElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The availability status gives more detailed information about
+          failures within a device. An empty status set means that no error
+          exists. Possible status are:
+          in test       The device is under test.
+          failed        The device has an internal fault that prevents it from 
+                        operating.
+          power off     The device requires power to be applied and is not 
+                        powered on.
+          off line      The device requires a routine operation to be performed
+                        to place it online and make it available for use.
+          off duty      The device has been made inactive by an internal control
+                        process in accordance with a predetermined time
+                        schedule.
+          dependency    The device can not operate because some other resource 
+                        on which it depends is unavailable.
+          degraded      The device is partially defective but still operable.
+          not installed The device is not present, or incomplete.
+          log full      The log is full."
+  ::= { dslLinkEntry 6 }
+
+dslLinkContact OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..40))
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "A contact person, address or phone number."
+  ::= { dslLinkEntry 7 }
+
+dslLinkCustomerId OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "An identification number which has been assigned to this customer."
+  ::= { dslLinkEntry 8 }
+
+dslLinkDynamicSlotAllocation OBJECT-TYPE
+  SYNTAX      TruthValue
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "If set to true(1), the link allows timeslots reserved for voice but
+          currently unused for usage by data. This can improve utilization
+          of the link by increasing the effective data rate. If set to false(2),
+          reserved and unused voice timeslots are not released for data usage."
+  ::= { dslLinkEntry 9 }
+
+dslLinkIsRemotePower OBJECT-TYPE
+  SYNTAX      TruthValue
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "LTU puts dc supply voltage onto link. IAD uses this if local power
+          fails."
+  ::= { dslLinkEntry 10 }
+
+dslLinkLineRate OBJECT-TYPE
+  SYNTAX      INTEGER(3..36)
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Number of 64Kbit timeslots per second. The signal on the DSL link is
+          structured as 166 2/3 frames with 48 blocks each, for a total of 8000
+          blocks per second. Each block contains 3 to 36 bytes (also called
+          timeslots), as configured by this object. The bit rate of the DSL link
+          is derived from this value.
+          Individual timeslots can be used for data, for voice, or for voice
+          related signalling data (D-channels). The number of data and voice
+          timeslots is configured with dslLinkDataRate and dslLinkNumberOfBRA.
+          The value of this variable cannot be set outside the range of 3..36,
+          inclusive. It should be chosen such that the following conditions
+          hold:
+              if dslLinkNumberOfBRA is zero
+                  dslLinkLineRate >= dslLinkDataRate
+              if dslLinkNumberOfBRA is not zero
+                  dslLinkLineRate >= dslLinkDataRate + 2*dslLinkNumberOfBRA + 1
+          If the value violates this condition, the DSL link raises a
+          'configuration' alarm."
+  ::= { dslLinkEntry 11 }
+
+dslLinkDataRate OBJECT-TYPE
+  SYNTAX      INTEGER(0..36)
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Number of timeslots per block reserved for data. The value of this
+          object cannot be set outside of the range 0..36, inclusive. It should
+          be chosen such that the following conditions hold:
+              if dslLinkNumberOfBRA is zero
+                  dslLinkDataRate <= dslLinkLineRate
+              if dslLinkNumberOfBRA is not zero
+                  dslLinkDataRate <= dslLinkLineRate - 2*dslLinkNumberOfBRA - 1
+          If the value violates this condition, the DSL link raises a
+          'configuration' alarm.
+          The value of this object gives the guaranteed capacity available for
+          data. If dslLinkDynamicSlotAllocation is true(1), the effective data
+          rate may be higher."
+  ::= { dslLinkEntry 12 }
+
+dslLinkName OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "User defined name of the DSL link."
+  ::= { dslLinkEntry 13 }
+
+dslLinkNotes OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..40))
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Notes stored in the configuration file of the agent."
+  ::= { dslLinkEntry 14 }
+
+dslLinkNumberOfBRA OBJECT-TYPE
+  SYNTAX      INTEGER(0..4)
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Number of basic rate interfaces on the IAD for which capacity is
+          reserved on the DSL link. The capacity is reserved in units of
+          timeslots, and the table below shows the number of timeslots reserved
+          as a function of dslLinkNumberOfBRA.
+
+                                 voice       dslLinkDynamicSlotAllocation
+          dslLinkNumberOfBRA   reservation       true(1)     false(2)
+          ---------------------------------------------------------------
+                  0                0               0           0
+                  1                3              1-3          3
+                  2                5              1-5          5
+                  3                7              1-7          7
+                  4                9              1-9          9
+
+          If dslLinkNumberOfBRA is 0, no timeslots are reserved in the DSL link.
+          If dslLinkNumberOfBRA is non-zero, one timeslot is always reserved
+          and used for D-channel signalling. For each BRA allowed, exactly
+          two timeslots are reserved (one each for the two B-channels of the
+          basic rate interface). When dynamic (time)slot allocation is off,
+          reserved timeslots are unavailable for data. If dynamic slot
+          allocation is in effect, reserved voice timeslots are used only on
+          demand, that is when a phone call is being made. Reserved but unused
+          voice timeslots are then used for data, increasing the data rate.
+          The timeslot for the D-channel is not dynamically allocated. If a
+          D-channel is reserved, it is unavailable for data.
+          The value of this object cannot be set outside of the range 0..4. It
+          should be chosen such that the following conditions hold:
+              dslLinkNumberOrBRA <= (dslLinkLineRate - dslLinkDataRate - 1) / 2
+              dslLinkNumberOrBRA <= number of basic rate interfaces on the IAD
+          where the division should round towards zero. If the value violates
+          either of these conditions, the DSL link raises a 'configuration'
+          alarm.
+
+          Note that if the IAD is not connected, the link may raise the alarm
+          only when the IAD connects. It is allowed to set a value less than the
+          actual number of basic rate interfaces present on the IAD."
+  ::= { dslLinkEntry 15 }
+
+dslLinkOperState OBJECT-TYPE
+  SYNTAX      OperStateEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The operational state is a status property indicating whether or 
+          not a device is physically installed and working.
+          enabled   The device is partially or fully operable and available 
+                    for use.
+          disabled  The device is totally inoperable and unavailable to provide 
+                    service."
+  ::= { dslLinkEntry 16 }
+
+dslLinkNumberOfZBits OBJECT-TYPE
+  SYNTAX      INTEGER(0..1)
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Number of Z bits on the DSL link."
+  ::= { dslLinkEntry 17 }
+
+dslLinkPSDMask OBJECT-TYPE
+  SYNTAX      DslLinkPSDMaskEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "PSD (Power Spectral Density) Mask of DSL link. Asymmetric PSD offers 
+          a 5 - 10% longer DSL range. PSD symmetric is default setting. PSD 
+          asymmetric is only possible with line rates n = 32 or 36."
+  ::= { dslLinkEntry 18 }
+
+dslLinkAssignedTrunk OBJECT-TYPE
+  SYNTAX      TrunkNumberOrZero
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Determines the data trunk (aggregate side) on which the all data 
+          traffic of this DSL Link is mapped."
+  ::= { dslLinkEntry 19 }
+
+dslLinkPriority OBJECT-TYPE
+  SYNTAX      Priority
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Determines the priority according to IEEE 802.3x for data traffic 
+          coming from this DSL Link. Value range is 0 .. 7. 0 lowest priority, 
+          7 highest priority."
+  ::= { dslLinkEntry 20 }
+
+
+-- DSL Card: IAD Table
+
+IadAlarmStatusElem ::= TEXTUAL-CONVENTION
+  STATUS      current
+  DESCRIPTION
+      "Bitset to represent alarms on a IAD."
+  SYNTAX      BITS {
+                powerdown(0),
+                lifeline(1),
+                dcContinuity(2)
+              } 
+
+IadISDNPoweringEnum ::= INTEGER {
+    off(1),
+    normal(2),
+    lifeline(3),
+    always(4)
+  }
+
+IadPOTSPoweringEnum ::= INTEGER {
+    off(1),
+    always(2)
+  }
+
+iadTable OBJECT-TYPE
+  SYNTAX      SEQUENCE OF IadEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "IAD table. IAD is for Integrated Access Device. The IAD contains the
+          DSL NTU, and depending on the model, ISDN Adapters, POTS Terminal
+          Adapters (TA) and Ethernet interfaces. The IAD is also called just
+          modem or NTU.
+          The table contains one entry per DSL link. The entry exists even if
+          the IAD is offline (that is disconnected)."
+  ::= { dsl 3 }
+
+iadEntry OBJECT-TYPE
+  SYNTAX      IadEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "Carry index for iad table."
+  AUGMENTS    { dslLinkEntry }
+  ::= { iadTable 1 }
+
+IadEntry ::= SEQUENCE {
+-- Device part, without AdminState
+    iadAvailabilityStatus  AvailabilityStatusElem,
+    iadHardwareVersion     DisplayString,
+    iadManufacturer        DisplayString,
+    iadName                DisplayString,
+    iadOperState           OperStateEnum,
+    iadFirmwareVersion     DisplayString,
+    iadSerialNumber        DisplayString,
+  --action install new software
+  --action: reset
+-- Iad part
+    iadAlarmStatus         IadAlarmStatusElem,
+  --iadBridgeFilterEnabled  obsolete?
+  --iadDslInterface         really? oid?
+  --iadFullDuplexEnabled    obsolete?
+  --iadHDLCModeOn           obsolete?
+    iadISDNPowering        IadISDNPoweringEnum,
+    iadPOTSPowering        IadPOTSPoweringEnum,
+    iadEthPortSpeed        DataPortSpeedEnum,
+    iadEthCurrentPortSpeed DataPortSpeedEnum,
+    iadEthFlowControl      DataPortFlowControlEnum,
+    iadEthCurrentFlowControl DataPortFlowControlEnum
+  }
+
+iadAvailabilityStatus OBJECT-TYPE
+  SYNTAX      AvailabilityStatusElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The availability status gives more detailed information about
+          failures within a device. An empty status set means that no error
+          exists. Possible status are:
+          in test       The device is under test.
+          failed        The device has an internal fault that prevents it from 
+                        operating.
+          power off     The device requires power to be applied and is not 
+                        powered on.
+          off line      The device requires a routine operation to be performed
+                        to place it online and make it available for use.
+          off duty      The device has been made inactive by an internal control
+                        process in accordance with a predetermined time
+                        schedule.
+          dependency    The device can not operate because some other resource 
+                        on which it depends is unavailable.
+          degraded      The device is partially defective but still operable.
+          not installed The device is not present, or incomplete.
+          log full      The log is full."
+  ::= { iadEntry 1 }
+
+iadHardwareVersion OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Hardware version of the IAD. This is also called CHM-number (it
+          always starts with the letters 'CHM'). Example: CHM415080WAAA2. The
+          number '415' after the 'CHM' identifies the device as an IAD."
+  ::= { iadEntry 2 }
+
+iadManufacturer OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Name of company which manufactured this IAD."
+  ::= { iadEntry 3 }
+
+iadName OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "User defined name of IAD."
+  ::= { iadEntry 4 }
+
+iadOperState OBJECT-TYPE
+  SYNTAX      OperStateEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The operational state is a status property indicating whether or 
+          not a device is physically installed and working.
+          enabled   The device is partially or fully operable and available 
+                    for use.
+          disabled  The device is totally inoperable and unavailable to provide 
+                    service."
+  ::= { iadEntry 5 }
+
+iadFirmwareVersion OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Version number and build date of the firmware running on the IAD.
+          Example:
+            '1.3 20020607 16:34'
+          The format is 'major.minor YYYYMMDD hh:mm', where the fields are:
+          major     Major and minor version numbers, separated by a dot. Take at
+          minor     most 5 characters together, including the space. Both major
+                    and minor consist of digits only.
+          YYYYMMDD  Date (year YYYY, month MM 1-12 and day DD 1-31) of firmware
+                    build. Preceded and followed by exactly one space to
+                    separate it from the version numbers and time.
+          hh:mm     Time (hour hh 0-23 and minute mm 0-59) of firmware build."
+  ::= { iadEntry 6 }
+
+iadSerialNumber OBJECT-TYPE
+  SYNTAX      DisplayString (SIZE (0..20))
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Serial number of the IAD. Also called HM-number, as it always
+          starts with 'HM'. Example: HMHMZ014432064."
+  ::= { iadEntry 7 }
+
+iadAlarmStatus OBJECT-TYPE
+  SYNTAX      IadAlarmStatusElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Alarm Status of IAD. Individual alarms show that specific
+           (usually adverse) conditions are present. Bits are assigned
+           as follows:
+           bit 0      powerdown    The IAD has no local power.
+           bit 1      lifeline     The IAD is operating on lifeline, i.e.
+                                   is taking power from the DSL line, not
+                                   from the local power supply."
+  ::= { iadEntry 8 }
+
+iadISDNPowering OBJECT-TYPE
+  SYNTAX      IadISDNPoweringEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "State of the powering of the ISDN S-Bus port 0.
+          no power        No powering of ISDN S0 Bus at all.
+          normal power    Powering of ISDN S0 Bus, normal mode.
+          lifeline power  Lifeline mode
+          always power    Supporting  normal operation and lifeline operation."
+  ::= { iadEntry 9 }
+
+iadPOTSPowering OBJECT-TYPE
+  SYNTAX      IadPOTSPoweringEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Defines how the IAD powers the POTS line, i.e. the analog telephone
+          line on the integrated TA. This feature is not reliable on older IAD
+          models."
+  ::= { iadEntry 10 }
+
+iadEthPortSpeed OBJECT-TYPE
+  SYNTAX      DataPortSpeedEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Configuration of the desired speed for the IAD's Ethernet port."
+  ::= { iadEntry 11 }
+
+iadEthCurrentPortSpeed OBJECT-TYPE
+  SYNTAX      DataPortSpeedEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Displays the currently active speed of a IAD's Ethernet port."
+  ::= { iadEntry 12 }
+
+iadEthFlowControl OBJECT-TYPE
+  SYNTAX      DataPortFlowControlEnum
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "Configuration of the desired flow control."
+  ::= { iadEntry 13 }
+
+iadEthCurrentFlowControl OBJECT-TYPE
+  SYNTAX      DataPortFlowControlEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Displays the currently used flow control."
+  ::= { iadEntry 14 }
+
+
+-- DSL Card: DSL Interface Table
+
+DslInterfaceTypeEnum ::= INTEGER {
+    ltu(1),
+    ntu(2)
+  }
+
+DslPerformanceStatusElem ::= TEXTUAL-CONVENTION
+  STATUS      current
+  DESCRIPTION
+      "Possible status values or alarms for a DSL interface."
+  SYNTAX      BITS {
+                att(0),  --loop attenuation
+                losw(1)  --LOSW failure (frame synch lost)
+              }
+
+dslInterfaceTable OBJECT-TYPE
+  SYNTAX      SEQUENCE OF DslInterfaceEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "DSL Interface table."
+  ::= { dsl 4 }
+
+dslInterfaceEntry OBJECT-TYPE
+  SYNTAX      DslInterfaceEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "Row/index definition for dslInterfaceTable."
+  INDEX   { dslCardSlotNumber, dslLinkNumber, dslInterfaceType }
+  ::= { dslInterfaceTable 1 }
+
+DslInterfaceEntry ::= SEQUENCE {
+    dslInterfaceType                        DslInterfaceTypeEnum,
+
+    dslInterfaceAvailabilityStatus          AvailabilityStatusElem,
+    dslInterfaceOperState                   OperStateEnum,
+    dslInterfacePerformanceStatus           DslPerformanceStatusElem,
+    dslInterfacePerfControlIndexOrZero      INTEGER,
+    dslInterfaceSignalQuality               Integer32,
+    dslInterfaceAttenuation                 Integer32
+  }
+
+dslInterfaceType OBJECT-TYPE
+  SYNTAX      DslInterfaceTypeEnum
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+          "The type of device on which the interface sits: LTU (linecard) or
+           Ntu (IAD, modem)."
+  ::= { dslInterfaceEntry 1 }
+
+dslInterfaceAvailabilityStatus OBJECT-TYPE
+  SYNTAX      AvailabilityStatusElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+         "The availability status gives more detailed information about
+          failures within a device. An empty status set means that no error
+          exists. Possible status are:
+          in test       The device is under test.
+          failed        The device has an internal fault that prevents it from 
+                        operating.
+          power off     The device requires power to be applied and is not 
+                        powered on.
+          off line      The device requires a routine operation to be performed
+                        to place it online and make it available for use.
+          off duty      The device has been made inactive by an internal control
+                        process in accordance with a predetermined time
+                        schedule.
+          dependency    The device can not operate because some other resource 
+                        on which it depends is unavailable.
+          degraded      The device is partially defective but still operable.
+          not installed The device is not present, or incomplete.
+          log full      The log is full."
+  ::= { dslInterfaceEntry 2 }
+
+dslInterfaceOperState OBJECT-TYPE
+  SYNTAX      OperStateEnum
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "The operational state is a status property indicating whether or 
+          not a device is physically installed and working.
+          enabled   The device is partially or fully operable and available 
+                    for use.
+          disabled  The device is totally inoperable and unavailable to provide 
+                    service."
+  ::= { dslInterfaceEntry 3 }
+
+dslInterfacePerformanceStatus OBJECT-TYPE
+  SYNTAX      DslPerformanceStatusElem
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+          "Displays the current status of the DSL interface"
+  ::= { dslInterfaceEntry 4 }
+
+dslInterfacePerfControlIndexOrZero OBJECT-TYPE
+  SYNTAX      INTEGER
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+          "If the value of this variable is set to a non-zero value, there must
+          be a row in perfControlTable with this value in perfControlIndex. The
+          perfControlEntry thus identified controls the performance history
+          entries in perfDataTable for the DSL interface referencing the
+          perfControlEntry.
+          If the value is set to zero, performance history for this interface
+          is removed from the perfDataTable."
+  DEFVAL    { 0 }
+  ::= { dslInterfaceEntry 5 }
+
+dslInterfaceSignalQuality OBJECT-TYPE
+  SYNTAX      Integer32 (-128 .. 127)
+  UNITS       "dB"
+  MAX-ACCESS  read-only
+  S

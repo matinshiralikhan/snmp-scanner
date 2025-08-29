@@ -1,0 +1,882 @@
+-- *********************************************************************
+-- CISCO-FICON-MIB.my: Cisco mib for FICON (FIber CONnection) 
+--                             
+-- July 2004, Charuhas Ghatge
+--
+-- Copyright (c) 2004, 2005, 2006 by cisco Systems, Inc.
+-- All rights reserved.
+-- 
+-- *********************************************************************
+
+CISCO-FICON-MIB DEFINITIONS ::= BEGIN
+ 
+IMPORTS
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    MODULE-IDENTITY,
+    Integer32, Counter32, Unsigned32         FROM SNMPv2-SMI
+    TruthValue,RowStatus,DisplayString,
+    TEXTUAL-CONVENTION                       FROM SNMPv2-TC
+    SnmpAdminString                          FROM SNMP-FRAMEWORK-MIB   
+    MODULE-COMPLIANCE, OBJECT-GROUP,
+    NOTIFICATION-GROUP                       FROM SNMPv2-CONF
+    ifIndex, InterfaceIndex                  FROM IF-MIB
+    ciscoMgmt                                FROM CISCO-SMI
+    FcAddressId                              FROM CISCO-ST-TC
+    vsanIndex                                FROM CISCO-VSAN-MIB;
+
+ciscoFiconMIB    MODULE-IDENTITY
+        LAST-UPDATED    "200604070000Z"       -- 7 April, 2006
+        ORGANIZATION    "Cisco Systems, Inc."
+        CONTACT-INFO
+                "       Cisco Systems
+                        Customer Service
+
+                Postal: 170 West Tasman Drive
+                        San Jose, CA  95134
+                        USA
+
+                   Tel: +1 800 553-NETS
+
+                E-mail: cs-san@cisco.com"
+
+        DESCRIPTION
+                "This is the FICON (FIber CONnection) MIB module. 
+
+                 FICON is an IBM standard of transport mechanism 
+                 for communication between the mainframes and 
+                 devices and is a major consideration
+                 for enterprise data centers.
+
+                 The Cisco MDS Storage Area Network (SAN) switches
+                 provide the functionality of a FICON Director to 
+                 the customers. "
+
+        REVISION        "200604070000Z"       -- 7 April, 2006
+        DESCRIPTION
+                 "Changed DESCRIPTION of cficonDefaultPortBlock."
+        REVISION        "200603140000Z"       -- 14 March, 2006
+        DESCRIPTION
+                 "Added cficonDefaultPortBlock.
+                  Added cficonDefaultPortBlockGroup.
+                  Added ciscoFiconComplianceRev3.
+                  Added ciscoFiconGlobal."
+
+        REVISION        "200510210000Z"       -- 21 October, 2005
+        DESCRIPTION
+                 "Added cficonInterfaceSwapTable."
+
+        REVISION        "200510060000Z"       -- 6 October, 2005
+        DESCRIPTION
+                 "Added cficonPortMapTable, cficonPortMapMax,
+                  cficonSlotPortNumTable and cficonLogicReservedPN
+                  for FICON port-numbering scheme.
+                  Added cficonRlirErlTable."
+
+        REVISION        "200506010000Z"
+        DESCRIPTION
+                 "Initial version of this MIB module."
+        ::= { ciscoMgmt 375 } 
+ 
+ciscoFiconMIBNotifications OBJECT IDENTIFIER 
+                                    ::= { ciscoFiconMIB 0 }
+ciscoFiconMIBObjects       OBJECT IDENTIFIER 
+                                    ::= { ciscoFiconMIB 1 }
+ciscoFiconMIBConform       OBJECT IDENTIFIER 
+                                    ::= { ciscoFiconMIB 2 }
+
+ciscoFiconConfig           OBJECT IDENTIFIER
+                                    ::= { ciscoFiconMIBObjects 1 }
+ciscoFiconGlobal           OBJECT IDENTIFIER
+                                    ::= { ciscoFiconMIBObjects 2 }
+                                  
+-- Definitions and Glossary
+--
+-- FICON Director - This refers to a device that implements the
+--                  FICON Control Device functionality. 
+--
+-- Port Connectivity Attributes - At initial installation, the
+--                  FICON Director allows any port to
+--                  communicate with any other port. To restrict
+--                  this ability, the following connectivity
+--                  attributes are defined -
+-- 
+--                  Block - If this is ON, it prevents all 
+--                          communications on this port.
+--
+--                  Prohibit - Each port has a vector pf 256
+--                          bits specifying which ports it can
+--                          or cannot communicate.
+--
+-- External Ports - These are the physical ports present in a  
+--                  FICON Director.
+--
+-- Internal Ports - Internal ports provide an interface to the
+--                  internal functionality and do not have
+--                  a physical counterpart.
+--
+-- Installed Ports - An installed port is an external port for 
+--                   which port hardware has been installed.
+--
+-- Port Number    - This is a unique value that identifies a 
+--                  physical port on the FICON Director.
+--
+-- Port Address   - This is a unique value that identifies a 
+--                  port for all commands regarding Port
+--                  Connectivity Attributes. Port address has
+--                  static relationship with the Port Number.
+--                  After a port swap command, the Port Address
+--                  is changed but the Port Number remains same.
+--
+-- Control Unit Port (CUP) - A functionality that enables a host
+--                  to configure the FICON Director as if it is 
+--                  a Control Device which understands FICON
+--                  commands.
+
+-- Registered Link Incident Report (RLIR) - RLIR ELS is a means of
+--                  sending the Link Incident Reports.
+
+-- Established Registration List (ERL)  - A list of Nx_Ports
+--                  registered for receiving RLIR ELS.
+
+-- Textual Conventions
+
+CficonPortNumOrAddr ::= TEXTUAL-CONVENTION
+       STATUS       current
+       DESCRIPTION
+            "The port number or port address." 
+       SYNTAX    Integer32(0..255)
+
+--
+-- FICON port default state in new vsan
+--
+
+cficonDefaultPortBlock OBJECT-TYPE
+        SYNTAX         TruthValue 
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION
+            "This object indicates the default state which whether
+             to prohibit traffic or allow traffic among all External
+             Ports of a new FICON VSAN.
+
+             If 'true' the default state is prohibit all traffic,
+             else the default state is allow all traffic.
+
+             The default values of the cficonProhibitPortNumbers
+             and the cficonRunCfgProhibitPrtNums in a newly created
+             FICON VSAN are consistent with the state of this object."
+        ::= {ciscoFiconGlobal 1}
+
+--
+-- FICON port swap table 
+--
+
+cficonPortSwapTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF CficonPortSwapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "A table to issue the port swap command.
+
+             In FICON, lots of configuration in the host is associated
+             with a port-address. If the FICON port connecting the host
+             to the switch has some problem and the user 
+             wants to connect the host to a different port in the
+             switch, one needs to swap the configuration of the
+             two ports. This command transparently  swaps the
+             configuration of two ports without affecting the
+             host."
+        ::= { ciscoFiconConfig 1 }
+
+cficonPortSwapEntry OBJECT-TYPE
+        SYNTAX      CficonPortSwapEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "A cficonPortSwapTable entry.
+
+             A management station wishing to create an entry should
+             first generate a pseudo-random serial number to be used
+             as the index to this sparse table.  The station should
+             then create the associated instance of the row status
+             object. It must also, in the same PDU create the
+             associated instance of the cficonSwapPortNumberFirst
+             and cficonSwapPortNumberSecond objects.
+
+             Note that when creating a row in this table, the
+             cficonSwapPortEntryStatus, cficonSwapPortNumberFirst
+             and cficonSwapPortNumberSecond are all required.
+
+             Once the operation completes, the management station
+             should delete the entry.  "
+        INDEX   { cficonPortSwapIndex }
+        ::= { cficonPortSwapTable 1 }
+
+CficonPortSwapEntry  ::= SEQUENCE {
+            cficonPortSwapIndex        Integer32,
+            cficonSwapPortNumberFirst  CficonPortNumOrAddr,
+            cficonSwapPortNumberSecond CficonPortNumOrAddr,
+            cficonSwapPortEntryStatus  RowStatus
+            }
+
+cficonPortSwapIndex        OBJECT-TYPE
+        SYNTAX             Integer32(1..2147483647)
+        MAX-ACCESS         not-accessible 
+        STATUS             current
+        DESCRIPTION
+            "An arbitrary index for the swap command."
+        ::= {cficonPortSwapEntry 1}
+
+cficonSwapPortNumberFirst  OBJECT-TYPE
+        SYNTAX             CficonPortNumOrAddr
+        MAX-ACCESS         read-create
+        STATUS             current
+        DESCRIPTION 
+            "The first port number that needs to be swapped ."
+        ::= {cficonPortSwapEntry 2}
+ 
+cficonSwapPortNumberSecond  OBJECT-TYPE
+        SYNTAX              CficonPortNumOrAddr
+        MAX-ACCESS          read-create
+        STATUS              current
+        DESCRIPTION 
+            "The second port number that needs to be swapped."
+        ::= {cficonPortSwapEntry 3}
+        
+cficonSwapPortEntryStatus  OBJECT-TYPE
+        SYNTAX             RowStatus 
+        MAX-ACCESS         read-create
+        STATUS             current
+        DESCRIPTION 
+            "If this object is set to 'createAndGo(4)' then  
+             the port configurations of the ports specified 
+             by objects cficonSwapPortNumberFirst and
+             cficonSwapPortNumberSecond will be swapped."
+        ::= {cficonPortSwapEntry 4}
+
+--
+--  FICON Vsan Table
+--
+
+cficonVsanTable        OBJECT-TYPE
+        SYNTAX         SEQUENCE OF CficonVsanEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+            "A table containing the objects to manage FICON 
+             functionality in a VSAN. "   
+        ::= { ciscoFiconConfig 2 }
+
+cficonVsanEntry        OBJECT-TYPE
+        SYNTAX         CficonVsanEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+             "A cficonVsanTable entry. Each entry, identified
+              by vsanIndex, provides the objects to manage
+              FICON functionality in this VSAN,
+              identified by vsanIndex. 
+
+              To create a vsan, only the 
+              cficonVsanEntryStatus needs to be set
+              in the PDU. A vsan will be created with default
+              values for all the objects in the entry.
+
+              Once the vsan is created, the values of all
+              the writable objects within a row can be 
+              modified.
+             "
+        INDEX   { vsanIndex }
+        ::= { cficonVsanTable 1 }
+
+CficonVsanEntry  ::= SEQUENCE {
+            cficonVsanHostControl             TruthValue,
+            cficonVsanHostControlSwOffline    TruthValue,
+            cficonVsanHostControlClkAlrtMode TruthValue,
+            cficonVsanSnmpControl             TruthValue,
+            cficonVsanAutoSavePortAddrCfg     TruthValue,
+            cficonVsanEnableCup               TruthValue,
+            cficonVsanCodePage                INTEGER,
+            cficonVsanCharSet                 INTEGER,
+            cficonVsanKeyCounter              Integer32,
+            cficonVsanUserAlertMode           TruthValue,
+            cficonVsanDeviceAllegience        INTEGER,
+            cficonVsanTime                    DisplayString,
+            cficonVsanHostOrDefaultTime       TruthValue,
+            cficonVsanCupName                 SnmpAdminString,
+            cficonSetHostTimeControl          TruthValue,
+            cficonVsanClearAllegience         INTEGER,
+            cficonVsanEntryStatus             RowStatus,
+            cficonVsanFiconState              INTEGER,
+            cficonVsanSerialNum               SnmpAdminString
+            }
+        
+cficonVsanHostControl  OBJECT-TYPE
+        SYNTAX       TruthValue 
+        MAX-ACCESS   read-create
+        STATUS       current
+        DESCRIPTION
+            "The object indicates whether the host is allowed to
+             alter FICON Director connectivity parameters.
+             If 'true' the host is allowed to alter the parameters,
+             else it cannot."
+        DEFVAL { true }
+        ::= { cficonVsanEntry 1 }
+
+cficonVsanHostControlSwOffline OBJECT-TYPE
+        SYNTAX               TruthValue 
+        MAX-ACCESS           read-create
+        STATUS               current
+        DESCRIPTION
+             "The object specifying whether the host can put the VSAN
+              offline.
+              If 'true' it allows the host to put the VSAN offline,
+              else it cannot."
+        DEFVAL { true }
+        ::= { cficonVsanEntry 2 }
+        
+cficonVsanHostControlClkAlrtMode OBJECT-TYPE
+        SYNTAX                 TruthValue 
+        MAX-ACCESS             read-create
+        STATUS                 current
+        DESCRIPTION
+             "The object indicates whether director clock alert mode
+              is enabled or disabled. 
+              If 'true', the mode is enabled, else it is disabled."
+        DEFVAL { false }
+        ::= { cficonVsanEntry 3 }
+
+cficonVsanSnmpControl OBJECT-TYPE
+        SYNTAX      TruthValue 
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+             "The object indicates whether network management system 
+              is allowed to alter FICON director connectivity 
+              parameters. If 'true', the network management system
+              is allowed to alter FICON director connectivity 
+              parameters, else, it cannot."
+        DEFVAL { true }
+        ::= { cficonVsanEntry 4 }
+
+cficonVsanAutoSavePortAddrCfg OBJECT-TYPE
+        SYNTAX                TruthValue 
+        MAX-ACCESS            read-create
+        STATUS                current
+        DESCRIPTION
+             "The object indicating whether the configuration will be
+              saved in the configuration file for this VSAN. 
+
+              When an operator modifies a configuration, the running
+              configuration is modified. If this object is 'true', then
+              the configuration is saved in the configuration file as
+              well. If this object is 'false', then the running
+              configuration is not saved in the configuration
+              file."
+        DEFVAL { false }  
+        ::= { cficonVsanEntry 5 }
+
+cficonVsanEnableCup  OBJECT-TYPE
+        SYNTAX       TruthValue 
+        MAX-ACCESS   read-create
+        STATUS       current
+        DESCRIPTION
+             "The object indicating Control Unit Port (CUP) is enabled.
+              If 'true', CUP is enabled, else it is disabled."
+        DEFVAL { true }  
+        ::= { cficonVsanEntry 6 }   
+        
+cficonVsanCodePage  OBJECT-TYPE
+        SYNTAX      INTEGER {
+                             usa(37),
+                             germany(273),
+                             brazil(275),
+                             italy(280),
+                             japan(281),
+                             spain(284),
+                             uk(285),
+                             france(297),
+                             interNational(500)
+                    } 
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+             "The EBCDIC Code page used for the exchange of 
+              information with the host in this VSAN."
+        DEFVAL { usa }
+        ::= { cficonVsanEntry 7 }
+
+cficonVsanCharSet   OBJECT-TYPE
+        SYNTAX      INTEGER {
+                             charSet697(1)
+                    } 
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+             "The Character Set used for the exchange of
+              of information with the host in this VSAN.
+             " 
+        DEFVAL { charSet697 }
+        ::= { cficonVsanEntry 8 }
+
+cficonVsanKeyCounter  OBJECT-TYPE
+        SYNTAX        Integer32 (1..2147483647)
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION
+             "A counter that is incremented every time there
+              is a configuration change. 
+
+              This counter is used by the Host to keep track
+              of the number of configuration changes that
+              have taken place."
+        ::= { cficonVsanEntry 9 }
+
+cficonVsanUserAlertMode OBJECT-TYPE
+        SYNTAX         TruthValue 
+        MAX-ACCESS     read-create
+        STATUS         current
+        DESCRIPTION
+             "The object indicating whether director user alert
+              mode is enabled or disabled. 
+              If 'true', the mode is enabled. else it is 
+              disabled."
+        DEFVAL { false }
+        ::= { cficonVsanEntry 10 }
+
+cficonVsanDeviceAllegience OBJECT-TYPE
+        SYNTAX             INTEGER {
+                                    lockedByCLI(1),
+                                    lockedBySnmp(2),
+                                    lockedByHost(3),
+                                    unlocked(4)
+                           }
+        MAX-ACCESS         read-only
+        STATUS             current
+        DESCRIPTION
+             "The object indicating whether CUP is in a allegiance 
+              state. If it is in allegiance state with a channel,
+              it cannot accept any commands from any logical paths.
+
+              A CUP goes in an allegiance state when it accepts 
+              command from a channel and forms 'an allegiance'
+              with it until the successful completion of the 
+              channel program, at which point the CUP goes in 
+              a an 'unlocked' mode."
+        DEFVAL { unlocked }
+        ::= { cficonVsanEntry 11 }
+
+cficonVsanTime            OBJECT-TYPE
+        SYNTAX            DisplayString
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The system time in the VSAN. This could be set
+             either by the host or be the default global time
+             in the FICON Director. The default global time
+             is the local time in the FICON Director.
+
+             The format is as follows  -
+
+             Wed Nov 5 18:53:52.172485 2003
+             "
+        ::= { cficonVsanEntry 12 }
+
+cficonVsanHostOrDefaultTime OBJECT-TYPE
+        SYNTAX              TruthValue
+        MAX-ACCESS          read-only
+        STATUS              current
+        DESCRIPTION
+             "The object indicating whether VSAN time is set by
+              the host or the time is global time within a FICON
+              Director. If 'true', the time was set by the host, 
+              else it is same as the FICON Director's global time."
+        DEFVAL { false }
+        ::= { cficonVsanEntry 13 }
+
+cficonVsanCupName      OBJECT-TYPE
+        SYNTAX         SnmpAdminString 
+        MAX-ACCESS     read-create
+        STATUS         current
+        DESCRIPTION
+             "The name of CUP."
+        ::= { cficonVsanEntry 14 }
+
+cficonSetHostTimeControl   OBJECT-TYPE
+        SYNTAX             TruthValue
+        MAX-ACCESS         read-create
+        STATUS             current
+        DESCRIPTION
+             "The object indicating whether VSAN time can be
+              set by the host.
+
+              If 'true', the host can set the time, else it 
+              can not."
+        DEFVAL { true }
+        ::= { cficonVsanEntry 15 }
+
+cficonVsanClearAllegience  OBJECT-TYPE
+        SYNTAX             INTEGER {
+                                    clear(1)
+                           }
+        MAX-ACCESS         read-create
+        STATUS             current
+        DESCRIPTION
+             "The object used to clear a CUP allegiance.
+  
+              If this object is set with value, 'clear(1)'
+              the CUP goes in a 'non-allegiance' or 
+              'unlocked' mode as described in the description
+              of cficonVsanDeviceAllegience object above."
+        ::= { cficonVsanEntry 16 }
+
+cficonVsanEntryStatus  OBJECT-TYPE
+        SYNTAX         RowStatus
+        MAX-ACCESS     read-create
+        STATUS         current
+        DESCRIPTION
+            "The status of this table entry."
+        ::= { cficonVsanEntry 17 }
+
+cficonVsanFiconState OBJECT-TYPE
+        SYNTAX             INTEGER {
+                                    offline(1),
+                                    online(2)
+                           }
+        MAX-ACCESS         read-create
+        STATUS             current
+        DESCRIPTION
+             "The object used to control the state of
+              the ports belonging to a vsan in the context
+              of the FICON functionality.
+
+              If this object is set to 'offline(1)'
+              all the ports belonging to the vsan, specified
+              by the vsanIndex are put in the suspended state.
+
+              If this object is set to 'online(2)'
+              all the ports belonging to the vsan, specified
+              by the vsanIndex are put in the operational state."
+        DEFVAL { online }
+        ::= { cficonVsanEntry 18 }
+
+cficonVsanSerialNum    OBJECT-TYPE
+        SYNTAX         SnmpAdminString
+        MAX-ACCESS     read-only
+        STATUS         current
+        DESCRIPTION
+             "The serial number of the FICON director." 
+        ::= { cficonVsanEntry 19 }
+
+--
+-- FICON port table with configuration file
+--
+
+cficonPortTable        OBJECT-TYPE
+        SYNTAX         SEQUENCE OF CficonPortEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+            "A table listing the port information as
+             stored in the configuration file. "   
+        ::= { ciscoFiconConfig 3 }
+
+cficonPortEntry        OBJECT-TYPE
+        SYNTAX         CficonPortEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+             "A cficonPortTable entry. Each entry provides the
+              information about a port, identified by cficonPortAddr,
+              in the configuration file, identified by 
+              cficonPortFilename, on this VSAN, identified by 
+              vsanIndex."
+        INDEX   { vsanIndex,cficonCfgFilename,cficonPortAddr }
+        ::= { cficonPortTable 1 }
+
+CficonPortEntry  ::= SEQUENCE {
+            cficonPortAddr              CficonPortNumOrAddr,
+            cficonPortBlock             TruthValue,
+            cficonPortName              SnmpAdminString,
+            cficonProhibitPortNumbers   OCTET STRING
+            }                     
+
+cficonPortAddr         OBJECT-TYPE
+        SYNTAX         CficonPortNumOrAddr 
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+             "The Port Address of this port."
+        ::= { cficonPortEntry 1 }
+        
+cficonPortBlock        OBJECT-TYPE
+        SYNTAX         TruthValue 
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION
+            "The object indicates whether to block or unblock this
+             port. This is one of the port-connectivity parameters.
+
+             If 'true' this port is blocked, else it is unblocked."
+        ::= { cficonPortEntry 2 }
+        
+cficonPortName         OBJECT-TYPE
+        SYNTAX         SnmpAdminString 
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION
+             "The name of this port."
+        ::= { cficonPortEntry 3 }
+        
+cficonProhibitPortNumbers OBJECT-TYPE
+        SYNTAX            OCTET STRING (SIZE (32)) 
+        MAX-ACCESS        read-write
+        STATUS            current
+        DESCRIPTION
+            "The list of ports that will be prohibited from
+             communication.
+
+             Each octet within the value of an object of this type,
+             specifies a set of eight ports, with the first 
+             octet specifying ports 1 through 8, the second
+             octet specifying ports 9 through 16, etc.
+             Within each octet, the most significant bit represents
+             the lowest numbered port and the least significant
+             bit represents the highest numbered port."
+        ::= { cficonPortEntry 4 }
+
+--
+-- FICON port table for running configuration
+--
+
+cficonPortRunCfgTable  OBJECT-TYPE
+        SYNTAX         SEQUENCE OF CficonPortRunCfgEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+            "A table listing the port information as
+             stored in the running configuration. 
+
+             Each port is identified by the port
+             address in the context of its vsan Index."   
+        ::= { ciscoFiconConfig 4 }
+
+cficonPortRunCfgEntry  OBJECT-TYPE
+        SYNTAX         CficonPortRunCfgEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+             "A cficonPortRunCfgTable entry. Each entry provides the
+              information about a port (identified by cficonPortAddr),
+              on this VSAN (identified by vsanIndex), for the
+              running configuration."
+        INDEX   { vsanIndex, cficonPortRunCfgAddr }
+        ::= { cficonPortRunCfgTable 1 }
+
+CficonPortRunCfgEntry  ::= SEQUENCE {
+            cficonPortRunCfgAddr              CficonPortNumOrAddr,
+            cficonPortRunCfgBlock             TruthValue,
+            cficonPortRunCfgName              SnmpAdminString,
+            cficonRunCfgProhibitPrtNums       OCTET STRING,
+            cficonRunCfgTypeNumber            DisplayString,
+            cficonRunCfgModelNumber           DisplayString,
+            cficonRunCfgManufacturer          DisplayString,
+            cficonRunCfgPlantOfMfg            DisplayString,
+            cficonRunCfgSerialNumber          DisplayString,
+            cficonRunCfgUnitType              INTEGER,
+            cficonRunCfgPortId                Integer32,
+            cficonRunCfgStatus                INTEGER
+            }                     
+
+cficonPortRunCfgAddr   OBJECT-TYPE
+        SYNTAX         CficonPortNumOrAddr 
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+             "The address of this port."
+        ::= { cficonPortRunCfgEntry 1 }
+
+cficonPortRunCfgBlock  OBJECT-TYPE
+        SYNTAX         TruthValue 
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION
+            "The object indicating whether to block or unblock this
+             port.
+             If 'true' this port is blocked, else it is unblocked."
+        ::= { cficonPortRunCfgEntry 2 }
+
+cficonPortRunCfgName   OBJECT-TYPE
+        SYNTAX         SnmpAdminString 
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION
+             "The port name of this port."
+        ::= { cficonPortRunCfgEntry 3 }
+
+cficonRunCfgProhibitPrtNums OBJECT-TYPE
+        SYNTAX              OCTET STRING (SIZE (256)) 
+        MAX-ACCESS          read-write
+        STATUS              current
+        DESCRIPTION
+             "The list of ports that will be prohibited.
+              Each octet within the value of an object of this 
+              type specifies a set of eight ports, with the first 
+              octet specifying ports 1 through 8, the second
+              octet specifying ports 9 through 16, etc.
+
+              Within each octet, the most significant bit represents 
+              the lowest numbered port and the least significant bit
+              represents the highest numbered port."
+        ::= { cficonPortRunCfgEntry 4 }
+
+cficonRunCfgTypeNumber    OBJECT-TYPE
+        SYNTAX            DisplayString (SIZE (1..16))
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The type number for this FICON Director."  
+        ::= { cficonPortRunCfgEntry 5 }
+
+cficonRunCfgModelNumber   OBJECT-TYPE
+        SYNTAX            DisplayString (SIZE (1..16))
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The model number for this FICON Director. It is in the 
+             form of ASCII characters. "
+        ::= { cficonPortRunCfgEntry 6 }
+
+cficonRunCfgManufacturer  OBJECT-TYPE
+        SYNTAX            DisplayString (SIZE (1..16))
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The name of the the company that
+             manufactured this FICON Director. 
+            "
+        ::= { cficonPortRunCfgEntry 7 }
+
+cficonRunCfgPlantOfMfg    OBJECT-TYPE
+        SYNTAX            DisplayString (SIZE (1..16))
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The plant code that identifies the plant 
+             of manufacture of this FICON Director. 
+            "
+        ::= { cficonPortRunCfgEntry 8 }
+
+cficonRunCfgSerialNumber  OBJECT-TYPE
+        SYNTAX            DisplayString (SIZE (1..16))
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The sequence number assigned to this FICON
+             Director during manufacturing."
+        ::= { cficonPortRunCfgEntry 9 }
+
+cficonRunCfgUnitType      OBJECT-TYPE
+        SYNTAX            INTEGER {
+                                   channel(1),
+                                   controlUnit(2),
+                                   fabric(3),
+                                   unknown(4)
+                          }
+        MAX-ACCESS        read-only
+        STATUS            current
+        DESCRIPTION
+            "The peer type of the port that this port
+             is communicating.
+
+             channel      - Host
+             controlUnit  - Disk 
+             fabric       - Another SAN switch"
+        ::= { cficonPortRunCfgEntry 10 }
+
+cficonRunCfgPortId     OBJECT-TYPE
+        SYNTAX         Integer32(0..255) 
+        MAX-ACCESS     read-only
+        STATUS         current
+        DESCRIPTION
+             "This is the identifier of the peer port.
+
+              If the peer port is channel, as described
+              by the instance of cficonRunCfgUnitType, then 
+              cficonRunCfgPortId will be the CHPID (Channel
+              Path Identifier) of the channel path that
+              contains this peer port.
+
+              If the peer port is controlUnit, then 
+              cficonRunCfgPortId will be 0.
+
+              If the peer port is fabric, then 
+              cficonRunCfgPortId will be port address of the
+              interface on the peer switch."
+        ::= { cficonPortRunCfgEntry 11 }
+
+cficonRunCfgStatus OBJECT-TYPE
+        SYNTAX         INTEGER {
+                                valid(1),
+                                invalid(2),
+                                old(3)
+                       } 
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION
+             "This object specifies the status of the row,
+              whether some specific columns in this row are
+              valid, invalid or old. These specific columns
+              are - cficonRunCfgProhibitPrtNums,   
+                    cficonRunCfgTypeNumber,
+                    cficonRunCfgModelNumber,
+                    cficonRunCfgManufacturer,
+                    cficonRunCfgPlantOfMfg,
+                    cficonRunCfgSerialNumber and
+                    cficonRunCfgUnitType.
+ 
+              The only value that can be assigned by the Network
+              Management System(NMS) is 'invalid'. The NMS
+              cannot set this object to any other value (i.e 'valid'
+              or 'old').
+
+             valid - The information ( values of the other columns) 
+                     is guaranteed to be correct.
+
+             old  - The information was valid before the port went
+                    down. Although the information has not vanished, 
+                    it cannot be guaranteed.
+
+             invalid - When the port does not have the information
+                    at all. (i.e. when the port comes up for the
+                    first time or the NMS clears the information.
+                 
+             "
+        ::= { cficonPortRunCfgEntry 12 }
+
+--
+-- per vsan configuration file table
+--
+
+cficonCfgFileTable     OBJECT-TYPE
+        SYNTAX         SEQUENCE OF CficonCfgFileEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+            "A table listing the configuration files for each vsan."   
+        ::= { ciscoFiconConfig 5 }
+
+cficonCfgFileEntry     OBJECT-TYPE
+        SYNTAX         CficonCfgFileEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION
+             "A cficonCfgFileTable entry. Each entry provides the
+              configuration file for a vsan (identified by vsanIndex)
+              and a file (identified by cficonCfgFilename). 
+
+              Each entry lists the file status, the time the file
+              was last updated etc. 
+
+              Th

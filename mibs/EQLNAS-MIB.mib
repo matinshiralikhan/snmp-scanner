@@ -1,0 +1,471 @@
+-- Mib files packaged on  Wed Mar 12 10:59:55 EDT 2014 for Storage Array Firmware V7.0.3 (R387053)
+
+--  These are from draft-ietf-ops-rfc2851-update-00.txt  
+--  You will have to work out the details with your own  
+EQLNAS-MIB DEFINITIONS  ::= BEGIN   
+IMPORTS  
+    MODULE-IDENTITY, OBJECT-TYPE, Unsigned32, Counter64, Integer32,TimeTicks,  enterprises, IpAddress, Counter32, Counter64, Gauge32
+            FROM SNMPv2-SMI  
+	 DateAndTime, RowPointer       
+				FROM SNMPv2-TC
+    TruthValue, RowStatus, DisplayString    
+            FROM SNMPv2-TC
+    InetAddressType, InetAddress
+            FROM INET-ADDRESS-MIB       -- RFC2851
+    equalLogic
+            FROM EQUALLOGIC-SMI
+--     UTFString
+--            FROM EQLGROUP-MIB
+    eqlApplianceIndex, eqlApplianceNetworkType, eqlApplianceNetworkID
+	    FROM EQLAPPLIANCE-MIB
+    StatusDisabledDefault, SiteIndex, SiteIndexOrZero, eqliscsiVolumeReplSiteIndex
+       FROM EQLVOLUME-MIB;
+
+eqlNASModule MODULE-IDENTITY      
+	LAST-UPDATED "201403121459Z"
+    ORGANIZATION  "EqualLogic Inc."
+    CONTACT-INFO      
+        "Contact: Customer Support
+         Postal:  Dell Inc
+                  300 Innovative Way, Suite 301, Nashua, NH 03062
+         Tel:     +1 603-579-9762
+         E-mail:  US-NH-CS-TechnicalSupport@dell.com
+         WEB:     www.equallogic.com"
+
+    DESCRIPTION          
+        "Appliances information.
+
+        Copyright (c) 2004-2011 by Dell, Inc. 
+        
+        All rights reserved.  This software may not be copied, disclosed, 
+        transferred, or used except in accordance with a license granted 
+        by Dell, Inc.  This software embodies proprietary information 
+        and trade secrets of Dell, Inc. 
+        "
+
+    -- Revision history, in reverse chronological order
+    REVISION    "200907130000Z"         -- 02-Sep-06
+    DESCRIPTION "Initial revision"    
+    ::= { enterprises equalLogic(12740) 18 }     
+
+eqlNASObjects OBJECT IDENTIFIER ::= { eqlNASModule 1 }
+
+--***********************************************************************************
+-- Textual conventions
+
+UNIXPermissions ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "o"
+    STATUS       current
+    DESCRIPTION
+            "This textual convention defines a format to display file and directory permissions in UNIX"
+    SYNTAX       Unsigned32
+
+ClusterNameType ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "t"
+    STATUS          current
+    DESCRIPTION     "Name of the Spartan cluster"
+    SYNTAX          OCTET STRING (SIZE (1..64))
+
+ClusterIdType ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "t"
+    STATUS       current
+    DESCRIPTION
+            "This textual convention defines string for a cluster-id.
+            Get this string from node. Size defined in ClusterIdType in xmlApiObjects.xml"
+    SYNTAX        OCTET STRING (SIZE(0..50))
+
+CertificateType ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "t"
+    STATUS        current
+    DESCRIPTION "RSA Certifcate. Max possible size for the whole certificate is 4096 bytes.
+                This type represents a segment of the certificate."
+    SYNTAX        OCTET STRING (SIZE (0..1750))
+
+NASContainerNameType ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "t"
+    STATUS          current      
+    DESCRIPTION     "Name used to identify NAS Container. Contains only letters, digits and underscores. Must begin with either letter or an underscore."
+    SYNTAX          OCTET STRING (SIZE (1..230))    
+
+--***********************************************************************************
+
+
+eqlNASApplianceTable OBJECT-TYPE      
+    SYNTAX          SEQUENCE OF EqlNASApplianceEntry      
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "EqualLogic-Persistent Appliance Table.
+                     This table contains a list of NAS pools that this group is managing.
+                     TimeoutAll:60"
+    ::=    { eqlNASObjects 1 }     
+
+eqlNASApplianceEntry OBJECT-TYPE      
+    SYNTAX          EqlNASApplianceEntry      
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "An entry (row) containing NAS Container info."
+    INDEX           { eqlApplianceIndex }
+
+    ::=   { eqlNASApplianceTable 1}     
+
+EqlNASApplianceEntry ::= 
+    SEQUENCE { 
+        eqlNASApplianceRowStatus        RowStatus,
+        eqlNASAppliancePoolSize         Unsigned32,
+        eqlNASApplianceEQLPoolIndex     Unsigned32,
+        eqlNASApplianceReplRemoteUserName     OCTET STRING,
+        eqlNASApplianceNFSv4Mode        INTEGER
+    }
+
+eqlNASApplianceRowStatus OBJECT-TYPE      
+    SYNTAX          RowStatus    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "This field is used indicate the status of this entry."  
+    ::= { eqlNASApplianceEntry 1 }  
+
+eqlNASAppliancePoolSize OBJECT-TYPE      
+    SYNTAX          Unsigned32    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "This field is used indicate the size of the NAS Container in MB."  
+    ::= { eqlNASApplianceEntry 2 }  
+
+eqlNASApplianceEQLPoolIndex OBJECT-TYPE      
+    SYNTAX          Unsigned32    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "This field is used to indicate the EQL pool used by the NAS appliance."  
+    ::= { eqlNASApplianceEntry 3 }  
+
+eqlNASApplianceReplRemoteUserName OBJECT-TYPE
+    SYNTAX        OCTET STRING  (SIZE (0..32))
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        "This field is used to indicate the Username EQL will use for NAS replication for all partners."
+    ::= { eqlNASApplianceEntry 4 }  
+
+eqlNASApplianceNFSv4Mode OBJECT-TYPE      
+    SYNTAX          INTEGER {
+                        disabled (0),
+                        enabled  (1)
+                    }   
+    MAX-ACCESS      read-write      
+    STATUS          current
+    DESCRIPTION     "This field enables or disables NFSv4 Access NAS appliance."  
+    DEFVAL          { disabled }
+    ::= { eqlNASApplianceEntry 5 }  
+
+
+-----------------------------------------------------------------------------------------------
+eqlNASContainerTable OBJECT-TYPE      
+    SYNTAX          SEQUENCE OF EqlNASContainerEntry      
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "EqualLogic-Dynamic Appliance Table.
+                     This table contains a list of NAS Appliance configurations for containers the group is managing.
+                     TimeoutAll:60"
+    ::=    { eqlNASObjects 3 }     
+
+eqlNASContainerEntry OBJECT-TYPE      
+    SYNTAX          EqlNASContainerEntry      
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "An entry (row) containing NAS Container info."
+    INDEX           { eqlApplianceIndex, eqlNASContainerIndex }
+
+    ::=   { eqlNASContainerTable 1}     
+
+EqlNASContainerEntry ::= 
+    SEQUENCE { 
+        eqlNASContainerIndex                     Unsigned32,
+	eqlNASContainerRowStatus                 RowStatus,
+	eqlNASContainerName                      OCTET STRING,
+	eqlNASContainerCapacity                  Unsigned32,
+	eqlNASContainerUsedSpaceAlert            Unsigned32,
+	eqlNASContainerSnapshotHardQuota         Unsigned32,
+	eqlNASContainerSnapshotUsedSpaceAlert    Unsigned32,
+	eqlNASContainerUnixFilePermissions       UNIXPermissions,
+	eqlNASContainerUnixDirPermissions        UNIXPermissions,
+	eqlNASContainerQuotaEnabled              TruthValue,
+	eqlNASContainerFileAccessSecurity        INTEGER,
+        eqlNASContainerAccessTimeManagementGranularity       INTEGER,
+        eqlNASContainerOptimizationEnabled       TruthValue,
+        eqlNASContainerDedupMethodType           INTEGER,
+        eqlNASContainerCompressionEnabled        TruthValue,
+        eqlNASContainerModificationTimeFilter    INTEGER,
+        eqlNASContainerAccessTimeFilter          INTEGER,
+        eqlNASContainerExcludeFilesByNamePattern OCTET STRING,
+        eqlNASContainerAction                    INTEGER,
+    	eqlNASContainerDefaultUserQuota         Unsigned32,
+    	eqlNASContainerDefaultUserQuotaAlert    Unsigned32,
+    	eqlNASContainerDefaultGroupQuota        Unsigned32,
+    	eqlNASContainerDefaultGroupQuotaAlert   Unsigned32,
+        eqlNASContainerOptimizationFilterMode   INTEGER,
+        eqlNASContainerRehydrateOnReadEnabled   TruthValue
+    }
+
+eqlNASContainerIndex OBJECT-TYPE      
+    SYNTAX          Unsigned32    
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "Unique Identifier used to create and manage NAS Containers. When creating NAS Containers, value must be retrieved using eqlApplianceUniqueIDValue with eqlApplianceUniqueIDType set to fsid."  
+    ::= { eqlNASContainerEntry 1 }  
+
+eqlNASContainerRowStatus OBJECT-TYPE      
+    SYNTAX          RowStatus    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Row status variable used to manage this row."  
+    ::= { eqlNASContainerEntry 2 }  
+
+eqlNASContainerName OBJECT-TYPE      
+    SYNTAX          OCTET STRING (SIZE (1..230))    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Name used to identify NAS Container. Contains only letters, digits and underscores. Must begin with either letter or an underscore. "
+    ::=  {  eqlNASContainerEntry 3 }  
+
+eqlNASContainerCapacity OBJECT-TYPE      
+    SYNTAX          Unsigned32    
+    UNITS           "MB"
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Size of NAS Container in MB."  
+    ::= { eqlNASContainerEntry 4 }  
+
+eqlNASContainerUsedSpaceAlert OBJECT-TYPE      
+    SYNTAX          Unsigned32
+    UNITS           "%"
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Alert user when NAS container used space reaches certain % value of NAS container size.Default value is choosen from eqlNASApplianceConfigUsedSpaceAlert"  
+    ::= { eqlNASContainerEntry 5 }  
+
+eqlNASContainerSnapshotHardQuota OBJECT-TYPE      
+    SYNTAX          Unsigned32    
+    UNITS           "%"
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "This threshold, represented as a % of NAS container size, triggers auto-deletion of snapshots. The oldest snapshots are deleted first. Default value is choosen from eqlNASApplianceConfigSnapHardQuota"  
+    ::= { eqlNASContainerEntry 6 }  
+
+eqlNASContainerSnapshotUsedSpaceAlert OBJECT-TYPE      
+    SYNTAX          Unsigned32    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Alert user when NAS container snapshot used space reaches certain % value of NAS container snapshot size.Default value is choosen from eqlNASApplianceConfigSnapSpaceAlert "  
+    ::= { eqlNASContainerEntry 7 }  
+
+eqlNASContainerUnixFilePermissions OBJECT-TYPE      
+    SYNTAX          UNIXPermissions    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     " This field is applicable only when Security style is set to NFS"  
+    ::= { eqlNASContainerEntry 8 }  
+
+eqlNASContainerUnixDirPermissions OBJECT-TYPE      
+    SYNTAX          UNIXPermissions    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     " This field is applicable only when Security style is set to NFS"  
+    ::= { eqlNASContainerEntry 9 }  
+
+eqlNASContainerQuotaEnabled OBJECT-TYPE      
+    SYNTAX          TruthValue    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     ""  
+    ::= { eqlNASContainerEntry 10 }  
+
+eqlNASContainerFileAccessSecurity OBJECT-TYPE      
+    SYNTAX          INTEGER     {
+                    mixed(1),
+                    ntfs(2),
+                    unix(3)
+    }
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     ""  
+    DEFVAL          {ntfs}
+    ::= { eqlNASContainerEntry 11 }  
+
+eqlNASContainerAccessTimeManagementGranularity OBJECT-TYPE      
+    SYNTAX          INTEGER    {
+                    disabled(0),
+                    always(1),
+                    everyFiveMinutes(2),
+                    hourly(3),
+                    daily(4),
+                    weekly(5)
+                    }    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Access time management granularity."  
+    DEFVAL          {daily}
+    ::= { eqlNASContainerEntry 12 }  
+
+eqlNASContainerOptimizationEnabled OBJECT-TYPE      
+    SYNTAX          TruthValue    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Enable or disable optimization"  
+    DEFVAL          {false}
+    ::= { eqlNASContainerEntry 13 }  
+
+eqlNASContainerDedupMethodType OBJECT-TYPE      
+    SYNTAX          INTEGER     {
+                    variable-chunk(1),
+                    object(2)
+    }
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Dedup method to use on this file system when optimization is enabled. Reserved for future use. Currently not supported."  
+    DEFVAL          {variable-chunk}
+    ::= { eqlNASContainerEntry 14 }  
+
+eqlNASContainerCompressionEnabled OBJECT-TYPE      
+    SYNTAX          TruthValue    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "enable or disable compression. Restricted by the type of license"  
+    DEFVAL          {false}
+    ::= { eqlNASContainerEntry 15 }  
+
+eqlNASContainerModificationTimeFilter OBJECT-TYPE      
+    SYNTAX          INTEGER (30..365)    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Exclude files modified less than the specified number of days before. 30 to 365 days"  
+    DEFVAL          {30}
+    ::= { eqlNASContainerEntry 16 }  
+
+eqlNASContainerAccessTimeFilter OBJECT-TYPE      
+    SYNTAX          INTEGER (30..365)    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Exclude files accessed less than the specified number of days before. 30 to 365 days"  
+    DEFVAL          {30}
+    ::= { eqlNASContainerEntry 17 }  
+
+eqlNASContainerExcludeFilesByNamePattern OBJECT-TYPE      
+    SYNTAX          OCTET STRING (SIZE (1..256))    
+    MAX-ACCESS      read-create      
+    STATUS          deprecated      
+    DESCRIPTION     "Regular expression identifying the file name pattern to exclude from optimization. Empty string means no exclusion."
+    DEFVAL          {""}
+    ::=  {  eqlNASContainerEntry 18 }  
+
+eqlNASContainerAction OBJECT-TYPE
+    SYNTAX          INTEGER     {
+                    none(0),
+                    delete-host-access-cfg(1)
+    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "Use this column to perform actions on this container."
+    DEFVAL          {none}
+::= { eqlNASContainerEntry 19 }
+
+eqlNASContainerDefaultUserQuota OBJECT-TYPE
+	SYNTAX          Unsigned32
+	MAX-ACCESS      read-create
+	STATUS          current
+	DESCRIPTION     "Default quota per user when quotas are enabled on NAS Containers."
+	DEFVAL { 0 } --- 0 for user quota hard limit disabled 
+::= { eqlNASContainerEntry 20 }
+
+eqlNASContainerDefaultUserQuotaAlert OBJECT-TYPE
+	SYNTAX          Unsigned32
+	UNITS            "%"
+	MAX-ACCESS      read-create
+	STATUS          current
+	DESCRIPTION     "Specified as a percentage of default group quota as a default for containers in this nas-group.
+	This is the amount of used space that triggers user alerts"
+	DEFVAL { 0 } --- 0 for user quota warn limit disabled
+::= { eqlNASContainerEntry 21 }
+
+
+eqlNASContainerDefaultGroupQuota OBJECT-TYPE
+	SYNTAX          Unsigned32
+	MAX-ACCESS      read-create
+	STATUS          current
+	DESCRIPTION     "Default quota per group when quotas are enabled on NAS Containers."
+	DEFVAL { 0 } --- 0 for group quota hard limit disabled
+::= { eqlNASContainerEntry 22 }
+
+
+eqlNASContainerDefaultGroupQuotaAlert OBJECT-TYPE
+	SYNTAX          Unsigned32
+	UNITS            "%"
+	MAX-ACCESS      read-create
+	STATUS          current
+	DESCRIPTION     "Specified as a percentage of default group quota as a default for containers in this nas-group.
+	This is the amount of used space that triggers user alerts"
+DEFVAL { 0 } --- 0 for group quota warn limit disabled
+::= { eqlNASContainerEntry 23 }
+
+eqlNASContainerOptimizationFilterMode OBJECT-TYPE
+    SYNTAX          INTEGER     {
+                    use-filters(0),
+                    ignore-filters(1)
+    }
+	MAX-ACCESS      read-create
+	STATUS          current
+	DESCRIPTION     "Specifies the filter mode to be applied to qualify files for data reduction. 
+                    user-filters implies files need to meet the access time and modify time filter 
+                    criteria before they can be considered for data reduction. 
+                    ignore-filters implies files are considered for data reduction irrespective of 
+                    the access time and modify time filter criteria, using an access time and modification
+					time value of 1 day. This mode is recommended for containers with archive data only."
+    DEFVAL { use-filters } 
+::= { eqlNASContainerEntry 24 }
+
+eqlNASContainerRehydrateOnReadEnabled OBJECT-TYPE      
+    SYNTAX          TruthValue    
+    MAX-ACCESS      read-create      
+    STATUS          current      
+    DESCRIPTION     "Enable or disable rehydrate on read in a data reduction disabled nas container"  
+    DEFVAL          {false}
+    ::= { eqlNASContainerEntry 25 }  
+
+
+----------------------------------------
+eqlNASContainerUniqueIDTable OBJECT-TYPE      
+    SYNTAX          SEQUENCE OF EqlNASContainerUniqueIDEntry      
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "EqualLogic-Dynamic Unique ID table.
+                     This table is used to retrieve Unique ID values when creating new objects.
+                     TimeoutAll:60"
+    ::=    {  eqlNASContainerTable  2 }     
+
+eqlNASContainerUniqueIDEntry OBJECT-TYPE      
+    SYNTAX          EqlNASContainerUniqueIDEntry      
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "An entry (row) containing unique ID information."
+    INDEX           { eqlApplianceIndex, eqlNASContainerIndex, eqlNASContainerUniqueIDType }
+
+    ::=   { eqlNASContainerUniqueIDTable 1}     
+
+EqlNASContainerUniqueIDEntry ::= 
+    SEQUENCE { 
+	eqlNASContainerUniqueIDType         INTEGER,
+	eqlNASContainerUniqueIDValueLen     Unsigned32,
+	eqlNASContainerUniqueIDValue        OCTET STRING
+    }
+
+eqlNASContainerUniqueIDType OBJECT-TYPE      
+    SYNTAX          INTEGER {
+                    snapshot(1),
+                    quota(2)
+    }
+    MAX-ACCESS      not-accessible      
+    STATUS          current      
+    DESCRIPTION     "Indicates the type of the id. For now only Snapshot and quota Ids are needed for at the container scope"  
+    ::= {eqlNASContainerUniqueIDEntry  1 }  
+
+eqlNASContainerUniqueIDValueLen OBJECT-TYPE      
+    SYNTAX          Unsigned

@@ -1,0 +1,375 @@
+-- Copyright 1994 General DataComm Ind., Inc. All Rights Reserved.
+--
+-- Reproduction of this document is authorized on condition that the
+-- foregoing copyright notice is included. This General DataComm, GDC,
+-- SNMP Management Information Base Specification embodies GDCs'
+-- confidential and proprietary intellectual property. GDC retains all
+-- title and ownership in the Specification, including any revisions.
+--
+-- It is GDCs intent to encourage the widespread use of this Specification
+-- in connection with the management of GDC's products. GDC grants vendors,
+-- end-users, and other interested parties a non-exclusive licence to use
+-- this Specification in connection with the management of GDC's products.
+--
+-- This Specification is supplied "AS IS," and GDC makes no warranty,
+-- either expressed or implied, as to the use operation, condition, or
+-- performance of the Specification.
+--
+-- Revision History
+--
+-- Version   Date       Name            Description
+-- 1.00      02-Jun-94  B. Richards     Initial Revision
+-- 2.00A     03-Jun-94  B. Richards     Phase II (remote config and
+--					password verification)
+-- 2.00B     20-Jun-94	E.M.L.		PL Talk/Data, Remote Configuration
+--					Password, obsolete RemoteConfiguration
+--                                      from modem options, comments from objects
+--                                      that need to be blocked during Remote
+--                                      Configuration.
+--                                      Rework traps for Password operations.
+-- 2.00C     05-Aug-94	B.Richards	-corrected discription on auto dial
+--					 restoral for with and without end of
+--					 session
+--					-changed termination test to terminate
+--					 test
+--					-call statistics - added
+--					 mdmCompressionEfficiency, mdmThruput
+--					-call statistics trap - added
+--					 mdmCallDuarationStat
+--					 mdmCompressionEfficiency, mdmThruput
+--					-added MIB version number
+--					 mdmMIBVersion
+--					-added mdmSwitchedPrivate to status
+--					-removed password and roving callback
+--					 number
+--					-made mdmPLTalkData write only
+--					-edited mdmDiscReason
+--					-added 'notInTest' to diagnostic
+--					 status
+--					-added 'other' to dial status
+-- 2.00D     12-Aug-94	B.Richards	-deleted obsolete objects
+--					 mdmRemoteConfig,mdmDTEActive,
+--					 mdmDTEBreak,mdmPswdFail,mdmPswdOK,
+--					 mdmNoRspCall,mdmNoNamePswd,mdmCallBack,
+--					 mdmNamePswdEnter,mdmAlarmInterval,
+--					 mdmSignalQual.
+--					-mdmPLTalkData deleted enums training
+--					 and retrain and added description
+--					-mdmDialStatus changed enum other to
+--					 inTest
+--					-mdmCallStatsTrap changed order of
+--					 objects.
+--					-mdmDTECard changed rs323A to EIA232
+--					-expanded description of mdmTestStatus
+-- 2.00E     16-Aug-94	B.Richards	-trap 1 and call statistics table
+--					 mdmStatisticsEntry
+--					 deleted objects mdmTxCharacter,
+--					 mdmTxCompressionCharacter,
+--					 mdmRxCharacter,
+--					 mdmRxCompressionCharacter,
+--					 mdmTxDataFrames,mdmTxRetDataFrames,
+--					 mdmPhaseHitsCount,mdmGainHitsCount
+--					-changed size of
+--					 mdmPasswordRemoteConfiguration and
+--					 mdmPassword from 1..10 to 0..10
+--					-import of 'Counter' taken out of
+--					 RFC1155-SMI
+-- 2.00F     23-Aug-94	S. Zezima	-added enum to mdmTestStatus and
+--					 mdmCallProgressStatus for when no status
+--					 is available.
+-- 2.00G     6-Sept-94	B. Richards	-changed enum mdmCPMResp from lastAT
+--					 to lastConnectSpeed
+--					-added mdmFrameRetransLimit to protocol
+--					 configuration
+--					-added mdmBackSpaceCharacter to DTE
+--					 configuration
+-- 2.00H     7-Sept-94	B. Richards	-changed value range for mdmSNTxLevel
+-- 2.00I    26-Sept-94	B. Richards	-changed value range for mdmSNTxLevel
+
+
+
+GDCMDM-MIB DEFINITIONS	   ::=	   BEGIN
+
+IMPORTS
+
+	enterprises, TimeTicks		FROM RFC1155-SMI
+	DisplayString                   FROM RFC1213-MIB
+	OBJECT-TYPE                     FROM RFC-1212
+	TRAP-TYPE                       FROM RFC-1215
+	SCinstance                      FROM GDCMACRO-MIB;
+
+
+-- This is the GDC vfast MIB for vfast objects.
+--
+-- This MIB is only usable when the configuration is software controllable.
+--
+-- See the GDC MIB requirements document to determine how the standard MIB's
+-- are supported.
+--
+
+gdc     OBJECT IDENTIFIER ::= { enterprises 498 }
+
+mdm     OBJECT IDENTIFIER ::= { gdc 4 }
+
+-- GDC VFAST MODEM Configuration Parameters
+--
+-- Implementation of this group is mandatory for all GDC VFAST MODEMS.
+
+--*****************************************************************************
+--            NETWORK CONFIGURATION TABLE
+--*****************************************************************************
+
+mdmNetworkConfigTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF MdmNetworkEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+		"The GDC VFAST modem network configuration table."
+	::= { mdm 1 }
+
+
+mdmNetworkEntry OBJECT-TYPE
+	SYNTAX  MdmNetworkEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+		"A listing of GDC VFAST modem network options."
+	INDEX   { mdmNetworkIndex }
+	::= { mdmNetworkConfigTable 1 }
+
+
+MdmNetworkEntry ::=
+	SEQUENCE        {
+			mdmNetworkIndex
+				SCinstance,
+			mdmNetworkType
+				INTEGER,
+			mdmSNTxType
+				INTEGER,
+			mdmSNTxLevel
+				INTEGER,
+			mdmSNHandshakeMode
+				INTEGER
+			}
+
+mdmNetworkIndex OBJECT-TYPE
+	SYNTAX  SCinstance
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"A unique index for the Network Table."
+	::= { mdmNetworkEntry 1 }
+
+mdmNetworkType OBJECT-TYPE
+	SYNTAX  INTEGER {
+				switchedNetwork(1),
+				privateLine2Wire(2),
+				privateLine4Wire(3)
+			}
+	ACCESS    read-write
+	STATUS    mandatory
+	DESCRIPTION
+			"Command to option the VF line type mode
+			 of operation."
+	::= { mdmNetworkEntry 2 }
+
+
+
+mdmSNTxType OBJECT-TYPE
+	SYNTAX  INTEGER {
+				permissive(1),
+				programmable(2),
+				adjustable(3)
+			}
+	ACCESS    read-write
+	STATUS    mandatory
+	DESCRIPTION
+			"Command used to select either Permissive or
+			 Programable Switched Network Transmit Level.
+			 This object is Country Code dependent"
+	::= { mdmNetworkEntry 3 }
+
+
+mdmSNTxLevel OBJECT-TYPE
+	SYNTAX	INTEGER (0..15)
+
+	ACCESS    read-write
+	STATUS    mandatory
+	DESCRIPTION     "Command to select(force) the Switched Network
+			 Transmit Level when modem is optioned for adjustable.
+			 This object is Country Code dependent"
+
+	::= { mdmNetworkEntry 4 }
+
+
+mdmSNHandshakeMode OBJECT-TYPE
+	SYNTAX  INTEGER         {
+				gdcVfastAuto(1),
+				gdcVfastOnly(2),
+				v32bisAuto(3),
+				v32bisOnly(4),
+				v32Auto(5),
+				v32Only(6),
+				v22bis(7),
+				v22Only(8),
+				bell212(9),
+				bell103(10),
+				v21(11)
+				}
+	ACCESS    read-write
+	STATUS    mandatory
+	DESCRIPTION     "Available handshake modes.
+			 This object is Country Code dependent."
+
+	::= { mdmNetworkEntry 5 }
+
+
+--*****************************************************************************
+--                    DTE CONFIGURATION TABLE
+--*****************************************************************************
+
+mdmDTEConfigTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF     MdmDTEntry
+	ACCESS    not-accessible
+	STATUS    mandatory
+	DESCRIPTION
+			"The GDC VFAST modem Data Terminal Equipment
+			 configuration table."
+	::= { mdm 2 }
+
+
+mdmDTEntry OBJECT-TYPE
+	SYNTAX    MdmDTEntry
+	ACCESS    not-accessible
+	STATUS    mandatory
+	DESCRIPTION
+			"A listing of GDC VFAST modem DTE options."
+	INDEX      { mdmDTEIndex }
+	::= { mdmDTEConfigTable 1 }
+
+MdmDTEntry      ::=
+	SEQUENCE        {
+			mdmDTEIndex
+				SCinstance,
+			mdmDTESpeed
+				INTEGER,
+			mdmCPMResp
+				INTEGER,
+			mdmCharLength
+				INTEGER,
+			mdmParity
+				INTEGER,
+			mdmOverspeed
+				INTEGER,
+			mdmFlowCntrl
+				INTEGER,
+			mdmTermEcho
+				INTEGER,
+			mdmDCDCntrl
+				INTEGER,
+			mdmCTSCntrl
+				INTEGER,
+			mdmDTRTrans
+				INTEGER,
+			mdmDSRCntrl
+				INTEGER,
+			mdmDSRCntrlAL
+				INTEGER,
+			mdmTXClockSource
+				INTEGER,
+			mdmRTSCTSDelay
+				INTEGER,
+			mdmCarriageReturnCharacter
+				INTEGER,
+			mdmCharacterAbortDialing
+				INTEGER,
+			mdmDelayDTR
+				INTEGER,
+			mdmEscapeCharacter
+				INTEGER,
+			mdmLineFeedCharacter
+				INTEGER,
+			mdmHangUpDelay
+				INTEGER,
+			mdmEscapeCharacterGuardTime
+				INTEGER,
+			mdmOperatingMode
+				INTEGER,
+			mdmBackSpaceCharacter
+				INTEGER
+			}
+
+
+mdmDTEIndex OBJECT-TYPE
+	SYNTAX    SCinstance
+	ACCESS    read-only
+	STATUS    mandatory
+	DESCRIPTION
+			"A unique index for the DTE Table."
+	::= { mdmDTEntry 1 }
+
+
+mdmDTESpeed OBJECT-TYPE
+	SYNTAX    INTEGER       {
+					autobaud(1),
+					lastAT(2),
+					bps300(3),
+					bps1200(4),
+					bps2400(5),
+					bps4800(6),
+					bps7200(7),
+					bps9600(8),
+					bps12000(9),
+					bps14400(10),
+					bps16800(11),
+					bps19200(12),
+					bps21600(13),
+					bps24000(14),
+					bps26400(15),
+					bps28800(16),
+					bps38400(17),
+					bps57600(18),
+					bps76800(19),
+					bps115200(20),
+					bps128000(21)
+					}
+	ACCESS    read-write
+	STATUS    mandatory
+	DESCRIPTION
+			"This option selects DTE bit Rate."
+	::= { mdmDTEntry 2 }
+
+
+mdmCPMResp OBJECT-TYPE
+	SYNTAX    INTEGER       {
+					autobaud(1),
+					lastConnectSpeed(2),
+					bps300(3),
+					bps1200(4),
+					bps2400(5),
+					bps4800(6),
+					bps7200(7),
+					bps9600(8),
+					bps12000(9),
+					bps14400(10),
+					bps16800(11),
+					bps19200(12),
+					bps21600(13),
+					bps24000(14),
+					bps26400(15),
+					bps28800(16),
+					bps38400(17),
+					bps57600(18),
+					bps76800(19),
+					bps115200(20),
+					bps128000(21)
+					}
+	ACCESS    read-write
+	STATUS    mandatory
+	DESCRIPTION
+			"Selects the response rate of the Call Progress
+			 Monitor."
+	::= { mdmDTEntry 3 }
+
+
+mdmChar

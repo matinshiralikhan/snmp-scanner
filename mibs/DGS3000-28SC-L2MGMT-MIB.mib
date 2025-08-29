@@ -1,0 +1,477 @@
+-- -----------------------------------------------------------------------------
+-- MIB NAME : DGS-3000-28SC L2MGMT mib
+-- FILE NAME: L2mgmtDgs3000-28SC.mib
+-- DATE     : 2014/10/14
+-- VERSION  : 1.03
+-- PURPOSE  : To construct the MIB structure of L2MGMT
+-- -----------------------------------------------------------------------------
+-- MODIFICTION HISTORY:
+-- -----------------------------------------------------------------------------
+-- Version 1.03 
+-- 2014/10/14
+-- Request by Wesley Wang for DGS-3000-28SC
+-- [Modification]
+-- Add swL2IGMPAccessAuthTable to support IGMP authentication for DGS-3000-28SC.
+-- -----------------------------------------------------------------------------
+-- Version 1.02 
+-- 2014/09/29
+-- Request by Smile Xu for DGS-3000
+-- [Modification]
+-- modify the swL2MirrorGroupSourceEngress to swL2MirrorGroupSourceEgress; 
+-- modify the description of swL2MirrorLogicTargetPort;
+-- modify the syntax value list of swL2MirrorGroupState from 
+--   INTEGER{enabled(1),disabled(2)} to 
+--   INTEGER{other(1),disabled(2),enabled(3)}.
+-- -----------------------------------------------------------------------------
+-- Version 1.01 2014/09/02
+-- [New Object]
+-- Add the object swL2PortLinkTimeTable For DGS-3000.
+-- -----------------------------------------------------------------------------
+-- Version 1.00, 2014/08/18
+-- This is the first version.
+-- -----------------------------------------------------------------------------
+
+DGS3000-28SC-L2MGMT-MIB	DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        IpAddress , TimeTicks , Integer32, Unsigned32,
+        MODULE-IDENTITY , OBJECT-TYPE			FROM SNMPv2-SMI
+        DisplayString,RowStatus,TruthValue		FROM SNMPv2-TC
+        Counter									FROM RFC1155-SMI
+		--PortList								FROM Q-BRIDGE-MIB
+		AgentNotifyLevel						FROM DLINK-ID-REC-MIB
+        TEXTUAL-CONVENTION                   	FROM SNMPv2-TC
+	    dlink-Dgs3000Proj-DGS3000-28SCax     	FROM SWDGS3000PRIMGMT-MIB
+		swPortSecPortIndex						FROM PORT-SECURITY-MIB
+		dot1agCfmMdIndex, dot1agCfmMaIndex, dot1agCfmMepIdentifier  FROM IEEE8021-CFM-MIB;
+	    
+	  swL2MgmtMIB MODULE-IDENTITY
+	    LAST-UPDATED "201410141006Z"
+	    ORGANIZATION "D-Link Corp."
+	    CONTACT-INFO
+	        "http://support.dlink.com"
+	    DESCRIPTION
+		    "The Structure of Layer 2 Network Management Information."
+        ::= { dlink-Dgs3000Proj-DGS3000-28SCax 2 }
+        
+	MacAddress ::= OCTET STRING (SIZE (6))    -- a 6 octet address
+                                                  -- in the
+                                                  -- "canonical"
+                                                  -- order, copy from RFC1493        
+
+		VlanId					::= INTEGER (1..4094)
+    	PortList                ::= OCTET STRING(SIZE (0..127))    
+ 
+		
+    swL2DevMgmt                 OBJECT IDENTIFIER ::= { swL2MgmtMIB 1 }
+    swL2VLANMgmt                OBJECT IDENTIFIER ::= { swL2MgmtMIB 2 }    
+    swL2PortMgmt                OBJECT IDENTIFIER ::= { swL2MgmtMIB 3 }
+    swL2TrunkMgmt               OBJECT IDENTIFIER ::= { swL2MgmtMIB 9 }
+    swL2MirrorMgmt              OBJECT IDENTIFIER ::= { swL2MgmtMIB 10 }
+    swL2IGMPMgmt                OBJECT IDENTIFIER ::= { swL2MgmtMIB 11 }
+    swL2TrafficMgmt             OBJECT IDENTIFIER ::= { swL2MgmtMIB 13 }
+    swL2TrafficSegMgmt          OBJECT IDENTIFIER ::= { swL2MgmtMIB 14 }
+    swL2MulticastFilterMode	OBJECT IDENTIFIER ::= { swL2MgmtMIB 17 }
+    swL2LoopDetectMgmt          OBJECT IDENTIFIER::= { swL2MgmtMIB 18 }
+    swL2MgmtMIBTraps            OBJECT IDENTIFIER ::= { swL2MgmtMIB 100 }
+
+
+-- 
+-- ***********************************************************
+-- 
+-- Textual Conventions
+-- 
+-- ***********************************************************
+     IANAifMauAutoNegCapBits ::= TEXTUAL-CONVENTION
+       STATUS       current
+       DESCRIPTION
+         "This data type is used as the syntax of the
+        swL2PortAutoNegCapabilityBits, swL2PortAutoNegCapAdvertisedBits, and
+         swL2PortAutoNegCapReceivedBits objects in swL2PortAutoNegTable."
+       REFERENCE
+         "[IEEE802.3], Section 30.6.1.1.5"
+       SYNTAX  BITS{
+              bOther(0),          -- other or unknown
+              b10baseT(1),        -- 10BASE-T  half duplex mode
+              b10baseTFD(2),      -- 10BASE-T  full duplex mode
+              b100baseT4(3),      -- 100BASE-T4
+              b100baseTX(4),      -- 100BASE-TX half duplex mode
+              b100baseTXFD(5),    -- 100BASE-TX full duplex mode
+              b100baseT2(6),      -- 100BASE-T2 half duplex mode
+              b100baseT2FD(7),    -- 100BASE-T2 full duplex mode
+              bFdxPause(8),       -- PAUSE for full-duplex links
+              bFdxAPause(9),      -- Asymmetric PAUSE for full-duplex
+                                  --     links
+              bFdxSPause(10),     -- Symmetric PAUSE for full-duplex
+                                  --     links
+              bFdxBPause(11),     -- Asymmetric and Symmetric PAUSE for
+                                  --     full-duplex links
+              b1000baseX(12),     -- 1000BASE-X, -LX, -SX, -CX half
+                                  --     duplex mode
+              b1000baseXFD(13),   -- 1000BASE-X, -LX, -SX, -CX full
+                                  --     duplex mode
+              b1000baseT(14),     -- 1000BASE-T half duplex mode
+              b1000baseTFD(15)    -- 1000BASE-T full duplex mode
+         }
+
+
+-- -----------------------------------------------------------------------------
+--  swL2DevMgmt             OBJECT IDENTIFIER ::= { swL2MgmtMIB 1 }
+-- -----------------------------------------------------------------------------
+
+    swL2DevInfo             OBJECT IDENTIFIER ::= { swL2DevMgmt 1 }
+
+
+    swDevInfoTotalNumOfPort OBJECT-TYPE
+        SYNTAX  INTEGER (0..65535)
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "The number of ports within this switch. This value is the sum
+             of the ports within this switch."
+        ::= { swL2DevInfo 1 }
+
+    swDevInfoNumOfPortInUse OBJECT-TYPE
+        SYNTAX  INTEGER (0..65535)
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "The number of ports in this switch connected to the segment or
+             the end stations."
+        ::= { swL2DevInfo 2 }
+        
+    swDevModuleInfoTable OBJECT-TYPE
+        SYNTAX  SEQUENCE OF SwDevModuleInfoEntry
+        MAX-ACCESS  not-accessible
+        STATUS  current
+        DESCRIPTION
+            "This table contains the module information."
+        ::= { swL2DevInfo 3 }
+        
+    swDevModuleInfoEntry OBJECT-TYPE
+        SYNTAX  SwDevModuleInfoEntry
+        MAX-ACCESS  not-accessible
+        STATUS  current
+        DESCRIPTION
+            "A list of management information for each unit in the system."
+--        INDEX  { swDevModuleInfoUnitID, swDevModuleInfoModuleID }
+        INDEX  { swDevModuleInfoUnitID }
+        ::= { swDevModuleInfoTable 1}
+
+    SwDevModuleInfoEntry ::= 
+        SEQUENCE {
+            swDevModuleInfoUnitID
+                INTEGER,
+--            swDevModuleInfoModuleID
+--                INTEGER,
+            swDevModuleInfoModuleName
+                DisplayString,
+	    swDevModuleInfoReversion
+                DisplayString,
+            swDevModuleInfoSerial
+                DisplayString, 
+            swDevModuleInfoDescription
+                DisplayString
+        }
+    
+    swDevModuleInfoUnitID OBJECT-TYPE
+        SYNTAX  INTEGER (1..12)
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "This object indicates the specific unit ID in the stacking/chassis 
+            table."
+        ::= { swDevModuleInfoEntry 1 }
+
+--    swDevModuleInfoModuleID OBJECT-TYPE
+--        SYNTAX  INTEGER (1..4)
+--        MAX-ACCESS  not-accessible
+--        STATUS  current
+--        DESCRIPTION
+--            "This object indicates the module ID of this unit." 
+--        ::= { swDevModuleInfoEntry 2 }    
+        
+    swDevModuleInfoModuleName OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE (0..12))
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+               "A text string containing the name of the module. "
+        ::= { swDevModuleInfoEntry 3 }
+
+    swDevModuleInfoReversion OBJECT-TYPE
+        SYNTAX  DisplayString (SIZE (0..4))
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "A text string containing the version (name or number) of the module." 
+        ::= { swDevModuleInfoEntry 4 }
+        
+    swDevModuleInfoSerial OBJECT-TYPE
+        SYNTAX  DisplayString (SIZE (0..9))
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "A text string containing the serial number or serial name of the module." 
+        ::= { swDevModuleInfoEntry 5 }
+        
+    swDevModuleInfoDescription  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE (0..32))
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+               "A text string containing a description of the
+               module. "
+        ::= { swDevModuleInfoEntry 6 }
+
+-- -----------------------------------------------------------------------------
+    swL2DevCtrl             OBJECT IDENTIFIER ::= { swL2DevMgmt 2 }
+
+    swL2DevCtrlStpState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object can enable or disable the spanning tree algorithm during 
+             the runtime of the system."
+        ::= { swL2DevCtrl 1 }
+
+    swL2DevCtrlIGMPSnooping OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object indicates if the layer 2 Internet Group Management 
+            Protocol (IGMP) capture function is enabled or disabled."
+        ::= { swL2DevCtrl 2 }
+        
+    swL2DevCtrlIGMPSnoopingMcstRTOnly OBJECT-TYPE
+    	SYNTAX INTEGER {
+    		enabled(1),
+    		disabled(2)
+    		}
+    	MAX-ACCESS read-write
+    	STATUS current
+    	DESCRIPTION
+    		"This object controls the IGMP snooping forward multicast routing only state."
+    	::= { swL2DevCtrl 3 }    
+        
+    swL2DevCtrlRmonState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object can enable or disable RMON."
+        ::= { swL2DevCtrl 4 }
+        
+    swL2DevCtrlSnmpTrapState OBJECT-TYPE
+    	SYNTAX	INTEGER {
+    		enabled(1),
+    		disabled(2)
+    		}
+    	MAX-ACCESS read-write
+    	STATUS	current
+    	DESCRIPTION
+    		"This object controls the SNMP trap status."
+    	::= { swL2DevCtrl 5 }    
+
+    swL2DevCtrlCleanAllStatisticCounter OBJECT-TYPE
+        SYNTAX  INTEGER {
+               normal(1),
+               active(2)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "When the object is set to active, all statistical counters will
+             be cleared. If set to normal, no action will occur."
+        ::= { swL2DevCtrl 6 }
+    
+    swL2DevCtrlVlanIdOfFDBTbl OBJECT-TYPE
+        SYNTAX      VlanId
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "Indicates the VLAN ID to which the Dot1dTpFdbTable belongs;  
+             The default value is the DEFAULT_VLAN_ID of the system."
+        ::= { swL2DevCtrl 7 }                    
+
+    swL2MACNotifyState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+           "This object can enable or disable MAC Notification."
+        ::= { swL2DevCtrl 8 }        
+
+    swL2MACNotifyHistorySize OBJECT-TYPE
+	    SYNTAX  INTEGER (1..500)
+	    MAX-ACCESS  read-write
+	    STATUS  current
+	    DESCRIPTION
+        "This object indicates the history size of MAC addresses in the MAC Address table. 
+	         The default value is 1."
+    ::= { swL2DevCtrl 9 }        
+        
+    swL2MACNotifyInterval OBJECT-TYPE
+	    SYNTAX  INTEGER (1..2147483647)
+	    MAX-ACCESS  read-write
+	    STATUS  current
+	    DESCRIPTION
+	        "This object indicates the time interval, in seconds, that will trigger 
+	         MAC notification messages."
+	    ::= { swL2DevCtrl 10 }    
+	
+	swL2DevCtrlAsymVlanState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object enables or disables asymmetric VLANs 
+             during the runtime of the system."
+        ::= { swL2DevCtrl 13 }   
+    
+-- -----------------------------------------------------------------------------
+    swL2DevCtrlTelnet   OBJECT IDENTIFIER ::= { swL2DevCtrl 14 }     
+        
+    swL2DevCtrlTelnetState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object controls the Telnet status."
+        ::= { swL2DevCtrlTelnet 1 } 
+        
+    swL2DevCtrlTelnetTcpPort OBJECT-TYPE
+        SYNTAX  INTEGER (1..65535)
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object designates TCP ports.
+             When Telnet is disabled, this object is not accessible."
+        ::= { swL2DevCtrlTelnet 2 }                
+                   
+-- -----------------------------------------------------------------------------
+    swL2DevCtrlManagementVlanId OBJECT-TYPE
+        SYNTAX  VlanId
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object controls which previously created VLANs are included 
+             in the System IP Interface."
+        ::= { swL2DevCtrl 16 }              
+
+-- -----------------------------------------------------------------------------
+    swL2DevCtrlWeb   OBJECT IDENTIFIER ::= { swL2DevCtrl 17 }     
+        
+    swL2DevCtrlWebState OBJECT-TYPE
+        SYNTAX  INTEGER {
+ 	       enabled(1),
+               disabled(2)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object controls the Web status."
+        ::= { swL2DevCtrlWeb 1 } 
+        
+    swL2DevCtrlWebTcpPort OBJECT-TYPE
+        SYNTAX  INTEGER (1..65535)
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object designates TCP ports.
+             When Web is disabled, this object is not accessible."
+        ::= { swL2DevCtrlWeb 2 }
+  
+     swL2DevCtrlLLDPState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               enabled(1),
+               disabled(2)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "Specifies the state of the LLDP function. 
+             When this function is enabled, the switch can start to transmit 
+             LLDP packets and receive and process the LLDP packets.
+	     The specific function of each port will depend on the per port 
+	     LLDP setting.
+	     For the advertisement of LLDP packets, the switch announces the 
+	     information to its neighbor through ports. For receiving
+	     LLDP packets, the switch will learn the information from the LLDP 
+	     packets advertised from the neighbor in the neighbor table.
+	    "
+        ::= { swL2DevCtrl 18 }
+        
+     swL2DevCtrlLLDPForwardMessageState OBJECT-TYPE
+        SYNTAX  INTEGER{
+                 enabled(1),
+                 disabled(2)
+                 }
+        MAX-ACCESS  read-write
+        STATUS   current
+        DESCRIPTION
+             "When lldp is disabled and lldp forward_message's are enabled, the 
+              LLDP Data Unit packets received by the switch will be forwarded. "
+        DEFVAL  {disabled}
+       ::={swL2DevCtrl 19}   		
+
+     swL2DevCtrlIpAutoconfig OBJECT-TYPE
+    	SYNTAX	INTEGER {
+    		enabled(1),
+    		disabled(2)
+    	}
+    	MAX-ACCESS read-write
+    	STATUS current
+    	DESCRIPTION
+    		"This object controls the IP auto configuration state."
+    	::= { swL2DevCtrl 20 }
+    	
+-- -----------------------------------------------------------------------------
+     swL2DevCtrlCFM   OBJECT IDENTIFIER ::= { swL2DevCtrl 21 }
+
+     swL2DevCtrlCFMState OBJECT-TYPE
+        SYNTAX  INTEGER{
+                 enabled(1),
+                 disabled(2)
+                 }
+        MAX-ACCESS  read-write
+        STATUS   current
+        DESCRIPTION
+             "This object indicates the CFM global state."
+       ::={swL2DevCtrlCFM 1}
+
+    swL2DevCtrlCFMPortTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF SwL2DevCtrlCFMPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "A table containing the CFM state of specified ports."
+        ::= { swL2DevCtrlCFM 2 }
+
+    swL2DevCtrlCFMPortEntry OBJECT-

@@ -1,0 +1,1867 @@
+TROPIC-STATISTICS-MIB DEFINITIONS ::= BEGIN
+
+-- (c) Copyright 2016 Nokia.  All rights reserved.
+-- This software is the confidential and proprietary property of
+-- Nokia and may only be used in accordance with the
+-- terms of the license agreement provided with this software.
+
+ IMPORTS
+      SnmpAdminString                         FROM SNMP-FRAMEWORK-MIB
+      OBJECT-TYPE, MODULE-IDENTITY,
+      Unsigned32, Integer32,
+      Counter32, Counter64                    FROM SNMPv2-SMI
+      MODULE-COMPLIANCE, OBJECT-GROUP         FROM SNMPv2-CONF
+      TEXTUAL-CONVENTION,
+      DateAndTime                             FROM SNMPv2-TC
+      ifIndex                                 FROM IF-MIB
+      tnShelfIndex                            FROM TROPIC-SHELF-MIB
+      tnSlotIndex                             FROM TROPIC-SLOT-MIB
+      TnStatsProfileId,
+      TnCommand                               FROM TROPIC-TC
+      tnOthIfIndex,
+      tnOthIfIndexLo,
+      tnOthOdukTcmIfIndex,
+      tnOthOdukTcmIfIndexLo                   FROM TROPIC-OTH-MIB
+      tnSystemModules, tnStatisticsMIB        FROM TROPIC-GLOBAL-REG;
+
+  tnStatisticsMibModule MODULE-IDENTITY
+      LAST-UPDATED    "201604181200Z"
+      ORGANIZATION    "Nokia"
+      CONTACT-INFO    "Nokia
+                       Postal: 600 March Rd.
+                       Kanata, Ontario
+                       Canada K2K 2E6
+
+                       Phone: +1 613 591 3600
+                       Fax:   +1 613 591 3680"
+
+      DESCRIPTION "The statistics MIB, including binned counts, raw
+                   counts and TCA configuration."
+
+      REVISION    "200803171200Z"
+      DESCRIPTION "1) Updated the MIB file description.
+                   2) Added the Physical Coding Sublayer group.
+                   3) Added new bin status values.
+                   4) Added new Sonet/SDH stats attributes.
+                   5) Added new Digital Wrapper stats attributes.
+                   6) Added new Ethernet stats attributes.
+                   7) Added new Physical Coding Sublayer stats group."
+
+      REVISION    "200803281200Z"
+      DESCRIPTION "Added data complete to the new bin status values."
+
+      REVISION    "200804031200Z"
+      DESCRIPTION "Created a new digital wrapper PM group that
+                   is based on 64-bit counters."
+
+      REVISION    "200804051200Z"
+      DESCRIPTION "Updated the textual convention descriptions."
+
+      REVISION    "200804081200Z"
+      DESCRIPTION "Added tnStatsBaselineTable."
+
+      REVISION    "200811061200Z"
+      DESCRIPTION "Marked the following as deprecated:
+                   tnDw64BitStatRxSMBEIErrCnt
+                   tnDw64BitStatRxPMBEIErrCnt
+                   tnDw64BitStatRxRSSES."
+
+      REVISION    "200902261200Z"
+      DESCRIPTION "Updated the description of tnStatsPortClear."
+
+      REVISION    "200907071200Z"
+      DESCRIPTION "Changed index for tnPhyCodeSublayerStatsEntry
+                   from tnFibreChannelStatsBin to tnPhyCodeSublayerStatsBin."
+
+      REVISION    "200909011200Z"
+      DESCRIPTION "Updated descriptions of the following:
+                   tnOpOchOutRawCountStatsClear
+                   tnOpOchInRawCountStatsClear."
+
+      REVISION    "200912081200Z"
+      DESCRIPTION "Added start time attributes to raw PM count tables."
+
+      REVISION    "201003051200Z"
+      DESCRIPTION "1) Added Chromatic Dispersion received stats.
+                   2) Added Differential Group Delay received stats.
+                   3) Added Frequency Offset received stats."
+
+      REVISION    "201005171200Z"
+      DESCRIPTION "Added new PM attributes for R3.0."
+
+      REVISION    "201006071200Z"
+      DESCRIPTION "Added E1 PM attributes."
+
+      REVISION    "201006301200Z"
+      DESCRIPTION "Added new Digital Wrapper stats attributes."
+
+      REVISION    "201007291200Z"
+      DESCRIPTION "1) Renamed tnDw64BitRawCountStatRxSMFEBEIErrCnt to
+                      tnDw64BitRawCountStatRxSMBIAESErrCnt,
+                      tnDw64BitRawCountStatRxPMFEBEIErrCnt to
+                      tnDw64BitRawCountStatRxSMIAESErrCnt,
+                      tnDw64BitStatRxSMFEBEIErrCnt to
+                      tnDw64BitStatRxSMBIAESErrCnt,
+                      tnDw64BitStatRxPMFEBEIErrCnt to
+                      tnDw64BitStatRxSMIAESErrCnt.
+                   2) Removed the following:
+                      tnDw64BitStatRxRSFESES
+                      tnDw64BitRawCountStatRxRSFESES."
+
+      REVISION    "201008021200Z"
+      DESCRIPTION "Added new Digital Wrapper stats attributes."
+
+      REVISION    "201008051200Z"
+      DESCRIPTION "Removed the 48 recently added stats attributes from
+                   tnDigitalWrapper64BitStatsTable."
+
+      REVISION    "201008261200Z"
+      DESCRIPTION "Added 48 stats attributes to
+                   tnDigitalWrapper64BitStatsTable."
+
+      REVISION    "201010141200Z"
+      DESCRIPTION "Added new stats attributes to the following tables:
+                   tnSonetStatsTable
+                   tnSdhStatsTable
+                   tnSonetRawCountStatsTable
+                   tnSdhRawCountStatsTable."
+
+      REVISION    "201010181200Z"
+      DESCRIPTION "Marked the following as obsolete:
+                   tnDw64BitStatRxSMBEIErrCnt
+                   tnDw64BitStatRxPMBEIErrCnt
+                   tnDw64BitStatRxRSSES
+                   tnDigitalWrapperStatsTable
+                   tnDigitalWrapperRawCountStatsTable."
+
+      REVISION    "201011231200Z"
+      DESCRIPTION "Added the following MIB tables:
+                   tnPreFECBitsStatsTable
+                   tnPreFECBitsRawCountStatsTable."
+
+      REVISION    "201011281200Z"
+      DESCRIPTION "Added the following to TnStatsGroupId:
+                   preFecBitsStats (23)."
+
+      REVISION    "201105021200Z"
+      DESCRIPTION "1) Added the following to TnStatsGroupId:
+                      tcmStats (24).
+                   2) Added the following tables for Tandem Connection
+                      Monitoring (TCM):
+                      tnStatsTcmTCATable
+                      tnStatsTcmTCAProfileTable
+                      tnStatsTcmPortTable
+                      tnTcm64BitStatsTable
+                      tnTcm64BitRawCountStatsTable."
+
+      REVISION    "201203101200Z"
+      DESCRIPTION "1) Added the following to TnStatsGroupId:
+                      encryptStats (25).
+                   2) Added the following tables for encryption:
+                      tnEncrypt64BitStatsTable
+                      tnEncrypt64BitRawCountStatsTable."
+
+      REVISION    "201207241200Z"
+      DESCRIPTION "Marked the following as obsolete:
+                   tnStatsTcmTCATable
+                   tnStatsTcmTCAProfileTable
+                   tnStatsTcmPortTable
+                   tnTcm64BitStatsTable
+                   tnTcm64BitRawCountStatsTable."
+
+      REVISION    "201208211200Z"
+      DESCRIPTION "1) Added the following to TnStatsGroupId:
+                      otuStats (26).
+                   2) Added the following tables:
+                      tnOthOdukStatsRxConfigTable
+                      tnOthOdukStatsTxConfigTable
+                      tnOthOdukStatsControlTable
+                      tnOthOdukStatsRxTable
+                      tnOthOdukStatsTxTable
+                      tnOthOtukStatsTable
+                      tnOthOdukRawCountStatsRxTable
+                      tnOthOdukRawCountStatsTxTable
+                      tnOthOtukRawCountStatsTable
+                      tnOthOdukStatsRxScalars
+                      tnOthOdukStatsTxScalars
+                      tnOthOtukStatsScalars."
+
+      REVISION    "201208221200Z"
+      DESCRIPTION "Added the following to TnStatsGroupId:
+                   osnrStats (27)
+                   to
+                   oduStatsTx (29)."
+
+      REVISION    "201208281200Z"
+      DESCRIPTION "Added the following tables:
+                   tnOsnrStatsTable
+                   tnOsnrRawCountStatsTable."
+
+      REVISION    "201208311200Z"
+      DESCRIPTION "Marked the following as obsolete:
+                   tnStatsTCAItuVariable
+                   tnStatsTCAItuValue."
+
+      REVISION    "201210161200Z"
+      DESCRIPTION "Added the following scalar groups:
+                   tnStatisticsSonetScalars
+                   tnStatisticsSdhScalars
+                   tnStatisticsDwScalars
+                   tnStatisticsPcsScalars."
+
+      REVISION    "201210221200Z"
+      DESCRIPTION "Added the following tables:
+                   tnOthOdukStatsDMConfigTable
+                   tnOthOdukStatsDMTable
+                   tnOthOdukRawCountStatsDMTable."
+
+      REVISION    "201211051200Z"
+      DESCRIPTION "1) Added the following to tnOthOdukRawCountStatsDMTable:
+                      tnOthOdukRawCountStatsDMStartTime.
+                   2) Added the following to TnStatsGroupId:
+                      dmStats (30)."
+
+      REVISION    "201211121200Z"
+      DESCRIPTION "Marked the following attributes as obsolete:
+                   tnSonetStat*Tr
+                   tnSonetStat*Rtr
+                   tnSdhStat*Tr
+                   tnSdhStat*Rtr
+                   tnDw64BitStat*Tr
+                   tnDw64BitStat*Rtr
+                   tnDwRx*Tr
+                   tnDwRx*Rtr
+                   tnPhyCodeSublayerStat*Tr
+                   tnPhyCodeSublayerStat*Rtr."
+
+      REVISION    "201305241200Z"
+      DESCRIPTION "Updated DESCRIPTION of TnStatsGroupId."
+
+      REVISION    "201308051200Z"
+      DESCRIPTION "Added the following tables and scalars:
+                   tnOthOdukStatsTcmConfigTable
+                   tnOthOdukStatsTcmEnableTable
+                   tnOthOdukStatsTcmTable
+                   tnStatisticsOthOduTcmScalars
+                   tnOthOdukTcmRawCountStatsTable."
+
+      REVISION    "201311221200Z"
+      DESCRIPTION "1) Added the following to tnOthOtukStatsTable:
+                      tnOthOtukStatNeRxBIAESErrCnt.
+                   2) Added the following to tnOthOtukRawCountStatsTable:
+                      tnOthOtukRawCountStatRxNeBIAES.
+                   3) Marked the following tables as obsolete:
+                      tnL1ProtStatsTable
+                      tnL1ProtRawCountStatsTable
+                      tnFibreChannelStatsTable
+                      tnPathSummaryStatsTable
+                      tnFibreChannelRawCountStatsTable
+                      tnPathSummaryRawCountStatsTable."
+
+      REVISION    "201312061200Z"
+      DESCRIPTION "1) Added the following to TnStatsBinStatus:
+                      disabled(10).
+                   2) Added the following table and scalars:
+                      tnStatsLanePwrsConfigTable
+                      tnStatisticsLanePowerScalars."
+
+      REVISION    "201312101200Z"
+      DESCRIPTION "Changed the following in TnStatsGroupId:
+                   Added invalidGroup(0)
+                   Deleted l1pStats(11) and fibreChannelStats(19)
+                   Replaced pathSummaryStats(18) with opticalLanePwrStats(18)."
+      
+      REVISION    "201408291200Z"
+      DESCRIPTION "Added the following scalars:
+                   tnStatisticsEncryptRxFTDScalars."
+
+      REVISION    "201507201200Z"
+      DESCRIPTION "1) Added the following Table:
+                       tnFECPMStatsTable
+                       tnFECPMRawCountStatsTable
+
+                   2) Added the following Scalar:
+                       tnStatisticsFECPMScalars
+
+                   3) Added below to tnStatisticsCompliance:
+                       tnFECPMStatsScalarsGroup
+                       tnFECPMStatsGroup
+                       tnFECPMStatsThresholdScalarsGroup
+                       tnFECPMRawCountStatsScalarsGroup
+                       tnFECPMRawCountStatsGroup"
+
+      REVISION    "201510011200Z"
+      DESCRIPTION "1) Added the following to tables:
+                       tnOtuStatsPortIntervalTable
+                       tnOtuStatsPortTable.
+                   
+                   2) Added below to tnStatisticsCompliance:
+                       tnOtuStatsPortIntervalGroup
+                       tnOtuStatsPortGroup."
+
+      REVISION    "201510071200Z"
+      DESCRIPTION "1) Added the following to tnStatisticsFECPMScalars:
+                        tnSDFECPMRxBERPreFEC15MinTr,
+                        tnSDFECPMRxBERPreFEC15MinRtr,
+                        tnSDFECPMRxBERPreFEC1DayTr."
+
+      REVISION    "201511021200Z"
+      DESCRIPTION "1) Added the following to tnOtuStatsPortTable:
+                        tnOtuStatsPortIntervalLength1day  Unsigned32,
+                        tnOtuStatsPortNumberOfBins1day    TnStatsBinType,
+                        tnOtuStatsPortProfileId1day       TnStatsProfileId."
+
+      REVISION    "201512011200Z"
+      DESCRIPTION "1) Added the following to tnOtuStatsPortIntervalTable:
+                        tnOtuStatsPortEnable."
+
+      REVISION    "201512231200Z"
+      DESCRIPTION "1) Added the following to tnStatsPortIntervalTable:
+                      tnStatPortEnable."
+
+      REVISION    "201601211200Z"
+      DESCRIPTION "1) Added the following Table:
+                       tnpreFECBERStatsTable
+                   2) Added the following Scalar:
+                       tnStatisticspreFECBERScalars."
+
+      REVISION    "201602111200Z"
+      DESCRIPTION "Changed the following from tnOtuStatsPortIntervalTable to
+                   tnOtuStatsPortTable:
+                    tnOtuStatsPortEnable"
+
+      REVISION    "201602111200Z"
+      DESCRIPTION "1)Added the following table:
+                     tnpreFECBERRawCountStatsTable.
+                   2)Added the following to TnStatsGroupId:
+                     prefecberstats(11)."
+
+      REVISION    "201604181200Z"
+      DESCRIPTION "Added the following to tnStatisticsFECPMScalars:
+                   tnFECPMRSFECRxBERPreFEC15MinTr,
+                   tnFECPMRSFECRxBERPreFEC15MinRtr,
+                   tnFECPMRSFECRxBERPreFEC1DayTr."
+
+
+      ::= { tnSystemModules 5 }
+
+  tnStatisticsConf                 OBJECT IDENTIFIER ::= { tnStatisticsMIB  1 }
+  tnStatisticsGroups               OBJECT IDENTIFIER ::= { tnStatisticsConf 1 }
+  tnStatisticsCompliances          OBJECT IDENTIFIER ::= { tnStatisticsConf 2 }
+  tnStatisticsObjs                 OBJECT IDENTIFIER ::= { tnStatisticsMIB  2 }
+  tnStatisticsTCA                  OBJECT IDENTIFIER ::= { tnStatisticsObjs 1 }
+  tnStatisticsGrouping             OBJECT IDENTIFIER ::= { tnStatisticsObjs 2 }
+  tnStatisticsRawCounts            OBJECT IDENTIFIER ::= { tnStatisticsObjs 3 }
+  tnStatisticsBaseline             OBJECT IDENTIFIER ::= { tnStatisticsObjs 4 }
+  tnStatisticsOdukRxScalars        OBJECT IDENTIFIER ::= { tnStatisticsObjs 5 }
+  tnStatisticsOdukTxScalars        OBJECT IDENTIFIER ::= { tnStatisticsObjs 6 }
+  tnStatisticsOtukScalars          OBJECT IDENTIFIER ::= { tnStatisticsObjs 7 }
+  tnStatisticsSonetScalars         OBJECT IDENTIFIER ::= { tnStatisticsObjs 8 }
+  tnStatisticsSdhScalars           OBJECT IDENTIFIER ::= { tnStatisticsObjs 9 }
+  tnStatisticsDwScalars            OBJECT IDENTIFIER ::= { tnStatisticsObjs 10 }
+  tnStatisticsPcsScalars           OBJECT IDENTIFIER ::= { tnStatisticsObjs 11 }
+  tnStatisticsOthOduTcmScalars     OBJECT IDENTIFIER ::= { tnStatisticsObjs 12 }
+  tnStatisticsLanePowerScalars     OBJECT IDENTIFIER ::= { tnStatisticsObjs 13 }
+  tnStatisticsEncryptRxFTDScalars  OBJECT IDENTIFIER ::= { tnStatisticsObjs 14 }
+  tnStatisticsFECPMScalars         OBJECT IDENTIFIER ::= { tnStatisticsObjs 15 }
+  tnStatisticspreFECBERScalars     OBJECT IDENTIFIER ::= { tnStatisticsObjs 16 }
+
+--------------------------------------------------------------------------------
+-- Statistics Textual Conventions
+--------------------------------------------------------------------------------
+    TnStatsGroupId ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION "------------------------------
+                     | invalidGroup  --------- 0  |
+                     | ethernetStats --------- 1  |
+                     | dataStats ------------- 2  |
+                     | sonetStats/sdhStats --- 3  |
+                     | opticalDcPwrInStats --- 4  |
+                     | systemStats ----------- 5  |
+                     | opticalDcPwrTxStats --- 6  |
+                     | opticalDcPwrRxStats --- 7  |
+                     | opticalWtPwrOutStats -- 8  |
+                     | interfaceStats -------- 9  |
+                     | opticalWtPwrInStats --- 10 |
+                     | prefecberstats -------- 11 |
+                     | opticalDcPwrOutStats -- 12 |
+                     | digitalWrapperStats --- 13 |
+                     | lbcStats -------------- 14 |
+                     | laserTempStats -------- 15 |
+                     | cdStats --------------- 16 |
+                     | dgdStats -------------- 17 |
+                     | opticalLanePwrStats --- 18 |
+                     | fecpmStats------------- 19 |
+                     | phyCodeSubLayerStats -- 20 |
+                     | foffStats ------------- 21 |
+                     | e1Stats --------------- 22 |
+                     | preFecBitsStats ------- 23 |
+                     | tcmStats -------------- 24 |
+                     | encryptStats ---------- 25 |
+                     | otuStats -------------- 26 |
+                     | osnrStats ------------- 27 |
+                     | oduStatsRx ------------ 28 |
+                     | oduStatsTx ------------ 29 |
+                     | dmStats --------------- 30 |
+                     ------------------------------"
+        SYNTAX      Unsigned32 (1..2147483647)
+
+    TnStatsIntervalType ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION "Valid value include:
+
+                     0 - 15-minute bin
+                     1 - 1-day bin"
+        SYNTAX      Unsigned32 (0..2147483647)
+
+    TnStatsBinType ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION "Current range: 0 to 50."
+        SYNTAX      Unsigned32 (0..2147483647)
+
+    TnStatsBinStatus ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION "The bin status."
+        SYNTAX      INTEGER {
+                      valid(1),
+                      rxValid(2),
+                      txValid(3),
+                      invalid(4),
+                      dataNotAvailable(5),
+                      partial(6),
+                      adjusted(7),
+                      dataLong(8),
+                      dataComplete(9),
+                      disabled(10)
+                    }
+
+--------------------------------------------------------------------------------
+-- Statistics Port Interval Table
+--------------------------------------------------------------------------------
+    tnStatsPortIntervalTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsPortIntervalEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 1 }
+
+    tnStatsPortIntervalEntry OBJECT-TYPE
+        SYNTAX      TnStatsPortIntervalEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex,
+                  tnStatsGroupId }
+        ::= { tnStatsPortIntervalTable 1 }
+
+    TnStatsPortIntervalEntry ::=
+        SEQUENCE {
+            tnStatsPortNumberOfIntervals TnStatsIntervalType,
+            tnStatPortEnable             INTEGER
+        }
+
+    tnStatsPortNumberOfIntervals OBJECT-TYPE
+        SYNTAX      TnStatsIntervalType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection intervals
+                     assigned to a particular interface and
+                     group."
+        ::= { tnStatsPortIntervalEntry 1 }
+
+    tnStatPortEnable OBJECT-TYPE
+        SYNTAX      INTEGER {
+                      enable(1),
+                      disable(2)
+                    }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatsPortIntervalEntry 2 }
+   
+--------------------------------------------------------------------------------
+-- Statistics Card Interval Table
+--------------------------------------------------------------------------------
+    tnStatsCardIntervalTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsCardIntervalEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 2 }
+
+    tnStatsCardIntervalEntry OBJECT-TYPE
+        SYNTAX      TnStatsCardIntervalEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnShelfIndex,
+                  tnSlotIndex,
+                  tnStatsGroupId }
+        ::= { tnStatsCardIntervalTable 1 }
+
+    TnStatsCardIntervalEntry ::=
+        SEQUENCE {
+            tnStatsCardNumberOfIntervals TnStatsIntervalType
+        }
+
+    tnStatsCardNumberOfIntervals OBJECT-TYPE
+        SYNTAX      TnStatsIntervalType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection intervals
+                     assigned to a particular card and
+                     group."
+        ::= { tnStatsCardIntervalEntry 1 }
+
+--------------------------------------------------------------------------------
+-- Statistics Port Configuration Table
+--------------------------------------------------------------------------------
+    tnStatsPortTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 3 }
+
+    tnStatsPortEntry OBJECT-TYPE
+        SYNTAX      TnStatsPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex,
+                  tnStatsGroupId,
+                  tnStatsInterval }
+        ::= { tnStatsPortTable 1 }
+
+    TnStatsPortEntry ::=
+        SEQUENCE {
+            tnStatsInterval            TnStatsIntervalType,
+            tnStatsPortIntervalLength  Unsigned32,
+            tnStatsPortNumberOfBins    TnStatsBinType,
+            tnStatsPortProfileId       TnStatsProfileId,
+            tnStatsPortClear           TnCommand
+        }
+
+    tnStatsInterval OBJECT-TYPE
+        SYNTAX      TnStatsIntervalType
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The collection interval."
+        ::= { tnStatsPortEntry 1 }
+
+    tnStatsPortIntervalLength OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnStatsPortEntry 2 }
+
+    tnStatsPortNumberOfBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the
+                     interval."
+        ::= { tnStatsPortEntry 3 }
+
+    tnStatsPortProfileId OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an
+                     interval on a particular interface and group."
+        ::= { tnStatsPortEntry 4 }
+
+    tnStatsPortClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear the current bin
+                     in an interval on a particular interface
+                     and group."
+        ::= { tnStatsPortEntry 5 }
+
+--------------------------------------------------------------------------------
+-- Statistics Card Configuration Table
+--------------------------------------------------------------------------------
+    tnStatsCardTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsCardEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 4 }
+
+    tnStatsCardEntry OBJECT-TYPE
+        SYNTAX      TnStatsCardEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnShelfIndex,
+                  tnSlotIndex,
+                  tnStatsGroupId,
+                  tnStatsInterval }
+        ::= { tnStatsCardTable 1 }
+
+    TnStatsCardEntry ::=
+        SEQUENCE {
+            tnStatsCardIntervalLength  Unsigned32,
+            tnStatsCardNumberOfBins    TnStatsBinType,
+            tnStatsCardProfileId       TnStatsProfileId,
+            tnStatsCardClear           TnCommand
+        }
+
+    tnStatsCardIntervalLength OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnStatsCardEntry 1 }
+
+    tnStatsCardNumberOfBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the
+                     interval."
+        ::= { tnStatsCardEntry 2 }
+
+    tnStatsCardProfileId OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an
+                     interval on a particular card and group."
+        ::= { tnStatsCardEntry 3 }
+
+    tnStatsCardClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear all the
+                     bins in an interval on a particular card
+                     and group."
+        ::= { tnStatsCardEntry 4 }
+
+--------------------------------------------------------------------------------
+-- Statistics TCA Profile Table
+--------------------------------------------------------------------------------
+    tnStatsTCAProfileTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsTCAProfileEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 5 }
+
+    tnStatsTCAProfileEntry OBJECT-TYPE
+        SYNTAX      TnStatsTCAProfileEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnStatsGroupId,
+                  tnStatsTCAProfileId }
+        ::= { tnStatsTCAProfileTable 1 }
+
+    TnStatsTCAProfileEntry ::=
+        SEQUENCE {
+            tnStatsGroupId         TnStatsGroupId,
+            tnStatsTCAProfileId    TnStatsProfileId,
+            tnStatsTCAProfileDescr SnmpAdminString
+        }
+
+    tnStatsGroupId OBJECT-TYPE
+        SYNTAX      TnStatsGroupId
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The group identifier."
+        ::= { tnStatsTCAProfileEntry 1 }
+
+    tnStatsTCAProfileId OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The profile identifier."
+        ::= { tnStatsTCAProfileEntry 2 }
+
+    tnStatsTCAProfileDescr OBJECT-TYPE
+        SYNTAX      SnmpAdminString (SIZE(0..50))
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The description of the profile."
+        ::= { tnStatsTCAProfileEntry 3 }
+
+--------------------------------------------------------------------------------
+-- Statistics TCA Table
+--------------------------------------------------------------------------------
+    tnStatsTCATable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsTCAEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 6 }
+
+    tnStatsTCAEntry OBJECT-TYPE
+        SYNTAX      TnStatsTCAEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnStatsGroupId,
+                  tnStatsTCAProfileId,
+                  tnStatsTCAVariableId }
+        ::= { tnStatsTCATable 1 }
+
+    TnStatsTCAEntry ::=
+        SEQUENCE {
+            tnStatsTCAVariableId       Unsigned32,
+            tnStatsTCAVariable         OBJECT IDENTIFIER,
+--            obsolete
+--            tnStatsTCACriticalInterval SnmpAdminString,
+--            tnStatsTCAMajorInterval    SnmpAdminString,
+--            tnStatsTCAMinorInterval    SnmpAdminString,
+--            tnStatsTCAWarningInterval  SnmpAdminString,
+            tnStatsTCAValue            SnmpAdminString
+        }
+
+    tnStatsTCAVariableId OBJECT-TYPE
+        SYNTAX      Unsigned32
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The integer representation of the variable."
+        ::= { tnStatsTCAEntry 1 }
+
+    tnStatsTCAVariable OBJECT-TYPE
+        SYNTAX      OBJECT IDENTIFIER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The value of this attribute is the object
+                     identifier of a member of a binned
+                     statistics group table."
+        ::= { tnStatsTCAEntry 2 }
+
+--    obsolete
+--    tnStatsTCACriticalInterval OBJECT-TYPE ::= { tnStatsTCAEntry 3 }
+--    tnStatsTCAMajorInterval OBJECT-TYPE ::= { tnStatsTCAEntry 4 }
+--    tnStatsTCAMinorInterval OBJECT-TYPE ::= { tnStatsTCAEntry 5 }
+--    tnStatsTCAWarningInterval OBJECT-TYPE ::= { tnStatsTCAEntry 6 }
+
+    tnStatsTCAValue OBJECT-TYPE
+        SYNTAX      SnmpAdminString (SIZE(1..20))
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The threshold crossing value.
+
+                     For the card group:
+                     Current configurable range: 0 to 100.
+
+                     For optical power related groups:
+                     Current configurable range: -4000 to 3500."
+        ::= { tnStatsTCAEntry 7 }
+
+
+--------------------------------------------------------------------------------
+-- Statistics TCA ITU Table
+--
+-- This table is no longer needed but cannot be marked as obsolete
+-- because tnOpticalStatsITUChannel is still being used as an index in
+-- other tables in this MIB file.
+--
+--------------------------------------------------------------------------------
+    tnStatsTCAItuTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsTCAItuEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 7 }
+
+    tnStatsTCAItuEntry OBJECT-TYPE
+        SYNTAX      TnStatsTCAItuEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnStatsGroupId,
+                  tnStatsTCAProfileId,
+                  tnOpticalStatsITUChannel,
+                  tnStatsTCAVariableId }
+        ::= { tnStatsTCAItuTable 1 }
+
+    TnStatsTCAItuEntry ::=
+        SEQUENCE {
+            tnOpticalStatsITUChannel      Unsigned32
+--            obsolete
+--            tnStatsTCAItuVariable         OBJECT IDENTIFIER,
+--            tnStatsTCAItuCriticalInterval SnmpAdminString,
+--            tnStatsTCAItuMajorInterval    SnmpAdminString,
+--            tnStatsTCAItuMinorInterval    SnmpAdminString,
+--            tnStatsTCAItuWarningInterval  SnmpAdminString,
+--            tnStatsTCAItuValue            SnmpAdminString
+        }
+
+--------------------------------------------------------------------------------
+-- Statistics ITU Channel Scalar
+--------------------------------------------------------------------------------
+    tnOpticalStatsITUChannel OBJECT-TYPE
+        SYNTAX      Unsigned32
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The ITU channel."
+        ::= { tnStatsTCAItuEntry 1 }
+
+--    obsolete
+--    tnStatsTCAItuVariable OBJECT-TYPE ::= { tnStatsTCAItuEntry 2 }
+--    tnStatsTCAItuCriticalInterval OBJECT-TYPE ::= { tnStatsTCAItuEntry 3 }
+--    tnStatsTCAItuMajorInterval OBJECT-TYPE ::= { tnStatsTCAItuEntry 4 }
+--    tnStatsTCAItuMinorInterval OBJECT-TYPE ::= { tnStatsTCAItuEntry 5 }
+--    tnStatsTCAItuWarningInterval OBJECT-TYPE ::= { tnStatsTCAItuEntry 6 }
+--    tnStatsTCAItuValue OBJECT-TYPE ::= { tnStatsTCAItuEntry 7 }
+
+--------------------------------------------------------------------------------
+-- Statistics Port Clear All Table
+--------------------------------------------------------------------------------
+    tnStatsPortClearAllTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsPortClearAllEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 8 }
+
+    tnStatsPortClearAllEntry OBJECT-TYPE
+        SYNTAX      TnStatsPortClearAllEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex }
+        ::= { tnStatsPortClearAllTable 1 }
+
+    TnStatsPortClearAllEntry ::=
+        SEQUENCE {
+            tnStatsPortClearAll  TnCommand
+        }
+
+    tnStatsPortClearAll OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear all the bins
+                     in all intervals in all groups on a particular
+                     interface."
+        ::= { tnStatsPortClearAllEntry 1 }
+
+--------------------------------------------------------------------------------
+-- Card Statistics TCA Scalar
+--------------------------------------------------------------------------------
+    tnStatsClearAll OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear all the bins
+                     in all intervals in all groups on all cards and
+                     interfaces in the network element."
+        ::= { tnStatisticsTCA 9 }
+
+--    obsolete
+--    tnStatsTcmTCAAttributeTotal OBJECT-TYPE ::= { tnStatisticsTCA 10 }
+--    tnStatsTcmTCATable OBJECT-TYPE ::= { tnStatisticsTCA 11 }
+--    tnStatsTcmTCAProfileAttributeTotal OBJECT-TYPE ::= { tnStatisticsTCA 12 }
+--    tnStatsTcmTCAProfileTable OBJECT-TYPE ::= { tnStatisticsTCA 13 }
+--    tnStatsTcmPortAttributeTotal OBJECT-TYPE ::= { tnStatisticsTCA 14 }
+--    tnStatsTcmPortTable OBJECT-TYPE ::= { tnStatisticsTCA 15 }
+
+--------------------------------------------------------------------------------
+-- RX Statistics ODUk Configuration Scalar
+--------------------------------------------------------------------------------
+    tnOthOdukStatsRxConfigAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 16 }
+
+--------------------------------------------------------------------------------
+-- RX Statistics ODUk Configuration Table
+--------------------------------------------------------------------------------
+    tnOthOdukStatsRxConfigTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOthOdukStatsRxConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 17 }
+
+    tnOthOdukStatsRxConfigEntry OBJECT-TYPE
+        SYNTAX      TnOthOdukStatsRxConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnOthIfIndex,
+                  tnOthIfIndexLo,
+                  tnStatsInterval }
+        ::= { tnOthOdukStatsRxConfigTable 1 }
+
+    TnOthOdukStatsRxConfigEntry ::=
+        SEQUENCE {
+            tnOthOdukStatsRxNumberofBins       TnStatsBinType,
+            tnOthOdukStatsRxProfileid          TnStatsProfileId,
+            tnOthOdukStatsRxClear              TnCommand,
+            tnOthOdukStatsRxIntervalLength     Unsigned32
+        }
+
+    tnOthOdukStatsRxNumberofBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the interval."
+        ::= { tnOthOdukStatsRxConfigEntry 1 }
+
+    tnOthOdukStatsRxProfileid OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an interval
+                     on a particular ODU entity and group."
+        ::= { tnOthOdukStatsRxConfigEntry 2 }
+
+    tnOthOdukStatsRxClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear the current bin in
+                     an interval on a particular entity and group."
+        ::= { tnOthOdukStatsRxConfigEntry 3 }
+
+    tnOthOdukStatsRxIntervalLength OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnOthOdukStatsRxConfigEntry 4 }
+
+--------------------------------------------------------------------------------
+-- TX Statistics ODUk Configuration Scalar
+--------------------------------------------------------------------------------
+    tnOthOdukStatsTxConfigAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 18 }
+
+--------------------------------------------------------------------------------
+-- TX Statistics ODUk Configuration Table
+--------------------------------------------------------------------------------
+    tnOthOdukStatsTxConfigTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOthOdukStatsTxConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 19 }
+
+    tnOthOdukStatsTxConfigEntry OBJECT-TYPE
+        SYNTAX      TnOthOdukStatsTxConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnOthIfIndex,
+                  tnOthIfIndexLo,
+                  tnStatsInterval }
+        ::= { tnOthOdukStatsTxConfigTable 1 }
+
+    TnOthOdukStatsTxConfigEntry ::=
+        SEQUENCE {
+            tnOthOdukStatsTxNumberofBins       TnStatsBinType,
+            tnOthOdukStatsTxProfileid          TnStatsProfileId,
+            tnOthOdukStatsTxClear              TnCommand,
+            tnOthOdukStatsTxIntervalLength     Unsigned32
+        }
+
+    tnOthOdukStatsTxNumberofBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the interval."
+        ::= { tnOthOdukStatsTxConfigEntry 1 }
+
+    tnOthOdukStatsTxProfileid OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an interval
+                     on a particular ODU entity and group."
+        ::= { tnOthOdukStatsTxConfigEntry 2 }
+
+    tnOthOdukStatsTxClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear the current bin in
+                     an interval on a particular entity and group."
+        ::= { tnOthOdukStatsTxConfigEntry 3 }
+
+    tnOthOdukStatsTxIntervalLength OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnOthOdukStatsTxConfigEntry 4 }
+
+--------------------------------------------------------------------------------
+-- Statistics ODUk Control Scalar
+--------------------------------------------------------------------------------
+    tnOthOdukStatsControlAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 20 }
+
+--------------------------------------------------------------------------------
+-- Statistics ODUk Control Table
+--------------------------------------------------------------------------------
+    tnOthOdukStatsControlTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOthOdukStatsControlEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 21 }
+
+    tnOthOdukStatsControlEntry OBJECT-TYPE
+        SYNTAX      TnOthOdukStatsControlEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnOthIfIndex,
+                  tnOthIfIndexLo }
+        ::= { tnOthOdukStatsControlTable 1 }
+
+    TnOthOdukStatsControlEntry ::=
+        SEQUENCE {
+            tnOthOdukStatsClearAll     TnCommand,
+            tnOthOdukStatsRxEnable     INTEGER,
+            tnOthOdukStatsTxEnable     INTEGER
+        }
+
+    tnOthOdukStatsClearAll OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear all ODURx and ODUTx
+                     PMs in both current 15 minute bin and the current
+                     1 day interval."
+        ::= { tnOthOdukStatsControlEntry 1 }
+
+    tnOthOdukStatsRxEnable OBJECT-TYPE
+        SYNTAX      INTEGER {
+                      enable(1),
+                      disable(2)
+                    }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to enable and disable the
+                     ODURx PM."
+        ::= { tnOthOdukStatsControlEntry 2 }
+
+    tnOthOdukStatsTxEnable OBJECT-TYPE
+        SYNTAX      INTEGER {
+                      enable(1),
+                      disable(2)
+                    }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to enable and disable the
+                     ODUTx PM."
+        ::= { tnOthOdukStatsControlEntry 3 }
+
+--------------------------------------------------------------------------------
+-- Delay Measurement (DM) Statistics ODUk Configuration Scalar
+--------------------------------------------------------------------------------
+    tnOthOdukStatsDMConfigAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 22 }
+
+--------------------------------------------------------------------------------
+-- Delay Measurement (DM) Statistics ODUk Configuration Table
+--------------------------------------------------------------------------------
+    tnOthOdukStatsDMConfigTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOthOdukStatsDMConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 23 }
+
+    tnOthOdukStatsDMConfigEntry OBJECT-TYPE
+        SYNTAX      TnOthOdukStatsDMConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnOthIfIndex,
+                  tnOthIfIndexLo,
+                  tnStatsInterval }
+        ::= { tnOthOdukStatsDMConfigTable 1 }
+
+    TnOthOdukStatsDMConfigEntry ::=
+        SEQUENCE {
+            tnOthOdukStatsDMNumberofBins       TnStatsBinType,
+            tnOthOdukStatsDMProfileid          TnStatsProfileId,
+            tnOthOdukStatsDMClear              TnCommand,
+            tnOthOdukStatsDMIntervalLength     Unsigned32
+        }
+
+    tnOthOdukStatsDMNumberofBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the interval."
+        ::= { tnOthOdukStatsDMConfigEntry 1 }
+
+    tnOthOdukStatsDMProfileid OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an interval
+                     on a particular ODU entity and group."
+        ::= { tnOthOdukStatsDMConfigEntry 2 }
+
+    tnOthOdukStatsDMClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear the current bin in
+                     an interval on a particular entity and group."
+        ::= { tnOthOdukStatsDMConfigEntry 3 }
+
+    tnOthOdukStatsDMIntervalLength OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnOthOdukStatsDMConfigEntry 4 }
+
+--------------------------------------------------------------------------------
+-- Tandem Connection Monitoring (TCM) Configuration Scalar
+--------------------------------------------------------------------------------
+    tnOthOdukStatsTcmConfigAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 24 }
+
+--------------------------------------------------------------------------------
+-- Tandem Connection Monitoring (TCM) Configuration Table
+--------------------------------------------------------------------------------
+    tnOthOdukStatsTcmConfigTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOthOdukStatsTcmConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 25 }
+
+    tnOthOdukStatsTcmConfigEntry OBJECT-TYPE
+        SYNTAX      TnOthOdukStatsTcmConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnOthOdukTcmIfIndex,
+                  tnOthOdukTcmIfIndexLo,
+                  tnStatsInterval }
+        ::= { tnOthOdukStatsTcmConfigTable 1 }
+
+    TnOthOdukStatsTcmConfigEntry ::=
+        SEQUENCE {
+            tnOthOdukStatsTcmConfigNumberOfBins  TnStatsBinType,
+            tnOthOdukStatsTcmConfigProfileId     TnStatsProfileId,
+            tnOthOdukStatsTcmConfigClear         TnCommand
+        }
+
+    tnOthOdukStatsTcmConfigNumberOfBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the interval."
+        ::= { tnOthOdukStatsTcmConfigEntry 1 }
+
+    tnOthOdukStatsTcmConfigProfileId OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an
+                     interval on a particular ODU entity and group."
+        ::= { tnOthOdukStatsTcmConfigEntry 2 }
+
+    tnOthOdukStatsTcmConfigClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear the current bin
+                     in an interval on a particular ODU entity
+                     and group."
+        ::= { tnOthOdukStatsTcmConfigEntry 3 }
+
+--------------------------------------------------------------------------------
+-- Tandem Connection Monitoring (TCM) Enable Scalar
+--------------------------------------------------------------------------------
+    tnOthOdukStatsTcmEnableAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 26 }
+
+--------------------------------------------------------------------------------
+-- Tandem Connection Monitoring (TCM) Enable Table
+--------------------------------------------------------------------------------
+    tnOthOdukStatsTcmEnableTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOthOdukStatsTcmEnableEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 27 }
+
+    tnOthOdukStatsTcmEnableEntry OBJECT-TYPE
+        SYNTAX      TnOthOdukStatsTcmEnableEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { tnOthOdukTcmIfIndex,
+                  tnOthOdukTcmIfIndexLo }
+        ::= { tnOthOdukStatsTcmEnableTable 1 }
+
+    TnOthOdukStatsTcmEnableEntry ::=
+        SEQUENCE {
+            tnOthOdukStatsTcmClearAll  TnCommand,
+            tnOthOdukStatsTcmEnable    INTEGER
+        }
+
+    tnOthOdukStatsTcmClearAll OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear all TCM PMs in both
+                     current 15 minute bin and the current 1 day interval."
+        ::= { tnOthOdukStatsTcmEnableEntry 1 }
+
+    tnOthOdukStatsTcmEnable OBJECT-TYPE
+        SYNTAX      INTEGER {
+                      enable(1),
+                      disable(2)
+                    }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to enable and disable the
+                     TCM PM."
+        ::= { tnOthOdukStatsTcmEnableEntry 2 }
+
+--------------------------------------------------------------------------------
+-- Lane Powers Configuration Scalar
+--------------------------------------------------------------------------------
+    tnStatsLanePwrsConfigAttributeTotal OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 28 }
+
+--------------------------------------------------------------------------------
+-- Lane Powers Configuration Table
+--------------------------------------------------------------------------------
+    tnStatsLanePwrsConfigTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnStatsLanePwrsConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 29 }
+
+    tnStatsLanePwrsConfigEntry OBJECT-TYPE
+        SYNTAX      TnStatsLanePwrsConfigEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex }
+        ::= { tnStatsLanePwrsConfigTable 1 }
+
+    TnStatsLanePwrsConfigEntry ::=
+        SEQUENCE {
+            tnStatsLanePwrsConfigProfileId     TnStatsProfileId
+        }
+
+    tnStatsLanePwrsConfigProfileId OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with Optical Lane Powers
+                     on a particular port."
+        ::= { tnStatsLanePwrsConfigEntry 1 }
+
+--------------------------------------------------------------------------------
+-- Otu Statistics Port Interval Table
+--------------------------------------------------------------------------------
+    tnOtuStatsPortIntervalTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOtuStatsPortIntervalEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 30 }
+
+    tnOtuStatsPortIntervalEntry OBJECT-TYPE
+        SYNTAX      TnOtuStatsPortIntervalEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex,
+                  tnStatsGroupId }
+        ::= { tnOtuStatsPortIntervalTable 1 }
+
+    TnOtuStatsPortIntervalEntry ::=
+        SEQUENCE {
+            tnOtuStatsPortNumberOfIntervals TnStatsIntervalType
+        }
+
+    tnOtuStatsPortNumberOfIntervals OBJECT-TYPE
+        SYNTAX      TnStatsIntervalType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection intervals
+                     assigned to a particular interface and
+                     group."
+        ::= { tnOtuStatsPortIntervalEntry 1 }
+
+--------------------------------------------------------------------------------
+-- OTU Statistics Port Configuration Table
+--------------------------------------------------------------------------------
+    tnOtuStatsPortTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnOtuStatsPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsTCA 31 }
+
+    tnOtuStatsPortEntry OBJECT-TYPE
+        SYNTAX      TnOtuStatsPortEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex,
+                  tnStatsGroupId,
+                  tnStatsInterval }
+        ::= { tnOtuStatsPortTable 1 }
+
+    TnOtuStatsPortEntry ::=
+        SEQUENCE {
+            tnOtuStatsPortIntervalLength      Unsigned32,
+            tnOtuStatsPortNumberOfBins        TnStatsBinType,
+            tnOtuStatsPortProfileId           TnStatsProfileId,
+            tnOtuStatsPortClear               TnCommand,
+            tnOtuStatsPortIntervalLength1day  Unsigned32,
+            tnOtuStatsPortNumberOfBins1day    TnStatsBinType,
+            tnOtuStatsPortProfileId1day       TnStatsProfileId,
+            tnOtuStatsPortEnable              INTEGER
+        }
+
+    tnOtuStatsPortIntervalLength OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnOtuStatsPortEntry 1 }
+
+    tnOtuStatsPortNumberOfBins OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the
+                     interval."
+        ::= { tnOtuStatsPortEntry 2 }
+
+    tnOtuStatsPortProfileId OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an
+                     interval on a particular interface and group."
+        ::= { tnOtuStatsPortEntry 3 }
+
+    tnOtuStatsPortClear OBJECT-TYPE
+        SYNTAX      TnCommand
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "This attribute is used to clear the current bin
+                     in an interval on a particular interface
+                     and group."
+        ::= { tnOtuStatsPortEntry 4 }
+
+    tnOtuStatsPortIntervalLength1day OBJECT-TYPE
+        SYNTAX      Unsigned32
+        UNITS       "seconds"
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The collection interval length in seconds.
+                     Sets to this attribute are currently not supported."
+        ::= { tnOtuStatsPortEntry 5 }
+
+    tnOtuStatsPortNumberOfBins1day OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The number of collection bins in the
+                     interval."
+        ::= { tnOtuStatsPortEntry 6 }
+
+    tnOtuStatsPortProfileId1day OBJECT-TYPE
+        SYNTAX      TnStatsProfileId
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION "The profile identifier associated with an
+                     interval on a particular interface and group."
+        ::= { tnOtuStatsPortEntry 7 }
+
+    tnOtuStatsPortEnable OBJECT-TYPE
+        SYNTAX      INTEGER {
+                      enable(1),
+                      disable(2)
+                    }
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnOtuStatsPortEntry 8 }
+
+
+--------------------------------------------------------------------------------
+-- Statistics Groups
+--------------------------------------------------------------------------------
+
+--------------------------------------------------------------------------------
+-- Card Statistics Scalar
+--------------------------------------------------------------------------------
+    tnCardStatsTotalMembers OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The total number of members
+                     in the card stats table."
+        ::= { tnStatisticsGrouping 1 }
+
+--------------------------------------------------------------------------------
+-- Card Statistics Table
+--------------------------------------------------------------------------------
+    tnCardStatsTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnCardStatsEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsGrouping 2 }
+
+    tnCardStatsEntry OBJECT-TYPE
+        SYNTAX      TnCardStatsEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            ""
+        INDEX   { tnShelfIndex,
+                  tnSlotIndex,
+                  tnCardStatsProcessor,
+                  tnStatsInterval,
+                  tnCardStatsBin }
+        ::= { tnCardStatsTable 1 }
+
+    TnCardStatsEntry ::=
+        SEQUENCE {
+            tnCardStatsProcessor  Unsigned32,
+            tnCardStatsBin        TnStatsBinType,
+            tnCardStatsBinStatus  TnStatsBinStatus,
+            tnCardStatsStartTime  DateAndTime,
+            tnCardStatCpuAverage  Counter32,
+            tnCardStatHeapUsage   Counter32,
+            tnCardStatPoolUsage   Counter32
+        }
+
+    tnCardStatsProcessor OBJECT-TYPE
+        SYNTAX      Unsigned32
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The processor.  Currently, the value
+                     is always 1."
+        ::= { tnCardStatsEntry 1 }
+
+    tnCardStatsBin OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The bin number, starting with bin 0."
+        ::= { tnCardStatsEntry 2 }
+
+    tnCardStatsBinStatus OBJECT-TYPE
+        SYNTAX      TnStatsBinStatus
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "This attribute indicates the validity of the bin."
+        ::= { tnCardStatsEntry 3 }
+
+    tnCardStatsStartTime OBJECT-TYPE
+        SYNTAX      DateAndTime
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "This attribute is the bin collection start date
+                     and time."
+        ::= { tnCardStatsEntry 4 }
+
+    tnCardStatCpuAverage OBJECT-TYPE
+        SYNTAX      Counter32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The average CPU usage as a percentage."
+        ::= { tnCardStatsEntry 5 }
+
+    tnCardStatHeapUsage OBJECT-TYPE
+        SYNTAX      Counter32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The heap usage as a percentage."
+        ::= { tnCardStatsEntry 6 }
+
+    tnCardStatPoolUsage OBJECT-TYPE
+        SYNTAX      Counter32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The pool usage as a percentage."
+        ::= { tnCardStatsEntry 7 }
+
+--------------------------------------------------------------------------------
+-- Interface Statistics Scalar
+--------------------------------------------------------------------------------
+    tnInterfaceStatsTotalMembers OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The total number of members
+                     in the interface stats table."
+        ::= { tnStatisticsGrouping 3 }
+
+--------------------------------------------------------------------------------
+-- Interface Statistics Table
+--------------------------------------------------------------------------------
+    tnInterfaceStatsTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnInterfaceStatsEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsGrouping 4 }
+
+    tnInterfaceStatsEntry OBJECT-TYPE
+        SYNTAX      TnInterfaceStatsEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex,
+                  tnStatsInterval,
+                  tnIfStatsBin }
+        ::= { tnInterfaceStatsTable 1 }
+
+    TnInterfaceStatsEntry ::=
+        SEQUENCE {
+            tnIfStatsBin                    TnStatsBinType,
+            tnIfStatsBinStatus              TnStatsBinStatus,
+            tnIfStatsStartTime              DateAndTime,
+            tnIfStatInOctets                Counter64,
+            tnIfStatInUcastPkts             Counter64,
+            tnIfStatInDiscards              Counter64,
+            tnIfStatInErrors                Counter64,
+            tnIfStatInUnknownProtos         Counter64,
+            tnIfStatOutOctets               Counter64,
+            tnIfStatOutUcastPkts            Counter64,
+            tnIfStatOutDiscards             Counter64,
+            tnIfStatOutErrors               Counter64,
+            tnIfStatInMulticastPkts         Counter64,
+            tnIfStatInBroadcastPkts         Counter64,
+            tnIfStatOutMulticastPkts        Counter64,
+            tnIfStatOutBroadcastPkts        Counter64,
+            tnIfStatInPacketsNotClassified  Counter64
+        }
+
+    tnIfStatsBin OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The bin number, starting with bin 0."
+        ::= { tnInterfaceStatsEntry 1 }
+
+    tnIfStatsBinStatus OBJECT-TYPE
+        SYNTAX      TnStatsBinStatus
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "This attribute indicates the validity of the bin."
+        ::= { tnInterfaceStatsEntry 2 }
+
+    tnIfStatsStartTime OBJECT-TYPE
+        SYNTAX      DateAndTime
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "This attribute is the bin collection start date
+                     and time."
+        ::= { tnInterfaceStatsEntry 3 }
+
+    tnIfStatInOctets OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of octets that
+                     passed through the IN port of the interface."
+        ::= { tnInterfaceStatsEntry 4 }
+
+    tnIfStatInUcastPkts OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of unicast packets
+                     that passed through the IN port of the interface."
+        ::= { tnInterfaceStatsEntry 5 }
+
+    tnIfStatInDiscards OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of packets
+                     discarded at the IN port of the interface."
+        ::= { tnInterfaceStatsEntry 6 }
+
+    tnIfStatInErrors OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the errored frames detected
+                     at the IN port of the interface. For Ethernet
+                     traffic, this value is a sum of the following
+                     counts:
+
+                     tnEtherStatRxCrcAlignErrs
+                     tnEtherStatRxOversizedPkts
+                     tnEtherStatRxUndersizedPkts
+                     tnEtherStatRxFragments"
+        ::= { tnInterfaceStatsEntry 7 }
+
+    tnIfStatInUnknownProtos OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of packets
+                     received at the IN port of the interface
+                     for which the protocol is unknown."
+        ::= { tnInterfaceStatsEntry 8 }
+
+    tnIfStatOutOctets OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of octets
+                     that passed through the OUT port
+                     of the interface."
+        ::= { tnInterfaceStatsEntry 9 }
+
+    tnIfStatOutUcastPkts OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of unicast
+                     packets that passed through the OUT port
+                     of the interface."
+        ::= { tnInterfaceStatsEntry 10 }
+
+    tnIfStatOutDiscards OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of packets
+                     discarded at the OUT port of the interface."
+        ::= { tnInterfaceStatsEntry 11 }
+
+    tnIfStatOutErrors OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the errored frames detected
+                     at the OUT port of the interface. For Ethernet
+                     traffic, this value is a sum of the following
+                     counts:
+
+                     tnEtherStatTxCrcAlignErrs
+                     tnEtherStatTxOversizedPkts
+                     tnEtherStatTxUndersizedPkts
+                     tnEtherStatTxFragments"
+        ::= { tnInterfaceStatsEntry 12 }
+
+    tnIfStatInMulticastPkts OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the total number of good
+                     packets detected at the IN port of the
+                     interface that were directed to a multicast
+                     address. Does not include packets directed to
+                     the broadcast."
+        ::= { tnInterfaceStatsEntry 13 }
+
+    tnIfStatInBroadcastPkts OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the total number of good
+                     packets detected at the IN port of the
+                     interface that were directed to the broadcast
+                     address. Does not include multicast packets."
+        ::= { tnInterfaceStatsEntry 14 }
+
+    tnIfStatOutMulticastPkts OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the total number of good
+                     packets detected at the OUT port of the
+                     interface that were directed to a multicast
+                     address. Does not include packets directed to
+                     the broadcast."
+        ::= { tnInterfaceStatsEntry 15 }
+
+    tnIfStatOutBroadcastPkts OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the total number of good
+                     packets detected at the OUT port of the
+                     interface that were directed to the broadcast
+                     address. Does not include multicast packets."
+        ::= { tnInterfaceStatsEntry 16 }
+
+    tnIfStatInPacketsNotClassified OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the number of unclassified
+                     packets received at the IN port of the
+                     interface."
+        ::= { tnInterfaceStatsEntry 17 }
+
+--------------------------------------------------------------------------------
+-- Ethernet Statistics Scalar
+--------------------------------------------------------------------------------
+    tnEtherStatsTotalMembers OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The total number of members
+                     in the ethernet stats table."
+        ::= { tnStatisticsGrouping 5 }
+
+--------------------------------------------------------------------------------
+-- Ethernet Statistics Table
+--------------------------------------------------------------------------------
+    tnEtherStatsTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF TnEtherStatsEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        ::= { tnStatisticsGrouping 6 }
+
+    tnEtherStatsEntry OBJECT-TYPE
+        SYNTAX      TnEtherStatsEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION ""
+        INDEX   { ifIndex,
+                  tnStatsInterval,
+                  tnEtherStatsBin }
+        ::= { tnEtherStatsTable 1 }
+
+    TnEtherStatsEntry ::=
+        SEQUENCE {
+            tnEtherStatsBin                   TnStatsBinType,
+            tnEtherStatsBinStatus             TnStatsBinStatus,
+            tnEtherStatsStartTime             DateAndTime,
+            tnEtherStatRxDropEvents           Counter64,
+            tnEtherStatRxFragments            Counter64,
+            tnEtherStatRxJabbers              Counter64,
+            tnEtherStatRxMcastPkts            Counter64,
+            tnEtherStatRxOctets               Counter64,
+            tnEtherStatRxOversizedPkts        Counter64,
+            tnEtherStatRxPkts                 Counter64,
+            tnEtherStatRxPktsSize1024to1518   Counter64,
+            tnEtherStatRxPktsSize128to255     Counter64,
+            tnEtherStatRxPktsSize256to511     Counter64,
+            tnEtherStatRxPktsSize512to1023    Counter64,
+--            obsolete
+--            tnEtherStatRxPktsSize64orLess     Counter64,
+            tnEtherStatRxPktsSize65to127      Counter64,
+            tnEtherStatRxUndersizedPkts       Counter64,
+            tnEtherStatTxBcastPkts            Counter64,
+            tnEtherStatTxCrcAlignErrs         Counter64,
+            tnEtherStatTxDropEvents           Counter64,
+            tnEtherStatTxFragments            Counter64,
+            tnEtherStatTxJabbers              Counter64,
+            tnEtherStatTxMcastPkts            Counter64,
+            tnEtherStatTxOctets               Counter64,
+            tnEtherStatTxOversizedPkts        Counter64,
+            tnEtherStatTxPkts                 Counter64,
+            tnEtherStatTxPktsSize1024to1518   Counter64,
+            tnEtherStatTxPktsSize128to255     Counter64,
+            tnEtherStatTxPktsSize256to511     Counter64,
+            tnEtherStatTxPktsSize512to1023    Counter64,
+--            obsolete
+--            tnEtherStatTxPktsSize64orLess     Counter64,
+            tnEtherStatTxPktsSize65to127      Counter64,
+            tnEtherStatTxUndersizedPkts       Counter64,
+            tnEtherStatRxBcastPkts            Counter64,
+            tnEtherStatRxCrcAlignErrs         Counter64,
+            tnEtherStatRxCollisions           Counter64,
+            tnEtherStatRxJumboPkts            Counter64,
+            tnEtherStatTxCollisions           Counter64,
+            tnEtherStatTxJumboPkts            Counter64,
+            tnEtherStatRxPktsSize64           Counter64,
+            tnEtherStatTxPktsSize64           Counter64,
+            tnEtherStatRxPktErrRatio          Counter64,
+            tnEtherStatTxPktErrRatio          Counter64,
+            tnEtherStatRxPktErrRatio15MinTr    Counter64,
+            tnEtherStatTxPktErrRatio15MinTr    Counter64,
+            tnEtherStatRxPktErrRatio1DayTr     Counter64,
+            tnEtherStatTxPktErrRatio1DayTr     Counter64,
+            tnEtherStatRxPktErrRatio15MinRtr   Counter64,
+            tnEtherStatTxPktErrRatio15MinRtr   Counter64
+        }
+
+    tnEtherStatsBin OBJECT-TYPE
+        SYNTAX      TnStatsBinType
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION "The bin number, starting with bin 0."
+        ::= { tnEtherStatsEntry 1 }
+
+    tnEtherStatsBinStatus OBJECT-TYPE
+        SYNTAX      TnStatsBinStatus
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "This attribute indicates the validity of the bin."
+        ::= { tnEtherStatsEntry 2 }
+
+    tnEtherStatsStartTime OBJECT-TYPE
+        SYNTAX      DateAndTime
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "This attribute is the bin collection start date
+                     and time."
+        ::= { tnEtherStatsEntry 3 }
+
+    tnEtherStatRxDropEvents OBJECT-TYPE
+        SYNTAX      Counter64
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Provides a count of the total number of events
+                     in which packets were dropped by the monitoring

@@ -1,0 +1,780 @@
+--  Copyright (C) 1996, 1997, 1998, 1999 Alcatel Internetworking, Inc., all rights reserved.
+--
+--           Xylan Private Network-Network Interface MIB ASN.1 Specification
+--
+-- File:        pnni.mib
+--
+-- Purpose:     Specifies Xylan's PNNI MIB definitions for the Omnicell
+--		platform.
+--
+-- Conformance: Abstracted from the Forum PNNI MIB, repositioned under the Xylan
+--                   MIB Tree, and realigned for SNMP V1.
+--
+-- Background:  Currently in the IETF, work is ongoing for SNMP V2 in the form
+--              of RFCs numbered in the 19xx series. An obsolete set exists in
+--              the RFC 14xx series which ATMForum PNNI v1.0 references. 
+--
+--              Xylan has translated the Forum PNNI Mib spec to a SNMP V1 
+--		compatible MIB and incorporated it under its tree. 
+--
+--              History
+--              =======
+--                2/18/96 Burt Cyr (Bpc)    Created 
+--                3/ 1/96 bpc               Re-aligned from Forum Letter Ballot.
+--               11/27/96 Paramesh Kailasam (Changed Unsigned32 to Gauge)
+--                8/10/98 BPC               Added adjacency table
+--
+
+XPNNI-MIB DEFINITIONS ::= BEGIN
+ 
+IMPORTS
+    DisplayString, ifIndex			FROM RFC1213-MIB
+    OBJECT-TYPE 				FROM RFC-1212
+    Gauge, Counter				FROM RFC1155-SMI
+--    TimeStamp, RowStatus 			FROM SNMPv2-TC
+--    Gauge32, Integer32, Counter32		FROM SNMPv2-SMI
+    xylanPnni					FROM XYLAN-BASE-MIB;
+
+
+    pnnixMIB OBJECT IDENTIFIER ::= { xylanPnni 1 }
+
+    pnnixMIBObjects OBJECT IDENTIFIER ::= { pnnixMIB 1 }
+
+    -- Unsigned32 ::= Gauge32
+
+    PnnixAtmAddr ::= OCTET STRING (SIZE(0|20))
+
+    PnnixNodeIndex ::= INTEGER (0..65535)
+
+    InterfaceIndex ::= INTEGER
+
+    TruthValue ::= INTEGER { true (1), false (2) }
+
+    -- The value of this object identifies the row in the 
+    -- atmTrafficDescrParamTable.  (which we dont support anyway); 
+    -- used to be IMPORTED from ATM-MIB
+    -- We do (Paramesh)
+    
+    AtmpTrafficDescrParamIndex ::= INTEGER
+ 
+    PnnixNodeId ::= OCTET STRING (SIZE(22))
+ 
+    PnnixPortId ::= Gauge
+ 
+    PnnixAggrToken ::= Gauge
+ 
+    PnnixPeerGroupId ::= OCTET STRING (SIZE(14))
+ 
+    PnnixLevel ::= INTEGER (0..104)
+
+    PnnixSvccRccIndex ::= INTEGER
+ 
+    AtmAddrPrefix ::= OCTET STRING (SIZE(19))
+ 
+    PnnixPrefixLength ::= INTEGER (0..152)
+ 
+    PnnixMetricsTag ::= INTEGER (0..2147483647)
+ 
+    ServiceCategory ::= INTEGER { other(1),
+                                cbr(2),
+                                rtVbr(3),
+                                nrtVbr(4),
+                                abr(5),
+                                ubr(6) }
+
+    ClpType ::= INTEGER { clpEqual0(1), clpEqual0Or1(2) }
+
+    TnsType ::= INTEGER { nationalNetworkIdentification(2),
+                                other(8) }
+ 
+    TnsPlan ::= INTEGER { carrierIdentificationCode(1),
+                                other(16) }
+ 
+    PnnixVersion ::= INTEGER { unsupported(1), version1point0(2) }
+
+    PnnixHelloState ::= INTEGER {
+                                notApplicable(1),
+                                down(2),
+                                attempt(3),
+                                oneWayInside(4),
+                                twoWayInside(5),
+                                oneWayOutside(6),
+                                twoWayOutside(7),
+                                commonOutside(8)
+                                }
+
+-- the base group
+
+pnnixBaseGroup OBJECT IDENTIFIER ::= { pnnixMIBObjects 1 }
+
+pnnixHighestVersion OBJECT-TYPE                           
+        SYNTAX        PnnixVersion
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The highest version of the PNNI protocol that the
+             software in this switching system is capable of executing."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.6.1"
+        ::= { pnnixBaseGroup 1 }
+
+
+pnnixLowestVersion OBJECT-TYPE
+        SYNTAX        PnnixVersion
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The lowest version of the PNNI Protocol that the
+             software in this switching system is capable of executing."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.6.1"
+        ::= { pnnixBaseGroup 2 }
+ 
+pnnixDtlCountOriginator OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of DTL stacks that this switching system
+             has originated as the DTLOriginator and placed into
+             signalling messages. This includes the initial DTL stacks
+             computed by this system as well as any alternate route
+             (second, third choice etc.) DTL stacks computed by this
+             switching system in response to crankbacks."
+        ::= { pnnixBaseGroup 3 }
+ 
+pnnixDtlCountBorder OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The number of partial DTL stacks that this switching system
+             has added into signalling messages as an entry border node.
+             This includes the initial partial DTL stacks computed by
+             this system as well as any alternate route (second, third
+             choice etc.) partial DTL stacks computed by this switching
+             system in response to crankbacks."
+        ::= { pnnixBaseGroup 4 }
+ 
+pnnixCrankbackCountOriginator OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The count of the total number of connection setup messages
+             including DTL stacks originated by this switching system
+             that have cranked back to this switching system at all
+             levels of the hierarchy."
+        ::= { pnnixBaseGroup 5 }
+ 
+pnnixCrankbackCountBorder OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The count of the total number of connection setup messages
+             including DTLs added by this switching system as an entry
+             border node that have cranked back to this switching system
+             at all levels of the hierarchy. This count does not include
+             Crankbacks for which this switching system was not the
+             crankback destination, only those crankbacks that were
+             directed to this switching system are counted here."
+        ::= { pnnixBaseGroup 6 }
+ 
+pnnixAltRouteCountOriginator OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of alternate DTL stacks that this
+             switching system has computed and placed into
+             signalling messages as the DTLOriginator."
+        ::= { pnnixBaseGroup 7 }
+ 
+pnnixAltRouteCountBorder OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of alternate partial DTL stacks that this
+             switching system has computed and placed into signalling
+             messages as an entry border node."
+        ::= { pnnixBaseGroup 8 }
+ 
+pnnixRouteFailCountOriginator OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of times where the switching system failed
+             to compute a viable DTL stack as the DTLOriginator for some
+             call.  It indicates the number of times a call was cleared
+             from this switching system due to originator routing
+             failure."
+        ::= { pnnixBaseGroup 9 }
+ 
+pnnixRouteFailCountBorder OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of times where the switching system failed
+             to compute a viable partial DTL stack as an entry border
+             node for some call.  It indicates the number of times a
+             call was either cleared or cranked back from this switching
+             system due to border routing failure."
+        ::= { pnnixBaseGroup 10 }
+ 
+pnnixRouteFailUnreachableOriginator OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of times where the switching system failed
+             to compute a viable DTL stack as the DTLOriginator because
+             the destination was unreachable, i.e., those calls that are
+             cleared with cause #2 `specified transit network
+             unreachable' or cause #3 `destination unreachable' in the
+             cause IE."
+        ::= { pnnixBaseGroup 11 }
+ 
+pnnixRouteFailUnreachableBorder OBJECT-TYPE
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+            "The total number of times where the switching system failed
+             to compute a viable partial DTL stack as an entry border
+             node because the target of the path calculation was
+             unreachable, i.e., those calls that are cleared or cranked
+             back with cause #2 `specified transit network unreachable'
+             or cause #3 `destination unreachable' in the cause IE."
+        ::= { pnnixBaseGroup 12 }
+ 
+ 
+-- node table
+ 
+pnnixNodeTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF PnnixNodeEntry
+        ACCESS        not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "The pnnixNodeTable collects attributes that affect the
+             operation of a PNNI logical node.
+ 
+             There is a single row in this table for each PNNI peer
+             group that the managed system is expected or eligible
+             to become a member of."
+--      REFERENCE "ATM Forum PNNI 1.0 Annex F"
+        ::= { pnnixMIBObjects 2 }
+ 
+pnnixNodeEntry OBJECT-TYPE
+        SYNTAX        PnnixNodeEntry
+        ACCESS    not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "An entry in the table, containing information about a PNNI
+             logical node in this switching system."
+--      REFERENCE "ATM Forum PNNI 1.0 Annex F"
+        INDEX         { pnnixNodeIndex }
+        ::= { pnnixNodeTable 1 }
+ 
+PnnixNodeEntry ::=
+        SEQUENCE {
+                pnnixNodeIndex           	PnnixNodeIndex,
+                pnnixNodeLevel           	PnnixLevel,
+                pnnixNodeId              	PnnixNodeId,
+                pnnixNodeLowest          	TruthValue,
+                pnnixNodeAdminStatus     	INTEGER,
+                pnnixNodeOperStatus      	INTEGER,
+                pnnixNodeDomainName      	DisplayString,
+                pnnixNodeAtmAddress      	PnnixAtmAddr,
+                pnnixNodePeerGroupId     	PnnixPeerGroupId,
+                pnnixNodeRestrictedTransit       TruthValue,
+                pnnixNodeComplexRep      	TruthValue,
+                pnnixNodeRestrictedBranching     TruthValue,
+                pnnixNodeDatabaseOverload        TruthValue,
+                pnnixNodePtses           	Gauge,
+                pnnixNodeRowStatus       	INTEGER
+                }
+
+pnnixNodeIndex OBJECT-TYPE
+        SYNTAX        PnnixNodeIndex
+	ACCESS    not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "A value assigned to a node in this switching system that
+             uniquely identifies it in the MIB."
+        ::= { pnnixNodeEntry 1 }
+ 
+pnnixNodeLevel OBJECT-TYPE
+        SYNTAX        PnnixLevel
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The level of PNNI hierarchy at which this node exists. This
+             attribute is used to determine the default node ID and the
+             default peer group ID for this node. This object may only
+             be written when pnnixNodeAdminStatus has the value down."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.3.1, Annex F"
+        --DEFVAL { 96 }
+        ::= { pnnixNodeEntry 2 }
+ 
+pnnixNodeId OBJECT-TYPE
+        SYNTAX        PnnixNodeId
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The value the switching system is using to represent
+             itself as this node. This object may only be written when
+             pnnixNodeAdminStatus has the value down.
+ 
+             If pnnixNodeLowest is true, then the default node ID takes
+             the form defined in Section 5.3.3 for lowest level nodes,
+             with the first octet equal to pnnixNodeLevel, the second
+             octet equal to 160, and the last 20 octets equal to
+             pnnixNodeAtmAddress.
+ 
+             If pnnixNodeLowest is false, then the default
+             node ID takes the form defined in Section 5.3.3 for logical
+             group nodes, with the first octet equal to pnnixNodeLevel,
+             the next fourteen octets equal to the value of
+             pnnixNodePeerGroupId for the child node whose election as
+             PGL causes this LGN to be instantiated, the next six octets
+             equal to the ESI of pnnixNodeAtmAddress, and the last octet
+             equal to zero."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.3.1, Annex F"
+        ::= { pnnixNodeEntry 3 }
+ 
+pnnixNodeLowest OBJECT-TYPE
+        SYNTAX        TruthValue
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "Indicates whether this node acts as a lowest level node or
+             whether this node is a logical group node that becomes
+             active when one of the other nodes in this switching system
+             becomes a peer group leader.  The value 'false' must not be
+             used with nodes that are not PGL/LGN capable.
+
+             This object may only be
+             written when pnnixNodeAdminStatus has the value down."
+        --DEFVAL { true }
+        ::= { pnnixNodeEntry 4 }
+ 
+pnnixNodeAdminStatus OBJECT-TYPE
+        SYNTAX        INTEGER { up(1), down(2) }
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "Indicates whether the administrative status of the node is
+             up (the node is allowed to become active) or down (the node
+             is forced to be inactive).
+ 
+             When pnnixNodeAdminStatus is down, then pnnixNodeOperStatus
+             must also be down."
+        --DEFVAL { up }
+        ::= { pnnixNodeEntry 5 }
+ 
+pnnixNodeOperStatus OBJECT-TYPE
+        SYNTAX        INTEGER { up(1), down(2) }
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "Indicates whether the node is active or whether the node
+             has yet to become operational.  When the value is down, all
+             state has been cleared from the node and the node is not
+             communicating with any of its neighbor nodes."
+        ::= { pnnixNodeEntry 6 }
+ 
+pnnixNodeDomainName OBJECT-TYPE
+        SYNTAX        DisplayString
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The name of the PNNI routing
+             domain in which this node participates.  All lowest-level
+             PNNI nodes with the same pnnixNodeDomainName are presumed to
+             be connected."
+        --DEFVAL { "" }
+        ::= { pnnixNodeEntry 7 }
+ 
+pnnixNodeAtmAddress OBJECT-TYPE
+        SYNTAX        PnnixAtmAddr
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "This node's ATM End System Address.  Remote systems wishing
+             to exchange PNNI protocol packets with this node should
+             direct packets or calls to this address.
+
+             This attribute may only be written when pnnixNodeAdminStatus
+             has the value down."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.2.2"
+        ::= { pnnixNodeEntry 8 }
+ 
+pnnixNodePeerGroupId OBJECT-TYPE
+        SYNTAX        PnnixPeerGroupId
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The Peer Group Identifier of the peer group that the given
+             node is to become a member of.
+ 
+             The default value of this attribute has the first octet
+             equal to pnnixNodeLevel, the next pnnixNodeLevel bits equal
+             to the pnnixNodeLevel bits starting from the third octet of
+             pnnixNodeId, and the remainder padded with zeros.
+ 
+             This object may only be written when pnnixNodeAdminStatus
+             has the value down."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.3.2. Annex F"
+        ::= { pnnixNodeEntry 9 }
+ 
+pnnixNodeRestrictedTransit OBJECT-TYPE
+        SYNTAX        TruthValue
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "Specifies whether the node is restricted to not allowing
+             support of SVCs transiting this node.  This attribute
+             determines the setting of the restricted transit bit in the
+             nodal information group originated by this node."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.8.1.2.3"
+        --DEFVAL { false }
+        ::= { pnnixNodeEntry 10 }
+ 
+pnnixNodeComplexRep OBJECT-TYPE
+        SYNTAX        TruthValue
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "Specifies whether this node uses the complex node
+             representation.  A value of `true' indicates that the
+             complex node representation is used, whereas a value of
+             `false' indicates that the simple node representation is
+             used.  This attribute determines the setting of the nodal
+             representation bit in the nodal information group
+             originated by this node."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.8.1.2.3"
+        ::= { pnnixNodeEntry 11 }
+
+pnnixNodeRestrictedBranching  OBJECT-TYPE
+        SYNTAX        TruthValue
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "Indicates whether the node is able to support additional
+             point-to-multipoint branches.  A value of 'false' indicates
+             that additional branches can be supported, and a value of
+             'true' indicates that additional branches cannot be
+             supported.  This attribute reflects the setting of the
+             restricted branching bit in the nodal information group
+             originated by this node."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.8.1.2.3"
+        ::= { pnnixNodeEntry 12}
+
+pnnixNodeDatabaseOverload OBJECT-TYPE
+        SYNTAX        TruthValue
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "Specifies whether the node is currently operating in
+             topology database overload state.  This attribute has the
+             same value as the Non-transit for PGL Election bit in the
+             nodal information group originated by this node."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.8.1.2.3"
+        ::= { pnnixNodeEntry 13 }
+ 
+pnnixNodePtses OBJECT-TYPE
+        SYNTAX        Gauge
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "Gauges the total number of PTSEs currently in this
+             node's topology database(s)."
+        ::= { pnnixNodeEntry 14 }
+ 
+pnnixNodeRowStatus OBJECT-TYPE
+        SYNTAX        INTEGER {
+								create (1),
+								modify (2),
+								delete (3),
+								active (4),
+								notActive (5)
+							  }
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "To create, delete, activate and de-activate a Node."
+        ::= { pnnixNodeEntry 15 }
+
+
+-- PGL election table
+ 
+pnnixNodePglTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF PnnixNodePglEntry
+	ACCESS    not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "Peer group leader election information for a PNNI node in
+             this switching system."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.10.1"
+        ::= { pnnixMIBObjects 3 }
+ 
+pnnixNodePglEntry OBJECT-TYPE
+        SYNTAX        PnnixNodePglEntry
+	ACCESS    not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "An entry in the table, containing PGL election information
+             of a PNNI logical node in this switching system."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.10.1"
+        INDEX { pnnixNodeIndex }
+        ::= { pnnixNodePglTable 1 }
+ 
+PnnixNodePglEntry ::=
+        SEQUENCE {
+                pnnixNodePglLeadershipPriority   INTEGER,
+                pnnixNodeCfgParentNodeIndex      PnnixNodeIndex,
+                pnnixNodePglInitTime             INTEGER,
+                pnnixNodePglOverrideDelay        INTEGER,
+                pnnixNodePglReelectTime          INTEGER,
+                pnnixNodePglState                INTEGER,
+                pnnixNodePreferredPgl            PnnixNodeId,
+                pnnixNodePeerGroupLeader         PnnixNodeId,
+                pnnixNodePglTimeStamp            DisplayString,
+                pnnixNodeActiveParentNodeId      PnnixNodeId
+                }
+ 
+pnnixNodePglLeadershipPriority OBJECT-TYPE
+        SYNTAX        INTEGER (0..205)
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The Leadership priority value this node should advertise in
+             its nodal information group for the given peer group.  Only
+             the value zero can be used with nodes that are not PGL/LGN
+             capable.  If there is no configured parent node index or no
+             corresponding entry in the pnnixNodeTable, then the
+             advertised leadership priority is zero regardless of this
+             value."
+--      REFERENCE "ATM Forum PNNI 1.0 Section 5.10.1.2"
+        --DEFVAL { 0 }
+        ::= { pnnixNodePglEntry 1 }
+ 
+pnnixNodeCfgParentNodeIndex OBJECT-TYPE
+        SYNTAX        PnnixNodeIndex
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The local node index used to identify the node that will
+             represent this peer group at the next higher level of
+             hierarchy, if this node becomes peer group leader.  The
+             value 0 indicates that there is no parent node."
+--      REFERENCE "ATM Forum PNNI 1.0 Annex F"
+        --DEFVAL { 0 }
+        ::= { pnnixNodePglEntry 2 }
+ 
+pnnixNodePglInitTime OBJECT-TYPE
+        SYNTAX        INTEGER
+--      UNITS         "seconds"
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The amount of time in seconds this node will delay
+             advertising its choice of preferred PGL after having
+             initialized operation and reached the full state with at
+             least one neighbor in the peer group."
+        --DEFVAL  { 15 }
+--      REFERENCE "ATM Forum PNNI 1.0 Annex G PGLInitTime"
+        ::= { pnnixNodePglEntry 3 }
+ 
+pnnixNodePglOverrideDelay OBJECT-TYPE
+        SYNTAX        INTEGER
+--	UNITS         "seconds"
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The amount of time in seconds a node will wait for itself
+             to be declared the preferred PGL by unanimous agreement
+             among its peers.  In the absence of unanimous agreement
+             this will be the amount of time that will pass before this
+             node considers a two thirds majority as sufficient
+             agreement to declare itself peer group leader, abandoning
+             the attempt to get unanimous agreement."
+--      REFERENCE "ATM Forum PNNI 1.0 Annex G OverrideDelay"
+        --DEFVAL  { 30 }
+        ::= { pnnixNodePglEntry 4 }
+ 
+pnnixNodePglReelectTime OBJECT-TYPE
+        SYNTAX        INTEGER
+--	UNITS         "seconds"
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The amount of time in seconds after losing connectivity to
+             the current peer group leader, that this node will wait
+             before re-starting the process of electing a new peer group
+             leader."
+--      REFERENCE "ATM Forum PNNI 1.0 Annex G ReElectionInterval"
+        --DEFVAL  { 15 }
+        ::= { pnnixNodePglEntry 5 }
+ 
+pnnixNodePglState OBJECT-TYPE
+        SYNTAX        INTEGER {
+                                starting(1),
+                                awaiting(2),
+                                awaitingFull(3),
+                                initialDelay(4),
+                                calculating(5),
+                                awaitUnanimity(6),
+                                operPgl(7),
+                                operNotPgl(8),
+                                hungElection(9),
+                                awaitReElection(10)
+                                }
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "Indicates the state that this node is in with respect to
+             the Peer Group Leader election that takes place in the
+             node's peer group. The values are enumerated in the Peer
+             Group Leader State Machine."
+--      REFERENCE "ATM Forum PNNI 1.0 5.10.1.1.2"
+        ::= { pnnixNodePglEntry 6 }
+ 
+pnnixNodePreferredPgl OBJECT-TYPE
+        SYNTAX        PnnixNodeId
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "The Node ID of
+             the node which the local node believes should be or become
+             the peer group leader.  This is also the value the local
+             node is currently advertising in the `Preferred Peer Group
+             Leader Node ID' field of its nodal information group within
+             the given peer group.  If a Preferred PGL has not been
+             chosen, this attribute's value is set to (all) zero(s)."
+--      REFERENCE "ATM Forum PNNI 1.0 5.10.1.1.6"
+        ::= { pnnixNodePglEntry 7 }
+ 
+pnnixNodePeerGroupLeader OBJECT-TYPE
+        SYNTAX        PnnixNodeId
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "The Node Identifier of the node which is currently
+             operating as peer group leader of the peer group this node
+             belongs to. If a PGL has not been elected, this attribute's
+             value is set to (all) zero(s)."
+        ::= { pnnixNodePglEntry 8 }
+ 
+pnnixNodePglTimeStamp OBJECT-TYPE
+        SYNTAX        DisplayString
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "The time at which the current Peer Group Leader established
+             itself."
+        ::= { pnnixNodePglEntry 9 }
+ 
+pnnixNodeActiveParentNodeId OBJECT-TYPE
+        SYNTAX        PnnixNodeId
+	ACCESS    read-only
+	STATUS	mandatory
+        DESCRIPTION
+            "The Node Identifier value being used by the Peer Group
+             Leader to represent this peer group at the next higher
+             level of the hierarchy. If this node is at the highest
+             level of the hierarchy or if no PGL has yet been elected
+             the PNNI Protocol Entity sets the value of this attribute
+             to (all) zero(s)."
+        ::= { pnnixNodePglEntry 10 }
+ 
+ 
+-- initial timer values table
+ 
+pnnixNodeTimerTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF PnnixNodeTimerEntry
+	ACCESS    not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "A table of initial PNNI timer values and significant
+             change thresholds."
+        ::= { pnnixMIBObjects 4 }
+ 
+pnnixNodeTimerEntry OBJECT-TYPE
+        SYNTAX        PnnixNodeTimerEntry
+	ACCESS    not-accessible
+	STATUS	mandatory
+        DESCRIPTION
+            "An entry in the table, containing initial PNNI timer values
+             and significant change thresholds of a PNNI logical node in
+             this switching system."
+        INDEX { pnnixNodeIndex }
+        ::= { pnnixNodeTimerTable 1 }
+ 
+PnnixNodeTimerEntry ::=
+        SEQUENCE {
+                pnnixNodePtseHolddown            INTEGER,
+                pnnixNodeHelloHolddown           INTEGER,
+                pnnixNodeHelloInterval           INTEGER,
+                pnnixNodeHelloInactivityFactor   INTEGER,
+                pnnixNodeHlinkInact              INTEGER,
+                pnnixNodePtseRefreshInterval     INTEGER,
+                pnnixNodePtseLifetimeFactor      INTEGER,
+                pnnixNodeRxmtInterval            INTEGER,
+                pnnixNodePeerDelayedAckInterval  INTEGER,
+                pnnixNodeAvcrPm                  INTEGER,
+                pnnixNodeAvcrMt                  INTEGER,
+                pnnixNodeCdvPm                   INTEGER,
+                pnnixNodeCtdPm                   INTEGER
+                }
+ 
+pnnixNodePtseHolddown OBJECT-TYPE
+        SYNTAX        INTEGER
+--	UNITS         "100 milliseconds"
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The initial value for the PTSE hold down timer that will be
+             used by the given node to limit the rate at which it can
+             re-originate PTSEs. It must be a positive non-zero number."
+--      REFERENCE "ATM Forum PNNI 1.0 Annex G MinPTSEInterval"
+        --DEFVAL { 10 }
+        ::= { pnnixNodeTimerEntry 1 }
+ 
+pnnixNodeHelloHolddown OBJECT-TYPE
+        SYNTAX        INTEGER
+--	UNITS         "100 milliseconds"
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The initial value for the Hello hold down timer that will
+             be used by the given node to limit the rate at which it
+             sends Hellos. It must be a positive non-zero number."
+        --DEFVAL { 10 }
+--      REFERENCE "ATM Forum PNNI 1.0 Annex G MinHelloInterval"
+        ::= { pnnixNodeTimerEntry 2 }
+ 
+pnnixNodeHelloInterval OBJECT-TYPE
+        SYNTAX        INTEGER
+--	UNITS         "seconds"
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The initial value for the Hello Timer.
+             In the absence of triggered Hellos, this node will send one
+             Hello packet on each of its ports on this interval."
+        --DEFVAL { 15 }
+--      REFERENCE "ATM Forum PNNI 1.0 Annex G HelloInterval"
+        ::= { pnnixNodeTimerEntry 3 }
+ 
+pnnixNodeHelloInactivityFactor OBJECT-TYPE
+        SYNTAX        INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+        DESCRIPTION
+            "The value for the Hello Inactivity factor that this
+             node will use to determine when a neighbor has gone down."
+        --DEFVAL { 5 }
+--      REFERENCE "ATM Forum PNNI 1

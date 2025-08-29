@@ -1,0 +1,653 @@
+FSC-THRESHOLD-REPORT-MIB DEFINITIONS ::= BEGIN
+
+-- 
+-- Threshold and report MIB - for system threshold value monitoring and
+-- report management.
+-- 
+-- MIB Revision: 5.10.01
+-- 
+-- Copyright (C) Fujitsu Technology Solutions GmbH 2009-2011
+-- All rights reserved
+-- 
+
+   IMPORTS
+        OBJECT-TYPE                            FROM RFC-1212
+        mib-2                                  FROM RFC1213-MIB
+        DisplayString                          FROM RFC1213-MIB
+        PhysAddress                            FROM RFC1213-MIB
+        Counter, Gauge, IpAddress, enterprises FROM RFC1155-SMI;
+
+-- The Windows MIB compiler doesn't support IMPORTS.
+-- In this case uncomment the next few lines.
+-- 
+-- DisplayString ::= OCTET STRING
+-- PhysAddress   ::= OCTET STRING
+-- enterprises       OBJECT IDENTIFIER   ::= { iso org(3) dod(6) internet(1) private(4) 1 }
+
+   sni                   OBJECT IDENTIFIER ::= { enterprises 231 }
+   sniProductMibs        OBJECT IDENTIFIER ::= { sni 2 }
+
+   fscThresholdReportMib OBJECT IDENTIFIER   ::= { sniProductMibs 47 }
+   threshObjects OBJECT IDENTIFIER   ::= { fscThresholdReportMib 1 }
+   threshNotifications OBJECT IDENTIFIER   ::= { fscThresholdReportMib 2 }
+
+   --
+   -- Textual conventions
+   --
+
+   TrueFalse ::= INTEGER
+   {
+      false(1),
+      true(2)
+   }
+
+   ThresholdReportStatus ::= INTEGER
+   {
+	  unknown(1),
+      disabled(2),
+      enabledNotActive(3),
+      active(4),
+	  error(5)
+   }
+
+   PerformanceStatus ::= INTEGER
+   {
+	  unknown(1),
+	  normal(2),
+	  informational(3),
+	  warning(4),
+	  critical(5)
+   }
+
+
+-- StorageType and RowStatus are "textual conventions" handling conceptual rows.
+-- See RFC2579 at http://asg.web.cmu.edu/rfc/rfc2579.html
+-- 
+-- StorageType:
+-- ============
+-- 
+-- The following values are used to show the storage type of table rows
+-- in this MIB (read-only):
+-- 
+-- * volatile(2): the row can be modified and deleted
+-- * readOnly(5): the row cannot be modified nor deleted
+-- 
+-- RowStatus:
+-- ==========
+-- 
+-- The following values are used to control insertion and modification of
+-- table rows in this MIB (the values that can be used for each table are documented
+-- with the table's RowStatus description).
+-- 
+-- * active(1):        READ - the row is active;   WRITE - modify an existing row and/or make it active
+-- * notInService(2):  READ - the row is inactive; WRITE - modify an existing row and/or make it inactive
+-- * createAndGo(4):   WRITE-ONLY - create a new row and make it active
+-- * createAndWait(5): WRITE-ONLY - create a new row, but leave it inactive (notInService)
+-- * destroy(6):       WRITE-ONLY - destroy (delete) an existing row
+-- 
+-- To create or modify table rows, all required columns of that row must be set within ONE single
+-- set request! To delete a row, only the RowStatus value (destroy) is required.
+-- 
+-- A set must contain only values from the same table row!
+-- 
+-- 
+-- String table indexes:
+-- =====================
+-- 
+-- Most of the indexes in the MIB tables are defined as strings. These strings are encoded
+-- as described in RFC3411 at chapter "SnmpAdminString". It can contain also non-ASCII strings
+-- encoded in multibyte (according UTF-8 specification) and thus can keep Asian and other
+-- character sets. The length of these indexes must not exceed 100 bytes (not characters)!
+-- 
+
+   StorageType ::= INTEGER
+   {
+      other(1),
+      volatile(2),
+      nonVolatile(3),
+      permanent(4),
+	  readOnly(5)
+   }
+
+   RowStatus ::= INTEGER
+   {
+      active(1),
+      notInService(2),
+      notReady(3),
+      createAndGo(4),
+      createAndWait(5),
+	  destroy(6)
+   }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        threshAgentInfo
+-- DESCRIPTION  "This group defines agent specific objects like agent name,
+--               vendor name and versions"
+--
+--      threshAgentInfo group: 1.3.6.1.4.1.231.2.47.1.1
+--
+-- **********************************************************************************************
+
+threshAgentInfo OBJECT IDENTIFIER		::= { threshObjects 1 }
+
+threshAgentId OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent identification string"
+    ::= { threshAgentInfo 1 }
+
+threshAgentCompany OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent's company name (e.g. Fujitsu Siemens Computers)"
+    ::= { threshAgentInfo 2 }
+
+threshAgentVersion OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Agent's version string (e.g. 1.05)"
+    ::= { threshAgentInfo 3 }
+
+threshAgentBuild OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Compilation time and date of agent program"
+    ::= { threshAgentInfo 4 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        threshAgentOptions
+-- DESCRIPTION  "This group defines global agent options"
+--
+--      threshAgentOptions group: 1.3.6.1.4.1.231.2.47.1.2
+--
+-- **********************************************************************************************
+
+threshAgentOptions OBJECT IDENTIFIER		::= { threshObjects 2 }
+
+threshConfigurationChanged OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Timestamp indicating last configuration modification time
+                  at any table (time_t format: seconds since 1970/01/01)"
+    ::= { threshAgentOptions 1 }
+
+threshThresholdStatus OBJECT-TYPE
+    SYNTAX       ThresholdReportStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Replies the current threshold status, whether threshold monitoring is enabled and currently active:
+                     unknown:          unknown status (problem in underlying threshold management services?)
+                     disabled:         no enabled rulesets available
+                     enabledNotActive: ruleset(s) enabled, but no one currently active (in terms of time)
+                     active:           rulesets enabled and threshold monitoring currently active
+                     error:            a severe error happened in the threshold manager - no thresholds activated"
+    ::= { threshAgentOptions 2 }
+
+threshReportStatus OBJECT-TYPE
+    SYNTAX       ThresholdReportStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Replies the current report status, whether report monitoring is enabled and currently active:
+                     unknown:          unknown status (problem in underlying report management services?)
+                     disabled:         no enabled reportsets available
+                     enabledNotActive: reportset(s) enabled, but no one currently active (in terms of time)
+                     active:           reportsets enabled and report monitoring currently active
+                     error:            a severe error happened in the report manager - no reports activated"
+    ::= { threshAgentOptions 3 }
+
+threshLastSetResultMessage OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Result message of last SET operation. Useful for debugging purpose when testing SNMP client software."
+    ::= { threshAgentOptions 4 }
+
+threshPerformanceStatus OBJECT-TYPE
+    SYNTAX       PerformanceStatus
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Information about the server performance: the worst value of all active thresholds;
+                  the severity of each rule is defined with object 'threshRulePerfStatusSeverity':
+                     unknown:       unknown status (problem in underlying threshold management services?)
+                     normal:        all active thresholds are in normal range (no thresholds exceeded)
+                     informational: one or more thresholds with 'informational' severity exceeded
+                     warning:       one or more thresholds with 'warning' severity exceeded
+                     critical:      one or more thresholds with 'critical' severity exceeded"
+    ::= { threshAgentOptions 5 }
+
+
+-- **********************************************************************************************
+--
+-- GROUP        thresholds
+-- DESCRIPTION  "This group defines the threshold handling"
+--
+--      thresholds group: 1.3.6.1.4.1.231.2.47.1.3
+--
+-- **********************************************************************************************
+
+thresholds OBJECT IDENTIFIER		::= { threshObjects 3 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        threshRuleTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Description of all rules for threshold management"
+--
+--      threshRuleTable: 1.3.6.1.4.1.231.2.47.1.3.1
+--
+-- ----------------------------------------------------------------------------------------------
+
+threshRuleTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF ThreshRuleEntry
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Description of all rules for threshold management"
+    ::= { thresholds 1 }
+
+-- Description of multiple instance handling in the resource table:
+-- 
+-- If multiple instances of a resource are to be monitored, the request string must contain
+-- a wild card ('*' character) where the request string should be modified. In SNMP a walk
+-- is executed at the given OID, for a Windows Registry resource all the values in a key
+-- or all subkeys in a key are enumerated.
+-- 
+-- You can select certain instances either by index (filling the 'threshRuleInstIndexes' object
+-- with a regular expression defining the indexes) or by a pattern matching the resource name (filling
+-- the 'threshRuleInstPatterns' object with a regular expression defining a pattern list). The object
+-- 'threshResourceInstNameReq' in the resource table specifies the request string for the instance's name to
+-- give an application the opportunity to display the available instances by name. The results of a query to
+-- the objects at 'threshResourceInstNameReq' are matched to the 'threshResourceInstPatterns' contents and the
+-- corresponding index values are used. If both pattern and index list are available, the pattern list will be
+-- used (index  list is ignored in this case).
+
+threshRuleEntry OBJECT-TYPE
+    SYNTAX       ThreshRuleEntry
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { threshRuleName }
+    ::= { threshRuleTable 1 }
+
+ThreshRuleEntry ::= SEQUENCE
+{
+    threshRuleName
+        DisplayString,
+    threshRuleDescription
+        DisplayString,
+    threshRuleUserComment
+        DisplayString,
+    threshRuleHelpText
+        DisplayString,
+    threshRulePollInterval
+        INTEGER,
+    threshRuleResourceName
+        DisplayString,
+    threshRuleInstMonitor
+        INTEGER,
+    threshRuleInstIndexes
+        DisplayString,
+    threshRuleInstPatterns
+        DisplayString,
+    threshRuleTargetName
+        DisplayString,
+    threshRuleValueType
+        INTEGER,
+    threshRuleValuation
+        INTEGER,
+    threshRuleWatchPeriod
+        INTEGER,
+    threshRuleOperator
+        INTEGER,
+    threshRuleThresholdValue
+        INTEGER,
+    threshRuleRangeMinValue
+        INTEGER,
+    threshRuleRangeMaxValue
+        INTEGER,
+    threshRuleOccurenceCount
+        INTEGER,
+    threshRuleEventName
+        DisplayString,
+    threshRuleEventControl
+        INTEGER,
+    threshRuleEventDelay
+        INTEGER,
+    threshRuleEventAlternating
+        TrueFalse,
+    threshRuleRowStatus
+        RowStatus,
+    threshRuleStorageType
+        StorageType,
+    threshRuleCurrentValue
+        OCTET STRING,
+    threshRuleFireEvent
+        INTEGER,
+    threshRulePerfStatusSeverity
+        INTEGER
+}
+
+threshRuleName OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE(0..100))
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Rule name (index, unique string)"
+    ::= { threshRuleEntry 1 }
+
+threshRuleDescription OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Detailed rule description"
+    ::= { threshRuleEntry 2 }
+
+threshRuleUserComment OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Comment which can be set by the user; will be sent with event"
+    ::= { threshRuleEntry 3 }
+
+threshRuleHelpText OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Detailed description of the rule (for dynamic generation of help pages)"
+    ::= { threshRuleEntry 4 }
+
+threshRulePollInterval OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Threshold polling interval (1..n seconds)"
+    ::= { threshRuleEntry 5 }
+
+threshRuleResourceName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Name of monitored resource (index in ResourceTable)"
+    ::= { threshRuleEntry 6 }
+
+threshRuleInstMonitor OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        any(1),
+        average(2)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Resource instances monitoring type - defines how to handle multiple instances:
+                     any:     any of the instances meets condition
+                     average: the average of all instances meets condition"
+    ::= { threshRuleEntry 7 }
+
+threshRuleInstIndexes OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Resource instances index value list (regular expression, like
+                     '[1-5]' (indexes 1..5), '[1,2,5]' (indexes 1, 2, or 5),
+                     '1[2-4]' (indexes 12..14);
+                     monitor all instances if empty"
+    ::= { threshRuleEntry 8 }
+
+threshRuleInstPatterns OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Resource instances index pattern list (regular expression, like
+                     '^/root$|^/home$|^/opt' (one of /root, /home or /opt*),
+                     '^data$|^system[1-3]$' (one of 'data' or 'system1'...'system3');
+                     monitor all instances if empty."
+    ::= { threshRuleEntry 9 }
+
+threshRuleTargetName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Name of an entry in the TargetTable, where to send the data queries to (localhost if empty)"
+    ::= { threshRuleEntry 10 }
+
+threshRuleValueType OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        absolute(1),
+        deltaAny(2),
+        deltaIncrease(3),
+        deltaDecrease(4)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Type of value monitoring (absolute, delta):
+                     absolute:      the current (absolute) value is tested to meet condition
+                     deltaAny:      the delta to the value of the previous poll interval is tested
+                                    (not regarding whether value increase or decrease)
+                     deltaIncrease: only increasing delta values are tested
+                     deltaDecrease: only decreasing delta values are tested"
+    ::= { threshRuleEntry 11 }
+
+threshRuleValuation OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        singleValue(1),
+        averageLinear(2),
+        averageMuted(3)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Rule valuation - defines how a value is measured:
+                     singleValue:   one single value is tested to meet condition
+                     averageLinear: sum of all measured values devided by the number of values
+                     averageMuted:  last value plus (delta value divided by 2)"
+    ::= { threshRuleEntry 12 }
+
+threshRuleWatchPeriod OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Monitoring period described as number of polling cycles (for average value calculation)"
+    ::= { threshRuleEntry 13 }
+
+threshRuleOperator OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        equal(1),
+        notEqual(2),
+        less(3),
+        lessOrEqual(4),
+        greater(5),
+        greaterOrEqual(6),
+        withinRange(7),
+        outOfRange(8),
+        existToNonExist(9),
+        nonExistToExist(10),
+        existChange(11)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Operator to be applied on the monitored resource;
+                  the rule applies when the monitored value is:
+                    equal:           equal to the threshold value (object 'threshRuleThresholdValue')
+                    notEqual:        not equal to the threshold value
+                    less:            less than the threshold value
+                    lessOrEqual:     less than or equal to the threshold value
+                    greater:         greater than the threshold value
+                    greaterOrEqual:  greater than or equal to the threshold value
+                    withinRange:     within the specified threshold value range (objects
+                                     'threshRuleRangeMinValue and 'threshRuleRangeMaxValue')
+                    outOfRange:      out of the specified threshold value range
+                    existToNonExist: value existed and now no longer exists
+                    nonExistToExist: value did not exist and now exists
+                    existChange:     value existence changed (in any way)"
+    ::= { threshRuleEntry 14 }
+
+threshRuleThresholdValue OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Threshold value (for boolean operators)"
+    ::= { threshRuleEntry 15 }
+
+threshRuleRangeMinValue OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Lower threshold range value (for range operators; x >= min value)"
+    ::= { threshRuleEntry 16 }
+
+threshRuleRangeMaxValue OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Upper threshold range value (for range operators; open interval --> x < max value)"
+    ::= { threshRuleEntry 17 }
+
+threshRuleOccurenceCount OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "The occurence counter for event generation: if count is 0 or 1, event is generated
+                  on every occurence, else event is generated after the specified number
+                  of continuous rule occurences"
+    ::= { threshRuleEntry 18 }
+
+threshRuleEventName OBJECT-TYPE
+    SYNTAX       DisplayString
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Name of the event (from EventTable) to be created when condition is met"
+    ::= { threshRuleEntry 19 }
+
+threshRuleEventControl OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        singleShot(1),
+        continuous(2),
+        continuousDelay(3)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "The frequency of event generation:
+                     singleShot:      only once until condition is not met again
+                     continuous:      event raises at every poll cycle when the rule meets condition
+                     continousDelay:  like 'continous', but not before a delay (object 'threshRuleEventDelay') has passed
+                                      or the rule met 'good condition' in the mean time"
+    ::= { threshRuleEntry 20 }
+
+threshRuleEventDelay OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "The minimum delay (in number of poll cycles) after that an event will be sent again
+                     if object 'threshRuleEventFrequency' is set to 'continuousDelay'"
+    ::= { threshRuleEntry 21 }
+
+threshRuleEventAlternating OBJECT-TYPE
+    SYNTAX       TrueFalse
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "If true, an event is also sent when condition is no longer met (good condition)"
+    ::= { threshRuleEntry 22 }
+
+threshRuleRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Rule table row status (RFC2579; see comment on top of this MIB)
+                    supported values: active, createAndGo, destroy"
+    ::= { threshRuleEntry 23 }
+
+threshRuleStorageType OBJECT-TYPE
+    SYNTAX       StorageType
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Rule table storage type (see RFC2579; see comment on top of this MIB)"
+    ::= { threshRuleEntry 24 }
+
+threshRuleCurrentValue OBJECT-TYPE
+    SYNTAX       OCTET STRING
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Current name(s) and value(s) of the rule, delivered as
+                  XML string: root tag is <Values>, each value enclosed by tag <Val Name=OID Type=Type>,
+                   e.g. <Val Name=''1.3.6.1.4.1.231.2.10.2.1.18.1.11.2'' Type=''std::integer''>66</Val>;
+                  for multiple instances the <Val> tag appears multiple times.
+                  
+                  ATTENTION: Currently this object can only be used with non-SNMP resources!
+                  For SNMP resources the manager must get this value directly using its OID."
+    ::= { threshRuleEntry 25 }
+
+threshRuleFireEvent OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "Fire this event (for testing purpose): write a non-zero value to fire this event
+                  (reading this value always returns zero)"
+    ::= { threshRuleEntry 26 }
+
+threshRulePerfStatusSeverity OBJECT-TYPE
+    SYNTAX       INTEGER
+    {
+        ignore(1),
+        informational(2),
+        warning(3),
+        critical(4)
+    }
+    ACCESS       read-write
+    STATUS       mandatory
+    DESCRIPTION  "How to set the PerformanceStatus when the rule meets condition:
+                     ignore:        rule status is not considered in the PerformanceStatus
+                     informational: when the rule meets condition, the PerformanceStatus goes to 'informational'
+                     warning:       when the rule meets condition, the PerformanceStatus goes to 'warning'
+                     critical:      when the rule meets condition, the PerformanceStatus goes to 'critical'"
+    ::= { threshRuleEntry 27 }
+
+
+threshRuleTableChanged OBJECT-TYPE
+    SYNTAX       INTEGER
+    ACCESS       read-only
+    STATUS       mandatory
+    DESCRIPTION  "Timestamp indicating last modification of rule table (time_t format: seconds since 1970/01/01)"
+    ::= { thresholds 2 }
+
+-- ----------------------------------------------------------------------------------------------
+--
+-- TABLE        threshRulesetTable
+-- STATUS       mandatory
+-- DESCRIPTION  "Description of all rulesets for threshold management"
+--
+--      threshRulesetTable: 1.3.6.1.4.1.231.2.47.1.3.3
+--
+-- ----------------------------------------------------------------------------------------------
+
+threshRulesetTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF ThreshRulesetEntry
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  "Description of all rulesets for threshold management"
+    ::= { thresholds 3 }
+
+threshRulesetEntry OBJECT-TYPE
+    SYNTAX       ThreshRulesetEntry
+    ACCESS       not-accessible
+    STATUS       mandatory
+    DESCRIPTION  ""
+    INDEX   { threshRulesetName }
+    ::= { threshRulesetTable 1 }
+
+ThreshRulesetEntry ::= SEQUENCE
+{
+    threshRulesetName
+        DisplayString,
+    threshRulesetDescription
+        DisplayString,
+    t

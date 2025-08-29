@@ -1,0 +1,738 @@
+-- *****************************************************************
+-- CISCO-PAE-MIB: CISCO private MIB for IEEE 802.1x
+--   
+-- September 2001, Binh P Le
+--   
+-- Copyright (c) 2001-2009 by cisco Systems Inc.
+-- All rights reserved.
+-- ****************************************************************
+
+CISCO-PAE-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    OBJECT-TYPE,
+    MODULE-IDENTITY,
+    NOTIFICATION-TYPE,
+    Unsigned32
+        FROM SNMPv2-SMI
+    OBJECT-GROUP,
+    MODULE-COMPLIANCE,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+    TruthValue,
+    MacAddress,
+    RowStatus,
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    InetAddress,
+    InetAddressType
+        FROM INET-ADDRESS-MIB
+    dot1xPaePortEntry,
+    dot1xPaePortNumber,
+    dot1xAuthPaeState,
+    dot1xAuthConfigEntry,
+    PaeControlledPortStatus
+        FROM IEEE8021-PAE-MIB
+    InterfaceIndex
+        FROM IF-MIB
+    VlanIndex
+        FROM CISCO-VTP-MIB
+    CiscoURLString
+        FROM CISCO-TC
+    CnnEouPostureToken,
+    CnnEouPostureTokenString
+        FROM CISCO-NAC-TC-MIB
+    CpgPolicyNameOrEmpty
+        FROM CISCO-POLICY-GROUP-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoPaeMIB MODULE-IDENTITY
+    LAST-UPDATED    "200912100000Z"
+    ORGANIZATION    "Cisco System, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-ibns@cisco.com,
+                    cs-lan-switch-snmp@cisco.com"
+    DESCRIPTION
+        "Cisco Port Access Entity (PAE) module for managing
+        IEEE Std 802.1x.
+
+        This MIB provides Port Access Entity information
+        that are either excluded by IEEE8021-PAE-MIB or
+        specific to Cisco products."
+    REVISION        "200912100000Z"
+    DESCRIPTION
+        "Added cpaeSuppPortProfileGroup,
+        and cpaeSuppHostInfoGroup."
+    REVISION        "200807070000Z"
+    DESCRIPTION
+        "Added TEXTUAL-CONVENTION CpaeAuthState.
+        Added enumerated value other(4) to cpaePortMode.
+
+        Added cpaeHostSessionIdGroup,
+        cpaeGuestVlanNotifEnableGroup,
+        cpaeGuestVlanNotifGroup,
+        cpaeAuthFailVlanNotifEnableGrp,
+        cpaeAuthFailVlanNotifGroup,
+        cpaeHostAuthInfoGroup,
+        cpaePortCapabilitiesConfigGroup,
+        cpaeDot1xSuppToGuestVlanGroup.
+
+        Deprecated cpaePortAuthFailVlanGroup, replaced by
+        cpaePortAuthFailVlanConfigGroup and
+        cpaePortAuthFailUserInfoGroup.
+
+        Deprecated cpaeCompliance8, replaced by cpaeCompliance9."
+    REVISION        "200804090000Z"
+    DESCRIPTION
+        "Added cpaeMabAuditInfoGroup,
+        cpaeHostUrlRedirectGroup,
+        cpaeMabPortIpDevTrackConfGroup,
+        cpaePortIpDevTrackConfGroup,
+        cpaeWebAuthIpDevTrackingGroup,
+        cpaeWebAuthUnAuthTimeoutGroup,
+        cpaeGlobalAuthFailVlanGroup,
+        cpaeGlobalSecViolationGroup,
+        cpaeCriticalEapolConfigGroup.
+
+        Deprecated cpaeMacAuthBypassGroup and replace
+        it by cpaeMacAuthBypassPortEnableGroup, and
+        cpaeMacAuthBypassGroup4;
+
+        Deprecated cpaeAuthConfigGroup and replace it by
+        cpaeAuthIabConfigGroup, cpaeAuthConfigGroup3 and
+        cpaeAuthConfigGroup4.
+
+        Modified cpaeMacAuthBypassPortAuthState to add 'ipAwaiting'
+        and 'policyConfig' enum values."
+    REVISION        "200704250000Z"
+    DESCRIPTION
+        "Added cpaeMacAuthBypassGroup3,
+        and cpaeHostPostureTokenGroup."
+    REVISION        "200704160000Z"
+    DESCRIPTION
+        "Add cpaeHostInfoGroup3."
+    REVISION        "200701270000Z"
+    DESCRIPTION
+        "Added 'aaaFail' state to
+        cpaeMacAuthBypassPortAuthState and
+        cpaeWebAuthHostState.
+
+        Added cpaePortAuthFailVlanGroup2,
+        cpaeWebAuthAaaFailGroup,
+        cpaeMacAuthBypassGroup2,
+        cpaePortEapolTestGroup,
+        cpaeHostInfoGroup2,
+        cpaeAuthConfigGroup2,
+        cpaeCriticalRecoveryDelayGroup,
+        cpaeMacAuthBypassCriticalGroup, and
+        cpaeWebAuthCriticalGroup.
+
+        Obsoleted cpaeHostInfoPostureToken object."
+    REVISION        "200509220000Z"
+    DESCRIPTION
+        "Added cpaeGuestVlanGroup3, cpaePortAuthFailVlanGroup,
+        cpaePortOperVlanGroup, cpaeNoGuestVlanNotifEnableGrp,
+        cpaeNoAuthFailVlanNotifEnableGrp,
+        cpaeNoGuestVlanNotifGroup,
+        cpaeNoAuthFailVlanNotifGroup, cpaeMacAuthBypassGroup,
+        cpaeWebAuthGroup, cpaeAuthConfigGroup and
+        cpaeHostInfoGroup.
+
+        Deprecated cpaeInGuestVlan, cpaeGuestVlanGroup2."
+    REVISION        "200404230000Z"
+    DESCRIPTION
+        "Modified the DESCRIPTION clauses of cpaeGuestVlanNumber
+        and cpaeGuestVlanId."
+    REVISION        "200404010000Z"
+    DESCRIPTION
+        "Added cpaeUserGroupGroup and cpaeRadiusConfigGroup."
+    REVISION        "200304080000Z"
+    DESCRIPTION
+        "Added cpaeGuestVlanGroup2 and cpaeShutdownTimeoutGroup.
+        Deprecated cpaeGuestVlanGroup."
+    REVISION        "200210160000Z"
+    DESCRIPTION
+        "Added cpaePortEntryGroup and cpaeGuestVlanGroup.
+        Deprecated cpaeMultipleHostGroup."
+    REVISION        "200105241016Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 220 }
+
+
+cpaeMIBNotification  OBJECT IDENTIFIER
+    ::= { ciscoPaeMIB 0 }
+
+cpaeMIBObject  OBJECT IDENTIFIER
+    ::= { ciscoPaeMIB 1 }
+
+cpaeMIBConformance  OBJECT IDENTIFIER
+    ::= { ciscoPaeMIB 2 }
+
+
+-- - Textual Conventions
+
+ReAuthPeriodSource ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Source of the reAuthPeriod constant, used by the
+        802.1x Reauthentication Timer state machine.
+
+        local : local configured reauthentication period
+                specified by the object dot1xAuthReAuthPeriod
+                will be used.
+
+        server: the reauthentication period will be received
+                from the Authentication server.
+
+        auto  : source of reauthentication period will be
+                decided by the system."
+    SYNTAX          INTEGER  {
+                        local(1),
+                        server(2),
+                        auto(3)
+                    }
+
+CpaeAuthState ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "The Authenticator PAE state machine value.
+
+        other         :None of the following states.
+
+        initialize    :The PAE state machine is being initialized.
+
+        disconnected  :An explicit logoff request is received from
+                       the Supplicant, or the number of permissible
+                       reauthentication attempts has been exceeded.
+
+        connecting    :Attempting to establish a communication
+                       with a Supplicant.
+
+        authenticating:A Supplicant is being authenticated.
+
+        authenticated :The Authenticator has successfully
+                       authenticated the Supplicant.
+
+        aborting      :The authentication process is
+                       prematurely aborted due to receipt of
+                       a reauthentication request, or an
+                       EAPOL-Start frame, or an EAPOL-Logoff
+                       frame, or an authTimeout.
+
+        held          :The state machine ignores and discards all
+                       EAPOL packets, so as to discourage brute
+                       force attacks. This state is entered from
+                       the 'authenticating' state following an
+                       authentication failure.  At the expiration
+                       of the quietWhile timer, the state machine
+                       transitions to the 'connecting' state.
+
+        forceAuth     :The port is set to Authorized, and a canned
+                       EAP Success packet is sent to the Supplicant.
+
+        forceUnauth   :The port is set to Unauthorized, and a
+                       canned EAP Failure packet is sent to the
+                       Supplicant.  If EAP-Start messages
+                       are received from the Supplicant, the
+                       state is re-entered and further EAP Failure
+                       messages are sent.
+
+        guestVlan     :The port has been moved to a configured
+                       Guest VLAN.
+
+        authFailVlan  :The port has been moved to a configured
+                       Authentication Failed VLAN.
+
+        criticalAuth  :The port has been authorized by Critical
+                       Authentication because RADIUS server is
+                       not reachable, or does not response.
+
+        ipAwaiting    :The port is waiting for an IP address from
+                       DHCP server.
+
+        policyConfig  :This state is entered from 'ipAwaiting'
+                       state if an IP address is received and
+                       the corresponding policies are being
+                       installed.
+
+        authFinished  :The port is set to Authorized by MAC
+                       Authentication Bypass feature.
+
+        restart       :The PAE state machine has been restarted.
+
+        authFallback  :Fallback mechanism is applied to the
+                       authentication process.
+
+        authCResult   :Authentication completed and the validity
+                       of the authorization features is checked.
+
+        authZSuccess  :Authorization policies based on the
+                       authentication result are applied. If the
+                       policies are applied successfully then the
+                       port is authorized otherwise unauthorized."
+    SYNTAX          INTEGER  {
+                        other(1),
+                        initialize(2),
+                        disconnected(3),
+                        connecting(4),
+                        authenticating(5),
+                        authenticated(6),
+                        aborting(7),
+                        held(8),
+                        forceAuth(9),
+                        forceUnauth(10),
+                        guestVlan(11),
+                        authFailVlan(12),
+                        criticalAuth(13),
+                        ipAwaiting(14),
+                        policyConfig(15),
+                        authFinished(16),
+                        restart(17),
+                        authFallback(18),
+                        authCResult(19),
+                        authZSuccess(20)
+                    }
+
+cpaePortTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CpaePortEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table of system level information for each port
+        supported by the Port Access Entity.  An entry
+        appears in this table for each PAE port of this system.
+        This table contains additional objects for the
+        dot1xPaePortTable."
+    REFERENCE
+        "802.1X-2001 9.6.1,
+         802.1X-2004 9.6.1"
+    ::= { cpaeMIBObject 1 }
+
+cpaePortEntry OBJECT-TYPE
+    SYNTAX          CpaePortEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry containing additional management information
+        applicable to a particular PAE port."
+    AUGMENTS           { dot1xPaePortEntry  } 
+ 
+    ::= { cpaePortTable 1 }
+
+CpaePortEntry ::= SEQUENCE {
+        cpaeMultipleHost            TruthValue,
+        cpaePortMode                INTEGER,
+        cpaeGuestVlanNumber         VlanIndex,
+        cpaeInGuestVlan             TruthValue,
+        cpaeShutdownTimeoutEnabled  TruthValue,
+        cpaePortAuthFailVlan        VlanIndex,
+        cpaePortOperVlan            VlanIndex,
+        cpaePortOperVlanType        INTEGER,
+        cpaeAuthFailVlanMaxAttempts Unsigned32,
+        cpaePortCapabilitiesEnabled BITS
+}
+
+cpaeMultipleHost OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          deprecated
+    DESCRIPTION
+        "Specifies whether the port allows multiple-host
+        connection or not." 
+    ::= { cpaePortEntry 1 }
+
+cpaePortMode OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        singleHost(1),
+                        multiHost(2),
+                        multiAuth(3),
+                        other(4)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies the current mode of dot1x operation on
+        the port.
+            singleHost(1): port allows one host to connect
+                           and authenticate.
+            multiHost(2) : port allows multiple hosts to
+                           connect.  Once a host is
+                           authenticated, all remaining hosts
+                           are also authorized.
+            multiAuth(3) : port allows multiple hosts to
+                           connect and each host is
+                           authenticated.
+
+            other(4)     : none of the above. This is a
+                           read-only value which can not
+                           be used in set operation.
+
+        If the port security feature is enabled on the
+        interface, the configuration of the port security
+        (such as the number of the hosts allowed, the security
+        violation action, etc) will apply to the interface." 
+    ::= { cpaePortEntry 2 }
+
+cpaeGuestVlanNumber OBJECT-TYPE
+    SYNTAX          VlanIndex
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies the Guest Vlan of the interface.
+        An interface with cpaePortMode value of 'singleHost'
+        will be moved to its Guest Vlan if the supplicant on
+        the interface is not capable of IEEE-802.1x
+        authentication.
+
+        A value of zero for this object indicates no Guest
+        Vlan configured for the interface." 
+    ::= { cpaePortEntry 3 }
+
+cpaeInGuestVlan OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          deprecated
+    DESCRIPTION
+        "Indicates whether the interface is in its Guest Vlan
+        or not.
+
+        The object is deprecated in favor of newly added
+        object cpaePortOperVlanType." 
+    ::= { cpaePortEntry 4 }
+
+cpaeShutdownTimeoutEnabled OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies whether shutdown timeout feature is enabled
+        on the interface." 
+    ::= { cpaePortEntry 5 }
+
+cpaePortAuthFailVlan OBJECT-TYPE
+    SYNTAX          VlanIndex
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies the Auth-Fail (Authentication Fail) Vlan of
+        the port.  A port is moved to Auth-Fail Vlan if the
+        supplicant which support IEEE-802.1x authentication is
+        unsuccessfully authenticated.
+
+        A value of zero for this object indicates no Auth-Fail
+        Vlan configured for the port." 
+    ::= { cpaePortEntry 6 }
+
+cpaePortOperVlan OBJECT-TYPE
+    SYNTAX          VlanIndex
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The VlanIndex of the Vlan which is assigned to this
+        port via IEEE-802.1x and related methods of
+        authentication supported by the system.
+
+        A value of zero for this object indicates that no
+        Vlan is assigned to this port via IEEE-802.1x
+        authentication." 
+    ::= { cpaePortEntry 7 }
+
+cpaePortOperVlanType OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        other(1),
+                        none(2),
+                        guest(3),
+                        authFail(4)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The type of the Vlan which is assigned to this port
+        via IEEE-802.1x and related methods of authentication
+        supported by the system.
+
+        A value of 'other' for this object indicates type of
+        Vlan assigned to this port; via IEEE-802.1x
+        authentication; is other than the ones specified by
+        listed enumerations for this object.
+
+        A value of 'none' for this object indicates that there
+        is no Vlan assigned to this port via IEEE-802.1x
+        authentication.  For such a case, corresponding value
+        of cpaePortOperVlan object will be zero.
+
+        A value of 'guest' for this object indicates that Vlan
+        assigned to this port; via IEEE-802.1x authentication;
+        is of type Guest Vlan and specified by the object
+        cpaeGuestVlanNumber for this entry.
+
+        A value of 'authFail' for this object indicates that
+        Vlan assigned to this port; via IEEE-802.1x
+        authentication; is of type Auth-Fail Vlan and
+        specified by the object cpaePortAuthFailVlan for
+        this entry." 
+    ::= { cpaePortEntry 8 }
+
+cpaeAuthFailVlanMaxAttempts OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies the maximum number of authentication attempts
+        should be made before the port is moved into the
+        Auth-Fail Vlan." 
+    ::= { cpaePortEntry 9 }
+
+cpaePortCapabilitiesEnabled OBJECT-TYPE
+    SYNTAX          BITS {
+                        authenticator(0),
+                        supplicant(1)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies the type of PAE functionality of the port
+        which are enabled.
+
+        authenticator: PAE Authenticator functions are enabled.
+
+        supplicant   : PAE Supplicant functions are enabled.
+
+        Only those supported PAE functions which are listed
+        in the corresponding instance of dot1xPaePortCapabilities
+        can be enabled."
+    REFERENCE
+        "802.1X-2001 9.6.1, PAE Capabilities,
+        802.1X-2004 9.6.1, PAE Capabilities" 
+    ::= { cpaePortEntry 10 }
+ 
+
+
+cpaeGuestVlanId OBJECT-TYPE
+    SYNTAX          VlanIndex
+    MAX-ACCESS      read-write
+    STATUS          deprecated
+    DESCRIPTION
+        "Specifies the Guest Vlan of the system.
+        An interface with cpaePortMode value of 'singleHost'
+        will be moved to Guest Vlan if the supplicant on the
+        interface is not IEEE-802.1x capable.
+
+        A value of zero indicates no Guest Vlan configured in
+        the system.
+
+        If the platform supports per-port guest Vlan ID
+        configuration, this object is not instantiated." 
+    ::= { cpaeMIBObject 2 }
+
+cpaeShutdownTimeout OBJECT-TYPE
+    SYNTAX          Unsigned32 (0..65535)
+    UNITS           "seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies the shutdown timeout interval to enable the
+        interface automatically in case it is shutdown due to
+        security violation.
+
+        If the value of this object is 0, the interfaces
+        shutdown due to the security violation will not be
+        enabled automatically.
+
+        The value of this object is applicable to the
+        interface only when cpaeShutdownTimeoutEnabled is
+        'true', and port security feature is disabled on the
+        interface." 
+    ::= { cpaeMIBObject 3 }
+
+cpaeRadiusAccountingEnabled OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Specifies if RADIUS accounting is enabled for 802.1x
+        on this devices." 
+    ::= { cpaeMIBObject 4 }
+
+cpaeUserGroupTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CpaeUserGroupEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table of Group Manager and authenticated users
+        information on the device."
+    ::= { cpaeMIBObject 5 }
+
+cpaeUserGroupEntry OBJECT-TYPE
+    SYNTAX          CpaeUserGroupEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Information about an 802.1x authenticated user on the
+        devices."
+    INDEX           {
+                        cpaeUserGroupName,
+                        cpaeUserGroupUserIndex
+                    } 
+    ::= { cpaeUserGroupTable 1 }
+
+CpaeUserGroupEntry ::= SEQUENCE {
+        cpaeUserGroupName          SnmpAdminString,
+        cpaeUserGroupUserIndex     Unsigned32,
+        cpaeUserGroupUserName      SnmpAdminString,
+        cpaeUserGroupUserAddrType  InetAddressType,
+        cpaeUserGroupUserAddr      InetAddress,
+        cpaeUserGroupUserInterface InterfaceIndex,
+        cpaeUserGroupUserVlan      VlanIndex
+}
+
+cpaeUserGroupName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (1..100))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Specifies the name of the group that the user
+        belongs to." 
+    ::= { cpaeUserGroupEntry 1 }
+
+cpaeUserGroupUserIndex OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The index of an user within a group." 
+    ::= { cpaeUserGroupEntry 2 }
+
+cpaeUserGroupUserName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Specifies the name of the user authenticated on a
+        port of the device." 
+    ::= { cpaeUserGroupEntry 3 }
+
+cpaeUserGroupUserAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Specifies the type of address used to determine
+        the address of the user." 
+    ::= { cpaeUserGroupEntry 4 }
+
+cpaeUserGroupUserAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Specifies the address of the host that the user
+        logging from." 
+    ::= { cpaeUserGroupEntry 5 }
+
+cpaeUserGroupUserInterface OBJECT-TYPE
+    SYNTAX          InterfaceIndex
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Specifies the interface index that the user is
+        authenticated on." 
+    ::= { cpaeUserGroupEntry 6 }
+
+cpaeUserGroupUserVlan OBJECT-TYPE
+    SYNTAX          VlanIndex
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Specifies the vlan that the user belongs to." 
+    ::= { cpaeUserGroupEntry 7 }
+ 
+
+
+cpaeAuthFailUserTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CpaeAuthFailUserEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table to list user information for each port on
+        the system supported by the Port Access Entity and
+        assigned to Auth-Fail Vlan."
+    ::= { cpaeMIBObject 6 }
+
+cpaeAuthFailUserEntry OBJECT-TYPE
+    SYNTAX          CpaeAuthFailUserEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry appears in this table for each PAE port on
+        the system which is assigned to Vlan of type
+        'authFail' via IEEE-802.1x authentication."
+    INDEX           { dot1xPaePortNumber } 
+    ::= { cpaeAuthFailUserTable 1 }
+
+CpaeAuthFailUserEntry ::= SEQUENCE {
+        cpaeAuthFailUserName SnmpAdminString
+}
+
+cpaeAuthFailUserName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Indicates the name of the user who failed IEEE-802.1x
+        authentication and hence now assigned to Auth-Fail
+        Vlan.
+
+        The Auth-Fail Vlan to which the user belongs is
+        determined by the value of object cpaePortAuthFailVlan
+        for this port." 
+    ::= { cpaeAuthFailUserEntry 1 }
+ 
+
+-- Notifications Control
+
+cpaeNotificationControl  OBJECT IDENTIFIER
+    ::= { cpaeMIBObject 7 }
+
+
+cpaeNoGuestVlanNotifEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies whether the system produces
+        the cpaeNoGuestVlanNotif.
+
+        A 'false' value will prevent cpaeNoGuestVlanNotif from
+        being generated by this system." 
+    ::= { cpaeNotificationControl 1 }
+
+cpaeNoAuthFailVlanNotifEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies whether the system produces
+        the cpaeNoAuthFailVlanNotif.
+
+        A 'false' value will prevent cpaeNoAuthFailVlanNotif
+        from being generated by this system." 
+    ::= { cpaeNotificationControl 2 }
+
+cpaeGuestVlanNotifEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCE

@@ -1,0 +1,276 @@
+          ADSLATUR-MIB DEFINITIONS ::= BEGIN
+          IMPORTS
+	     MODULE-IDENTITY, OBJECT-TYPE,
+	     NOTIFICATION-TYPE, IpAddress, enterprises 
+	          FROM SNMPv2-SMI
+	     DateAndTime, RowStatus 
+	          FROM SNMPv2-TC
+	     ifIndex 
+	     	  FROM RFC1213-MIB
+	     atmVclVpi, atmVclVci 
+	     	  FROM ATM-MIB;
+
+          adslAtur MODULE-IDENTITY
+          LAST-UPDATED "0307300600Z"
+          ORGANIZATION "Conexant Broadband Communication (Shanghai) Ltd. Co."
+          CONTACT-INFO "Tie Hu Zhang
+                        Postal:  LT Square Building, Suite 3001
+                                 No.500 Chengdu North Road
+                                 Shanghai 200003 CHINA
+                        Tel:     86-21-63612515
+                        Fax:     86-21-63612516
+                        E-mail:  tiehu.zhang@conexant.com"
+          DESCRIPTION  "Adsl Atur Private Mib."
+          ::= { enterprises 4900 1 2 2 }
+
+          adslAturSysInfo		OBJECT IDENTIFIER ::= { adslAtur 1 }
+          adslAturConfig		OBJECT IDENTIFIER ::= { adslAtur 2 }
+          adslAturSysLog		OBJECT IDENTIFIER ::= { adslAtur 3 }
+          adslAturFirmwareUpgrade	OBJECT IDENTIFIER ::= { adslAtur 4 }
+          adslAturDiagnose		OBJECT IDENTIFIER ::= { adslAtur 5 }
+          adslAturTrap			OBJECT IDENTIFIER ::= { adslAtur 6 }
+
+
+          -- SysInfo Module --
+
+          adslAturSysInfoSystemTime OBJECT-TYPE
+	     SYNTAX DateAndTime
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "System time specified by Manager after 
+		      the trap adslAturTrapColdStart has received."
+	     ::= { adslAturSysInfo 1 }
+
+          adslAturSysInfoMagicNumber OBJECT-TYPE
+	     SYNTAX OCTET STRING (SIZE (16))
+	     MAX-ACCESS read-only
+	     STATUS current
+	     DESCRIPTION
+		     "Magic Number. This magic number is generated based on the 
+		      system configuration change, and it will change if system 
+		      configuraiton is changed. It can be used to compare with 
+		      previous known magic number to detect system configuration 
+		      change. 
+
+		      Trap adslAturTrapColdStart will report this information to 
+		      SNMP Manager when RTU coldstarts. After that, Manager can 
+		      get this information any time."
+	     ::= { adslAturSysInfo 2 }
+
+          adslAturSysInfoFirmwareVersion OBJECT-TYPE
+	     SYNTAX OCTET STRING
+	     MAX-ACCESS read-only
+	     STATUS current
+	     DESCRIPTION
+		     "Firmware Version. Trap adslAturTrapColdStart will report 
+		      this information to Manager when RTU coldstarts. 
+		      After that, Manager can get this information any time."
+	     ::= { adslAturSysInfo 3 }
+
+          adslAturSysInfoPID OBJECT-TYPE
+	     SYNTAX OCTET STRING
+	     MAX-ACCESS read-only
+	     STATUS current
+	     DESCRIPTION
+		     "Product ID. Trap adslAturTrapColdStart will report 
+		      this information to Manager when RTU coldstarts. 
+		      After that, Manager can get this information any time."
+	     ::= { adslAturSysInfo 4 }
+
+          adslAturSysInfoVID OBJECT-TYPE
+	     SYNTAX INTEGER
+	     MAX-ACCESS read-only
+	     STATUS current
+	     DESCRIPTION
+		     "Vendor ID. Trap adslAturTrapColdStart will report 
+		      this information to Manager when RTU coldstarts. 
+		      After that, Manager can get this information any time."
+	     ::= { adslAturSysInfo 5 }
+
+          adslAturSysInfoDataPumpVersion OBJECT-TYPE
+	     SYNTAX OCTET STRING
+	     MAX-ACCESS read-only
+	     STATUS current
+	     DESCRIPTION
+		     "DataPump version. It is the firmware version of the ADSL
+		      data pump module. If the firmware of the data pump module 
+		      is not separated from the RTU's firmware, it MIGHT have 
+		      the same version number as the RTU's firmware. 
+		      
+		      Trap adslAturTrapColdStart will report 
+		      this information to Manager when RTU coldstarts. 
+		      After that, Manager can get this information any time."
+	     ::= { adslAturSysInfo 6 }
+          	
+          -- Config Module --
+
+          -- System  
+          adslAturConfigSystem OBJECT IDENTIFIER ::= { adslAturConfig 1 }
+
+          adslAturConfigSystemReboot OBJECT-TYPE
+	     SYNTAX INTEGER { 
+	             reboot(1) 
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "RTU reboot. When Manager set this var to reboot(1), 
+		      the RTU will reboot immediately. Other values except 
+		      reboot(1) will be ignored.
+		      
+		      When RTU reboots, any modified and saved configuration 
+                     take effect. "
+	     ::= { adslAturConfigSystem 1 }
+
+          adslAturConfigSystemSave OBJECT-TYPE
+	     SYNTAX INTEGER { 
+	             save(1)
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "Save configuration to RTU's non-volatile memory. When 
+		      Manager set this var to save(1), the RTU will save current 
+		      configuration to non-volatile memory such as flash. 
+		      Other values except save(1) will be ignored."
+	     ::= { adslAturConfigSystem 2 }
+
+          adslAturConfigSystemReset OBJECT-TYPE
+	     SYNTAX INTEGER { 
+	             resetToNull(1),
+	             resetToDefault(2)
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "Reset to RTU's null configuration or default configuration. When
+		      Manager set this var to resetToNull(1), the RTU will be resetted to null 
+		      configuration; When Manager set this var to resetToDefault(1), the RTU 
+		      will be resetted to default configuration. Other values will be ignored."
+	     ::= { adslAturConfigSystem 3 }
+
+          adslAturConfigSystemTrapEnable OBJECT-TYPE
+	     SYNTAX INTEGER { 
+	             disabled(1),
+	             enabled(2)
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "Toggle RTU Trap Send status. 
+		     
+		      The default value is enabled(2).
+		      
+		      When Manager set this var to disabled(1), the RTU will not send trap 
+		      any more until Manager set it back to enabled(2) again; 
+		      
+		      adslAturConfigSystemTrapEnable will always start as enabled 
+		      when RTU boots up, and the modified value of adslAturConfigSystemTrapEnable
+				will not be saved when adslAturConfigSystemSave is set to 1(save).
+		      
+		      Other values will be ignored."
+             DEFVAL { 2 }
+	     ::= { adslAturConfigSystem 4 }
+
+          -- Adsl Line
+          adslAturConfigAdslLine OBJECT IDENTIFIER ::= { adslAturConfig 2 }
+
+          adslAturConfigAdslLineTrellis OBJECT-TYPE
+	     SYNTAX INTEGER {
+		     disabled(1),
+		     enabled(2)
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "Adsl trellis coding, disabled or enabled. 
+		      See G.DMT for detail."
+	     ::= { adslAturConfigAdslLine 1 }
+
+          adslAturConfigAdslLineHandshake OBJECT-TYPE
+	     SYNTAX INTEGER {
+		     autosense-g-dmt-first(1),
+		     autosense-t1-413-first(2),
+		     g-dmt-or-g-lite(3),
+		     t1-413(4),
+		     g-dmt(5),
+		     g-lite(6)
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "Adsl handshake protocol selection.
+		      See G.DMT for detail."
+	     ::= { adslAturConfigAdslLine 2 }
+
+          adslAturConfigAdslLineBitSwapping OBJECT-TYPE
+	     SYNTAX INTEGER {
+		     disabled(1),
+		     enabled(2)
+	     }
+	     MAX-ACCESS read-write
+	     STATUS current
+	     DESCRIPTION
+		     "Bit swapping, disabled or enabled.
+		      See G.DMT for detail."
+	     ::= { adslAturConfigAdslLine 3 }
+
+          -- Pvc Table --
+          adslAturPvcTable OBJECT-TYPE
+	     SYNTAX SEQUENCE OF AdslAturPvcEntry
+	     MAX-ACCESS not-accessible
+	     STATUS current
+	     DESCRIPTION
+		     "The table includes the following extension items about 
+		      Pvc configuration:
+
+		      1. encapsulation (adslAturPvcEncapsulation)
+		      2. bridge        (adslAturPvcBridge)
+		      3. IGMP          (adslAturPvcIGMP)
+		      4. DHCP Client   (adslAturPvcDHCPClient)
+		      
+		      See AdslAturPvcEntry's definition below for detail."
+	     ::= { adslAturConfig 3 }
+
+          adslAturPvcEntry OBJECT-TYPE
+	     SYNTAX AdslAturPvcEntry
+	     MAX-ACCESS not-accessible
+	     STATUS current
+	     DESCRIPTION
+		     "An entry of adslAturPvcTable.
+		      See AdslAturPvcEntry's definition below for detail."
+	     INDEX  { ifIndex, atmVclVpi, atmVclVci }
+	     ::= { adslAturPvcTable 1 }
+
+          AdslAturPvcEntry ::=
+	     SEQUENCE {
+		     adslAturPvcIndex		INTEGER,
+                     adslAturPvcAdminStatus	INTEGER,
+		     adslAturPvcIfIndex		INTEGER,
+		     adslAturPvcEncapsulation	INTEGER,
+		     adslAturPvcBridge		INTEGER,
+		     adslAturPvcIGMP		INTEGER,
+		     adslAturPvcDHCPClient	INTEGER,
+		     adslAturPvcRowStatus	RowStatus
+                  }
+
+          adslAturPvcIndex OBJECT-TYPE
+	     SYNTAX INTEGER
+	     MAX-ACCESS read-only
+	     STATUS current
+	     DESCRIPTION
+		     "The index of Pvc Table. It equals to the PVC instance Id. 
+		      For example, for a RTU with 8 PVC: PVC1 to PVC8, the index 
+		      PVC5 should be 5."
+	     ::= { adslAturPvcEntry 1 }
+
+          adslAturPvcAdminStatus OBJECT-TYPE
+             SYNTAX INTEGER {
+                     disabled(1),
+                     enabled(2)
+             }
+	     MAX-ACCESS read-create
+	     STATUS current
+	     DESCRIPTION
+		     "Thi

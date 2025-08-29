@@ -1,0 +1,206 @@
+-- *****************************************************************
+-- CISCO-SNMP-TARGET-EXT-MIB.my
+--   
+-- Cisco Extension to SNMP-TARGET-MIB (RFC 3413)
+--   
+-- April 2004, Radhika Dharwadkar, Sanjeev C Joshi
+-- 
+-- Copyright (c) 2004, 2007, 2008 by cisco Systems Inc.
+-- All rights reserved.
+--   
+-- ****************************************************************
+
+CISCO-SNMP-TARGET-EXT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    InetAddressType,
+    InetAddress
+        FROM INET-ADDRESS-MIB
+    RowStatus,
+    StorageType,
+    TruthValue
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    snmpTargetAddrEntry,
+    snmpTargetAddrName
+        FROM SNMP-TARGET-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoSnmpTargetExtMIB MODULE-IDENTITY
+    LAST-UPDATED    "200811070000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W. Tasman Drive
+            San Jose, CA 95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB is an extension of the SNMP-TARGET-MIB
+        specified in RFC3413.
+
+        This MIB module contains  Cisco-defined  extension
+        to the snmpTargetAddrTable to represent information
+        required for IPv6 Address. 
+
+        When Target has Link local or Multicast IPv6 address,
+        the information of the interface on which the
+        notification has to be sent is required. This
+        additional information is provided by this extension
+        MIB.
+
+        This module also contains definition for set of new
+        variable to hold the address of the host that had
+        sent an unauthentic SNMP message to agent.
+
+        Glossary of the terms used in this MIB:
+        --------------------------------------
+
+        VRF - Virtual Routing and Forwarding. An IP technology  that 
+              allows multiple instances of routing table to exist
+              in a system and work simultaneously. A VRF consists of 
+              an IP routing table, a forwarding table, a set of 
+              interfaces that use the forwarding table, and a set of 
+              rules and routing protocol parameters that control 
+              the information that is included into the routing 
+              table."
+    REVISION        "200811070000Z"
+    DESCRIPTION
+        "-Added 'cExtSnmpNotifGblTrapSrcIfIndex' and  
+          'cExtSnmpNotifGblInformSrcIfIndex' for supporting source
+          interface configuration for the SNMP notifications.
+          
+         -Added OBJECT-GROUP 'ciscoSnmpTargetNotifSrcIntGroup' and 
+          MODULE-COMPLIANCE 'ciscoSnmpTargetExtMIBComplianceRev2'."
+              
+    REVISION        "200708200000Z"
+    DESCRIPTION
+        "Added the following to support management of VRF based
+        reachability and filtering for SNMP targets:
+
+         - cExtSnmpTargetVrfTable for VRF related configuration
+           of SNMP targets."
+    REVISION        "200404010000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 412 }
+
+
+ciscoSnmpTargetExtMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoSnmpTargetExtMIB 1 }
+
+-- Scalar variables
+
+cExtSnmpTargetAuthAddr  OBJECT IDENTIFIER
+    ::= { ciscoSnmpTargetExtMIBObjects 1 }
+
+
+cExtSnmpTargetAuthInetType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This contains the type of address
+        cExtSnmpTargetAuthInetAddr holds when a host sends an
+        unauthentic SNMP message." 
+    ::= { cExtSnmpTargetAuthAddr 1 }
+
+cExtSnmpTargetAuthInetAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This contains the address of the host from which
+        snmp-agent has received a SNMP message that is not
+        authentic." 
+    ::= { cExtSnmpTargetAuthAddr 2 }
+-- cExtSnmpTargetAddrTable
+
+cExtSnmpTargetAddrTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CExtSnmpTargetAddrEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The cExtSnmpTargetAddrTable extends
+        the SNMP-TARGET-MIB's snmpTargetAddrTable for providing
+        info on the type of interface for Link Local or Multicast
+        IPv6 Target Address."
+    REFERENCE       "RFC2737: Section 4.1"
+    ::= { ciscoSnmpTargetExtMIBObjects 2 }
+
+cExtSnmpTargetAddrEntry OBJECT-TYPE
+    SYNTAX          CExtSnmpTargetAddrEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A cExtSnmpTargetAddrTable entry extends
+        snmpTargetAddrTable to provide a new variable
+        to hold the value of interface type.
+
+        A target which has a link local or a multicast
+        address the variable of this table is valid.
+        Entries are removed when the corresponding entry in the
+        snmpTargetAddrTable is removed."
+    AUGMENTS           { snmpTargetAddrEntry  } 
+ 
+    ::= { cExtSnmpTargetAddrTable 1 }
+
+CExtSnmpTargetAddrEntry ::= SEQUENCE {
+        cExtSnmpTargetAddrIntIfIndex InterfaceIndexOrZero
+}
+
+cExtSnmpTargetAddrIntIfIndex OBJECT-TYPE
+    SYNTAX          InterfaceIndexOrZero
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Holds valid ifIndex value of the interface through
+        which the notifications for the target with
+        Multicast/Link local address specified in the
+        snmpTargetAddrTAddress, is sent.  
+
+        If snmpTargetAddrTAddress doesn't hold a Linklocal or
+        a Multicast target address then the value of this
+        object will be zero.
+
+        For the entries with snmpTargetAddrTAddress having
+        Link Local or Multicast address the
+        snmpTargetAddrStatus cannot be set to valid unless the
+        value for this object holds a valid ifIndex value." 
+    ::= { cExtSnmpTargetAddrEntry 1 }
+ 
+
+-- VRF related configuration for SNMP targets
+
+cExtSnmpTargetVrfTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CExtSnmpTargetVrfEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The cExtSnmpTargetVrfTable extends the snmpTargetAddrTable
+        of the SNMP-TARGET-MIB for providing:
+
+           - VRF reachability criterion for the SNMP target
+           - VRF filtering criterion for the SNMP target
+
+        This table is indexed by the target entity 
+        snmpTargetAddrName and the associated VRF name 
+        cExtSnmpTargetVrfName. Each entry of this table forms a 
+        tuple of target and VRF name for which all the VRF related
+        configura

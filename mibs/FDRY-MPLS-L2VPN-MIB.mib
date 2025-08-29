@@ -1,0 +1,392 @@
+FDRY-MPLS-L2VPN-MIB DEFINITIONS ::= BEGIN
+IMPORTS
+   NOTIFICATION-TYPE, MODULE-IDENTITY, OBJECT-TYPE,
+   Unsigned32, Counter64
+      FROM SNMPv2-SMI                                     -- [RFC2578]
+   TEXTUAL-CONVENTION, RowStatus, TruthValue
+      FROM SNMPv2-TC                                      -- [RFC2579]
+   InterfaceIndex
+      FROM IF-MIB                                         -- [RFC2863]
+   VlanTagMode, PortPriorityTC
+      FROM FOUNDRY-SN-SWITCH-GROUP-MIB                    -- [snswitch]
+   snMpls
+      FROM FOUNDRY-SN-ROOT-MIB                            -- [snroot]
+   vplsConfigName, vplsConfigIndex, vplsConfigEntry
+      FROM VPLS-GENERIC-MIB                               -- [draft-ietf-l2vpn-vpls-mib-00]
+   PwOperStatusTC
+      FROM PW-TC-STD-MIB                                  -- [draft-ietf-pw3-pw-tc-mib-11]
+   pwIndex, pwName, pwID
+      FROM PW-STD-MIB                                     -- [draft-ietf-pw3-pw-mib-11]
+   pwEnetPwInstance
+      FROM PW-ENET-STD-MIB                                -- [draft-ietf-pw3-enet-mib-11]
+   ;
+
+fdryMplsL2VpnMIB MODULE-IDENTITY
+    LAST-UPDATED "201204040000Z"  -- 04 April 2012
+    ORGANIZATION "Brocade Communications Systems, Inc."
+    CONTACT-INFO
+             "Technical Support Center
+              130 Holger Way,
+              San Jose, CA  95134
+              Email:  ipsupport@brocade.com
+              Phone: 1-800-752-8061
+              URL:  www.brocade.com"
+    DESCRIPTION
+             "The Brocade proprietary MIB module for L2 VPN.
+              This mib is built on the current L2VPN draft mib.
+              It has additional information for Virtual Leased Line (VLL),
+              VLL-Local and Virtual Private LAN Service (VPLS) Endpoints,
+              as well as for VPLS Instance.
+
+              Copyright 1996-2010 Brocade Communications Systems, Inc.
+              All rights reserved.
+              This Brocade Communications Systems SNMP Management Information Base Specification
+              embodies Brocade Communications Systems' confidential and proprietary
+              intellectual property. Brocade Communications Systems retains all
+              title and ownership in the Specification, including any revisions.
+
+              This Specification is supplied AS IS, and Brocade Communications Systems makes
+              no warranty, either express or implied, as to the use,
+              operation, condition, or performance of the specification, and any unintended
+              consequence it may on the user environment."
+
+    REVISION        "201204040000Z"  -- 04 April 2012
+    DESCRIPTION
+        "Added Routed, Switched Packet and Byte statistics to
+         brcdVplsEndptVlanExtStatsTable."
+
+    REVISION        "201006020000Z"  -- 04 June 2010
+    DESCRIPTION
+        "Changed the ORGANIZATION, CONTACT-INFO and DESCRIPTION fields."
+
+    REVISION      "200802070000Z"  -- 7 February 2008
+    DESCRIPTION
+            "Initial revision"
+   ::= { snMpls 2 }
+
+--
+-- Textual Conventions
+--
+MplsServiceType ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "MPLS VLL service types, VLL, VLL-local or VPLS."
+   SYNTAX        INTEGER{
+                          vll(1),
+                          vllLocal(2),
+                          vpls(3)
+                       }
+
+AdminStatus ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "Administrative status of a given management entity."
+     SYNTAX        INTEGER{
+                              up(1),      -- ready to pass packets
+                              down(2),     -- can't pass packets
+                              testing(3)   -- in some test mode
+                        }
+
+ClassOfService ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "Class Of Service (COS) value of a given management entity.
+       Value 255 means that COS is not explicitly configured. Valid COS values
+       are between 0 and 7."
+   SYNTAX        Unsigned32(0..7 | 255)
+
+Layer2StateTC ::= TEXTUAL-CONVENTION
+   STATUS    current
+   DESCRIPTION
+     "Specifies the layer2 state a given interface can take.."
+   SYNTAX  INTEGER{  -- picked from Syntax of dot1dStpPortState
+                        disabled(1),
+                        blocking(2),
+                        listening(3),
+                        learning(4),
+                        preforwarding(5),
+                        forwarding(6)
+                 }
+
+-- Note:  Proprietary extension, added from Foundry's modified PW-TC-STD-MIB
+
+   FdryPwServiceType ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "MPLS pseudo-wire service types."
+   SYNTAX        INTEGER{
+                          vll(1),
+                          vllLocal(2),
+                          vpls(3)
+                       }
+
+-- Note:  Proprietary extension, added from Foundry's modified PW-STD-MIB
+
+   PwVlanCfg ::= TEXTUAL-CONVENTION
+      DISPLAY-HINT "d"
+      STATUS      current
+      DESCRIPTION
+           "VLAN configuration for Ethernet PW.
+            Values between 0 and 4095 indicate the actual VLAN field
+            value.
+            A value of 4096 indicates that the object refers to
+            untagged frames, i.e. frames without a 802.1Q field.
+            A value of 4097 indicates that the object is not
+            relevant."
+      SYNTAX  Unsigned32 (0..4097)
+
+--
+-- Top level components of this MIB.
+--
+
+  fdryMplsVpnNotifications   OBJECT IDENTIFIER ::= { fdryMplsL2VpnMIB 0 }
+  fdryMplsVllInfo   OBJECT IDENTIFIER ::= { fdryMplsL2VpnMIB 1 }  -- Includes VLL and VLL-Local
+  
+  fdryMplsVplsInfo   OBJECT IDENTIFIER ::= { fdryMplsL2VpnMIB 2 }
+  
+  -- scalar objects for VPLS
+  brcdVplsScalarObjects  OBJECT IDENTIFIER  ::= { fdryMplsVplsInfo 5 }
+  
+--
+-- L2 VPN VLL and VLL-Local Endpoint table
+--
+
+  fdryVllEndPointTable   OBJECT-TYPE
+     SYNTAX        SEQUENCE OF FdryVllEndPointEntry
+     MAX-ACCESS    not-accessible
+     STATUS        current
+     DESCRIPTION
+         "This table specifies information about the VLL and VLL-local endpoints which are not
+         available in the PW tables."
+     ::= { fdryMplsVllInfo 1 }
+
+  fdryVllEndPointEntry   OBJECT-TYPE
+     SYNTAX        FdryVllEndPointEntry
+     MAX-ACCESS    not-accessible
+     STATUS        current
+     DESCRIPTION
+          "A row in this table represents a VLL or VLL-local end point for a
+          pseudo-wire (PW) virtual connection across a packet network.
+          For a VLL, we would have one instance of this table for a given PW.
+          For a VLL-local, there would be two instances of this table for a given PW.
+          It is indexed by fdryVllEndPointServiceType, pwIndex, and pwEnetPwInstance.
+          The pwIndex is the index of pwTable, and {pwIndex, pwEnetPwInstance} together
+          provides an instance in the pwEnetTable.
+           A row can be created by an operator command after having created a row
+           in the pwTable and pwEnetTable.
+           1) Objects MUST NOT be changed after row activation.
+           2) Objects MAY be changed when the PW is
+           defined as not active. A change of these objects involves
+           re-signaling of the PW or it might be traffic affecting.
+           End point not active is defined as one of the following
+           conditions:
+                  a) The pwRowStatus is notInService(2).
+                  b) The pwRowStatus is notReady(3).
+                  c) The pwAdminStatus is down(2).
+           "
+     INDEX  {fdryVllEndPointServiceType, pwIndex, pwEnetPwInstance}
+            ::= { fdryVllEndPointTable 1 }
+
+  FdryVllEndPointEntry ::= SEQUENCE {
+        fdryVllEndPointServiceType           MplsServiceType ,
+        fdryVllEndPointVlanTagMode               VlanTagMode,
+        fdryVllEndPointClassOfService        ClassOfService,
+        fdryVllEndPointInHCPkts              Counter64,
+        fdryVllEndPointOutHCPkts              Counter64,
+        fdryVllEndPointAdminStatus           AdminStatus,
+        fdryVllEndPointOperStatus           PwOperStatusTC,
+        fdryVllEndPointRowStatus             RowStatus,
+        fdryVllEndPointInnerVlanId          PwVlanCfg,
+        fdryVllEndPointInHCOctets           Counter64,
+        fdryVllEndPointOutHCOctets         Counter64
+     }
+
+  fdryVllEndPointServiceType OBJECT-TYPE
+     SYNTAX        MplsServiceType
+     MAX-ACCESS    not-accessible
+     STATUS        current
+     DESCRIPTION
+         "A service type indicating VLL or VLL-local service for this endpoint.
+         The value vpls(3) is not used in this table.
+         "
+     ::= { fdryVllEndPointEntry 1 }
+
+  fdryVllEndPointVlanTagMode OBJECT-TYPE
+     SYNTAX        VlanTagMode
+     MAX-ACCESS    read-create
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the vlan mode for this endpoint. The values,
+         dual(3) and other(4) is not used in this table.
+         "
+     ::= { fdryVllEndPointEntry 2 }
+
+  fdryVllEndPointClassOfService OBJECT-TYPE
+     SYNTAX        ClassOfService
+     MAX-ACCESS    read-create
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the Class Of Service for this endpoint.
+         For VLL, this value is used to select the appropriate tunnel
+         whose COS value is either same, or almost approaching this value.
+         For VLL-local, this value is applied to the ingress packet of an endpoint
+         "
+     DEFVAL {0}
+     ::= { fdryVllEndPointEntry 3 }
+
+  fdryVllEndPointInHCPkts OBJECT-TYPE
+     SYNTAX        Counter64
+     MAX-ACCESS    read-only
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the number of packets ingressing into this endpoint.
+         "
+     ::= { fdryVllEndPointEntry 4 }
+
+  fdryVllEndPointOutHCPkts OBJECT-TYPE
+     SYNTAX        Counter64
+     MAX-ACCESS    read-only
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the number of packets egressing out from this endpoint.
+         For VLL-local, this value could be the fdryVllEndPointInHCPkts of the other endpoint
+         of this VLL instance. But since rate limit could be applied to the incoming packet,
+         the count value will not be accurate. Due to this, the value will be 0 for VLL-local.
+         "
+     ::= { fdryVllEndPointEntry 5 }
+
+  fdryVllEndPointAdminStatus OBJECT-TYPE
+     SYNTAX        AdminStatus
+     MAX-ACCESS    read-create
+     STATUS        current
+     DESCRIPTION
+         "The desired administrative status of this endpoint. This object MAY
+          be set at any time.
+         "
+     ::= { fdryVllEndPointEntry 6 }
+
+  fdryVllEndPointOperStatus OBJECT-TYPE
+     SYNTAX        PwOperStatusTC
+     MAX-ACCESS    read-only
+     STATUS        current
+     DESCRIPTION
+         "This object indicates the operational status of this endpoint.
+         Only values up(1), down(2) are used in this table
+         "
+     ::= { fdryVllEndPointEntry 7 }
+
+  fdryVllEndPointRowStatus OBJECT-TYPE
+     SYNTAX        RowStatus
+     MAX-ACCESS    read-create
+     STATUS        current
+     DESCRIPTION
+       "This variable is used to create, modify, and/or
+        delete a row in this table. When a row in this
+        table is in active(1) state, no objects in that row
+        can be modified except this object, and the fdryVllEndPointAdminStatus.
+        "
+     ::= { fdryVllEndPointEntry 8 }
+
+fdryVllEndPointInnerVlanId OBJECT-TYPE
+     SYNTAX        PwVlanCfg
+     MAX-ACCESS    read-create
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the inner vlan id for this endpoint.
+          Returns 0 if not configured or is not supported.
+         "
+     DEFVAL { 0 }
+     ::= { fdryVllEndPointEntry 9 }
+
+  fdryVllEndPointInHCOctets OBJECT-TYPE
+     SYNTAX        Counter64
+     MAX-ACCESS    read-only
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the number of octets ingressing into this endpoint
+         from a Customer Edge (CE) device.
+           This counter is supported in CES/CER platform.
+         "
+     ::= { fdryVllEndPointEntry 10 }
+
+  fdryVllEndPointOutHCOctets OBJECT-TYPE
+     SYNTAX        Counter64
+     MAX-ACCESS    read-only
+     STATUS        current
+     DESCRIPTION
+         "This value indicates the number of octets egressing out from this endpoint towards
+         the Customer Edge (CE) device.
+           Within CES/CER, any packet coming in from the tunnel will have its MPLS header as part of the octet count.
+         "
+     ::= { fdryVllEndPointEntry 11 }
+
+
+--
+-- L2 VPN VLL and VLL-Local Endpoint Extended Statistics table
+--
+
+  brcdVllEndptVlanExtStatsTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF BrcdVllEndptVlanExtStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "This table contains the VLAN extended statistics
+         for VLL endpoints."
+    ::= { fdryMplsVllInfo 2 }
+
+  brcdVllEndptVlanExtStatsEntry OBJECT-TYPE
+    SYNTAX  BrcdVllEndptVlanExtStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A row in this table represents a VLAN extended statistics
+        accounting entry of a VLL endpoint."
+    INDEX  { fdryVllEndPointServiceType,
+                  pwIndex,
+                  pwEnetPwInstance,
+                  brcdVllEndptVlanExtStatsPriorityId
+                }
+    ::= { brcdVllEndptVlanExtStatsTable 1 }
+
+  BrcdVllEndptVlanExtStatsEntry ::= SEQUENCE {
+        brcdVllEndptVlanExtStatsPriorityId
+            PortPriorityTC,
+        brcdVllEndptVlanExtStatsInPkts
+            Counter64,
+        brcdVllEndptVlanExtStatsOutPkts
+            Counter64,
+        brcdVllEndptVlanExtStatsInOctets
+            Counter64,
+        brcdVllEndptVlanExtStatsOutOctets
+            Counter64
+      }
+
+  brcdVllEndptVlanExtStatsPriorityId OBJECT-TYPE
+    SYNTAX  PortPriorityTC
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "Identifies the port QOS priority.
+         The values 1 through 8 internally maps to priorities 0 through 7.
+         The value 128 indicates that priority-level accounting is not enabled"
+    ::= { brcdVllEndptVlanExtStatsEntry 1 }
+
+  brcdVllEndptVlanExtStatsInPkts OBJECT-TYPE
+    SYNTAX  Counter64
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The number of valid frames received by this endpoint
+         from the Customer Edge (CE)."
+    ::= { brcdVllEndptVlanExtStatsEntry 2 }
+
+  brcdVllEndptVlanExtStatsOutPkts OBJECT-TYPE
+    SYNTAX  Counter64
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The number of valid frames transmitted by this endpoint
+         to the Customer Edge (CE)."
+    ::= { brcdVllEndptVlanExtStatsEntry 3 }
+
+  brcdVllEndptVl

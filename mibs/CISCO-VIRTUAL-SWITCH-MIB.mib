@@ -1,0 +1,255 @@
+-- *****************************************************************
+-- CISCO-VIRTUAL-SWITCH-MIB
+--   
+-- Definitions of managed objects supporting Virtual Switch.
+--   
+-- Frank Chao
+--   
+-- Copyright (c) 2006-2012, 2015 by cisco Systems Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+CISCO-VIRTUAL-SWITCH-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    NOTIFICATION-TYPE,
+    OBJECT-TYPE,
+    Unsigned32,
+    Counter32,
+    Counter64
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    NOTIFICATION-GROUP,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION,
+    RowStatus,
+    TimeStamp,
+    DateAndTime,
+    TruthValue
+        FROM SNMPv2-TC
+    entPhysicalIndex
+        FROM ENTITY-MIB
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    InterfaceIndex
+        FROM IF-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoVirtualSwitchMIB MODULE-IDENTITY
+    LAST-UPDATED    "201503040000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA 95134
+
+            Tel: +1 800 553-NETS
+
+            cs-lan-switch-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB module defines the managed objects that support the
+        virtual switch architecture.
+
+        The virtual switch concept combines several individual
+        distributed physical switches together to build a single
+        logical management point.  The core switches are the control
+        point for a virtual switch, all the traffic is forwarded and
+        distributed in the core switches, including control and data
+        traffic.
+
+        The core switches are connected through a dedicated ether
+        channel called Virtual Switch Link (VSL) that is used for
+        both control traffic as well as some data traffic to provide
+        the traffic load sharing and switch redundancy between the
+        physical chassis.
+
+        One or multiple core switches can be supported in the virtual
+        switch architecture, but only one core called 'active core'
+        switch can be active to manage the traffic.  The other is
+        called 'standby core' switch as redundancy if there is.
+
+        The concept of virtual switch is to collect many physical
+        switches chassis together to form a single management unit to
+        simplify the whole network architecture."
+    REVISION        "201503040000Z"
+    DESCRIPTION
+        "Added new OBJECT-GROUP
+          - cvsVSLLinkPortGroup
+        Added new compliance 
+          - cvsMIBComplianceV04"
+    REVISION        "201204100000Z"
+    DESCRIPTION
+        "Added cSSO(3) enum value to cvsModuleRprWarm object
+        Added following OBJECT-GROUP  
+         - cvsCoreSwitchLocationGroup 
+         - cvsDualActiveDetectionNotifsControlGroup
+         - cvsDualActiveDetectionNotifsInfoGroup
+         - cvsDualActiveDetectionNotifsGroup 
+        Added new compliance  
+         - cvsMIBComplianceV03"
+    REVISION        "201001210000Z"
+    DESCRIPTION
+        "New group cvsVSLStatisticsExtGroup and
+        cvsVssModuleStandbyGroup are added."
+    REVISION        "200709250000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 388 }
+
+
+ciscoVirtualSwitchMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIB 0 }
+
+ciscoVirtualSwitchMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIB 1 }
+
+ciscoVirtualSwitchMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIB 2 }
+
+
+-- TEXTUAL-CONVENTION
+
+VSSwitchID ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "An integer value that uniquely identifies a physical chassis
+        in the virtual switch architecture.
+
+        0 means no switch ID configured for this switch.  It implies
+        the switch is in the standalone mode and not part of the
+        virtual switch architecture."
+    SYNTAX          Unsigned32
+
+VSSwitchCapability ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Indication of the switch roles that can be supported on the
+        chassis device.
+
+        standalone : it means this chassis device can be a regular
+        switch which is not a part of virtual switch architecture.
+
+        core : it means this chassis device can be a core switch,
+        active or standby, in the virtual switch architecture."
+    SYNTAX          BITS {
+                        standalone(0),
+                        core(1)
+                    }
+
+VSSwitchMode ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "The switch mode of the chassis device in the virtual
+        switch environment or a chassis can also be a standalone
+        device.
+
+        standalone : it means this chassis device is not in a part
+        of the virtual switch environment, it is a standalone
+        switch.
+
+        multiNode: it means this chassis device is in a part of
+        the virtual switch environment.  Only a switch with the
+        capability to be a 'core' switch could be configured to
+        multiNode(2)."
+    SYNTAX          INTEGER  {
+                        standalone(1),
+                        multiNode(2)
+                    }
+
+VSSwitchRole ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "The role of the chassis device.
+
+        standalone : it means this chassis device is not a part of
+        the virtual switch, it is a standalone switch.
+
+        active : it means this chassis device is an active core switch
+        in the virtual switch architecture.
+
+        standby : it means this chassis device is a standby core
+        switch in the virtual switch architecture."
+    SYNTAX          INTEGER  {
+                        standalone(1),
+                        active(2),
+                        standby(3)
+                    }
+
+VSConnectStatus ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "A textual convention to indicate the connection status of a
+        link."
+    SYNTAX          INTEGER  {
+                        up(1),
+                        down(2)
+                    }
+cvsGlobalObjects  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIBObjects 1 }
+
+cvsChassisObjects  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIBObjects 2 }
+
+cvsVSLObjects  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIBObjects 3 }
+
+cvsModuleObjects  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIBObjects 4 }
+
+cvsDualActiveDetection  OBJECT IDENTIFIER
+    ::= { ciscoVirtualSwitchMIBObjects 5 }
+
+
+-- Virtual Switch global objects
+
+cvsDomain OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The virtual switch domain identifier to recognize a
+        virtual switch domain.  Only Switches with the same
+        domain number can be in the same virtual switch.
+
+        0 means no switch domain configured." 
+    ::= { cvsGlobalObjects 1 }
+
+cvsSwitchID OBJECT-TYPE
+    SYNTAX          VSSwitchID
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The unique ID which is assigned to the current switch
+        for identifying this physical chassis as a core switch
+        in the virtual switch architecture.
+
+        0 means no switch ID configured." 
+    ::= { cvsGlobalObjects 2 }
+
+cvsSwitchCapability OBJECT-TYPE
+    SYNTAX          VSSwitchCapability
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The capability of the switch can be.  A physical chassis can
+        be a standalone switch in the normal environment or a switch
+        which is part of the virtual switch architecture." 
+    ::= { cvsGlobalObjects 3 }
+
+cvsSwitchMode OBJECT-TYPE
+    SYNTAX          VSSwitchMode
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Converting a standalone switch in the regular switch
+        architecture to a switch in the virtual switch
+        architecture. Or converting a switch in the virtual
+        switch architecture to a standalone switch in the regular
+        switch architecture.  And the value of this object can
+   

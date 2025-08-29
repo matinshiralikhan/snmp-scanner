@@ -1,0 +1,3305 @@
+
+AC-BOARD-MIB DEFINITIONS ::= BEGIN
+
+
+    IMPORTS
+       
+       OBJECT-TYPE, 
+       MODULE-IDENTITY                             FROM SNMPv2-SMI
+       TAddress, 
+       DisplayString, 
+       DateAndTime, TEXTUAL-CONVENTION             FROM SNMPv2-TC
+       IpAddress                                   FROM RFC1155-SMI
+       enterprises                                 FROM SNMPv2-SMI;
+
+	audioCodes       OBJECT IDENTIFIER ::= {enterprises 5003}
+	acRegistrations  OBJECT IDENTIFIER ::= {audioCodes 7}
+	acGeneric        OBJECT IDENTIFIER ::= {audioCodes 8}
+	acProducts       OBJECT IDENTIFIER ::= {audioCodes 9}	
+        acBoardMibs     OBJECT IDENTIFIER ::= {acProducts 10}
+
+       
+acBoard        MODULE-IDENTITY       
+    LAST-UPDATED "201002-01649Z"          --Tuesday, February 02, 2010
+    ORGANIZATION "AudioCodes Ltd"
+    CONTACT-INFO
+    "Postal: Support
+	     AudioCodes LTD
+             1 Hayarden Street
+             Airport City 
+	     Lod, ISRAEL 70151
+     Tel:    972-3-9764000
+     Fax:    972-3-9764040
+     Email:  support@audiocodes.com
+     Web:    www.audiocodes.com"		
+
+    DESCRIPTION       
+    "AudioCodes Proprietary MIB 
+     Contains The managed objects of AudioCodes systems.
+     Through this MIB, the User can set up the board configuration parameters, reset the board, 
+	 and monitor the board's operational robustness and quality of service during run-time. 
+
+    This MIB has the following Groups: 
+	    boardConfiguration     
+	    boardInformation   
+	    channelConfiguration 
+	    channelStatus 
+	    notifications    
+	    reset
+
+    boardConfiguration:     
+        When The user Get Parameter from most of sub-groups in boardConfiguration group, 
+	    he gets the value that should be burned to the board after the next Remote Reset. 
+	    He can Set new values to many parameters, and these values will burned to the board after the next remote Reset 
+        In the sub-group mGCPDefaultChannelSettings the parameters are the actual parameters, 
+	    that will take place when opening channel. (Reset is not needed for that sub-group).
+
+    BoardInformation: 
+        Contains Read-only parameters like: board name, serial number, number of channels, software version.
+
+    ChannelConfiguration:
+        Read-only Parameters to see the configuratin of each channel: voice settings, fax settings, etc.         
+
+    ChannelStatus:
+        Read-only parameters about the status of channel, like: Is the channle active, is it in Silence Period, 
+		is it in Fax mode, ON/Off hook, etc. 
+        This group contains also counters: packets to DSP, errors, lost packets, underruns, etc.
+
+    Notifications:
+        In this version, the notification we have are: acEvBoardStarted, and acEvResetingBoard. 
+        The board should send these notifications to its manager 
+		that the user defined in INI file with the parameter: NMPManagerIP = (IP address). 
+
+    Reset:
+        To remote reset the board, the user should set an integer value to the parameter remoteReset.
+		Then he should get the trap acEvResettingBoard. 
+        Note: Before Reset, The current boardConfiguration parameters will be burned  to the board. 
+		      The user should not use INI file, if he wants these parameters to take place.
+
+		To set the default values, the user should set an integer value to the parameter acSetDefaults.
+		"
+
+    REVISION    "200401261153Z"          --Monday, January 26, 2004
+
+    DESCRIPTION  " Update mib  for version 4.4  - obsolete atmSetting   and ss7Setting  families  "
+
+    ::= {acBoardMibs 1}  
+
+ 
+      -- ****************************************
+     -- boardConfiguration Configuration
+     -- ****************************************
+     boardConfiguration            OBJECT IDENTIFIER ::= {acBoard 1}
+
+
+     -- ****************************************
+     -- boardTDMBusSettings Configuration
+     -- ****************************************
+     boardTDMBusSettings           OBJECT IDENTIFIER ::= {boardConfiguration 1}
+
+
+     pCMLawSelect OBJECT-TYPE
+       SYNTAX INTEGER {
+                  muLaw(3)
+,
+                  aLaw(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the type of PCM companding law in input/output TDM bus (TDM bus is defined using the TDMBusType parameter). "
+       ::= {boardTDMBusSettings 1}
+
+
+
+     tDMBusClockSource OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acTDMBusClockSource-Internal(1)
+,
+                  acTDMBusClockSource-MVIP(3)
+,
+                  acTDMBusClockSource-Network(4)
+,
+                  acTDMBusClockSource-H110-A(8)
+,
+                  acTDMBusClockSource-H110-B(9)
+,
+                  acTDMBusClockSource-NetReference1(10)
+,
+                  acTDMBusClockSource-NetReference2(11)
+,
+                  acTDMBusClockSource-SC-2M(12)
+,
+                  acTDMBusClockSource-SC-4M(13)
+,
+                  acTDMBusClockSource-SC-8M(14)
+,
+                  acTDMBusClockSource-BITS(15)
+,
+                  acTDMBusClockSource-Network-B(16)
+,
+                  acTDMBusClockSource-ATM-OC3(17)
+,
+                  acTDMBusClockSource-ATM-OC3-B(18)
+,
+                  acTDMBusClockSource-ATM-OC12(19)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the clock source on which the board synchronizes"
+       ::= {boardTDMBusSettings 2}
+
+
+
+     tDMBusEnableFallBack OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0) 
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enable/Disable clock fallback. The Fall Back clock is determined by BSPTDMBusFallbackClock"
+       ::= {boardTDMBusSettings 3}
+
+
+
+     tDMBusLocalReference OBJECT-TYPE
+       SYNTAX INTEGER (0..27)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "When ClockSource is set to acH110BusClockSource_Network this parameter selects the TrunkID to be used as the clock synchronization source of the board.
+When using H.110/H.100 bus this parameter also selects the trunk which is used as the clock source for the NETREF clock generation (in this case ClockSource might not be set to acH110BusClockSource_Network)."
+       ::= {boardTDMBusSettings 4}
+
+
+
+     idlePCMPattern OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "PCM Pattern applied to E1/T1 timeslot (B-channel) when channel is idle. "
+       ::= {boardTDMBusSettings 5}
+
+
+
+     idleABCD OBJECT-TYPE
+       SYNTAX INTEGER (0..15)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "ABCD (CAS) Pattern to be applied to CAS signaling bus before changed by the user or PSTN protocol. This is only relevant when using PSTN interface with CAS protocols."
+       ::= {boardTDMBusSettings 6}
+
+
+
+     tDMBusMasterSlaveSelection OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acTDMBusSlaveMode(0)
+,
+                  acTDMBusMasterMode(1)
+,
+                  acH110BusSecondaryMasterMode(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Set SC/MVIP/H.110 to either: Master mode (the board is the clock source for the TDM bus) or Slave mode (some other board in the system must supply the clock to the TDM bus)."
+       ::= {boardTDMBusSettings 7}
+
+
+
+     tDMBusNetRefSpeed OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acTH110BusNetReferenceSpeed-8khz(0)
+,
+                  acTH110BusNetReferenceSpeed-20488khz(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Determine the NetRef frequency (for both generation and synchronization). "
+       ::= {boardTDMBusSettings 8}
+
+
+
+     tDMBusOutputStartingChannel OBJECT-TYPE
+       SYNTAX INTEGER (0..127)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines the outgoing TDM Timeslot of the first channel (ChannelId=0). The remaining channels are organized sequentially."
+       ::= {boardTDMBusSettings 9}
+
+
+
+     boardTDMBusOutputPort OBJECT-TYPE
+       SYNTAX INTEGER (0..31)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines the SC/MVIP/H.100/H.110 port to be used for board's channel #0. All other channels then occupy the next timeslots sequentially"
+       ::= {boardTDMBusSettings 10}
+
+
+
+     tDMBusSpeed OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acTDMBusSpeed-2Mbps(0)
+,
+                  acTDMBusSpeed-4Mbps(2)
+,
+                  acTDMBusSpeed-8Mbps(3)
+,
+                  acTDMBusSpeed-16Mbps(4)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the TDM Bus Speed. Speed is set according to the Bus Type. The following are allowed speeds for each bus type: SC = 0/2/3
+H.110/H.100 = 3
+MVIP = 0"
+       ::= {boardTDMBusSettings 11}
+
+
+
+     tDMBusType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  mVIP-BUS(0)
+,
+                  sC-BUS(1)
+,
+                  uSE-FRAMERS(2)
+,
+                  qSLAC-BUS(3)
+,
+                  uSE-H110-BUS(4)
+,
+                  uSE-EXT-BUS(5)
+,
+                  aNALOG-BUS(6)
+,
+                  uSE-PSTN-SW-ONLY(8)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the TDM bus interface to be used (only one TDM bus interface can be enabled at one time although more than one can physically exist on the board)."
+       ::= {boardTDMBusSettings 12}
+
+
+
+     acOverrideDefaultIdlePCMPattern OBJECT-TYPE
+       SYNTAX INTEGER {
+                  useDefaults(0) 
+,
+                  useIdlePCMPattern(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Override Default Idle PCM Pattern.
+  0 - use defaults (0xff-Mulaw, 0x55-Alaw)
+  1 - use IdlePCMPattern."
+       ::= {boardTDMBusSettings 13}
+
+
+
+     acOverrideDefaultIdleABCDPattern OBJECT-TYPE
+       SYNTAX INTEGER {
+                  useDefaults(0)
+,
+                  useIdleABCDPattern(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Description: Override Default Idle ABCD Pattern.
+  0 - use defaults (0xf)
+  1 - use IdleABCDPattern."
+       ::= {boardTDMBusSettings 14}
+
+
+
+     -- ****************************************
+     -- networkSettings Configuration
+     -- ****************************************
+     networkSettings               OBJECT IDENTIFIER ::= {boardConfiguration 2}
+
+
+     baseUDPPort OBJECT-TYPE
+       SYNTAX INTEGER (0..64000)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Lower boundary of UDP ports to be used by the board. The upper boundary is BoardBaseUDPPort+10*(Number of Channels). Must be a multiple of 10."
+       ::= {networkSettings 1}
+
+
+
+     defaultGatewayAddr OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Default Gateway Address.
+ Board's Default Gateway IP address. 
+ (in host byte order e.g. 192.10.1.255 = 0xc00a01ff)."
+       ::= {networkSettings 2}
+
+
+
+     boardIPAddr OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Board IP Address. 
+ in host byte order e.g. 192.10.1.2 = 0xc00a0102). 
+  Users should set the subnet mask to a valid value per the IP address."
+       ::= {networkSettings 3}
+
+
+
+     boardSubNetAddr OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Board SubNet Address.
+  (in host byte order e.g. 255.255.255.0 = 0xffffff00). 
+  default =255.255.255.0."
+       ::= {networkSettings 4}
+
+
+
+     acSyslogServerIP OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "IP address in dotted format notation, e.g., 192.10.1.255"
+       ::= {networkSettings 5}
+
+
+
+     acMGControlProtocolType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  controlProtocol-None(0)
+,
+                  controlProtocol-MGCP(1)
+,
+                  controlProtocol-MEGACO(2)
+,
+                  controlProtocol-H323(4)
+,
+                  controlProtocol-SIP(8)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This parameter defines the control protocol type
+ 0 = none, 1 = MGCP, 2 = MEGACO, 4 = H323, 8 = SIP"
+       ::= {networkSettings 6}
+
+
+
+     acSNMPManagerIP OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "SNMP manager server IP address"
+       ::= {networkSettings 7}
+
+
+
+     acDisableWEBConfig OBJECT-TYPE
+       SYNTAX INTEGER {
+                  enable(0)
+,
+                  disable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enables or disables Web Configuration 0-Read & Write mode(default) 1-Read Only mode"
+       ::= {networkSettings 8}
+
+
+
+     acEnableSyslog OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enable SysLog protocol log."
+       ::= {networkSettings 9}
+
+
+
+     acContrlProtocolTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acCPTransport-UDP-IP(0)
+,
+                  acCPTransport-TCP-IP(1)
+,
+                  acCPTransport-SCTP-IP(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines the transport type for the control: 0 - UDP, 1 - TCP  (SCTP on road map)."
+       ::= {networkSettings 10}
+
+
+
+     acCPControlDiffServ OBJECT-TYPE
+       SYNTAX INTEGER (0..63)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines the value of the 'DiffServ' field in the IP header for the control session."
+       ::= {networkSettings 11}
+
+
+
+     -- ****************************************
+     -- snmpManagers Configuration
+     -- ****************************************
+     snmpManagers                  OBJECT IDENTIFIER ::= {networkSettings 21}
+
+
+     -- ****************************************
+     -- snmpManagers table decleration
+     -- ****************************************
+     snmpManagersTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF SnmpManagersEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           "Snmp Managers Table"
+       ::= {snmpManagers 1}
+
+
+
+     -- ****************************************
+     -- snmpManagers table entry
+     -- ****************************************
+     snmpManagersEntry OBJECT-TYPE
+       SYNTAX SnmpManagersEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       INDEX {snmpManagerIndex}
+       ::= {snmpManagersTable 1}
+
+
+
+     -- ****************************************
+     -- snmpManagers TABLE
+     -- ****************************************
+     SnmpManagersEntry ::= SEQUENCE {
+       snmpManagerIndex                                INTEGER,
+       snmpManagerIsUsed                               INTEGER,
+       snmpManagerIp                                   IpAddress,
+       snmpManagerTrapPort                             INTEGER,
+       snmpManagerTrapSendingEnable                    INTEGER
+     }
+
+
+
+     snmpManagerIndex OBJECT-TYPE
+       SYNTAX INTEGER (0..2)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Snmp Manager Index"
+       ::= {snmpManagersEntry 1}
+
+
+
+     snmpManagerIsUsed OBJECT-TYPE
+       SYNTAX INTEGER {
+                  no(0)
+,
+                  yes(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enable the SNMP Manager to recieve traps."
+       ::= {snmpManagersEntry 2}
+
+
+
+     snmpManagerIp OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "IP address of default SNMP manager in dotted notation format: xxx.xxx.xxx.xxx. SNMP traps are sent to this manager."
+       ::= {snmpManagersEntry 3}
+
+
+
+     snmpManagerTrapPort OBJECT-TYPE
+       SYNTAX INTEGER (0..65535)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the trap ports to be used by the different managers."
+       ::= {snmpManagersEntry 4}
+
+
+
+     snmpManagerTrapSendingEnable OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0) 
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enable the SNMP Manager to recieve traps."
+       ::= {snmpManagersEntry 5}
+
+
+
+     -- ****************************************
+     -- acNTPSettings Configuration
+     -- ****************************************
+     acNTPSettings                 OBJECT IDENTIFIER ::= {networkSettings 22}
+
+
+     acNTPServerIPAddress OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "NTP Server IP address."
+       ::= {acNTPSettings 1}
+
+
+
+     acNTPUtcOffset OBJECT-TYPE
+       SYNTAX INTEGER (-43200..43200)
+       MAX-ACCESS read-write
+       STATUS deprecated
+       DESCRIPTION
+           "NTP time to offset in seconds. Default is 0. Range - Between -43200 ot 43200 seconds."
+       ::= {acNTPSettings 2}
+
+
+
+     acNTPUpdateInterval OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS deprecated
+       DESCRIPTION
+           "NTPupdate interval in seconds. Default is 86400 (24 hours). Not recommended to be set beyond one month (2592000 sec)."
+       ::= {acNTPSettings 3}
+
+
+
+     -- ****************************************
+     -- acWEBAccess Configuration
+     -- ****************************************
+     acWEBAccess                   OBJECT IDENTIFIER ::= {networkSettings 23}
+
+
+     -- ****************************************
+     -- acWEBAccess table decleration
+     -- ****************************************
+     acWEBAccessTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF AcWEBAccessEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       ::= {acWEBAccess 1}
+
+
+
+     -- ****************************************
+     -- acWEBAccess table entry
+     -- ****************************************
+     acWEBAccessEntry OBJECT-TYPE
+       SYNTAX AcWEBAccessEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       INDEX {acWEBAccessIndex}
+       ::= {acWEBAccessTable 1}
+
+
+
+     -- ****************************************
+     -- acWEBAccess TABLE
+     -- ****************************************
+     AcWEBAccessEntry ::= SEQUENCE {
+       acWEBAccessRowStatus                            INTEGER,
+       acWEBAccessAction                               INTEGER,
+       acWEBAccessActionResult                         INTEGER,
+       acWEBAccessIndex                                INTEGER,
+       acWEBAccessUserName                             OCTET STRING,
+       acWEBAccessUserCode                             OCTET STRING
+     }
+
+
+
+     acWEBAccessRowStatus OBJECT-TYPE
+       SYNTAX INTEGER (1..1)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "WEB Access row-status"
+       ::= {acWEBAccessEntry 1}
+
+
+
+     acWEBAccessAction OBJECT-TYPE
+       SYNTAX INTEGER (0..0)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "WEB Access action"
+       ::= {acWEBAccessEntry 2}
+
+
+
+     acWEBAccessActionResult OBJECT-TYPE
+       SYNTAX INTEGER (0..0)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "WEB Access action result"
+       ::= {acWEBAccessEntry 3}
+
+
+
+     acWEBAccessIndex OBJECT-TYPE
+       SYNTAX INTEGER (0..0)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "WEB Access index"
+       ::= {acWEBAccessEntry 4}
+
+
+
+     acWEBAccessUserName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..26))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "WEB Access user name"
+       ::= {acWEBAccessEntry 5}
+
+
+
+     acWEBAccessUserCode OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..26))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "WEB Access user code"
+       ::= {acWEBAccessEntry 6}
+
+
+
+     -- ****************************************
+     -- auxiliarySettings Configuration
+     -- ****************************************
+     auxiliarySettings             OBJECT IDENTIFIER ::= {boardConfiguration 3}
+
+
+     enableDiagnostics OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acDiagnostics-Disabled(0)
+,
+                  acDiagnostics-BuiltInTest(1)
+,
+                  acDiagnostics-BuiltInTestwithPartialFlash(2)
+,
+                  acDiagnostics-BuiltInTestWithSDRAM(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "The EnableDiagnostics checks the correct functionality of different hardware components on the board. Upon completion, the board sends EV_END_BIT which contains information on the results of the test of each hardware component. "
+       ::= {auxiliarySettings 1}
+
+
+
+     -- ****************************************
+     -- trunkSettings Configuration
+     -- ****************************************
+     trunkSettings                 OBJECT IDENTIFIER ::= {boardConfiguration 4}
+
+
+     -- ****************************************
+     -- trunkSettings table decleration
+     -- ****************************************
+     trunkSettingsTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF TrunkSettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           "Trunks Table"
+       ::= {trunkSettings 1}
+
+
+
+     -- ****************************************
+     -- trunkSettings table entry
+     -- ****************************************
+     trunkSettingsEntry OBJECT-TYPE
+       SYNTAX TrunkSettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       INDEX {trunkId}
+       ::= {trunkSettingsTable 1}
+
+
+
+     -- ****************************************
+     -- trunkSettings TABLE
+     -- ****************************************
+     TrunkSettingsEntry ::= SEQUENCE {
+       trunkId                                         INTEGER,
+       clockMaster                                     INTEGER,
+       framingMethod                                   INTEGER,
+       protocolType                                    INTEGER,
+       terminationSide                                 INTEGER,
+       dchConfig                                       INTEGER,
+       lineCode                                        INTEGER,
+       lineBuildOutLoss                                INTEGER,
+       lineBuildOutOverwrite                           INTEGER,
+       lineBuildOutXPM0                                INTEGER,
+       lineBuildOutXPM1                                INTEGER,
+       lineBuildOutXPM2                                INTEGER,
+       traceLevel                                      INTEGER,
+       acV5InterfaceTrunkGroupId                       INTEGER,
+       acV5LinkIdOld                                      INTEGER,
+       acPMStatus                                      INTEGER,
+       acLedStatusColor                                INTEGER,
+       acLedStatusRate                                 INTEGER,
+       acIsdnNfasInterfaceId                           INTEGER,
+       acTrunkCasTableIndex                            INTEGER,
+       acTrunkAdminState                               INTEGER,
+       acPSTNIuaInterfaceId                            INTEGER,
+       acIsdnQ931LayerResponseBehavior                 INTEGER,
+       acIsdnIncomingCallsBehavior                     INTEGER,
+       acIsdnOutgoingCallsBehavior                     INTEGER,
+       acIsdnGeneralCCBehavior                         INTEGER,
+       acIsdnNfasGroupNumber                           INTEGER
+     }
+
+
+
+     trunkId OBJECT-TYPE
+       SYNTAX INTEGER (0..32)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Trunk ID at board in which the call is taking place "
+       ::= {trunkSettingsEntry 1}
+
+
+
+     clockMaster OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acCLOCK-MASTER-OFF(0)
+,
+                  acCLOCK-MASTER-ON(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the trunk clock source.
+When choosing acCLOCK_MASTER_OFF (= 0) the clock is recovered from the line.
+When choosing acCLOCK_MASTER_ON (= 1) the trunk clock source is provided by the internal/TDM bus clock source depending on the TDMBusClockSource parameter."
+       ::= {trunkSettingsEntry 2}
+
+
+
+     framingMethod OBJECT-TYPE
+       SYNTAX INTEGER {
+                  eXTENDED-SUPER-FRAME(0)
+,
+                  sUPER-FRAME(1)
+,
+                  e1-FRAMING-DDF(2)
+,
+                  e1-FRAMING-MFF-CRC4(3)
+,
+                  e1-FRAMING-MFF-CRC4-EXT(4)
+,
+                  e1-FRAMING-NIL(5)
+,
+                  t1-FRAMING-F4(6)
+,
+                  t1-FRAMING-F12(7)
+,
+                  t1-FRAMING-ESF(8)
+,
+                  t1-FRAMING-ESF-CRC6 (9)
+,
+                  t1-FRAMING-F72(10)
+,
+                  t1-FRAMING-ESF-CRC6-JT(11)
+,
+                  t1-FRAMING-NIL(12) 
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the Framing method to be used for this trunk."
+       ::= {trunkSettingsEntry 3}
+
+
+
+     protocolType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  nONE(0)
+,
+                  e1EuroISDN(1)
+,
+                  t1Cas(2)
+,
+                  t1RawCas(3)
+,
+                  t1Transparent(4)
+,
+                  e1Transparent31(5)
+,
+                  e1Transparent30(6)
+,
+                  e1Mfcr2(7)
+,
+                  e1CasR2(8)
+,
+                  e1RawCAS(9)
+,
+                  t1-NI2ISDN(10)
+,
+                  t1-4EssISDN(11)
+,
+                  t1-5Ess-9-ISDN(12)
+,
+                  t1-5Ess-10-ISDN(13)
+,
+                  t1-Dms100-ISDN(14)
+,
+                  j1-TRANSPARENT(15)
+,
+                  pROTOCOL-TYPE-T1-NTT-ISDN(16)
+,
+                  pROTOCOL-TYPE-E1-AUSTEL-ISDN(17)
+,
+                  pROTOCOL-TYPE-E1-HKT-ISDN(18)
+,
+                  pROTOCOL-TYPE-E1-KOR-ISDN(19)
+,
+                  pROTOCOL-TYPE-T1-HKT-ISDN(20)
+,
+                  pROTOCOL-TYPE-E1-QSIG(21)
+,
+                  pROTOCOL-TYPE-E1-TNZ-22(22)
+,
+                  pROTOCOL-TYPE-T1-EXTRA-23(23)
+,
+                  pROTOCOL-TYPE-V5-1-AN(24)
+,
+                  pROTOCOL-TYPE-V5-1-LE(25)
+,
+                  pROTOCOL-TYPE-V5-2-AN(26)
+,
+                  pROTOCOL-TYPE-V5-2-LE(27)
+,
+                  pROTOCOL-TYPE-T1-IUA(28)
+,
+                  pROTOCOL-TYPE-E1-IUA(29)
+,
+                  pROTOCOL-TYPE-E1-EXTRA-30(30)
+,
+                  pROTOCOL-TYPE-E1-EXTRA-31(31)
+,
+                  pROTOCOL-TYPE-T1-EXTRA-32(32)
+,
+                  pROTOCOL-TYPE-T1-EXTRA-33(33)
+,
+                  pROTOCOL-TYPE-T1-EURO-ISDN(34)
+,
+                  pROTOCOL-TYPE-T1-DMS100-MERIDIAN-ISDN(35)
+,
+                  pROTOCOL-TYPE-T1-NI1-ISDN(36)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Protocol Type.  Sets the PSTN protocol to be used for this trunk. 
+The protocol type parameter defines the interface 
+  and the specific telephony protocol. 
+ Each protocol defines the following:
+              1. E1 or T1 physical line configuration.
+              2. Fixed connection of the relevant time-slots, 
+              which are the Trunks' B-channels, mapping to the 60 
+        (128 for TrunkPack-VoIP/400) DSP channels. 
+        This limitation is about to change in versions higher than 3.4.
+              3. Layer 3 specific telephony protocol or transparent mode of operation.
+Currently only identical configurations (protocol type, framing method, etc.) 
+  for the two trunks are supported.(see at the TrunkPack-VoIP User Manual 
+  for available protocols families)  relevant only when TDMBusType=FRAMERS. 
+"
+       ::= {trunkSettingsEntry 4}
+
+
+
+     terminationSide OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acUSER-TERMINATION-SIDE(0)
+,
+                  acNETWORK-TERMINATION-SIDE(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "For ISDN only. select the ISDN Termination side (layer 2)"
+       ::= {trunkSettingsEntry 5}
+
+
+
+     dchConfig OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acDCH-CONFIG-PRIMARY(0)
+,
+                  acDCH-CONFIG-BACKUP(1)
+,
+                  acDCH-CONFIG-NFAS(2)
+,
+                  acDCH-NOT-ISDN-TRUNK(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines D-channel configuration. This setting is only applicable to ISDN PRI protocols that support NFAS and/or D-channel backup procedures."
+       ::= {trunkSettingsEntry 6}
+
+
+
+     lineCode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acB8ZS(0)
+,
+                  acAMI(1)
+,
+                  acHDB3(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Use to select line code. B8ZS or AMI for T1 spans and HDB3 or AMI for E1 spans. "
+       ::= {trunkSettingsEntry 7}
+
+
+
+     lineBuildOutLoss OBJECT-TYPE
+       SYNTAX INTEGER {
+                  ac0DB(0)
+,
+                  ac7-5DB(1)
+,
+                  ac15DB(2)
+,
+                  ac22-5DB(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects the line build out loss to be used for this trunk"
+       ::= {trunkSettingsEntry 8}
+
+
+
+     lineBuildOutOverwrite OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acNO-OVER-WRITE(0)
+,
+                  acOVER-WRITE(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Overwrite the framer's XPM registers values (these registers control the line pulse shape)."
+       ::= {trunkSettingsEntry 9}
+
+
+
+     lineBuildOutXPM0 OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Controls the Framer's XPM0 register value (line pulse shape control). Applicable only when TrunkConfig.LineBuildOut.Overwrite=1.Should be used only by expert Users."
+       ::= {trunkSettingsEntry 10}
+
+
+
+     lineBuildOutXPM1 OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Controls the Framer's XPM1 register value (line pulse shape control).
+Applicable only when TrunkConfig.LineBuildOut.Overwrite=1.
+Should be used only by expert Users."
+       ::= {trunkSettingsEntry 11}
+
+
+
+     lineBuildOutXPM2 OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Controls the Framer's XPM2 register value (line pulse shape control). Applicable only when TrunkConfig.LineBuildOut.Overwrite=1.Should be used only by expert Users."
+       ::= {trunkSettingsEntry 12}
+
+
+
+     traceLevel OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acNO-TRACE(0)
+,
+                  acFULL-ISDN-TRACE(1)
+,
+                  acLAYER3-ISDN-TRACE(2)
+,
+                  acONLY-ISDN-Q931-MSGS-TRACE(3)
+,
+                  acLAYER3-ISDN-TRACE-NO-DUPLICATION(4)
+,
+                  acFULL-ISDN-TRACE-WITH-DUPLICATION(5)
+,
+                  acISDN-Q931-RAW-DATA-TRACE(6)
+,
+                  acISDN-Q921-RAW-DATA-TRACE(7)
+,
+                  acISDN-Q931-Q921-RAW-DATA-TRACE(8)
+,
+                  acSS7-MTP2(10)
+,
+                  acSS7-MTP2-AND-APPLI(11)
+,
+                  acSS7-MTP2-SL-L3-NO-MSU(12)
+,
+                  acSS7-AAL(15)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines the Protocol Trace level "
+       ::= {trunkSettingsEntry 13}
+
+
+
+     acV5InterfaceTrunkGroupId OBJECT-TYPE
+       SYNTAX INTEGER (0..31)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "copy from Table 8-1 in LIB manual 4.2beta"
+       ::= {trunkSettingsEntry 14}
+
+
+
+     acV5LinkIdOld OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "copy from Table 8-1 in LIB manual 4.2beta"
+       ::= {trunkSettingsEntry 15}
+
+
+
+     acPMStatus OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "performance Monitoring Enable/Disable."
+       ::= {trunkSettingsEntry 16}
+
+
+
+     acLedStatusColor OBJECT-TYPE
+       SYNTAX INTEGER {
+                  off(0)
+,
+                  red(1)
+,
+                  green(2)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Trunk led status color"
+       ::= {trunkSettingsEntry 17}
+
+
+
+     acLedStatusRate OBJECT-TYPE
+       SYNTAX INTEGER {
+                  steady(0)
+,
+                  blink(1)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Trunk led status blinking rate"
+       ::= {trunkSettingsEntry 18}
+
+
+
+     acIsdnNfasInterfaceId OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines the Interface ID
+works with NS_EXPLICIT_INTERFACE_ID bit. Refer to the Appendix A.8 'ISDN Flexible Behavior' in the VoPLib Reference Library User's Manual Document #: LTRT-00740. "
+       ::= {trunkSettingsEntry 19}
+
+
+
+     acTrunkCasTableIndex OBJECT-TYPE
+       SYNTAX INTEGER (0..7)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Index of Cas Table used by this Trunk"
+       ::= {trunkSettingsEntry 20}
+
+
+
+     acTrunkAdminState OBJECT-TYPE
+       SYNTAX INTEGER {
+                  lock(0)
+,
+                  unLock(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Trunk Administrative State"
+       ::= {trunkSettingsEntry 21}
+
+
+
+     acPSTNIuaInterfaceId OBJECT-TYPE
+       SYNTAX INTEGER (-1..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "IUA trunk interface ID value"
+       ::= {trunkSettingsEntry 22}
+
+
+
+     acIsdnQ931LayerResponseBehavior OBJECT-TYPE
+       SYNTAX INTEGER (-2147483647..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Bit-field used to determine several behavior options, which influence how the Q.931 protocol behaves."
+       ::= {trunkSettingsEntry 23}
+
+
+
+     acIsdnIncomingCallsBehavior OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This is the bit-field used to determine several behavior options that influence how the ISDN Stack INCOMING calls behave. Refer to the Appendix A.8 'ISDN Flexible Behavior' in the VoPLib Reference Library User's Manual Document #: LTRT-00740."
+       ::= {trunkSettingsEntry 24}
+
+
+
+     acIsdnOutgoingCallsBehavior OBJECT-TYPE
+       SYNTAX INTEGER (0..65535)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This is the bit-field used to determine several behavior options that influence how the ISDN Stack OUTGOING calls behave. Refer to Appendix A.8 in the 'VoPLib Reference Library User's Manual. "
+       ::= {trunkSettingsEntry 25}
+
+
+
+     acIsdnGeneralCCBehavior OBJECT-TYPE
+       SYNTAX INTEGER (0..65535)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This is the bit-field used to determine several general ISDN behavior options. Refer to the Appendix A.8 'ISDN Flexible Behavior' in the VoPLib Reference Library User's Manual Document #: LTRT-00740."
+       ::= {trunkSettingsEntry 26}
+
+
+
+     acIsdnNfasGroupNumber OBJECT-TYPE
+       SYNTAX INTEGER (0..4)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Relevant only for T1 ISDN NFAS trunks indicates the group number of the NFAS group. ;Valid NFAS group numbers are only 1 to 4, 0 indicating that this trunk is not NFAS (in this case the ISDNNFASInterfaceID and DchConfig parameters are ignored)."
+       ::= {trunkSettingsEntry 27}
+
+
+
+     -- ****************************************
+     -- mGCPSettings Configuration
+     -- ****************************************
+     mGCPSettings                  OBJECT IDENTIFIER ::= {boardConfiguration 5}
+
+
+     callAgentIP OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "MGCP Call Agent IP address to be used for the initial RestartInProgress MGCP message (RSIP)
+(e.g., 192.10.1.255). Set to 0.0.0.0 to avoid sending RSIP. This parameter if in use overrides the Call Agent IP address provided in BootP."
+       ::= {mGCPSettings 1}
+
+
+
+     callAgentPort OBJECT-TYPE
+       SYNTAX INTEGER (0..65534)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Gate Way will use CallAgentPort as default UDP Port of MGCP Call Agent."
+       ::= {mGCPSettings 2}
+
+
+
+     callAgentDomainName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..64))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "MGCP Call Agent domain name."
+       ::= {mGCPSettings 3}
+
+
+
+     redundantAgentIP OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Redundant MGCP call agent IP address for initial RestartInProgress MGCP message (RSIP) e.g. 192.10.1.255. Set to 0 to avoid sending RSIP."
+       ::= {mGCPSettings 4}
+
+
+
+     redundantAgentPort OBJECT-TYPE
+       SYNTAX INTEGER (0..65534)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "UDP Port of Redundant MGCP call agent."
+       ::= {mGCPSettings 5}
+
+
+
+     redundantCallAgentDomainName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..64))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Redundant MGCP Call Agent Domain name"
+       ::= {mGCPSettings 6}
+
+
+
+     dePopulatedChannelsNumber OBJECT-TYPE
+       SYNTAX INTEGER (-1..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This parameter can be used to enable MGCP call agent to access only subset of the on board channel bank. Set to -1 (or do not specify) to use all channels."
+       ::= {mGCPSettings 7}
+
+
+
+     gateWayName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..64))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "GateWay Name"
+       ::= {mGCPSettings 8}
+
+
+
+     endPointName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "MGCP: Gateway's end point name. This is a prefix used to identify the endpoint, i.e., 'ACgw' in the following example: 'ACgw5@acl.com'. MEGACO: Prefix of the endpoint part of the termination name"
+       ::= {mGCPSettings 9}
+
+
+
+     mGCPCommunicationLayerTimeout OBJECT-TYPE
+       SYNTAX INTEGER (0..999)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Assumed delay of the communication layer. It is used in retransmission."
+       ::= {mGCPSettings 10}
+
+
+
+     -- ****************************************
+     -- acDefaultChannelSettings Configuration
+     -- ****************************************
+     acDefaultChannelSettings      OBJECT IDENTIFIER ::= {boardConfiguration 6}
+
+
+     acChDefaultDJBufMinDelay OBJECT-TYPE
+       SYNTAX INTEGER (0..150)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Dynamic Jitter Buffer Minimum Delay (msec)"
+       ::= {acDefaultChannelSettings 1}
+
+
+
+     acChDefaultDJBufOptFactor OBJECT-TYPE
+       SYNTAX INTEGER (0..13)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Dynamic Jitter Buffer frame error/delay optimization."
+       ::= {acDefaultChannelSettings 2}
+
+
+
+     acChDefaultCallerIDType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  callerIDStandard-Bellcore(0)
+,
+                  callerIDStandard-ETSI(1)
+,
+                  callerIDStandard-NTT(2)
+,
+                  callerIDStandard-DTMF-Based-ETSI(16)
+,
+                  callerIDStandard-Denmark(17)
+,
+                  callerIDStandard-Indian(18)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "The supported caller ID standard types"
+       ::= {acDefaultChannelSettings 3}
+
+
+
+     acChDefaultFaxModemBypassM OBJECT-TYPE
+       SYNTAX INTEGER (1..12)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Number of basic frames to generating one RTP fax/modem bypass packet."
+       ::= {acDefaultChannelSettings 4}
+
+
+
+     acChDefaultFaxModemRelayVolume OBJECT-TYPE
+       SYNTAX INTEGER (-18..-3)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Fax gain control. The range -18 to -3 relates to -18.5 dBm to -3.5 dBm in 1 dBm steps."
+       ::= {acDefaultChannelSettings 5}
+
+
+
+     acChDefaultFaxRelayECMEnable OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enables or disables the using of ECM mode during Fax Relay."
+       ::= {acDefaultChannelSettings 6}
+
+
+
+     acChDefaultFaxRelayMaxRate OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acRate2400bps(0)
+,
+                  acRate4800bps(1)
+,
+                  acRate7200bps(2)
+,
+                  acRate9600bps(3)
+,
+                  acRate12000bps(4)
+,
+                  acRate14400bps(5)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Limits the maximum rate at which fax messages are transmitted. "
+       ::= {acDefaultChannelSettings 7}
+
+
+
+     acChDefaultFaxTransportMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  relayEnable(1)
+,
+                  byPassEnable(2)
+,
+                  eventsOnly(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the Fax over IP transport method."
+       ::= {acDefaultChannelSettings 8}
+
+
+
+     acChDefaultModemRelayRedundancyDepth OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Amount of redundancy for fax relay packets"
+       ::= {acDefaultChannelSettings 9}
+
+
+
+     acChDefaultModemRelayMaxRate OBJECT-TYPE
+       SYNTAX INTEGER {
+                  ac2400(0)
+,
+                  ac4800(1)
+,
+                  ac7200(2)
+,
+                  ac9600(3)
+,
+                  ac12000(4)
+,
+                  ac14400(5)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           " Default: Modem Relay Max Rate"
+       ::= {acDefaultChannelSettings 10}
+
+
+
+     acChDefaultUseT38orFRF11 OBJECT-TYPE
+       SYNTAX INTEGER {
+                  fRF11(0)
+,
+                  acT38(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Selects protocol to send/ receive fax relay."
+       ::= {acDefaultChannelSettings 11}
+
+
+
+     acChDefaultV21ModemTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  relayEnable(1)
+,
+                  byPassEnable(2)
+,
+                  eventsOnly(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the V.21 modem transport method (must be set to 0 = disable)"
+       ::= {acDefaultChannelSettings 12}
+
+
+
+     acChDefaultV22ModemTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  relayEnable(1)
+,
+                  byPassEnable(2)
+,
+                  eventsOnly(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the V.22 modem transport method "
+       ::= {acDefaultChannelSettings 13}
+
+
+
+     acChDefaultV23ModemTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  relayEnable(1)
+,
+                  byPassEnable(2)
+,
+                  eventsOnly(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the V.23 modem transport method "
+       ::= {acDefaultChannelSettings 14}
+
+
+
+     acChDefaultV32ModemTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  relayEnable(1)
+,
+                  byPassEnable(2)
+,
+                  eventsOnly(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the V.32 modem transport method "
+       ::= {acDefaultChannelSettings 15}
+
+
+
+     acChDefaultV34ModemTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  relayEnable(1)
+,
+                  byPassEnable(2)
+,
+                  eventsOnly(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the V.34 modem transport method "
+       ::= {acDefaultChannelSettings 16}
+
+
+
+     acChDefaultFaxModemBypassCoderType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  g711Alaw-64(0)
+,
+                  g711Mulaw(1)
+,
+                  g726-32(4)
+,
+                  g726-40(5)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "The User can set the bypass coder (according to the known coders)"
+       ::= {acDefaultChannelSettings 17}
+
+
+
+     acChDefaultFaxRelayRedundancyDepth OBJECT-TYPE
+       SYNTAX INTEGER (0..2)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           " Default: Fax Relay Redundancy Depth. 
+  Number of repetitions to be applied to each fax relay payload 
+  when transmitting to network."
+       ::= {acDefaultChannelSettings 18}
+
+
+
+     acChDefaultT38ProtectionMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  redundancyPackets(0)
+,
+                  fEC(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           " Default: T38 Protection Mode. 
+  Use Forward Error Correction (FEC) algorithm 
+  to protect T.38 fax relay stream."
+       ::= {acDefaultChannelSettings 19}
+
+
+
+     acChDefaultDTMFVolume OBJECT-TYPE
+       SYNTAX INTEGER (-31..0)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "DTMF generation Volume Control"
+       ::= {acDefaultChannelSettings 20}
+
+
+
+     acChDefaultDTMFTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acMuteDTMF(0)
+,
+                  acRelayDTMF(1)
+,
+                  acTransparentDTMF(2)
+,
+                  acRFC2833RalayDTMF(3)
+,
+                  acRFC2833RelayDecoderMute(7)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "0 = Mute = erases digit from voice stream does not relay to remote.
+2 = Transparent = digits remains in voice stream.
+3 = RFC 2833 relay = erase digit from voice stream relay to remote using RFC 2833 syntax. 
+The other values as seen in the Value List (1 and 7) are not supported as of  version 4.4."
+       ::= {acDefaultChannelSettings 21}
+
+
+
+     acChDefaultMFTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acMuteMF(0)
+,
+                  acRelayMF(1)
+,
+                  acTransparentMF(2)
+,
+                  acRFC2833RalayMF(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "0 = erase MFs from voice transport not relayed to remote.
+2 = MFs not erased not relayed to remote.
+3 = MFs are muted from the voice stream & relayed according to RFC 2833."
+       ::= {acDefaultChannelSettings 22}
+
+
+
+     acChDefaultInputGain OBJECT-TYPE
+       SYNTAX INTEGER (-32..31)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "PCM input gain. The range is 31 dB to +31 dB in 1 dB steps."
+       ::= {acDefaultChannelSettings 23}
+
+
+
+     acChDefaultRTPRedundancyDepth OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Enables or disables generation of RFC 2198 redundancy packets."
+       ::= {acDefaultChannelSettings 24}
+
+
+
+     acChDefaultTestMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  coderLoopback(0)
+,
+                  pCMLoopback(1)
+,
+                  toneInjection(2)
+,
+                  noLoopback(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Testing mode applied.
+0 = Coder Loopback performs an encoder/decoder loopback inside DSP device.
+1 = PCMLoopback loops back incoming PCM to the outgoing PCM.
+2 = ToneInjection generates a 1000 Hz tone to outgoing PCM.
+3 = NoLoopback sets the channel to work in normal mode. "
+       ::= {acDefaultChannelSettings 25}
+
+
+
+     acChDefaultVoiceVolume OBJECT-TYPE
+       SYNTAX INTEGER (-32..31)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Voice  output gain control
+the range is -31 dB to +31 dB in 1 dB steps
+-32 = mute. "
+       ::= {acDefaultChannelSettings 26}
+
+
+
+     acChDefaultM OBJECT-TYPE
+       SYNTAX INTEGER (1..12)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Number of DSP payloads for generating one RTP packet"
+       ::= {acDefaultChannelSettings 27}
+
+
+
+     acChDefaultFlashHookPeriod OBJECT-TYPE
+       SYNTAX INTEGER (0..65535)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Flash hook period."
+       ::= {acDefaultChannelSettings 28}
+
+
+
+     acChDefaultDTMFDetectionPoint OBJECT-TYPE
+       SYNTAX INTEGER (0..1)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Defines if the detection of DTMF events is notified at the end of DTMF or at the start of DTMF."
+       ::= {acDefaultChannelSettings 29}
+
+
+
+     acChDefaultRtpIpTos OBJECT-TYPE
+       SYNTAX INTEGER (0..15)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets value of IP Type Of Service field in IP header for all packets generated from this channel. Follow the acTIPTOS enumeration."
+       ::= {acDefaultChannelSettings 30}
+
+
+
+     acChDefaultRtpIpPrecedence OBJECT-TYPE
+       SYNTAX INTEGER (0..7)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets value of the IP precedence field in the IP header for all packets generated from this channel. Follow the acTIPPrecedence enumeration."
+       ::= {acDefaultChannelSettings 31}
+
+
+
+     acChDefaultEchoCancler OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Controls the activation of the Echo Canceler (refer also to 'ForceEchoOff')"
+       ::= {acDefaultChannelSettings 32}
+
+
+
+     acChDefaultSilenceSuppression OBJECT-TYPE
+       SYNTAX INTEGER {
+                  sILENCE-COMPRESION-DISABLE(0)
+,
+                  sILENCE-COMPRESION-ENABLE(1)
+,
+                  sILENCE-COMPRESION-ENABLE-NOISE-ADAPTATION-DISABLE(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Silence Suppression mode"
+       ::= {acDefaultChannelSettings 33}
+
+
+
+     acChDefaultEchoCanclerHybridLoss OBJECT-TYPE
+       SYNTAX INTEGER {
+                  eCHybridLoss6DBM(0)
+,
+                  eCHybridLoss9DBM(1)
+,
+                  eCHybridLoss0DBM(2)
+,
+                  eCHybridLoss3DBM(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets worst case ratio between signal level transmitted to hybrid & echo level returning from hybrid. Set this per worst hybrid in the system in terms of echo return loss. Refer to acTECHybridLoss enumeration:"
+       ::= {acDefaultChannelSettings 34}
+
+
+
+     acChDefaultPacketizationPeriod OBJECT-TYPE
+       SYNTAX INTEGER (5..80)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Packetization Period "
+       ::= {acDefaultChannelSettings 35}
+
+
+
+     -- ****************************************
+     -- aTMSettings Configuration
+     -- ****************************************
+     aTMSettings                   OBJECT IDENTIFIER ::= {boardConfiguration 7}
+
+
+     vPMask OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VP masking bits used for address resolution"
+       ::= {aTMSettings 1}
+
+
+
+     vCMask OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VC masking bits used for address resolution"
+       ::= {aTMSettings 2}
+
+
+
+     externalClk OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acATMUtopiaExternalClock(1)
+,
+                  acATMUtopiaInternalClock(0)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Source clock of on the board UTOPIA bus"
+       ::= {aTMSettings 3}
+
+
+
+     aTMLoopBack OBJECT-TYPE
+       SYNTAX INTEGER {
+                   loopbackDisabled(0) 
+,
+                  loopbackEnabled(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Phy loopback. The loopback can be used for testing purposes. The loopback direction is towards the PSTN side"
+       ::= {aTMSettings 4}
+
+
+
+     utopiaSlave OBJECT-TYPE
+       SYNTAX INTEGER {
+                  aTM-UTOPIA-MASTER(0)
+,
+                  aTM-UTOPIA-SLAVE(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "UTOPIA interface mode of bus arbitration"
+       ::= {aTMSettings 5}
+
+
+
+     multyPhy OBJECT-TYPE
+       SYNTAX INTEGER {
+                  singlePhy(0) 
+,
+                  multiPhy(1) 
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "UTOPIA interface SinglePhy or MultiPhy mode"
+       ::= {aTMSettings 6}
+
+
+
+     slavePhyNum OBJECT-TYPE
+       SYNTAX INTEGER (-1..31)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Provides the slave number for this device (board) in the UTOPIA system bus (Applies to slave mode only)"
+       ::= {aTMSettings 7}
+
+
+
+     utopiaBus16 OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acATMUtopiaBusWidth16bit(0)
+,
+                  acATMUtopiaBusWidth8bit(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "UTOPIA interface mode of bus width"
+       ::= {aTMSettings 8}
+
+
+
+     aTMPHYType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acOC3(0)
+,
+                  acUtopia(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "External interface type of the board "
+       ::= {aTMSettings 9}
+
+
+
+     disablePayloadScrambling OBJECT-TYPE
+       SYNTAX INTEGER {
+                  enable(0)
+,
+                  disable(1) 
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Disable/Enable Cell payload scrambling in the ATM PHY"
+       ::= {aTMSettings 10}
+
+
+
+     pHYClkSource OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acPhyInternalClock(0)
+,
+                  acPhyExternalClock(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "OC3 Tx clock source"
+       ::= {aTMSettings 11}
+
+
+
+     sendIdleCASUponLinkFail OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acATMSendIdleCASUponLinkFail-Disabled(0)
+,
+                  acATMSendIdleCASUponLinkFail-Enabled(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This I.366.2 allows sending a special idle CAS packet which signals that the other side has a failure"
+       ::= {aTMSettings 12}
+
+
+
+     masterSlaveMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acATM-MasterMode-CO-IWF(0)
+,
+                  acATM-SlaveMode-CP-IWF(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Loop Emulation Mode (vmoa145) Master/Slave mode"
+       ::= {aTMSettings 13}
+
+
+
+     vccProfile OBJECT-TYPE
+       SYNTAX INTEGER {
+                  ac240VCCs-8CIDsperVCC(0)
+,
+                  ac105VCCs-24CIDsperVCC(1)
+,
+                  ac84VCCs-32CIDsperVCC(2)
+,
+                  ac14VCCs-240CIDsperVCC(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Determine the required combination of Board's maximal number of VCC and maximal number of channels per VCC"
+       ::= {aTMSettings 14}
+
+
+
+     tPNCPVPI OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VPI used for transferring TPNCP command over AAL5 transport layer"
+       ::= {aTMSettings 15}
+
+
+
+     tPNCPVCI OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VCI used for transferring TPNCP command over AAL5 transport layer"
+       ::= {aTMSettings 16}
+
+
+
+     sAALLink0VPI OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VPI of the 1st SAAL link (number 0)"
+       ::= {aTMSettings 17}
+
+
+
+     sAALLink0VCI OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VCI of the 1st SAAL link (number 0)"
+       ::= {aTMSettings 18}
+
+
+
+     sAALLink1VPI OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VPI of the 2nd SAAL link (number 1)"
+       ::= {aTMSettings 19}
+
+
+
+     sAALLink1VCI OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "VCI of the 1st SAAL link (number 1)"
+       ::= {aTMSettings 20}
+
+
+
+     -- ****************************************
+     -- acSS7Settings Configuration
+     -- ****************************************
+     acSS7Settings                 OBJECT IDENTIFIER ::= {boardConfiguration 8}
+
+
+     -- ****************************************
+     -- acSS7Settings table decleration
+     -- ****************************************
+     acSS7SettingsTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF AcSS7SettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       ::= {acSS7Settings 1}
+
+
+
+     -- ****************************************
+     -- acSS7Settings table entry
+     -- ****************************************
+     acSS7SettingsEntry OBJECT-TYPE
+       SYNTAX AcSS7SettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       INDEX {acSS7LinkId}
+       ::= {acSS7SettingsTable 1}
+
+
+
+     -- ****************************************
+     -- acSS7Settings TABLE
+     -- ****************************************
+     AcSS7SettingsEntry ::= SEQUENCE {
+       acSS7LinkId                                     INTEGER,
+       acSS7traceLevel                                 INTEGER
+     }
+
+
+
+     acSS7LinkId OBJECT-TYPE
+       SYNTAX INTEGER (0..8)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "SS7 Link Id."
+       ::= {acSS7SettingsEntry 1}
+
+
+
+     acSS7traceLevel OBJECT-TYPE
+       SYNTAX INTEGER {
+                  acNO-TRACE(0)
+,
+                  acFULL-TRACE(1)
+,
+                  acISDN-IUA-TRACE(9)
+,
+                  acSS7-MTP2(10)
+,
+                  acSS7-MTP2-AND-APPLI(11)
+,
+                  acSS7-MTP2-SL-L3-NO-MSU(12)
+,
+                  acSS7-AAL(15)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "."
+       ::= {acSS7SettingsEntry 2}
+
+
+
+     -- ****************************************
+     -- acConfigFiles Configuration
+     -- ****************************************
+     acConfigFiles                 OBJECT IDENTIFIER ::= {boardConfiguration 11}
+
+
+     acFxsCoefficients  OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..255))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "The FXS coefficient file name."
+       ::= {acConfigFiles 1}
+
+
+
+     acFxoCoefficients OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..255))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "The FXO coefficient file name."
+       ::= {acConfigFiles 2}
+
+
+
+     acCptFile OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..255))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "."
+       ::= {acConfigFiles 3}
+
+
+
+     acVpFile OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..255))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "The name (and path) of the file containing the voice prompts"
+       ::= {acConfigFiles 4}
+
+
+
+     -- ****************************************
+     -- acCasTables Configuration
+     -- ****************************************
+     acCasTables                   OBJECT IDENTIFIER ::= {acConfigFiles 21}
+
+
+     -- ****************************************
+     -- acCasTables table decleration
+     -- ****************************************
+     acCasTablesTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF AcCasTablesEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       ::= {acCasTables 1}
+
+
+
+     -- ****************************************
+     -- acCasTables table entry
+     -- ****************************************
+     acCasTablesEntry OBJECT-TYPE
+       SYNTAX AcCasTablesEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       INDEX {acCasTableIndex}
+       ::= {acCasTablesTable 1}
+
+
+
+     -- ****************************************
+     -- acCasTables TABLE
+     -- ****************************************
+     AcCasTablesEntry ::= SEQUENCE {
+       acCasTableIndex                                 INTEGER,
+       acCasTabeName                                   OCTET STRING
+     }
+
+
+
+     acCasTableIndex OBJECT-TYPE
+       SYNTAX INTEGER (0..7)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Cas Table Indexd"
+       ::= {acCasTablesEntry 1}
+
+
+
+     acCasTabeName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..255))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Cas Table Name"
+       ::= {acCasTablesEntry 2}
+
+
+
+     -- ****************************************
+     -- acFxs Configuration
+     -- ****************************************
+     acFxs                         OBJECT IDENTIFIER ::= {boardConfiguration 12}
+
+
+     acPolarityReversalType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  soft(0)
+,
+                  hard(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the type of the polarity reversal signal used for the network far-end answer and disconnect indications. Smooth reversal prevents negative effects as non-required ringing."
+       ::= {acFxs 1}
+
+
+
+     -- ****************************************
+     -- megacoSettings Configuration
+     -- ****************************************
+     megacoSettings                OBJECT IDENTIFIER ::= {boardConfiguration 13}
+
+
+     megacoCurrentProfile OBJECT-TYPE
+       SYNTAX INTEGER (1..8191)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Use this parameter to MGCP/MEGACO beheviour for specific compatibility. See user manual."
+       ::= {megacoSettings 1}
+
+
+
+     megacoGatewayName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..64))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "MGCP:Gateway's identification name towards the MGCP Call Agent. If empty Gateway name holds the IP address of the board
+MEGACO: Prefix of the gateway part of the termination name"
+       ::= {megacoSettings 2}
+
+
+
+     megacoEndpointName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Megaco Endpoint Name"
+       ::= {megacoSettings 3}
+
+
+
+     megacoTrunkName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "MGCP: Together with 'EndpointPrefix' field generates local endpoint name on trunk enabled gateways
+MEGACO: Prefix of the trunk part of the termination name"
+       ::= {megacoSettings 4}
+
+
+
+     megacoActiveCallAgentIp OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Megaco Active Call Agent "
+       ::= {megacoSettings 5}
+
+
+
+     megacoActiveCallAgentPort OBJECT-TYPE
+       SYNTAX INTEGER (0..32767)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Megaco Active Port"
+       ::= {megacoSettings 6}
+
+
+
+     megacoCheckLegalityOfMGC OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "This parameter specified if the MEGACO will reject commands from an MGC not in the provisioned list "
+       ::= {megacoSettings 8}
+
+
+
+     -- ****************************************
+     -- megacoCallAgents Configuration
+     -- ****************************************
+     megacoCallAgents              OBJECT IDENTIFIER ::= {megacoSettings 7}
+
+
+     -- ****************************************
+     -- megacoCallAgents table decleration
+     -- ****************************************
+     megacoCallAgentsTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF MegacoCallAgentsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           "Magaco Call agents Table"
+       ::= {megacoCallAgents 1}
+
+
+
+     -- ****************************************
+     -- megacoCallAgents table entry
+     -- ****************************************
+     megacoCallAgentsEntry OBJECT-TYPE
+       SYNTAX MegacoCallAgentsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           ""
+       INDEX {megacoCallAgentId}
+       ::= {megacoCallAgentsTable 1}
+
+
+
+     -- ****************************************
+     -- megacoCallAgents TABLE
+     -- ****************************************
+     MegacoCallAgentsEntry ::= SEQUENCE {
+       megacoCallAgentId                               INTEGER,
+       megacoCallAgentIp                               OCTET STRING,
+       megacoCallAgentPort                             INTEGER,
+       megacoCallAgentIsUsed                           INTEGER
+     }
+
+
+
+     megacoCallAgentId OBJECT-TYPE
+       SYNTAX INTEGER (0..4)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Megaco Call Agent Id"
+       ::= {megacoCallAgentsEntry 1}
+
+
+
+     megacoCallAgentIp OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Megaco CallAgent IP"
+       ::= {megacoCallAgentsEntry 2}
+
+
+
+     megacoCallAgentPort OBJECT-TYPE
+       SYNTAX INTEGER (0..32767)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "List of up to 10 UDP Ports of MEGACO Call Agent separated by , or ;."
+       ::= {megacoCallAgentsEntry 3}
+
+
+
+     megacoCallAgentIsUsed OBJECT-TYPE
+       SYNTAX INTEGER {
+                  no(0)
+,
+                  yes(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Is this index used"
+       ::= {megacoCallAgentsEntry 4}
+
+
+
+     -- ****************************************
+     -- acPSTNParameters Configuration
+     -- ****************************************
+     acPSTNParameters              OBJECT IDENTIFIER ::= {boardConfiguration 14}
+
+
+     acQ931RELAYMODE OBJECT-TYPE
+       SYNTAX INTEGER {
+                  none(0)
+,
+                  activateLAPDmessaging (1)
+,
+                  layer3-IS-IUA (3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "ISDN level 3 mode"
+       ::= {acPSTNParameters 1}
+
+
+
+     acIsdnDuplicateQ931BuffMode OBJECT-TYPE
+       SYNTAX INTEGER (0..255)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Activates / de-activates delivery of raw Q.931 messages.
+This Object is obsolete and is replaces by acTrunkISDNCommonDuplicateQ931BuffMode in the acPSTN-MIB."
+       ::= {acPSTNParameters 2}
+
+
+
+     acPSTNCASTableNum OBJECT-TYPE
+       SYNTAX INTEGER (0..8)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Indicates how many CAS protocol configuration files are loaded, when 0 is no CAS table. It should match the number of fields."
+       ::= {acPSTNParameters 3}
+
+
+
+     -- ****************************************
+     -- aMsConfiguration Configuration
+     -- ****************************************
+     aMsConfiguration              OBJECT IDENTIFIER ::= {boardConfiguration 51}
+
+
+     amsNumOfConferencePorts  OBJECT-TYPE
+       SYNTAX INTEGER (0..480)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Number Of Conference ports.  How many ports on the TPM are allocated to the conferencing service."
+       ::= {aMsConfiguration 1}
+
+
+
+     amsNumOfTestTrunkPorts OBJECT-TYPE
+       SYNTAX INTEGER (0..480)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Number Of Test Trunk ports.  How many ports on the TPM are allocated to the Test Trunk service."
+       ::= {aMsConfiguration 2}
+
+
+
+     amsNumOfLawfulInterceptPorts OBJECT-TYPE
+       SYNTAX INTEGER (0..480)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Number Of Test Trunk ports.  How many ports on the TPM are allocated to the Lawful Intercept service."
+       ::= {aMsConfiguration 3}
+
+
+
+     amsNumOfAnnouncementPorts OBJECT-TYPE
+       SYNTAX INTEGER (0..480)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Number Of Test Trunk ports.  How many ports on the TPM are allocated to the Announcement service."
+       ::= {aMsConfiguration 4}
+
+
+
+     amsApsIpAddress OBJECT-TYPE
+       SYNTAX IpAddress
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the destination IP to which the heartbeat packets are sent."
+       ::= {aMsConfiguration 5}
+
+
+
+     amsApsPort OBJECT-TYPE
+       SYNTAX INTEGER (0..64000)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Sets the destination UDP port to which the heartbeat packets are sent."
+       ::= {aMsConfiguration 6}
+
+
+
+     amsPrimaryLanguage OBJECT-TYPE
+       SYNTAX INTEGER {
+                  isoLangBasque(15)
+,
+                  amsLangBelgianDutch(0)
+,
+                  amsLangCantonese(1)
+,
+                  isoLangCatalan(16)
+,
+                  isoLangCzech(19)
+,
+                  isoLangDutch(10)
+,
+                  isoLangEnglish(2)
+,
+                  isoLangFrench(3)
+,
+                  isoLangGallegan(17)
+,
+                  isoLangGerman(4)
+,
+                  isoLangGreek(20)
+,
+                  isoLangHebrew(18)
+,
+                  isoLangJapanese(6)
+,
+                  isoLangItalian(5)
+,
+                  isoLangKorean(7)
+,
+                  isoLangMalay(8)
+,
+                  isoLangMandarin(9)
+,
+                  isoLangPortuguese(11)
+,
+                  isoLangSpanish(12)
+,
+                  isoLangTagalog(13)
+,
+                  isoLangThai(14)
+,
+                  isoLangTurkish(21)
+,
+                  isoLangVietnamese(22)
+,
+                  amsLangBad(100)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Primary Language"
+       ::= {aMsConfiguration 7}
+
+
+
+     amsSecondaryLanguage OBJECT-TYPE
+       SYNTAX INTEGER {
+                  isoLangBasque(15)
+,
+                  amsLangBelgianDutch(0)
+,
+                  amsLangCantonese(1)
+,
+                  isoLangCatalan(16)
+,
+                  isoLangCzech(19)
+,
+                  isoLangDutch(10)
+,
+                  isoLangEnglish(2)
+,
+                  isoLangFrench(3)
+,
+                  isoLangGallegan(17)
+,
+                  isoLangGerman(4)
+,
+                  isoLangGreek(20)
+,
+                  isoLangHebrew(18)
+,
+                  isoLangJapanese(6)
+,
+                  isoLangItalian(5)
+,
+                  isoLangKorean(7)
+,
+                  isoLangMalay(8)
+,
+                  isoLangMandarin(9)
+,
+                  isoLangPortuguese(11)
+,
+                  isoLangSpanish(12)
+,
+                  isoLangTagalog(13)
+,
+                  isoLangThai(14)
+,
+                  isoLangTurkish(21)
+,
+                  isoLangVietnamese(22)
+,
+                  amsLangBad(100)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Secondary  Language"
+       ::= {aMsConfiguration 8}
+
+
+
+     amsProfile OBJECT-TYPE
+       SYNTAX INTEGER (0..32)
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "AMS Profile Bit Mask: 
+1'st bit - APS Audio Enable/Disable
+2'nd bit - Trunks Interface On/Off
+3'td bit - Board Operation State change on ATM Port failure Enable/Disable."
+       ::= {aMsConfiguration 9}
+
+
+
+     amsAASPackagesProfile OBJECT-TYPE
+       SYNTAX INTEGER {
+                  td5Starndard(0)
+,
+                   h2489Standard(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "."
+       ::= {aMsConfiguration 10}
+
+
+
+     -- ****************************************
+     -- acFeatureKey Configuration
+     -- ****************************************
+     acFeatureKey                  OBJECT IDENTIFIER ::= {boardConfiguration 90}
+
+
+     acFeatureKeyString OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..256))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Coded Key specific for board and required features."
+       ::= {acFeatureKey 1}
+
+
+
+     acActiveFeaturesList OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..484))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "List of all avtivated features."
+       ::= {acFeatureKey 2}
+
+
+
+     -- ****************************************
+     -- supplementary Configuration
+     -- ****************************************
+     supplementary                 OBJECT IDENTIFIER ::= {boardConfiguration 99}
+
+
+     supplementaryField OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..255))
+       MAX-ACCESS read-write
+       STATUS obsolete
+       DESCRIPTION
+           "Flexible INI file line."
+       ::= {supplementary 1}
+
+
+
+     -- ****************************************
+     -- boardInformation Configuration
+     -- ****************************************
+     boardInformation              OBJECT IDENTIFIER ::= {acBoard 2}
+
+
+     boardType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  unKnownBoard(0)
+,
+                  tP-08(1)
+,
+                  mEDIAPACK-108(2)
+,
+                  mEDIAPACK-124(3)
+,
+                  tP-240(8)
+,
+                  tP-610-CL120(10)
+,
+                  tP-600(11)
+,
+                  tP-600-IPMEDIA(12)
+,
+                  tP-9800-C(13)
+,
+                  tPM800(16)
+,
+                  tPM800-RDK(17)
+,
+                  tPM800B(18)
+,
+                  tPM800B-RDK(19)
+,
+                  tP1600(20)
+,
+                  tP-240-IpMedia(21)
+,
+                  tPM1100(22)
+,
+                  trunkPack-260-IpMedia(23)
+,
+                  tP1610(24)
+,
+                  mP-104(25)
+,
+                  mP-102(26)
+,
+                  tP-04(27)
+,
+                  tP-02(28)
+,
+                  tP-1610-SB(29)
+,
+                  tP-1610-IpMedia(30)
+,
+                  tP-MEDIANT2000(31)
+,
+                  tP-STRETTO2000(32)
+,
+                  tP-IPMServer2000(33)
+,
+                  tP-2810(34)
+,
+                  tP-260-UN-IpMedia(35)
+,
+                  tP-260-IpMedia-30Ch(36)
+,
+                  tP-260-IpMedia-60Ch(37)
+,
+                  tP-260-IpMedia-120Ch(38)
+,
+                  tP-260RT-IpMedia-30Ch(39)
+,
+                  tP-260RT-IpMedia-60Ch(40)
+,
+                  tP-260RT-IpMedia-120Ch(41)
+,
+                  tP-260(42)
+,
+                  tP-260-UN(43)
+,
+                  tPM1100-PCM(44)
+,
+                  tP-6310(45)
+,
+                  tPM6300(46)
+,
+                  mediant1000(47)
+,
+                  ipMedia3000(48)
+,
+                  mediant3000(49)
+,
+                  stretto3000(50)
+,
+                  tP-6310-IpMedia(51)
+,
+                  tP-6310-SB(52)
+,
+                  aTP-1610(53)
+,
+                  aTP-260(54)
+,
+                  aTP-260-UN(55)
+,
+                  mP-118(56)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "The type of the Board."
+       ::= {boardInformation 1}
+
+
+
+     boardName OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "The name fo the board"
+       ::= {boardInformation 2}
+
+
+
+     serialNum OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "serial number of board."
+       ::= {boardInformation 3}
+
+
+
+     dSPCount OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "DSP Count"
+       ::= {boardInformation 4}
+
+
+
+     channelsCount OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Channel Count."
+       ::= {boardInformation 5}
+
+
+
+     cPUSpeed OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "CPU Speed"
+       ::= {boardInformation 6}
+
+
+
+     softwareVersion OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..20))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "TrunkPack Software Version"
+       ::= {boardInformation 7}
+
+
+
+     trunkPackSoftwareDate OBJECT-TYPE
+       SYNTAX OCTET STRING (SIZE (0..40))
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "TrunkPack Software Date"
+       ::= {boardInformation 8}
+
+
+
+     slotNumber OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Slot number"
+       ::= {boardInformation 9}
+
+
+
+     iniFileVersion OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Ini file version."
+       ::= {boardInformation 10}
+
+
+
+     acDspType OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Dsp Type"
+       ::= {boardInformation 11}
+
+
+
+     acFlashVersion OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Flash [BootLoader] Version. "
+       ::= {boardInformation 12}
+
+
+
+     acBoardFxsOrFxo OBJECT-TYPE
+       SYNTAX INTEGER {
+                  fXO (0)
+,
+                  fXS (1)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Board is Fxs Or Fxo"
+       ::= {boardInformation 13}
+
+
+
+     acTrunkslCount OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Trunks Count."
+       ::= {boardInformation 14}
+
+
+
+     acDspVersionTemplate OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "selects the DSP load number, which defines the supported set of coders. 
+Default=0
+
+Each template assigns a specific version to each DSP. 
+Each DSP version supports a set of coders and features. 
+
+The number of channels supported by the DSP can also vary between DSP versions.
+ The total number of channels supported by the board depends on the selected template. "
+       ::= {boardInformation 15}
+
+
+
+     acFirstPortDuplexMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  halfDuplex(0)
+,
+                  fullDuplex(1)
+,
+                  forceModeValue(2)
+,
+                  notAvailable(3)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "full-duplex or half-duplex connection"
+       ::= {boardInformation 16}
+
+
+
+     acFirstPortSpeed OBJECT-TYPE
+       SYNTAX INTEGER {
+                  forceModeValue(2)
+,
+                  notAvailable(3)
+,
+                  ac10Mbps(10)
+,
+                  ac100Mbps(100)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "."
+       ::= {boardInformation 17}
+
+
+
+     acMeanFreeChannels OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Mean of Free Channels"
+       ::= {boardInformation 18}
+
+
+
+     acMaxFreeChannels OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Max of Free Channels"
+       ::= {boardInformation 19}
+
+
+
+     acSysUpTime OBJECT-TYPE
+       SYNTAX INTEGER (0..2147483647)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Time (in Seconds) that the board is alive."
+       ::= {boardInformation 20}
+
+
+
+     acPhysicalModCount OBJECT-TYPE
+       SYNTAX INTEGER {
+                  soloist (0)
+,
+                  second(1)
+,
+                  first(2)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "."
+       ::= {boardInformation 21}
+
+
+
+     acBoardTemperature OBJECT-TYPE
+       SYNTAX INTEGER (0..100)
+       MAX-ACCESS read-only
+       STATUS obsolete
+       DESCRIPTION
+           "Temperature of the board in degrees Celsius, should not go higher then 60!"
+       ::= {boardInformation 22}
+
+
+
+     -- ****************************************
+     -- channelConfiguration Configuration
+     -- ****************************************
+     channelConfiguration          OBJECT IDENTIFIER ::= {acBoard 3}
+
+
+     -- ****************************************
+     -- voiceSettings Configuration
+     -- ****************************************
+     voiceSettings                 OBJECT IDENTIFIER ::= {channelConfiguration 2}
+
+
+     -- ****************************************
+     -- voiceSettings table decleration
+     -- ****************************************
+     voiceSettingsTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF VoiceSettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+           "Data in voice SettingsTable uniquely identify a voice parameters of channel."
+       ::= {voiceSettings 1}
+
+
+
+     -- ****************************************
+     -- voiceSettings table entry
+     -- ****************************************
+     voiceSettingsEntry OBJECT-TYPE
+       SYNTAX VoiceSettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS obsolete
+       DESCRIPTION
+      

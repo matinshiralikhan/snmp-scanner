@@ -1,0 +1,254 @@
+-- ============================================================================
+-- Copyright (c) 2010-2013 Hewlett-Packard Development Company, L.P.
+--
+-- Description: Lawful Interception MIB
+-- Reference:
+-- Version: V1.0
+-- History:
+--   V1.0 2009-08-25 Initial version Created by Lixin Xu
+-- ============================================================================
+HPN-ICF-LI-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    hpnicfCommon
+        FROM HPN-ICF-OID-MIB
+    Counter64, Counter32, Integer32, Unsigned32,
+    OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+    RowStatus, TruthValue, MacAddress, DateAndTime
+        FROM SNMPv2-TC
+    InetAddress, InetAddressType, InetAddressPrefixLength, InetPortNumber
+        FROM INET-ADDRESS-MIB
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB;
+
+hpnicfLI MODULE-IDENTITY
+    LAST-UPDATED "200908251000Z"
+    ORGANIZATION
+        ""
+    CONTACT-INFO
+        ""
+    DESCRIPTION
+        "Lawful Interception MIB"
+    REVISION
+        "200908251000Z"
+    DESCRIPTION
+        "Initial version."
+    ::= { hpnicfCommon 111 }
+
+--
+-- Node definitions
+--
+
+hpnicfLICommon OBJECT IDENTIFIER ::= { hpnicfLI 1 }
+
+hpnicfLITrapBindObjects OBJECT IDENTIFIER ::= { hpnicfLICommon 1 }
+
+hpnicfLIBoardInformation OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+        "It is a slot number."
+    ::= { hpnicfLITrapBindObjects 1 }
+
+hpnicfLINotifications OBJECT IDENTIFIER ::= { hpnicfLICommon 2 }
+
+hpnicfLINotificationsPrefix OBJECT IDENTIFIER ::= { hpnicfLINotifications 0 }
+
+hpnicfLIActive NOTIFICATION-TYPE
+    OBJECTS {
+              hpnicfLIStreamtype
+            }
+    STATUS current
+    DESCRIPTION
+        "This Notification is sent when a type of intercepting configuration
+        is changed from inactive to active.
+        The value of the hpnicfLIStreamtype which identify the actual intercept
+        stream is included in this notification."
+    ::= { hpnicfLINotificationsPrefix 1 }
+
+hpnicfLITimeOut NOTIFICATION-TYPE
+    OBJECTS { hpnicfLIMediationRowStatus }
+    STATUS current
+    DESCRIPTION
+        "When the time specified in hpnicfLIMediationTimeout arrives,
+        the device notifies the manager corresponding intercept is removed."
+    ::= { hpnicfLINotificationsPrefix 2 }
+
+hpnicfLIFailureInformation NOTIFICATION-TYPE
+    OBJECTS {
+                hpnicfLIStreamtype,
+                hpnicfLIBoardInformation
+            }
+    STATUS current
+    DESCRIPTION
+        "When interception is configured on distributed device,
+        the configuration perhaps failed on some board.
+        If this happened, this notification will occur."
+    ::= { hpnicfLINotificationsPrefix 3 }
+
+hpnicfLIObjects OBJECT IDENTIFIER ::= { hpnicfLICommon 3 }
+
+hpnicfLINewIndex OBJECT-TYPE
+    SYNTAX Integer32 (1..2147483647)
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "This object will be used as an index value for a new
+        hpnicfLIMediationEntry.  Whenever read, the agent will
+        give a non-used value.  This is to reduce the probability
+        of conflict during creation of new hpnicfLIMediationTable entries."
+    ::= { hpnicfLIObjects 1 }
+--
+-- hpnicfLIMediationTable definition
+--
+hpnicfLIMediationTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF HpnicfLIMediationEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "This table describes interception gateway information with which
+        interception device communicates."
+    ::= { hpnicfLIObjects 2 }
+
+hpnicfLIMediationEntry OBJECT-TYPE
+    SYNTAX HpnicfLIMediationEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "An entry of configuring mediation device."
+    INDEX { hpnicfLIMediationIndex }
+    ::= { hpnicfLIMediationTable 1 }
+
+HpnicfLIMediationEntry ::=
+    SEQUENCE {
+        hpnicfLIMediationIndex                 Integer32,
+        hpnicfLIMediationDestAddrType          InetAddressType,
+        hpnicfLIMediationDestAddr              InetAddress,
+        hpnicfLIMediationDestPort              InetPortNumber,
+        hpnicfLIMediationSrcInterface          InterfaceIndexOrZero,
+        hpnicfLIMediationDscp                  Integer32,
+        hpnicfLIMediationTimeOut               DateAndTime,
+        hpnicfLIMediationTransport             INTEGER,
+        hpnicfLIMediationNotificationEnable    TruthValue,
+        hpnicfLIMediationRowStatus             RowStatus
+     }
+
+hpnicfLIMediationIndex OBJECT-TYPE
+    SYNTAX Integer32 (1..2147483647)
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "hpnicfLIMediationIndex is a entry identifier.  The Mediation Device
+            should be responsible for making sure these are unique.
+            Before creating a new entry, a value for this variable may be
+            obtained by reading hpnicfLINewIndex to reduce the probability
+            of a value collision."
+    ::= { hpnicfLIMediationEntry 1 }
+
+hpnicfLIMediationDestAddrType OBJECT-TYPE
+    SYNTAX InetAddressType
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The type of hpnicfLIMediationDestAddr."
+    ::= { hpnicfLIMediationEntry 2 }
+
+hpnicfLIMediationDestAddr OBJECT-TYPE
+    SYNTAX InetAddress
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The IP Address of the Mediation Device to receive intercepted traffic."
+    ::= { hpnicfLIMediationEntry 3 }
+
+hpnicfLIMediationDestPort OBJECT-TYPE
+    SYNTAX InetPortNumber
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The L4-port number on the Mediation Device
+         to receive intercepted traffic."
+    ::= { hpnicfLIMediationEntry 4 }
+
+hpnicfLIMediationSrcInterface OBJECT-TYPE
+    SYNTAX InterfaceIndexOrZero
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The interface on the intercepting device from which to
+        transmit intercepted data.
+        If zero, intercepting device will select an outbound
+        interface according to hpnicfLIMediationDestAddr."
+    ::= { hpnicfLIMediationEntry 5 }
+
+hpnicfLIMediationDscp OBJECT-TYPE
+    SYNTAX Integer32
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The Differentiated Services Code Point the intercepting
+        device applies to the IP packets encapsulating the intercepted traffic."
+    DEFVAL { 34 }
+    ::= { hpnicfLIMediationEntry 6 }
+
+hpnicfLIMediationTimeOut OBJECT-TYPE
+    SYNTAX DateAndTime
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The time at which this row and all related Stream Table rows
+        should be automatically removed, and the intercept function expire."
+    ::= { hpnicfLIMediationEntry 7 }
+
+hpnicfLIMediationTransport OBJECT-TYPE
+    SYNTAX INTEGER
+        {
+            udp(1)
+        }
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "The protocol used in transferring intercepted data to the
+        Mediation Device."
+    ::= { hpnicfLIMediationEntry 8 }
+
+hpnicfLIMediationNotificationEnable OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "This variable controls the generation of any notifications or
+        informs by the MIB agent for this table entry."
+    DEFVAL { true }
+    ::= { hpnicfLIMediationEntry 9 }
+
+hpnicfLIMediationRowStatus OBJECT-TYPE
+    SYNTAX RowStatus
+    MAX-ACCESS read-create
+    STATUS current
+    DESCRIPTION
+        "Operation status of this table entry."
+    ::= { hpnicfLIMediationEntry 10 }
+
+--
+-- hpnicfLIStreamTable definition
+--
+hpnicfLIStreamTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF HpnicfLIStreamEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "This table lists the traffic stream's type to be intercepted.
+         The specified filter is defined in hpnicfLIIPStreamTable,
+         hpnicfLIMACStreamTable or hpnicfLIUserStreamTable, according to
+         hpnicfLIStreamtype.  Also it contains counters for packets to
+         be intercepted and dropped by attached type of filter."
+    ::= { hpnicfLIObjects 3 }
+
+hpnicfLIStreamEntry OBJECT-TYPE
+    SYNTAX HpnicfLIStreamEntry
+    MAX-ACC

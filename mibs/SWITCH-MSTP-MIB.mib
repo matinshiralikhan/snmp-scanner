@@ -1,0 +1,378 @@
+--MibName=rcMstp
+-- *****************************************************************
+-- SWITCH-MSTP-MIB.mib:  Multiple spanning tree protocol mib file
+--
+-- Jan 2007, leiliqin
+--
+-- Copyright (c) 1994-2000, 2007 by Raisecom, Inc.
+-- All rights reserved.
+-- 
+-- *****************************************************************     
+-- Modify report
+-- 03, 20110929, hzw, add rcMstpBpduFilterEnable.                                                              
+-- 02, 20091123, hxy, Add rcMstpPortLoopGuard, rcMstpRootGuardStateChange, 
+--                        rcMstpLoopGuardStateChange, rcMstpXstPortRootGuardState,
+--                        rcMstpXstPortLoopGuardState
+-- 01, 20081226, hxy, Remove rowstatus form rcMstpXstConfigTable, 
+--                    rcMstpXstPortConfigTable  
+-- *****************************************************************
+
+SWITCH-MSTP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+   		MODULE-IDENTITY, 
+        OBJECT-TYPE, 
+        Counter32,
+        Integer32, 
+        Unsigned32,
+        NOTIFICATION-TYPE, TimeTicks             
+                           		FROM SNMPv2-SMI
+        TruthValue, 
+        TimeStamp, 
+        DisplayString,
+        RowStatus                              
+                            	FROM SNMPv2-TC
+    	BridgeId                FROM BRIDGE-MIB   
+    	Vlanset					FROM SWITCH-TC 
+    	iscomSwitch	           	FROM RAISECOM-BASE-MIB
+        MacAddress              FROM SNMPv2-TC;
+
+
+rcMstp MODULE-IDENTITY
+    LAST-UPDATED   "200701150000Z"
+	ORGANIZATION   "Raisecom, Inc."
+	CONTACT-INFO  
+	               " Raisecom Systems
+	                        
+	                 Postal: Beijing,China
+	
+	                 Tel: 86-010-82884499
+	
+	                 E-mail: leiliqin@raisecom.com"
+	DESCRIPTION
+	        "The MIB for Multiple Spanning Tree Protocol. "
+	        REVISION   "200701150000Z"
+	        DESCRIPTION
+	            "The initial revision of this MIB."
+	       
+    ::= { iscomSwitch 24}
+ 
+ --Groups
+--
+	rcMstpTraps       			OBJECT IDENTIFIER ::= { rcMstp 1 }  
+	rcMstpBridge	     		OBJECT IDENTIFIER ::= { rcMstp 2 }
+--
+
+--rcMstpTraps Group
+rcMstpNewRootBridge NOTIFICATION-TYPE
+	OBJECTS { rcMstpXstId }
+	STATUS current
+	DESCRIPTION 
+				"Becoming the new root of the Spanning Tree in the 
+				 CIST or in any MSTI.The trap is sent by a bridge 
+				 soon after its election as the new root Port. "
+	::= { rcMstpTraps 1 }
+
+rcMstpNewRootPort  NOTIFICATION-TYPE
+	OBJECTS { rcMstpXstPortXstId,  rcMstpXstPortIndex }
+	STATUS current
+	DESCRIPTION 
+				"The root Port of the Spanning Tree changed in the 
+				 CIST or in any MSTI. The trap is sent by a bridge 
+				 soon after its election as the new root Port. "
+	::= { rcMstpTraps 2 }
+
+rcMstpTopologyChange NOTIFICATION-TYPE
+	OBJECTS { rcMstpXstPortXstId, rcMstpXstPortIndex, rcMstpXstPortState }
+	STATUS current
+	DESCRIPTION 
+				"A rcMstpTopologyChange trap is sent by a bridge 
+				 when any of its configured ports in any instance 
+				 (CIST or MSTI) transits from Learning state to 
+				 Forwarding  state, or from Forwarding state to 
+				 Blocking state."
+	::= { rcMstpTraps 3 }
+	
+rcMstpRootGuardStateChange NOTIFICATION-TYPE
+	OBJECTS { rcMstpXstPortXstId, rcMstpXstPortIndex, rcMstpXstPortRootGuardState}
+	STATUS current
+	DESCRIPTION 
+				"A rcMstpLoopGuardStateChange trap is sent by a bridge 
+				 when the root guard state of any of its configured ports 
+				 in any instance (CIST or MSTI) changed"
+	::= { rcMstpTraps 4 }
+	
+rcMstpLoopGuardStateChange NOTIFICATION-TYPE
+	OBJECTS { rcMstpXstPortXstId, rcMstpXstPortIndex, rcMstpXstPortLoopGuardState }
+	STATUS current
+	DESCRIPTION 
+				"A rcMstpLoopGuardStateChange trap is sent by a bridge 
+				 when the loop guard state of any of its configured ports 
+				 in any instance (CIST or MSTI) changed"
+	::= { rcMstpTraps 5 }
+
+-- rcMstpBridge Group
+
+rcMstpBridgeAdminStp OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "The administrative value of the bridge. 
+             A value of TRUE(1) indicates the bridge should enable stp.
+             A value of FALSE(2) indicates the bridge should disable stp." 
+    DEFVAL { 2 }
+    ::= { rcMstpBridge 1 }
+
+rcMstpBridgeMaxHops OBJECT-TYPE
+    SYNTAX      Integer32 (1..40)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "The maximum number of hops for a particular Spanning Tree 
+             instance. It defines the initial value of remainingHops 
+             for MSTI information generated at the boundary of an
+			 MSTI region.  This value is used only if this bridge 
+             is the CIST Regional Root and/or the MSTI Regional Root 
+             for one or more Multiple Spanning Tree instances. " 
+    DEFVAL { 20 }
+    ::= { rcMstpBridge 2 }
+
+rcMstpBridgeVersionSupported  OBJECT-TYPE
+    SYNTAX      BITS 
+    			{ 
+    			nonStp(0),
+				dot1d1998(1),
+				dot1w(2),
+				dot1d2004(3),
+				dot1s(4),
+				dot1q(5),
+				unknown(15)
+				}
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "An indication of which Spanning Tree Protocol the Bridge supports . 
+             The bit nonStp(0) indicates, the Bridge doesn't support 
+             any Spanning Tree Protocol. The bit 'dot1d1998(1)' indicates 
+             the Spanning Tree Protocol specified in IEEE 802.1D-1998, 
+             'dot1w(2)' indicates the Rapid Spanning Tree Protocol 
+             specified in IEEE Std 802.1w, 'dot1d2004(3)' indicates 
+             IEEE Std 802.1D-2004 and 'dot1s(4)'means MSTP IEEE Std 802.1s. 
+             When the bridge supprts a non-listed vesrion, the bit 
+             unknown(15) should be set. "
+    ::= { rcMstpBridge 3 }
+
+
+rcMstpBridgeProtocolVersion  OBJECT-TYPE
+    SYNTAX      INTEGER
+    			{
+    			forceNonStp(0),
+          		forceLegacyDot1d(1),
+          		forceDot1w(2),
+          		autoDot1s(3),
+          		unknown(15)
+          		}
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "This object is relevant if the Bridges can supply a number 
+             of versions of STP. 
+             For GET operation this object reflects the mode in which 
+             the Bridge works currently. If the Bridge works currently 
+             in the version, not listed here, the value unknown(15) 
+             should be returned. 
+			 For SET operation the value unknown(15), forceNonStp(0) and
+			 forceDot1w(2) must be rejected. Another value may be rejected 
+			 too if the Bridge does not support correspond mode (see 
+			 rcMstpBridgeVersionSupported)."
+    ::= { rcMstpBridge 4 }
+
+rcMstpBridgeRegionFormatSelector  OBJECT-TYPE
+	SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The format selector value of the Configuration Identifier. 
+             This has a value of 0 to indicate the format specified in 
+             the IEEE 802.1s standard. Other number is not accepted. " 
+    DEFVAL { 0 }
+    ::= { rcMstpBridge 5 }
+
+rcMstpBridgeRegionName  OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..32))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The region name identifies the MST region and is used as 
+             one of the inputs in the computation of the MST Identifier. "
+    ::= { rcMstpBridge 6 }
+
+rcMstpBridgeRegionEditName  OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..32)) 
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "Set region name, the inputs will be actived after active 
+             operation.
+			 The region name identifies the MST region and is used 
+			 as one of the inputs in the computation of the MST Identifier.
+			 If and only if the rcMstpBridgeRegionEditBufferOperation is 
+			 set active, the object will be actived for region configuration 
+			 along with the other region configuration parameters
+			 (rcMstpBridgeRegionEditRevLevel, rcMstpXstInstanceEditVlansMap). "
+    ::= { rcMstpBridge 7 }
+
+rcMstpBridgeRegionRevLevel  OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "This object identifies the MST revision that identifies the 
+             MST region and is used as one of the inputs in the computation 
+             of the MST configuration Identifier. "
+    ::= { rcMstpBridge 8 }
+
+rcMstpBridgeRegionEditRevLevel  OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "Set revision level, the inputs will be actived after active 
+             operation.
+			 This object identifies the MST revision that identifies the 
+			 MST region and is used as one of the inputs in the computation 
+			 of the MST configuration Identifier.
+			 If and only if the rcMstpBridgeRegionEditBufferOperation is set 
+			 active the object will active for region configuration along 
+			 with other two region configuration parameters
+			 (rcMstpBridgeRegionEditName , rcMstpXstInstanceEditVlansMap). "
+    ::= { rcMstpBridge 9 }
+
+rcMstpBridgeRegionDigest OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE (16))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The Configuration Digest derived from MST Configuration Table. "
+    ::= { rcMstpBridge 10 }
+
+
+rcMstpBridgeCistRoot OBJECT-TYPE
+    SYNTAX      BridgeId
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The Bridge Identifier of the current CIST Root. "
+    ::= { rcMstpBridge 11 }
+
+rcMstpBridgeCistExternalRootCost OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "The CIST path cost from the bridge to the CIST Root. "
+    ::= { rcMstpBridge 12 }
+
+rcMstpBridgeDiameter OBJECT-TYPE
+    SYNTAX      Unsigned32 (2..7)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "For diameter, specify the maximum number of switches 
+             between any two end stations, only for CIST. "
+    DEFVAL { 7 }
+    ::= { rcMstpBridge 13 }
+
+rcMstpBridgeRegionEditBufferOperation  OBJECT-TYPE
+    SYNTAX      INTEGER
+    			{ 
+    			other(1),
+    			active(2) 
+    			} 
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "Indicates the operation that is performed on the Region 
+             Config Edit Buffer.
+ 			 other(1) --   none of the following operation.  
+ 			 active(2) --  commit changes in the Edit Buffer. The 
+ 			 			   successful operation of this action will 
+ 			 			   make the changes effective on the device.
+ 			 			   If the object is set active, the 
+ 			 			   rcMstpBridgeRegionEditName , 
+ 			 			   rcMstpBridgeRegionEditRevLevel and 
+ 			 			   rcMstpXstInstanceEditVlansMap, will be copied from
+ 			 			   'edit buffer' to the 'operate buffer', then the 
+ 			 			   three object will be activated at the same time.
+ 			 This object always returns other(1) when it is read. "
+    ::= { rcMstpBridge 14 }  
+            
+rcMstpBridgeDestMacAddress OBJECT-TYPE
+    SYNTAX          MacAddress
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+            "Specifies the destination MAC address of the provider network STP PDUs." 
+
+    ::= { rcMstpBridge 15 }
+
+
+-- rcMstpPortTable     
+rcMstpPortTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF RcMstpPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Mstp port table"
+    ::= { rcMstp 3 }
+
+rcMstpPortEntry OBJECT-TYPE
+    SYNTAX      RcMstpPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry of mstp port table"
+    INDEX { rcMstpPortIndex }   
+    ::= { rcMstpPortTable 1 }
+
+RcMstpPortEntry ::= SEQUENCE {
+        rcMstpPortIndex       			Integer32 ,
+        rcMstpPortAdminMACEnable    	TruthValue,
+        rcMstpPortOperMACEnable     	TruthValue,
+        rcMstpPortAdminEdgePort      	INTEGER,
+        rcMstpPortAdminStp          	TruthValue,
+        rcMstpPortOperStp          	    INTEGER,
+        rcMstpPortRootGuard             INTEGER,
+        rcMstpPortRxTcnBpduCounter  	Counter32,
+        rcMstpPortRxCfgBpduCounter  	Counter32,
+        rcMstpPortRxRstBpduCounter 		Counter32,
+        rcMstpPortRxMstBpduCounter 		Counter32,
+        rcMstpPortTxTcnBpduCounter 		Counter32,
+        rcMstpPortTxCfgBpduCounter 		Counter32,
+        rcMstpPortTxRstBpduCounter 		Counter32,
+        rcMstpPortTxMstBpduCounter 		Counter32,
+        rcMstpPortStatisticsClear   	TruthValue,
+        rcMstpPortLoopGuard             INTEGER,
+        rcMstpBpduFilterEnable          TruthValue,
+        rcMstpPortPartnerMode           INTEGER
+
+        }
+
+rcMstpPortIndex OBJECT-TYPE
+    SYNTAX      Integer32 (1..4094)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A unique value, greater than zero, for each Port. The value for 
+             each interface sub-layer must remain constant at least from one 
+             re-initialization of the entity's network management system to 
+             the next re-initialization."
+    ::= { rcMstpPortEntry 1 }   
+    
+rcMstpPortAdminMACEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "The enabled/disabled status of the port. 

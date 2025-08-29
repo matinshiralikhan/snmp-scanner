@@ -1,0 +1,153 @@
+
+-- *****************************************************************************
+-- Juniper-IGMP-MIB
+--
+-- Juniper Networks Enterprise MIB
+--   IGMP MIB
+--
+-- Copyright (c) 2000 Unisphere Networks, Inc.
+-- Copyright (c) 2002-2006 Juniper Networks, Inc.
+--   All Rights Reserved.
+-- *****************************************************************************
+
+Juniper-IGMP-MIB  DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32, Counter32, IpAddress
+        FROM SNMPv2-SMI
+    RowStatus, TEXTUAL-CONVENTION, TruthValue, DisplayString
+        FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF
+    InterfaceIndex
+        FROM IF-MIB
+    juniMibs
+        FROM Juniper-MIBs
+    JuniInterfaceLocationType, JuniInterfaceLocationValue
+        FROM Juniper-TC;
+
+juniIgmpMIB  MODULE-IDENTITY
+    LAST-UPDATED "200608250540Z"  -- 25-Aug-06 12:40 AM EST
+    ORGANIZATION "Juniper Networks, Inc."
+    CONTACT-INFO
+        "       Juniper Networks, Inc.
+        Postal: 10 Technology Park Drive
+                Westford MA  01886-3146
+                USA
+        Tel:    +1 978 589 5800
+        Email:  mib@Juniper.net"
+    DESCRIPTION
+        "The IGMP MIB for Juniper Networks enterprise."
+    -- Revision History
+    REVISION    "200608250540Z"  -- 25-Aug-06 12:40 AM EST  - JUNOSe 7.0   
+    DESCRIPTION
+        "Added juniIgmpIfLocationType for support on REX platform and 
+         deprecated juniIgmpGroupsTable."
+    REVISION    "200309291839Z"  -- 29-Sep-03 02:39 PM EDT  - JUNOSe 5.1
+    DESCRIPTION
+        "Added IGMP administration state support."
+    REVISION    "200210281455Z"  -- 28-Oct-02 09:55 AM EST  - JUNOSe 5.0
+    DESCRIPTION
+        "Replaced Unisphere names with Juniper names.
+         Added support for interface addresses and multicast group limits."
+    REVISION    "200009261850Z"  -- 26-Sep-00 02:50 PM EDT  - JUNOSe 3.0
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { juniMibs 40 }
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Textual conventions
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+JuniIgmpProxyGroupState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "IP multicast group state in respect to the host IGMP (IGMP proxy)
+        behavior."
+    SYNTAX      INTEGER {
+                    juniIgmpProxyGroupUnknown (0),
+                    juniIgmpProxyGroupIdleMember(1),
+                    juniIgmpProxyGroupDelayingMember(2) }
+
+JuniIgmpProxyInterfaceState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "IGMP proxy Interface state."
+    SYNTAX      INTEGER {
+                    juniIgmpProxyInterfaceUnknown(0),
+                    juniIgmpProxyInterfaceStateV1RouterPresent(1),
+                    juniIgmpProxyInterfaceStateNonV1RouterPresent(2) }
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Managed objects
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniIgmpMIBObject     OBJECT IDENTIFIER ::= { juniIgmpMIB 1 }
+juniIgmpProtocol      OBJECT IDENTIFIER ::= { juniIgmpMIBObject 1 }
+juniIgmpProxy         OBJECT IDENTIFIER ::= { juniIgmpMIBObject 2 }
+juniIgmpGlobal        OBJECT IDENTIFIER ::= { juniIgmpMIBObject 3 }
+
+
+--
+-- System wide platform dependent objects
+--
+juniIgmpGroupsTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniIgmpGroupsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      deprecated
+    DESCRIPTION
+        "Deprecated table of max multicast groups for each physical port.
+        This has been replaced by juniIgmpGroupsTable2."
+    ::= { juniIgmpGlobal 1 }
+
+juniIgmpGroupsEntry  OBJECT-TYPE
+    SYNTAX      JuniIgmpGroupsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      deprecated
+    DESCRIPTION
+        "Deprecated entry representing per physical port max multicast groups
+        configurations.  This has been replaced by juniIgmpGroupsEntry2."
+    INDEX     { juniIgmpGroupsSlot,
+                juniIgmpGroupsPort }
+    ::= { juniIgmpGroupsTable 1 }
+
+JuniIgmpGroupsEntry ::= SEQUENCE {
+    juniIgmpGroupsSlot          Integer32,
+    juniIgmpGroupsPort          Integer32,
+    juniIgmpGroupsMaxGroups     Integer32 }
+
+juniIgmpGroupsSlot  OBJECT-TYPE
+    SYNTAX      Integer32 (0..255)
+    MAX-ACCESS  not-accessible
+    STATUS      deprecated
+    DESCRIPTION
+        "Deprecated physical slot position to configure the max multicast groups
+        for any selected port.  This has been replaced by 
+        juniIgmpIfLocationIndex."
+    ::= { juniIgmpGroupsEntry 1 }
+
+juniIgmpGroupsPort  OBJECT-TYPE
+    SYNTAX      Integer32 (0..255)
+    MAX-ACCESS  not-accessible
+    STATUS      deprecated
+    DESCRIPTION
+        "Deprecated physical port to configure max multicast groups.
+        This has been replaced by juniIgmpIfLocationIndex."
+    ::= { juniIgmpGroupsEntry 2 }
+
+juniIgmpGroupsMaxGroups  OBJECT-TYPE
+    SYNTAX      Integer32 (-1..65535)
+    MAX-ACCESS  read-write
+    STATUS      deprecated
+    DESCRIPTION
+        "Deprecated max multicast groups limit value for each physical port.
+        This has been replaced by juniIgmpGroupsMaxGroups2."
+    ::= { juniIgmpGroupsEntry 3 }
+
+juniIgmpIfLocationType OBJECT-TYPE
+    SYNTAX      JuniInterfaceLocationType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Describes the interpretation of JuniInterfaceLocationValue object
+        values in

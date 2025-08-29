@@ -1,0 +1,3886 @@
+-- ***************************************************************************
+-- ***************************************************************************
+--
+-- File         : imm.mib                      
+-- Description  : Integrated Management Module mib for SNMP
+-- By           : IBM
+-- Version      : 1.40
+-- Date         : October 29, 2013
+--
+--
+-- Copyright (c) 2013 IBM  All Rights Reserved.
+--
+-- 
+-- Contains MIB description for: 
+--   This MIB is to be used to provide configuration support of IMM as well as monitoring support 
+--   for the system.
+-- ***************************************************************************
+-- ***************************************************************************
+-- ***************************************************************************
+-- Revisions:
+--     11/14/2013 - corrected syntax errors in scalability objects, 
+--       missing comma and added index ranges
+--      
+--     10/29/2013 - modified diskIndex object to be 0-index 
+--
+--     09/30/2013 - Corrected enumerated value names starting with upper case
+--
+--     09/26/2013 - powerControlSleep edits
+--
+--     08/07/2013 - Updated scalableComplexPartitionCreateIndex
+--
+--     07/30/2013 Version - Updated Scalable changes
+--        scalableComplexClear and scalableComplexAuotCreate setting
+--        scalableComplexNodeSerialNumber size limit
+--  
+--     06/24/2013 Version - Updated Scalable changes
+--       all objects with node key were updated to OCTET STRING (SIZE(4))
+--     05/24/2013 Version - Added Scalable changes
+--       scalableComplexPartitionStatus - removed "resetting" state
+--       scalableComplexNodeState - removed     
+--       scalableComplexPartitionActionCreate - updated description
+--
+--     07/30/2013 Version 1.38c
+--     Fixed syntax error in powerTrendingPowerType object
+--     Capitalized PowerTrendingSampleEntry object name
+--
+--     07/25/2013 Version 1.38b 
+--     Removed mark and space from portParity
+--
+--     07/17/2013 Version 1.38a
+--     Removed extra commas from lines 1511 and 1560
+--
+--     07/17/2013 Version 1.39
+--     Added sleepS3 state to currentSysPowerStatus
+--     Added powerControlSleep
+--
+--     05/30/2013 Version 1.38
+--     Added Storage Key Repository Servers section
+--     Added Cryptography Mode section
+-- 
+--     02/20/2013 Version 1.37   
+--     Commented Firmware Update section as IMM1 only 
+--     Added Power Management section/objects
+--     Added new system health objects  
+--     Removed DST setting for Europe/Minsk     
+--     Removed "IMM1 only" comment from contactInformation.companyName
+--     Extented ldapGroupFilter length to 511
+-- 
+--     10/29/2012 Version 1.36
+--     Removed httpProxyAuthentication object.
+--     Added size to autoFTPCallAddr, autoFTPCallUserID, and autoFTPCallPassword
+--     Updated the addCallHomeExclusionEvent and rmCallHomeExclusionEvent descriptions
+-- 
+--     09/18/2012 Version 1.35
+--     Added additional objects for Service Advisor:
+--       httpProxyAuthentication, contactInformation.phoneExtension, altContactName, 
+--       altPhoneNumber, altPhoneExtension, altEmailAddress, machineLocationPhoneNumber,
+--       autoFTPCallMode.sftp, testCallHome.generateTestCallHome
+--     Marked contactInformation.companyName "IMM1-only"   
+--     Marked smtpServerAuthentication, smtpServerAuthenticationUser, 
+--       smtpServerAuthenticationPassword, and smtpServerAuthenticationMethod
+--       "IMM2 only"
+--     Marked remoteAlertIdEmailAddr as "IMM1 limited to 64"
+--
+--     08/06/2012 Version 1.34
+--     Changed remoteAlertIdEmailAddr OCTET STRING(SIZE(0..320))
+--
+--     07/23/2012 Version 1.33
+--     Added Objects for Ethernet VLAN
+--     sslConfig object group marked "IMM2 only"
+--     ntpIpAddressHostname2,3 and 4 marked "IMM2 only"
+--     ldapSearchDomain, removed "IMM2 only"
+--     ldapDomainSource marked "IMM2 only"
+--
+--     07/02/2012 Version 1.32
+--     Added Objects for Authenticated SMTP
+--
+-- ***************************************************************************
+        IMM-MIB DEFINITIONS ::= BEGIN
+
+        IMPORTS
+            OBJECT-TYPE                          FROM RFC-1212
+            enterprises                          FROM RFC1155-SMI
+            DisplayString                        FROM RFC1213-MIB
+            IpAddress                            FROM RFC1155-SMI 
+            -- PTE: added following 7/12/2011
+            Gauge                                FROM RFC1155-SMI
+
+            TEXTUAL-CONVENTION                   FROM SNMPv2-TC
+            TRAP-TYPE                            FROM RFC-1215;
+
+            InetAddressIPv6 ::= TEXTUAL-CONVENTION
+                        DISPLAY-HINT "02x:02x:02x:02x:02x:02x:02x:02x"
+                        -- PTE: changed to mandatory
+                        -- STATUS       current
+                        STATUS       mandatory
+                        DESCRIPTION
+                        "Represents an IPv6 network address. Since MIB browsers
+                         may require different formats, the address is
+                         expected to be the 16 byte address in network-byte order,
+                         and shortened formats such as 0::0 are not accepted in SET
+                         operations. Two common examples are:
+
+                         The NetSNMP command line will accept SET requests like:
+                           snmpset -v1 -cprivate <host> s 2001:00:00:00:FFFF:CCC4:BBB2:AAA6
+
+                         Other MIB browsers may require the SET request value to be formatted as:
+                           # 0x20 0x01 0x00 0x00 0x00 0x00 0x00 0x00 0xFF 0xFF 0xCC 0xC4 0xBB 0xB2 0xAA 0xA6"
+                        SYNTAX       OCTET STRING (SIZE (16))
+
+            EntryStatus ::= INTEGER
+                         { valid(1),
+                           createRequest(2),
+                           underCreation(3),
+                           invalid(4)
+                         }
+
+              -- The status of a table entry.
+              --
+              -- Setting this object to the value invalid(4) has the
+              -- effect of invalidating the corresponding entry.
+              -- That is, it effectively disassociates the mapping
+              -- identified with said entry.
+              -- It is an implementation-specific matter as to whether
+              -- the agent removes an invalidated entry from the table.
+              -- Accordingly, management stations must be prepared to
+              -- receive tabular information from agents that corresponds
+              -- to entries currently not in use.  Proper
+              -- interpretation of such entries requires examination
+              -- of the relevant EntryStatus object.
+              --
+              -- An existing instance of this object cannot be set to
+              -- createRequest(2).  This object may only be set to
+              -- createRequest(2) when this instance is created.  When
+              -- this object is created, the agent may wish to create
+              -- supplemental object instances to complete a conceptual
+              -- row in this table.  Immediately after completing the
+              -- create operation, the agent must set this object to
+              -- underCreation(3).
+              --
+              -- Entries shall exist in the underCreation(3) state until
+
+              -- the management station is finished configuring the
+              -- entry and sets this object to valid(1) or aborts,
+              -- setting this object to invalid(4).  If the agent
+              -- determines that an entry has been in the
+              -- underCreation(3) state for an abnormally long time,
+              -- it may decide that the management station has
+              -- crashed.  If the agent makes this decision,
+              -- it may set this object to invalid(4) to reclaim the
+              -- entry.  A prudent agent will understand that the
+              -- management station may need to wait for human input
+              -- and will allow for that possibility in its
+              -- determination of this abnormally long period.
+
+        -- IBM enterprise group  
+        ibm         OBJECT IDENTIFIER ::=   { enterprises 2 }
+
+        -- IBM products group
+        ibmAgents      OBJECT IDENTIFIER ::=   { ibm 3 }
+
+        -- IBM e-Server Advanced System Management Support Processor(SP) agent group
+        netfinitySupportProcessorAgent OBJECT IDENTIFIER ::= { ibmAgents 51 }
+
+        -- IBM integrated Management Module
+        ibmIntegratedManagementModuleMIB     OBJECT IDENTIFIER ::= { netfinitySupportProcessorAgent 3 }
+
+-- ***************************************************************************
+-- Start: Define groups of objects within the ibmRemoteSupSnmpMIB
+-- ***************************************************************************
+  --This group of objects provides the various environmental monitors for the
+  -- local system and the IMM
+  monitors OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 1 } 
+
+  --This group of objects provides the error log objects for the IMM
+  errorLogs OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 2 }
+  
+  --This group of objects provides configuration functions for the IMM
+  configureSP     OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 3 }
+
+  --This group of objects provides configuration functions for the system(server)
+  generalSystemSettings  OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 4 }
+
+  --This group of objects provides configuration functions for system power
+  systemPower  OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 5 }
+  
+  --This group of objects provides functions to boot the IMM and system
+  restartReset      OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 6 }
+  
+  --This group of objects provides functions to update the IMM firmware
+  firmwareUpdate    OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 7 }
+  
+  --This group of objects provides functions Service Advisor
+  serviceAdvisor     OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 8 }
+  
+  --This group of objects provides functions for Scalable Systems
+  scaling     OBJECT IDENTIFIER ::= { ibmIntegratedManagementModuleMIB 9 }
+
+-- ****************************************************************************
+--  Monitors
+-- ****************************************************************************   
+    -- ************************************************************************
+    -- Temperature
+    -- ************************************************************************
+    temperature OBJECT IDENTIFIER ::= { monitors 1 }  
+     tempNumber 		OBJECT-TYPE
+         SYNTAX			Gauge
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The present number of rows in the temperature table."
+         ::= { temperature 1 }
+
+     tempTable 			OBJECT-TYPE
+         SYNTAX			SEQUENCE OF TempEntry
+         ACCESS			not-accessible
+         STATUS			mandatory
+         DESCRIPTION	"This table contains temperature measurement information."
+         ::= { temperature 2 }
+
+     tempEntry 			OBJECT-TYPE
+         SYNTAX			TempEntry
+         ACCESS			not-accessible
+         STATUS			mandatory
+         DESCRIPTION	"Each row contains parameters related to a temperature measurement channel."
+         INDEX			{ tempIndex }
+         ::= { tempTable 1 }
+
+     TempEntry ::=
+         SEQUENCE {
+	     tempIndex		INTEGER,
+	     tempDescr		DisplayString,
+	     tempReading	INTEGER,  
+   	     tempNominalReading	INTEGER,
+	     tempNonRecovLimitHigh	INTEGER,
+	     tempCritLimitHigh	INTEGER,
+	     tempNonCritLimitHigh INTEGER,
+	     tempNonRecovLimitLow	INTEGER,
+	     tempCritLimitLow	INTEGER,
+	     tempNonCritLimitLow INTEGER,
+         tempHealthStatus	DisplayString   -- IMM2-only
+     }
+
+     tempIndex 			OBJECT-TYPE
+         SYNTAX			INTEGER (1..100)
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"This column is used to identify a particular 
+				temperature measurement channel."
+         ::= { tempEntry 1 }
+
+     tempDescr 			OBJECT-TYPE
+         SYNTAX			DisplayString (SIZE(0..31))
+         ACCESS			read-only
+
+         STATUS			mandatory
+         DESCRIPTION	"A description of the temperature measurement 
+				channel."
+         ::= { tempEntry 2 }
+
+     tempReading 		OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The measured temperature."
+         ::= { tempEntry 3 }
+      
+     tempNominalReading	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The nominal temperature, if available."
+         ::= { tempEntry 4 }
+
+     tempNonRecovLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The non-recoverable limit for the measured temperature. If 
+				the measured value rises above this limit a trap is sent."
+         ::= { tempEntry 5}
+
+     tempCritLimitHigh    	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The critical limit for the measured temperature. If 
+				the measured value rises above this limit a trap is sent."
+         ::= { tempEntry 6}
+
+     tempNonCritLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The non-critical limit for the measured temperature. If 
+				the measured value rises above this limit a trap is sent."
+         ::= { tempEntry 7}
+
+     tempNonRecovLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The non-recoverable limit for the measured temperature. If 
+				the measured value falls below this limit a trap is sent."
+         ::= { tempEntry 8}
+
+     tempCritLimitLow    	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The critical limit for the measured temperature. If 
+				the measured value falls below  this limit a trap is sent."
+         ::= { tempEntry 9}
+
+     tempNonCritLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Degrees Celsius"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The non-critical limit for the measured temperature. If 
+				the measured value falls below  this limit a trap is sent."
+         ::= { tempEntry 10}
+
+    tempHealthStatus    OBJECT-TYPE -- IMM2-only
+         SYNTAX			DisplayString (SIZE(0..31))
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"A description of the temperature component status."
+         ::= { tempEntry 11 }
+
+    -- ************************************************************************
+    -- Voltages
+    -- ************************************************************************
+    voltage OBJECT IDENTIFIER ::= { monitors 2 } 
+    --------------------------------------------------------------------------------
+     voltNumber 		OBJECT-TYPE
+         SYNTAX			Gauge
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The present number of rows in the voltage table."
+         ::= { voltage 1 }
+
+     voltTable 			OBJECT-TYPE
+         SYNTAX			SEQUENCE OF VoltEntry
+         ACCESS			not-accessible
+         STATUS			mandatory
+         DESCRIPTION	"This table contains voltage measurement information."
+         ::= { voltage 2 }
+
+     voltEntry 			OBJECT-TYPE
+         SYNTAX			VoltEntry
+         ACCESS			not-accessible
+         STATUS			mandatory
+         DESCRIPTION	"Each row contains parameters related to a 
+				voltage measurement channel."
+         INDEX			{ voltIndex }
+         ::= { voltTable 1 }
+
+     VoltEntry ::=
+         SEQUENCE {
+	     voltIndex		INTEGER,
+	     voltDescr		DisplayString,
+	     voltReading	INTEGER,
+	     voltNominalReading INTEGER,
+	     voltNonRecovLimitHigh	INTEGER,
+	     voltCritLimitHigh	INTEGER,
+	     voltNonCritLimitHigh  	INTEGER,
+	     voltNonRecovLimitLow	INTEGER,
+	     voltCritLimitLow	   	INTEGER,
+	     voltNonCritLimitLow	INTEGER,			
+         voltHealthStatus       DisplayString   -- IMM2-only   
+     }
+
+     voltIndex 			OBJECT-TYPE
+         SYNTAX			INTEGER (1..1000)
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"This column is used to identify a particular 
+				voltage	measurement channel."
+         ::= { voltEntry 1 }
+
+     voltDescr 			OBJECT-TYPE
+         SYNTAX			DisplayString (SIZE(0..31))
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"A description of the voltage measurement channel."
+         ::= { voltEntry 2 }
+
+     voltReading		OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The measured voltage."
+         ::= { voltEntry 3 }
+      
+     voltNominalReading	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The nominal voltage, if available."
+         ::= { voltEntry 4 }
+
+     voltNonRecovLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The high non-recoverable limit for the measured voltage. If the 
+				measured value falls above this limit a trap is sent."
+         ::= { voltEntry 5 }
+
+     voltCritLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The high critical limit for the measured voltage. If the 
+				measured value rises above this limit a trap is sent."
+         ::= { voltEntry 6 }
+         
+     voltNonCritLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The high non-critical limit for the measured voltage. If the 
+				measured value rises above this limit a trap is sent."
+         ::= { voltEntry 7 } 
+         
+     voltNonRecovLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The low non-recoverable limit for the measured voltage. If the 
+				measured value falls below this limit a trap is sent."
+         ::= { voltEntry 8 }
+
+     voltCritLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The low critical limit for the measured voltage. If the 
+				measured value falls below this limit a trap is sent."
+         ::= { voltEntry 9 }
+         
+     voltNonCritLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"Millivolts"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The low non-critical limit for the measured voltage. If the 
+				measured value falls below this limit a trap is sent."
+         ::= { voltEntry 10 }
+
+    voltHealthStatus    OBJECT-TYPE -- IMM2-only
+         SYNTAX			DisplayString (SIZE(0..31))
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"A description of the voltage component status."
+         ::= { voltEntry 11 }	
+
+						
+    -- ************************************************************************
+    -- Fans
+    -- ************************************************************************
+    fans OBJECT IDENTIFIER ::= { monitors 3 } 
+     fanNumber 		OBJECT-TYPE
+         SYNTAX			Gauge
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The present number of rows in the fan table."
+         ::= { fans 1 }
+
+     fanTable 			OBJECT-TYPE
+         SYNTAX			SEQUENCE OF FanEntry
+         ACCESS			not-accessible
+         STATUS			mandatory
+         DESCRIPTION	"This table contains fan information."
+         ::= { fans 2 }
+
+     fanEntry 			OBJECT-TYPE
+         SYNTAX			FanEntry
+         ACCESS			not-accessible
+         STATUS			mandatory
+         DESCRIPTION	"Each row contains parameters related to a fan." 
+         INDEX			{ fanIndex }
+         ::= { fanTable 1 }
+
+     FanEntry ::=
+         SEQUENCE {
+	     fanIndex		INTEGER (1..100),
+	     fanDescr		DisplayString,
+	     fanSpeed	    OCTET STRING,
+	     fanNonRecovLimitHigh	INTEGER,
+	     fanCritLimitHigh	INTEGER,
+	     fanNonCritLimitHigh  	INTEGER,
+	     fanNonRecovLimitLow	INTEGER,
+	     fanCritLimitLow	   	INTEGER,
+	     fanNonCritLimitLow	INTEGER,
+         fanHealthStatus       DisplayString    -- IMM2-only   
+     }
+
+     fanIndex 			OBJECT-TYPE
+         SYNTAX			INTEGER (1..100)
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"This column is used to identify a particular fan."
+         ::= { fanEntry 1 }
+         
+     fanDescr 			OBJECT-TYPE
+         SYNTAX			DisplayString (SIZE(0..31))
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"A description of the fan measurement channel."
+         ::= { fanEntry 2 }
+
+
+     fanSpeed    OBJECT-TYPE
+                  SYNTAX  OCTET STRING 
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Fan  speed expressed in percent(%) of maximum RPM. 
+                  An octet string expressed as 'ddd% of maximum' where:
+                  d is a decimal digit or blank space for a leading zero.
+                  If the fan is determined not to be running or 
+                  the fan speed cannot be determined, the string will
+                  indicate 'Offline'."   
+                  ::= { fanEntry 3 }
+
+     fanNonRecovLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"RPM"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The high non-recoverable limit for the measured fan. If the 
+				measured value falls above this limit a trap is sent."
+         ::= { fanEntry 4 }
+
+     fanCritLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"RPM"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The high critical limit for the measured fan. If the 
+				measured value rises above this limit a trap is sent."
+         ::= { fanEntry 5 }
+
+     fanNonCritLimitHigh	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"RPM"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The high non-critical limit for the measured fan. If the 
+				measured value rises above this limit a trap is sent."
+         ::= { fanEntry 6 } 
+
+     fanNonRecovLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"RPM"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The low non-recoverable limit for the measured fan. If the 
+				measured value falls below this limit a trap is sent."
+         ::= { fanEntry 7 }
+
+     fanCritLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"RPM"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The low critical limit for the measured fan. If the 
+				measured value falls below this limit a trap is sent."
+         ::= { fanEntry 8 }
+
+     fanNonCritLimitLow	OBJECT-TYPE
+         SYNTAX			INTEGER
+         UNITS			"RPM"
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"The low non-critical limit for the measured fan. If the 
+				measured value falls below this limit a trap is sent."
+         ::= { fanEntry 9 }
+
+     fanHealthStatus   OBJECT-TYPE -- IMM2-only
+         SYNTAX			DisplayString (SIZE(0..31))
+         ACCESS			read-only
+         STATUS			mandatory
+         DESCRIPTION	"A description of the fan component status."
+         ::= { fanEntry 10 }	
+
+    -- ************************************************************************
+    -- System Health 
+    -- ************************************************************************
+    systemHealth OBJECT IDENTIFIER ::= { monitors 4 }
+    
+     -- ***********************************************************************
+     -- System Health Status
+     -- ***********************************************************************
+     systemHealthStat  OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                                    nonRecoverable(0),
+                                    critical(2),
+                                    nonCritical(4),
+                                    normal(255)
+                                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Indicates status of system health for the 
+                  system in which the IMM resides. 
+                  Value of 'nonRecoverable' indicates a severe error has occurred 
+                  and the system may not be functioning. A value of 
+                  'critical' indicates that a error has occurred but 
+                  the system is currently functioning properly. A value of 
+ 		          'nonCritical' indicates that a condition has occurred 
+ 		          that may change the state of the system in the future but currently 
+ 	    	      the system is working properly. A value of 
+                  'normal' indicates that the system is operating normally."
+                  ::= { systemHealth 1 }
+                  
+     -- ***********************************************************************
+     -- System Health Summary
+     -- ***********************************************************************
+     systemHealthSummaryTable OBJECT-TYPE
+                   SYNTAX  SEQUENCE OF SystemHealthSummaryEntry
+                   ACCESS  not-accessible
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Table of System Health summary. Contains more detailed 
+                   information about the reasons for the overall system 
+                   health status."
+                   ::= { systemHealth 2 }
+   
+     systemHealthSummaryEntry OBJECT-TYPE
+                   SYNTAX SystemHealthSummaryEntry 
+                   ACCESS  not-accessible
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "System Health Summary entry"
+                   INDEX { systemHealthSummaryIndex }
+                   ::= { systemHealthSummaryTable 1 }
+                   
+   
+     SystemHealthSummaryEntry ::= SEQUENCE { 
+                 systemHealthSummaryIndex INTEGER,
+                 systemHealthSummarySeverity OCTET STRING,
+                 systemHealthSummaryDescription OCTET STRING
+     }
+   
+   
+     systemHealthSummaryIndex  OBJECT-TYPE
+                 SYNTAX  INTEGER (1..1000)
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary index."
+                 ::= { systemHealthSummaryEntry 1 }
+   
+     systemHealthSummarySeverity  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary severity."
+                 ::= { systemHealthSummaryEntry 2 }
+   
+     systemHealthSummaryDescription  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "System health summary description."
+                 ::= { systemHealthSummaryEntry 3 }
+
+     -- ***********************************************************************
+     -- Vital Product Data(VPD) information 
+     -- ***********************************************************************
+     vpdInformation  OBJECT IDENTIFIER ::= { monitors 5 } 
+     
+     -- ***********************************************************************
+      -- IMM VPD
+      -- ***********************************************************************
+
+      immVpdTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF IMMVpdEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of IMM VPD."
+                    ::= { vpdInformation 1 }
+
+      immVpdEntry OBJECT-TYPE
+                    SYNTAX IMMVpdEntry 
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "iMBC VPD entry."
+                    INDEX { immVpdIndex }
+                    ::= { immVpdTable 1 }
+
+
+      IMMVpdEntry ::= SEQUENCE {
+                  immVpdIndex INTEGER,
+		  immVpdType OCTET STRING,
+                  immVpdVersionString OCTET STRING,
+		  immVpdReleaseDate OCTET STRING
+      }
+
+
+      immVpdIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "IMM VPD index."
+                  ::= { immVpdEntry 1 }
+
+      immVpdType  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "IMM VPD Type. Indicates either Bios or Diag or spFimware VPD"
+                  ::= { immVpdEntry 2 }
+
+      immVpdVersionString  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "IMM VPD Version Number of the software(Bios/Diag/spFirmware).
+                   For IMM2 the string contains both the Build ID and the Version
+                   Number, for example, like '1AOO3A v1.0.1'. "
+                  ::= { immVpdEntry 3 }
+
+      immVpdReleaseDate  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "IMM VPD Release Date of when the software(Bios/Diag/spFirmware) was released."
+                  ::= { immVpdEntry 4 }
+
+
+      -- ***********************************************************************
+      -- Machine Level VPD 
+      -- ***********************************************************************
+      machineVpd OBJECT IDENTIFIER ::= { vpdInformation 2 }
+
+       
+       machineLevelVpd OBJECT IDENTIFIER ::= { machineVpd 1 }
+        
+        machineLevelVpdMachineType OBJECT-TYPE
+                      SYNTAX  OCTET STRING 
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Machine type VPD information." 
+                      ::= { machineLevelVpd 1 }
+                      
+        machineLevelVpdMachineModel OBJECT-TYPE
+                      SYNTAX  OCTET STRING 
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Machine model VPD information." 
+                      ::= { machineLevelVpd 2 }
+                      
+        machineLevelSerialNumber OBJECT-TYPE
+                      SYNTAX  OCTET STRING 
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Machine serial number VPD information." 
+                      ::= { machineLevelVpd 3 }
+                      
+        machineLevelUUID OBJECT-TYPE
+                      SYNTAX  OCTET STRING 
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Machine UUID(Universal Unique ID information)." 
+                      ::= { machineLevelVpd 4 }
+
+        machineLevelProductName OBJECT-TYPE
+                      SYNTAX  OCTET STRING 
+                      ACCESS  read-only
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Machine Product Name (e.g. System x3650 M2)." 
+                      ::= { machineLevelVpd 5 }
+
+      -- ***********************************************************************
+      -- System Component Level VPD 
+      -- ***********************************************************************
+      systemComponentLevelVpdTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF SystemComponentLevelVpdEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of the system component hardware VPD information.  View as a 
+                    table and not as individual entries for consistent results."
+                    ::= { vpdInformation 17 }
+
+      systemComponentLevelVpdEntry OBJECT-TYPE
+                    SYNTAX SystemComponentLevelVpdEntry 
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "System component hardware VPD entry.  View as a table and not as 
+                    individual entries for consistent results."
+                    INDEX { componentLevelVpdIndex }
+                    ::= { systemComponentLevelVpdTable 1 }
+
+      SystemComponentLevelVpdEntry ::= SEQUENCE { 
+                  componentLevelVpdIndex INTEGER,
+                  componentLevelVpdFruNumber OCTET STRING,		  
+                  componentLevelVpdFruName OCTET STRING,
+                  componentLevelVpdSerialNumber OCTET STRING,
+                  componentLevelVpdManufacturingId OCTET STRING
+      }
+
+      componentLevelVpdIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD index.  View as a table and not as individual
+                  entries for consistent results."
+                  ::= { systemComponentLevelVpdEntry 1 }
+
+      componentLevelVpdFruNumber  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD FRU number.  View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemComponentLevelVpdEntry 2 }
+
+      componentLevelVpdFruName  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD FRU name.  View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemComponentLevelVpdEntry 3 }
+                  
+      componentLevelVpdSerialNumber  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD serial number.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemComponentLevelVpdEntry 4 }
+                  
+      componentLevelVpdManufacturingId  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD manufacturing ID.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemComponentLevelVpdEntry 5 }
+                  
+      -- ***********************************************************************
+      -- System Component Level VPD Tracking log  
+      -- ***********************************************************************
+      systemComponentLevelVpdTrackingTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF SystemComponentLevelVpdTrackingEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of system component hardware VPD tracking activity log.  View as
+                    a table and not as individual entries for consistent results."
+                    ::= { vpdInformation 18 }
+
+      systemComponentLevelVpdTrackingEntry OBJECT-TYPE
+                    SYNTAX SystemComponentLevelVpdTrackingEntry 
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "System component hardware VPD tracking activity log entry.  View as a
+                    table and not as individual entries for consistent results."
+                    INDEX { componentLevelVpdTrackingIndex }
+                    ::= { systemComponentLevelVpdTrackingTable 1 }
+
+      SystemComponentLevelVpdTrackingEntry ::= SEQUENCE { 
+                  componentLevelVpdTrackingIndex INTEGER,
+                  componentLevelVpdTrackingFruNumber OCTET STRING,
+                  componentLevelVpdTrackingFruName OCTET STRING,
+                  componentLevelVpdTrackingSerialNumber OCTET STRING,
+                  componentLevelVpdTrackingManufacturingId OCTET STRING,
+                  componentLevelVpdTrackingAction OCTET STRING,
+                  componentLevelVpdTrackingTimestamp OCTET STRING
+                  
+      }
+
+      componentLevelVpdTrackingIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log index.  View as a table
+                  and not as individual entries for consistent results."
+                  ::= { systemComponentLevelVpdTrackingEntry 1 }
+
+      componentLevelVpdTrackingFruNumber  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log FRU number.  View as a
+                  table and not as individual entries for consistent results."
+                  ::= { systemComponentLevelVpdTrackingEntry 2 }
+
+      componentLevelVpdTrackingFruName  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log FRU name.  View as a
+                  table and not as individual entries for consistent results."
+                  ::= { systemComponentLevelVpdTrackingEntry 3 }
+                  
+      componentLevelVpdTrackingSerialNumber  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log serial number.  View as
+                  a table and not as individual entries for consistent results."
+                  ::= { systemComponentLevelVpdTrackingEntry 4 }
+                  
+      componentLevelVpdTrackingManufacturingId  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log manufacturing ID.  View
+                  as a table and not as individual entries for consistent results."
+                  ::= { systemComponentLevelVpdTrackingEntry 5 }
+                  
+      componentLevelVpdTrackingAction  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log action(added/removed).
+                  View as a table and not as individual entries for consistent results."
+                  ::= {systemComponentLevelVpdTrackingEntry 6 }
+                  
+      componentLevelVpdTrackingTimestamp  OBJECT-TYPE
+                  SYNTAX  OCTET STRING
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System component level VPD tracking activity log timestanp.
+                  View as a table and not as individual entries for consistent results."
+                  ::= { systemComponentLevelVpdTrackingEntry 7 }
+
+      -- ********************************************************************************
+      -- Host MAC Address VPD
+      -- ********************************************************************************
+
+      hostMACAddressTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF HostMACAddressEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of MAC addresses of the host NICs.
+                    For consistent results, view as a table and not as individual entries."
+                    ::= { vpdInformation 19 }
+
+      hostMACAddressEntry OBJECT-TYPE
+                    SYNTAX HostMACAddressEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Host MAC address entry.  
+                    For consistent results, view as a table and not as individual entries."
+                    INDEX { hostMACAddressIndex }
+                    ::= { hostMACAddressTable 1 }
+
+      HostMACAddressEntry ::= SEQUENCE {
+                  hostMACAddressIndex INTEGER,
+                  hostMACAddressDescription   DisplayString,
+                  --hostMACAddress              OCTET STRING}
+                  hostMACAddress              DisplayString}
+
+      hostMACAddressIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Host MAC address index.  View as a table and not as individual
+                  entries for consistent results."
+                  ::= { hostMACAddressEntry 1 }
+
+      hostMACAddressDescription  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Description of the MAC Address entry.   View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { hostMACAddressEntry 2 }
+
+      hostMACAddress  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Host MAC address must be a hexadecimal value between 000000000000 - FFFFFFFFFFFF.  
+                  This value must be in the form XX:XX:XX:XX:XX:XX  View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { hostMACAddressEntry 3 }
+
+      -- ***********************************************************************
+      -- System CPU VPD 
+      -- ***********************************************************************
+      systemCPUVpdTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF SystemCPUVpdEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of the system CPU VPD information.  View as a 
+                    table and not as individual entries for consistent results."
+                    ::= { vpdInformation 20 }
+
+      systemCPUVpdEntry OBJECT-TYPE
+                    SYNTAX SystemCPUVpdEntry 
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "System CPU VPD entry.  View as a table and not as 
+                    individual entries for consistent results."
+                    INDEX { cpuVpdIndex }
+                    ::= { systemCPUVpdTable 1 }
+
+      SystemCPUVpdEntry ::= SEQUENCE { 
+                  cpuVpdIndex INTEGER,
+                  cpuVpdDescription DisplayString,
+                  cpuVpdSpeed INTEGER,		  
+                  cpuVpdIdentifier DisplayString,
+                  cpuVpdType DisplayString,
+                  cpuVpdFamily DisplayString,
+                  cpuVpdCores INTEGER,
+                  cpuVpdThreads INTEGER,
+                  cpuVpdVoltage INTEGER,
+                  cpuVpdDataWidth INTEGER,
+                  cpuVpdHealthStatus DisplayString  --IMM2-only
+      }
+
+      cpuVpdIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System CPU level VPD index.  View as a table and not as individual
+                  entries for consistent results."
+                  ::= { systemCPUVpdEntry 1 }
+
+      cpuVpdDescription  OBJECT-TYPE
+                  SYNTAX DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System CPU Description.  View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 2 }         
+
+
+      cpuVpdSpeed  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu speed in MHz.   View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 3 }
+
+      cpuVpdIdentifier  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System CPU Identifier.  View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 4 }
+                  
+      cpuVpdType  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu Type.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 5 }
+                  
+      cpuVpdFamily  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu Family.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 6 }
+                  
+      cpuVpdCores  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu number of cores.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 7 }
+                  
+      cpuVpdThreads  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu number of threads.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 8 }
+                  
+      cpuVpdVoltage  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu voltage in millivolts (1125 = 1.125 volts).  
+                  View as a table and not as individual entries for consistent 
+                  results."
+                  ::= { systemCPUVpdEntry 9 }
+                  
+      cpuVpdDataWidth  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu data width in bits.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 10 }
+
+      cpuVpdHealthStatus  OBJECT-TYPE   --IMM2-only
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System cpu health status.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemCPUVpdEntry 11 }
+
+      -- ***********************************************************************
+      -- System Memory VPD 
+      -- ***********************************************************************
+      systemMemoryVpdTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF SystemMemoryVpdEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of the system Memory VPD information.  View as a 
+                    table and not as individual entries for consistent results."
+                    ::= { vpdInformation 21 }
+
+      systemMemoryVpdEntry OBJECT-TYPE
+                    SYNTAX SystemMemoryVpdEntry 
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "System Memory VPD entry.  View as a table and not as 
+                    individual entries for consistent results."
+                    INDEX { memoryVpdIndex }
+                    ::= { systemMemoryVpdTable 1 }
+
+      SystemMemoryVpdEntry ::= SEQUENCE { 
+                  memoryVpdIndex INTEGER,
+                  memoryVpdDescription DisplayString,		  
+                  memoryVpdPartNumber DisplayString,
+                  memoryVpdFRUSerialNumber DisplayString,
+                  memoryVpdManufactureDate DisplayString,
+                  memoryVpdType DisplayString,
+                  memoryVpdSize INTEGER,
+                  memoryHealthStatus DisplayString  -- IMM2-only
+      }
+
+      memoryVpdIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System Memory level VPD index.  View as a table and not as individual
+                  entries for consistent results."
+                  ::= { systemMemoryVpdEntry 1 }
+
+      memoryVpdDescription  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System memory Description (e.g. DIMM 1).   View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemMemoryVpdEntry 2 }
+
+      memoryVpdPartNumber  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System Memory Part Number.  View as a table and not as 
+                  individual entries for consistent results."
+                  ::= { systemMemoryVpdEntry 3 }
+                  
+      memoryVpdFRUSerialNumber  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System memory Serial Number.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemMemoryVpdEntry 4 }
+                  
+      memoryVpdManufactureDate  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System memory Manufacture Date in week/year format (e.g. 3609).  
+                  View as a table and not as  individual entries for consistent 
+                  results."
+                  ::= { systemMemoryVpdEntry 5 }
+                  
+      memoryVpdType  OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System memory Type (e.g. DDR III SDRAM).  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemMemoryVpdEntry 6 }
+                  
+      memoryVpdSize  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "System memory size in GigaBytes.  View as a table and not as
+                  individual entries for consistent results."
+                  ::= { systemMemoryVpdEntry 7 }
+     
+      memoryHealthStatus    OBJECT-TYPE -- IMM2-only
+                  SYNTAX    DisplayString (SIZE(0..31))
+                  ACCESS    read-only
+                  STATUS    mandatory
+                  DESCRIPTION	"A description of the memory component status."
+                  ::= { systemMemoryVpdEntry 8 }	
+
+     -- ********************************************************************************
+     -- Users  IMM2-only
+     -- ********************************************************************************
+     --
+     users  OBJECT IDENTIFIER ::= { monitors 6 }
+
+      -- ********************************************************************************
+      -- IMM Users  IMM2-only
+      -- ********************************************************************************
+      --
+      immUsers  OBJECT IDENTIFIER ::= { users 1 }
+
+       currentlyLoggedInTable  OBJECT-TYPE
+                     SYNTAX  SEQUENCE OF CurrentlyLoggedInEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "Table of IMM users currently logged in."
+                     ::= {  immUsers 1 }
+
+       currentlyLoggedInEntry  OBJECT-TYPE
+                     SYNTAX CurrentlyLoggedInEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "IMM users currently logged in entries."
+                     INDEX { currentlyLoggedInEntryIndex }
+                     ::= { currentlyLoggedInTable 1 }
+
+       CurrentlyLoggedInEntry ::= SEQUENCE {
+                    currentlyLoggedInEntryIndex INTEGER,
+                    currentlyLoggedInEntryUserId OCTET STRING,
+                    currentlyLoggedInEntryAccMethod OCTET STRING
+                    }
+
+       currentlyLoggedInEntryIndex  OBJECT-TYPE
+                          SYNTAX  INTEGER(0..255)
+                          ACCESS  read-only
+                          STATUS  mandatory
+                          DESCRIPTION
+                          "Index for IMM users currently logged in."
+
+                          ::= { currentlyLoggedInEntry 1 }
+
+       currentlyLoggedInEntryUserId   OBJECT-TYPE
+                          SYNTAX  OCTET STRING (SIZE(0..64))
+                          ACCESS  read-only
+                          STATUS  mandatory
+                          DESCRIPTION
+                          "Name for IMM users currently logged in."
+                          ::= { currentlyLoggedInEntry 2 }
+
+       currentlyLoggedInEntryAccMethod  OBJECT-TYPE
+                          SYNTAX  OCTET STRING (SIZE(0..64))
+                          ACCESS  read-only
+                          STATUS  mandatory
+                          DESCRIPTION
+                          "Access method for IMM users currently logged in."
+
+                          ::= { currentlyLoggedInEntry 3 }
+
+
+    -- ********************************************************************************
+    -- LEDs  IMM2-only
+    -- ********************************************************************************
+    leds OBJECT IDENTIFIER ::= { monitors 8 }
+
+
+      identityLED OBJECT-TYPE
+                   SYNTAX INTEGER {
+                     off(0),
+                     on(1),
+                     blinking(2),
+                     notAvailable(3)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the front panel identity LED is on,off,
+                   or blinking and allows user to change it."
+
+                   ::= { leds 1 }
+
+      allLEDsTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF AllLEDsEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of LEDs detailed information."
+                    ::= { leds 2 }
+
+       allLEDsEntry OBJECT-TYPE
+                     SYNTAX  AllLEDsEntry
+                     ACCESS  not-accessible
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "LEDs Details entry"
+                     INDEX { ledIndex }
+                     ::= { allLEDsTable 1 }
+
+       AllLEDsEntry ::= SEQUENCE {
+                   ledIndex INTEGER,
+                   ledIdentifier INTEGER,
+                   ledLabel DisplayString,
+                   ledState INTEGER,
+                   ledColor DisplayString
+                   }
+
+       ledIndex  OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The LED index number.
+                  For consistent results, view as a table and not as individual entries."
+                  ::= { allLEDsEntry 1 }
+
+       ledIdentifier  OBJECT-TYPE
+                  SYNTAX  INTEGER
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The unique identifier for this LED
+                  For consistent results, view as a table and not as individual entries."
+                  ::= { allLEDsEntry 2 }
+
+
+       ledLabel OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Text label for a LED.
+                  For consistent results, view as a table and not as individual entries."
+                  ::= { allLEDsEntry 4 }
+
+       ledState OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                     off(0),
+                     on(1),
+                     blinking(2)
+                   }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Text description which denotes color or on/off/blink state for a LED.
+                  For consistent results, view as a table and not as individual entries."
+                  ::= { allLEDsEntry 5 }
+
+       ledColor OBJECT-TYPE
+                  SYNTAX  DisplayString
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Color of this LED.
+                  For consistent results, view as a table and not as individual entries."
+                  ::= { allLEDsEntry 6 }
+
+      informationLED OBJECT-TYPE
+                   SYNTAX INTEGER {
+                     off(0),
+                     on(1),
+                     blinking(2),
+                     notAvailable(3)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Indicates whether the front panel Information LED is on,off,
+                   or blinking and allows user to change it. The only value the user is 
+                   allowed to enter is 0 for off.  User may not turn this LED on or cause
+                   it to blink."
+
+                   ::= { leds 3 }
+
+
+-- ***********************************************************************
+--  OS Failure screen capture  IMM2-only
+-- ***********************************************************************
+    osFailureCapture OBJECT IDENTIFIER ::= { monitors 9 }
+
+    osFailureCaptureTftpServer    OBJECT-TYPE
+                                SYNTAX  OCTET STRING (SIZE(0..63))
+                                ACCESS  read-write
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "To save  the OS Failure screen if one has been captured, 
+                                set the IP address or host name of the TFTP server where
+                                the file should be transferred. The address must be entered in a
+                                dotted decimal IP string (e.g. 9.37.44.2), or equivalent for IPv6."
+                                ::= { osFailureCapture 1 }
+
+    osFailureCaptureFileName      OBJECT-TYPE
+                                SYNTAX  OCTET STRING (SIZE(0..254))
+                                ACCESS  read-write
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "File name of the saved capture file on the target system."
+                                ::= { osFailureCapture 2 }
+
+    osFailureCaptureSaveStart    OBJECT-TYPE
+                                SYNTAX INTEGER {
+                                  execute(1),
+                                  execute-nowait(2)
+                                }
+                                ACCESS  read-write
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "Start saving the configuration file to the specified target file
+                                and system.  The file will exist if the OS Hang or OS Loader
+                                watchdog is enabled and been tripped. 
+                                Using execute will cause the SNMP client to wait for the save
+                                operation to complete.
+                                Using execute-nowait will not cause the SNMP client to wait for
+                                the save to complete. Instead it will save the configuration in
+                                 the background.
+
+                                Note 1: Both osFailureCaptureTftpServer and 
+                                osFailureCaptureFileName must be set. 
+                                Note 2: Depending on the target, it might take up to several
+                                seconds for the save operation to complete.  
+                                Note 3: Use osFailureCaptureStatus to confirm the status of
+                                the last operation.
+                                
+                                NOTE: Value returned for the GET command is meaningless
+                                for this MIB object."
+                                ::= { osFailureCapture 3 }
+
+
+    osFailureCaptureSaveStatus        OBJECT-TYPE
+                                SYNTAX INTEGER {
+                                  success(0),
+                                  failed(1),
+                                  nocapture(2)
+                                }
+                                ACCESS  read-only
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "Get the status of the last save operation which
+                                was initiated through SNMP method. Returns nocapture(2)
+                                if there is no OS Failure capture screen to save."
+                                ::= { osFailureCapture 4 }
+  
+    -- ********************************************************************************
+    -- Power Management
+    -- ********************************************************************************
+    fuelGauge OBJECT IDENTIFIER ::= { monitors 10 }
+
+     -- ********************************************************************************
+     -- Fuel Gauge
+     -- ********************************************************************************
+     fuelGaugeInformation  OBJECT IDENTIFIER ::= { fuelGauge 1 }
+
+     
+      fuelGaugePowerCappingPolicySetting  OBJECT-TYPE
+                 SYNTAX  INTEGER {
+                   noPowerLimit(0),
+                   staticPowerLimit(1)
+                   }
+                 ACCESS  read-write
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "Power Capping Policy.
+
+                 No Power Limit - The maximum power limit will be determined by the active Power Redundancy policy.
+
+                 Static Power Limit - Sets the overall system power limit. In a situation where powering on a component 
+                 would cause the limit to be exceeded, the component would not be permitted to power on."
+
+                 ::= { fuelGaugeInformation 1 }
+
+      fuelGaugeStaticPowerPcapSoftMin  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays power capping soft minimum value."
+                 ::= { fuelGaugeInformation 2 }
+
+      fuelGaugeStaticPowerPcapMin  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays power capping minimum value."
+                 ::= { fuelGaugeInformation 3 }
+                 
+      fuelGaugeStaticPowerPcapCurrentSetting  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-write
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field is used to display or set the current power capping value."
+                 ::= { fuelGaugeInformation 4 }
+
+      fuelGaugeStaticPowerPcapMax  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays power capping maximum value."
+                 ::= { fuelGaugeInformation 5 }
+                 
+      fuelGaugeStaticPowerPcapMode  OBJECT-TYPE
+                 SYNTAX  INTEGER {
+                   dc(0),
+                   ac(1)
+                   }
+                 ACCESS  read-write
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field is used to display or set the all Power Cap settings to AC or DC."
+                 ::= { fuelGaugeInformation 6 }
+
+      fuelGaugeSystemMaxPower  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays the system maximum power available value."
+                 ::= { fuelGaugeInformation 7 }
+
+      fuelGaugePowerRemaining  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays power remaining value."
+                 ::= { fuelGaugeInformation 8 }
+                 
+      fuelGaugeTotalPowerAvaialble  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays the calculated total remaining power available value."
+                 ::= { fuelGaugeInformation 9 }                 
+                 
+      fuelGaugeTotalPowerInUse  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays total power in use value."
+                 ::= { fuelGaugeInformation 10 }
+                
+      fuelGaugeTotalThermalOutput  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays the total thermal output value calculated from the AC power in use."
+                 ::= { fuelGaugeInformation 11 }   
+                 
+      fuelGaugePowerConsumptionCpu  OBJECT-TYPE
+                 SYNTAX  INTEGER 
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays the power consumption of the processors."
+                 ::= { fuelGaugeInformation 12 }
+      
+      fuelGaugePowerConsumptionMemory  OBJECT-TYPE
+      
+                 SYNTAX  INTEGER 
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays the power consumption of the memory."
+                 ::= { fuelGaugeInformation 13 }
+                 
+      fuelGaugePowerConsumptionOther  OBJECT-TYPE
+                 SYNTAX  INTEGER 
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field displays the power consumption of other entities than processors and memory."
+                 ::= { fuelGaugeInformation 15 }
+                        
+
+   -- ********************************************************************************
+   -- Power Policy Table
+   -- ********************************************************************************
+      powerPolicyInformation  OBJECT IDENTIFIER ::= { fuelGauge 2 }
+
+      powerPolicyTable OBJECT-TYPE
+                 SYNTAX  SEQUENCE OF PowerPolicyEntry
+                 ACCESS  not-accessible
+                 STATUS  mandatory
+                 DESCRIPTION
+		 "Table of Power Policy information for all power domains. Reading this
+                  table information about the available power policies that can be
+                  configured and which is currently selected. The powerPolicyActivate 
+                  object can also be SET to select which policy should be active."
+                 ::= { powerPolicyInformation 1 }
+
+      powerPolicyEntry OBJECT-TYPE
+                 SYNTAX  PowerPolicyEntry
+                 ACCESS  not-accessible
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "Power Policy Entry"
+                 INDEX { powerPolicyIndex }
+                 ::= { powerPolicyTable 1 }
+
+      PowerPolicyEntry ::= SEQUENCE {
+                 powerPolicyIndex INTEGER,
+                 powerPolicyName OCTET STRING,
+                 powerPolicyPwrSupplyFailureLimit INTEGER,
+                 powerPolicyMaxPowerLimit INTEGER,
+                 powerPolicyEstimatedUtilization INTEGER,
+                 powerPolicyActivate INTEGER
+                 }
+
+      powerPolicyIndex  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "The unique idenitifier of a row in the powerPolicyTable."
+                 ::= { powerPolicyEntry 1 }
+
+      powerPolicyName  OBJECT-TYPE
+                 SYNTAX  OCTET STRING
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+  		 "The short name of the power policy. The following are the possible
+                  names and their detailed description:
+
+		  Power Module Redundancy
+                        Intended for a single AC power source into the chassis
+                        where each Power Module is on its own dedicated circuit.
+                        Total allowed power draw is limited to one less than the
+                        number of Power Modules when more than one Power Module is
+                        present. One Power Module can fail without affecting blade
+                        operation. Multiple Power Module failures can cause
+                        the chassis to power off. Note that some blades may not be
+                        allowed to power on if doing so would exceed the policy power
+                        limit.
+
+		  Power Module Redundancy with Blade Throttling Allowed
+                        Very similar to the Power Module Redundancy policy. This
+                        policy allows you to draw more total power; however, capable
+                        blades may be allowed to throttle down if one Power Module fails.
+
+		  Basic Power Management
+                        Total allowed power is higher than other policies and is limited only
+                        by the total power capacity of all the Power Modules up to the maximum
+                        of chassis power rating. This is the least conservative approach, since
+                        it does not provide any protection for AC power source or Power Module
+                        failure. If any single power supply fails, blade and/or chassis
+                        operation may be affected."
+                 ::= { powerPolicyEntry 2 }
+
+      powerPolicyPwrSupplyFailureLimit  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+		 "The maximum number of power supplies that can fail in a chassis
+                  while still providing redundancy."
+                 ::= { powerPolicyEntry 3 }
+
+      powerPolicyMaxPowerLimit  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+		 "The maximum power available (in watts), based on the number of power modules and
+                  the Power Management Policy setting."
+                 ::= { powerPolicyEntry 4 }
+
+      powerPolicyEstimatedUtilization  OBJECT-TYPE
+                 SYNTAX  INTEGER
+                 ACCESS  read-only
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "The estimated utilization (as a percentage) based on current power usage."
+                 ::= { powerPolicyEntry 5 }
+
+      powerPolicyActivate  OBJECT-TYPE
+                 SYNTAX  INTEGER {
+                   disabled(0),
+                   enabled(1)
+                 }
+                 ACCESS  read-write
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "When read, this object provides the status of this power policy. If the
+                  value is enabled(1), it means this is the active power policy for the
+                  associated domain. When set to a value of enabled(1), the power policy
+                  will be made the active one for the associated domain. A set of disabled(0)
+                  is not allowed.
+
+                  The SET may fail when the user goes from a less restrictive policy
+                  to a more restrictive policy, e.g. no power management to redundant power
+                  modules.
+
+                  This happens because the IMM might have allocated more power for components
+                  in the less restrictive policy. Then if a user wants to go to a more restrictive
+                  policy, the power available may be lower than what was already allocated.
+
+                  The SET should always succeed if a user goes from a more restrictive to
+                  a less restrictive policy."
+                 ::= { powerPolicyEntry 6 }    
+
+     -- ********************************************************************************
+     -- Power Domain Power Trending 
+     -- ********************************************************************************
+      powerPowerTrending  OBJECT IDENTIFIER ::= { fuelGauge 3 }
+ 
+        powerTrendingPeriod  OBJECT-TYPE
+                 SYNTAX  INTEGER  {
+                        lastHour(0),
+                        last6Hours(1),
+                        last12Hours(2),
+                        last24Hours(3)
+                 }
+                 ACCESS  read-write
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "Specify time period for power domain 1 power trending information
+                 table view.
+
+                 NOTE: This time period should be configured before displaying the
+                 following Power Trending Information table for Power Domain."
+                 ::= { powerPowerTrending 1 }
+                 
+        powerTrendingPowerType OBJECT-TYPE
+                 SYNTAX  INTEGER {
+                   dc(0),
+                   ac(1)
+                   }
+                 ACCESS  read-write
+                 STATUS  mandatory
+                 DESCRIPTION
+                 "This field is used to display or set the power type displayed in the Power Trending Table."
+                 ::= { powerPowerTrending 2 }
+                 
+
+     -- ********************************************************************************
+     -- Power Domain Power Trending Table
+     -- ********************************************************************************
+       powerTrendingSampleTable  OBJECT-TYPE
+                SYNTAX  SEQUENCE OF PowerTrendingSampleEntry
+                ACCESS  not-accessible
+                STATUS  mandatory
+                DESCRIPTION
+                "Table of Power Domain 1 Power Trending Information."
+                ::= { powerPowerTrending 3 }
+
+       powerTrendingSampleEntry OBJECT-TYPE
+                SYNTAX PowerTrendingSampleEntry
+                ACCESS  not-accessible
+                STATUS  mandatory
+                DESCRIPTION
+                "Power Domain 1 Power Trending Sample entry."
+                INDEX { powerTrendingSampleIndex }
+                ::= { powerTrendingSampleTable 1 }
+
+       PowerTrendingSampleEntry ::= SEQUENCE {
+                powerTrendingSampleIndex INTEGER,
+                powerTrendingSampleTimeStamp OCTET STRING,
+                powerTrendingSampleAve INTEGER,
+                powerTrendingSampleMin INTEGER,
+                powerTrendingSampleMax INTEGER
+                }
+
+       powerTrendingSampleIndex  OBJECT-TYPE
+                SYNTAX  INTEGER
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                "Power Trending Sample Table Index."
+                ::= { powerTrendingSampleEntry 1 }
+
+       powerTrendingSampleTimeStamp  OBJECT-TYPE
+                SYNTAX  OCTET STRING
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                "Power Trending Sample Table Timestamp."
+                ::= { powerTrendingSampleEntry 2 }
+
+       powerTrendingSampleAve  OBJECT-TYPE
+                SYNTAX  INTEGER
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                "Power Trending Table Average Power."
+                ::= { powerTrendingSampleEntry 3 }
+
+       powerTrendingSampleMin  OBJECT-TYPE
+                SYNTAX  INTEGER
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                "Power Trending Table Minimum Power."
+                ::= { powerTrendingSampleEntry 4 }
+
+       powerTrendingSampleMax  OBJECT-TYPE
+                SYNTAX  INTEGER
+                ACCESS  read-only
+                STATUS  mandatory
+                DESCRIPTION
+                "Power Trending Table Maximum Power."
+                ::= { powerTrendingSampleEntry 5 }  
+    
+  -- ***********************************************************************
+  --  Power Module  IMM2-only
+  -- ***********************************************************************
+    powerModule OBJECT IDENTIFIER ::= { monitors 11 }
+
+    powerNumber     OBJECT-TYPE
+         SYNTAX     Gauge
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION    "The present number of rows in the power module table."
+         ::= { powerModule 1 }
+
+    powerTable      OBJECT-TYPE
+         SYNTAX     SEQUENCE OF PowerEntry
+         ACCESS     not-accessible
+         STATUS     mandatory
+         DESCRIPTION	"This table contains power inventory information."
+         ::= { powerModule 2 }
+
+    powerEntry      OBJECT-TYPE
+         SYNTAX     PowerEntry
+         ACCESS     not-accessible
+         STATUS     mandatory
+         DESCRIPTION	"Each row contains parameters related to a power module inventory channel."
+         INDEX      { powerIndex }
+         ::= { powerTable 1 }
+
+    PowerEntry ::=
+         SEQUENCE {
+	     powerIndex             INTEGER (1..100),
+	     powerFruName           DisplayString,
+         powerPartNumber        DisplayString,
+         powerFRUNumber         DisplayString,
+         powerFRUSerialNumber   DisplayString,
+		 powerHealthStatus      DisplayString   
+         }
+
+    powerIndex      OBJECT-TYPE
+         SYNTAX     INTEGER (1..100)
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"This column is used to identify a particular power module inventory channel."
+         ::= { powerEntry 1 }
+
+    powerFruName    OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"power module FRU name."
+         ::= { powerEntry 2 }
+
+    powerPartNumber OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"power module Part Number. View as a table and not as individual entries for consistent results."
+         ::= { powerEntry 3 }
+
+    powerFRUNumber  OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"power module FRU Number.  View as a table and not as individual entries for consistent results."
+         ::= { powerEntry 4 }
+
+    powerFRUSerialNumber    OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"power module Serial Number. View as a table and not as individual entries for consistent results."
+         ::= { powerEntry 5 }
+         
+    powerHealthStatus	OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"A description of the power module status."
+         ::= { powerEntry 6 }	
+
+  -- ***********************************************************************
+  --  Disk  IMM2-only
+  -- ***********************************************************************
+    disks OBJECT IDENTIFIER ::= { monitors 12 }  
+    
+    diskNumber      OBJECT-TYPE
+         SYNTAX     Gauge
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"The present number of rows in the disk module table."
+         ::= { disks 1 }
+
+    diskTable      OBJECT-TYPE
+         SYNTAX     SEQUENCE OF DiskEntry
+         ACCESS     not-accessible
+         STATUS     mandatory
+         DESCRIPTION	"This table contains disk inventory information."
+         ::= { disks 2 }
+
+    diskEntry       OBJECT-TYPE
+         SYNTAX     DiskEntry
+         ACCESS     not-accessible
+         STATUS     mandatory
+         DESCRIPTION	"Each row contains parameters related to a disk module inventory channel."
+         INDEX      { diskIndex }
+         ::= { diskTable 1 }
+
+    DiskEntry ::=
+         SEQUENCE {
+	     diskIndex         INTEGER (0..100),
+	     diskFruName        DisplayString,
+		 diskHealthStatus   DisplayString   
+         }
+
+    diskIndex       OBJECT-TYPE
+         SYNTAX     INTEGER (0..100)
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"This column is used to identify a particular 
+				disk module inventory channel."
+         ::= { diskEntry 1 }
+
+    diskFruName     OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"disk module FRU name."
+         ::= { diskEntry 2 }
+         
+    diskHealthStatus    OBJECT-TYPE
+         SYNTAX     DisplayString (SIZE(0..31))
+         ACCESS     read-only
+         STATUS     mandatory
+         DESCRIPTION	"A description of the disk module status."
+         ::= { diskEntry 3 }	
+    
+    
+    -- ***********************************************************************
+    -- Event Log Information  common to IMM1 and IMM2
+    -- ***********************************************************************
+    eventLog   OBJECT IDENTIFIER ::= { errorLogs 1 } 
+   
+     eventLogTable OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF EventLogEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of event logs.  View as a table and not as individual entries
+                    for consistent results."
+                    ::= { eventLog 1 }
+
+     eventLogEntry OBJECT-TYPE
+                    SYNTAX EventLogEntry 
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Event log entries.  View as a table and not as individual entries for
+                    consistent results."
+                    INDEX { eventLogIndex }
+                    ::= { eventLogTable 1 }
+                    
+
+     EventLogEntry ::= SEQUENCE { 
+                  eventLogIndex INTEGER,
+                  eventLogString OCTET STRING,
+		  eventLogSeverity INTEGER,
+		  eventLogDate OCTET STRING,
+		  eventLogTime OCTET STRING
+     }
+
+
+     eventLogIndex   OBJECT-TYPE
+                  SYNTAX  INTEGER (1..1000000)
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Event log index number. View as a table and not as individual entries for
+                  consistent results."
+                  ::= { eventLogEntry 1 }
+
+     eventLogString OBJECT-TYPE
+                  SYNTAX  OCTET STRING 
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Contains a string of information to detail the event.  View as a table and
+                  not as individual entries for consistent results."
+                  ::= { eventLogEntry 2}
+
+     eventLogSeverity OBJECT-TYPE
+                  SYNTAX  INTEGER{
+		  error(0),
+		  warning(1),
+		  information(2),
+		  other(3)
+	          }
+	          ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Contains a information to detail the severity of the event.  View as a table and
+                  not as individual entries for consistent results."
+                  ::= { eventLogEntry 3}
+
+     eventLogDate  OBJECT-TYPE
+                  SYNTAX  OCTET STRING 
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The Date  of the Event occured. View as a table and
+                  not as individual entries for consistent results."
+                  ::= { eventLogEntry 4}
+
+     eventLogTime  OBJECT-TYPE
+                  SYNTAX  OCTET STRING 
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "The  Time of the Event occured. View as a table and
+                  not as individual entries for consistent results."
+                  ::= { eventLogEntry 5}
+
+
+     eventLogClr    OBJECT-TYPE
+                  SYNTAX  INTEGER {
+                    execute(1)
+                   }
+                  ACCESS  write-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Clear the event log."
+                  ::= { eventLog 3 }
+
+    -- ***********************************************************************
+    -- Event Log Information  IMM2-only 
+    -- ***********************************************************************
+
+    eventLogTftpServer    OBJECT-TYPE
+                  SYNTAX  OCTET STRING (SIZE(0..63))
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "To save  the eventLog if it is not empty, 
+                  set the IP address or host name of the TFTP server where
+                  the file should be transferred. The address must be entered in a
+                  dotted decimal IP string (e.g. 9.37.44.2), or equivalent for IPv6."
+                  ::= { eventLog 4 }
+
+    eventLogFileName      OBJECT-TYPE
+                  SYNTAX  OCTET STRING (SIZE(0..254))
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "File name of the saved log file on the target system."
+                  ::= { eventLog 5 }
+
+    eventLogSaveStart    OBJECT-TYPE
+                  SYNTAX INTEGER {
+                    execute(1),
+                    execute-nowait(2)
+                  }
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Start saving the eventLog file to the specified target file
+                  and system.  
+                  Using execute will cause the SNMP client to wait for the save
+                  operation to complete.
+                  Using execute-nowait will not cause the SNMP client to wait for
+                  the save to complete. Instead it will save the configuration in
+                   the background.
+
+                  Note 1: Both eventLogTftpServer and 
+                  eventLogFileName must be set. 
+                  Note 2: Depending on the target, it might take up to several
+                  seconds for the save operation to complete.  
+                  Note 3: Use eventLogStatus to confirm the status of                            
+                  the last operation.
+                  
+                  NOTE: Value returned for the GET command is meaningless
+                  for this MIB object."
+                  ::= { eventLog 6 }
+
+
+    eventLogSaveStatus        OBJECT-TYPE
+                  SYNTAX INTEGER {
+                    success(0),
+                    failed(1)
+                  }
+                  ACCESS  read-only
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Get the status of the last save operation which
+                  was initiated through SNMP method."
+                  ::= { eventLog 7 }
+
+
+-- ***********************************************************************
+--  Configure the IMM
+-- ***********************************************************************
+    -- ***********************************************************************
+    -- Remote Access Configuration
+    -- ***********************************************************************
+    remoteAccessConfig  OBJECT IDENTIFIER ::= { configureSP 1 } 
+     
+     -- ***********************************************************************
+     -- General Remote Access and Remote Alerts Configuration
+     -- ***********************************************************************
+     generalRemoteCfg    OBJECT IDENTIFIER ::= { remoteAccessConfig 1 } 
+     
+      remoteAlertRetryDelay OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     noDelay(0),
+                     oneHalfMinute(30),
+                     oneMinute(60),
+                     oneAndHalfMinutes(90),
+                     twoMinutes(120),
+                     twoAndHalfMinutes(150),
+                     threeMinutes(180),
+                     threeAndHalfMinutes(210),
+                     fourMinutes(240)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Number in seconds to delay between retries if sending a 
+                   remote alert is unsuccessful." 
+                   ::= { generalRemoteCfg 1 }
+                   
+      remoteAlertRetryCount OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     noretry(0),
+                     retry1(1),
+                     retry2(2),
+                     retry3(3),
+                     retry4(4),
+                     retry5(5),
+                     retry6(6),
+                     retry7(7),
+                     retry8(8)
+                   } 
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Number of additional times a remote alert will be
+                   retried if not succesfully sent. A value of zero indicates 
+                   no retries will be attempted." 
+                   ::= { generalRemoteCfg 2 }
+   
+      remoteAlertEntryDelay OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     noDelay(0),
+                     oneHalfMinute(30),
+                     oneMinute(60),
+                     oneAndHalfMinutes(90),
+                     twoMinutes(120),
+                     twoAndHalfMinutes(150),
+                     threeMinutes(180),
+                     threeAndHalfMinutes(210),
+                     fourMinutes(240)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Number in seconds to delay between entries if sending a 
+                   remote alert is unsuccessful." 
+                   ::= { generalRemoteCfg 3 }
+
+     snmpCriticalAlerts	OBJECT-TYPE
+		   SYNTAX  INTEGER {
+		     disabled(0),
+		     enabled(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "If Enabled,criticalAlerts will be sent to
+                    SNMP, else critical alerts will not be sent." 
+                    ::= { generalRemoteCfg 4 }
+
+      snmpWarningAlerts		OBJECT-TYPE
+		  SYNTAX  INTEGER {
+		    disabled(0),
+		    enabled(1)
+                  }
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "If Enabled,warningAlerts will be sent to
+                   SNMP , else warning alerts will not be sent." 
+                   ::= { generalRemoteCfg 5 }
+
+      snmpSystemAlerts		OBJECT-TYPE
+		  SYNTAX  INTEGER {
+ 		    disabled(0),
+		    enabled(1)
+                  }
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "If Enabled,systemAlerts will be sent to
+                   SNMP , else system alerts will not be sent." 
+                   ::= { generalRemoteCfg 6 }			
+
+      remoteAccessTamperDelay OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     nowait(0),        --IMM2-only
+                     oneMinute(1),
+                     twoMinutes(2),
+                     threeMinutes(3),  --IMM2-only
+                     fourMinutes(4),   --IMM2-only
+                     fiveMinutes(5),
+                     sixMinutes(6),    --IMM2-only
+                     sevenMinutes(7),  --IMM2-only
+                     tenMinutes(10),
+                     fifteenMinutes(15),
+                     twentyMinutes(20),
+                     thirtyMinutes(30),
+                     sixtyMinutes(60),
+                     oneTwentyMinutes(120),
+                     oneEightyMinutes(180),
+                     twoFortyMinutes(240)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Number in minutes to prohibit a remote login attempt 
+                   after more than 5 sequential login attempts have failed." 
+                   ::= { generalRemoteCfg 7 }
+                   
+      userAuthenticationMethod OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       localOnly(0),
+                       ldapOnly(1),
+                       localFirstThenLdap(2),
+                       ldapFirstThenLocal(3)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Use this field to specify how users attempting to login should be authenticated. 
+                    There are two methods: 
+                       Local authentication. Userid and password are verified by searching the list 
+                          of users locally configured under Local Login Profiles.
+                       LDAP based authentication. Users are authenticated via a remote LDAP server.
+                    One or both authentication methods can be selected. If both methods should be 
+                    used, the order must be specified."
+                   ::= { generalRemoteCfg 8 }
+
+
+      webInactivityTimeout OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       oneMinutes(0),
+                       fiveMinutes(1),
+                       tenMinutes(2),
+                       fifteenMinutes(3),
+                       twentyMinutes(4),
+                       noTimeout(5),
+                       userPicksTimeout(6)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Use this field to indicate how long, in minutes, the IMM subsystem will wait 
+                    before disconnecting an inactive web session. Select the no timeout option to 
+                    disable this feature. Select the User picks timeout option if the timeout should 
+                    instead be selected by the user during the login process."
+                   ::= { generalRemoteCfg 9 }
+
+              
+    -- ***********************************************************************
+    -- SNMP alert filters
+    -- ***********************************************************************
+              
+      snmpAlertFilters OBJECT IDENTIFIER ::= { generalRemoteCfg 10 }
+
+      safSpTrapTempC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                               disabled(0),
+                               enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Temperature threshold exceeded."
+                            ::= { snmpAlertFilters 2 }
+
+       safSpTrapVoltC       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Voltage threshold exceeded."
+                            ::= { snmpAlertFilters 3 }
+
+       safSpTrapPowerC      OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Power failure."
+                            ::= { snmpAlertFilters 4 }
+
+       safSpTrapHdC         OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Hard disk drive failure."
+                            ::= { snmpAlertFilters 5 }
+
+       safSpTrapFanC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Single Fan failure."
+                            ::= { snmpAlertFilters 6 }
+
+
+       safSpTrapIhcC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Incompatible hardware configuration."
+                            ::= { snmpAlertFilters 7 }
+
+       safSpTrapCPUC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: CPU Error."
+                            ::= { snmpAlertFilters 8 }
+
+       safSpTrapMemoryC     OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Memory Error."
+                            ::= { snmpAlertFilters 9 }
+
+       safSpTrapRdpsC       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                  "Critical Alert: Redundant Power Supply failure."
+                            ::= { snmpAlertFilters 10 }
+
+       safSpTrapHardwareC   OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Other Failure - refer to Message ID for specific condition."
+                            ::= { snmpAlertFilters 11 }
+
+
+       safSpTrapRdpsN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                  "Non-Critical Alert: Redundant Power Supply failure."
+                            ::= { snmpAlertFilters 12 }
+
+       safSpTrapTempN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Temperature threshold exceeded."
+                            ::= { snmpAlertFilters 13 }
+
+       safSpTrapVoltN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Voltage threshold exceeded."
+                            ::= { snmpAlertFilters 14 }
+
+       safSpTrapPowerN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Power."
+                            ::= { snmpAlertFilters 15 }
+
+       safSpTrapFanN        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Fan Error."
+                            ::= { snmpAlertFilters 16 }
+
+       safSpTrapCPUN        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Memory Error."
+                            ::= { snmpAlertFilters 17 }
+
+       safSpTrapMemoryN     OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Memory Error."
+                            ::= { snmpAlertFilters 18 }
+
+       safSpTrapHardwareN   OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Warning - refer to Message ID for specific condition."
+                            ::= { snmpAlertFilters 19 }
+
+       safSpTrapRLogin      OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Sev-Off Alert: Event Remote Login."
+                            ::= { snmpAlertFilters 20 }
+
+
+       safSpTrapOsToS       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: OS Timeout value exceeded."
+                            ::= { snmpAlertFilters 21 }
+
+       safSpTrapAppS        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Application Alert. Refer to Message ID for specific condition."
+                            ::= { snmpAlertFilters 22 }
+
+       safSpTrapPowerS       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Power on or off."  -- Off only for IMM1
+                              ::= { snmpAlertFilters 23 }
+
+       safSpTrapBootS       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: System Boot Failure."
+                            ::= { snmpAlertFilters 24 }
+
+       safSpTrapLdrToS      OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: OS Loader Timeout."
+                            ::= { snmpAlertFilters 25 }
+
+       safSpTrapPFAS        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Predictive Failure Analysis(PFA) information."
+                            ::= { snmpAlertFilters 26 }
+
+       safSpTrapSysLogS     OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: System Log 75% full."
+                            ::= { snmpAlertFilters 27 }
+
+       safSpTrapNwChangeS   OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Network change notification."
+                            ::= { snmpAlertFilters 28 }
+ 
+
+      -- ***********************************************************************
+      -- begin account security management
+      -- ***********************************************************************
+
+       customSecuritySettings OBJECT IDENTIFIER ::= { generalRemoteCfg 20 }
+
+           loginPasswordRequired OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     disabled(0),
+                     enabled(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "If enabled, all users require a login password to access the IMM
+                   via the CLI and Web interfaces.  The default value is disabled."
+                   ::= { customSecuritySettings 1 }
+
+           passwordExpirationPeriod OBJECT-TYPE
+                   SYNTAX  INTEGER
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The number of days before login passwords expire.  The minimum
+                   value is 1 day and the maximum value is 365 days.  The default
+                   value is 90 days.  A value of 0 disables this option."
+                   ::= { customSecuritySettings 2 }
+
+           minimumPasswordReuseCycle OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     none(0),
+                     onePassword(1),
+                     twoPasswords(2),
+                     threePasswords(3),
+                     fourPasswords(4),
+                     fivePasswords(5)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The number of unique passwords a user must choose before
+                   reusing a password.  The default value is none."
+                   ::= { customSecuritySettings 3 }
+
+           complexPasswordRulesEnforced OBJECT-TYPE  --IMM1-only, omitted by IMM2 in error?
+                   SYNTAX  INTEGER {
+                     disabled(0),
+                     enabled(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "If enabled, password should contains at least one numeric and 
+                   one alphabetic character."
+                   ::= { customSecuritySettings 4 }
+
+           minimumPasswordLength OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                     passwordLengthOne(1),   -- IMM1 setting name
+                     passwordLengthTwo(2),   -- IMM1 setting name
+                     passwordLengthThree(3), -- IMM1 setting name
+                     passwordLengthFour(4),  -- IMM1 setting name
+                     passwordLength5(5),
+                     passwordLength6(6),
+                     passwordLength7(7),
+                     passwordLength8(8),
+                     passwordLength9(9),
+                     passwordLength10(10),
+                     passwordLength11(11),
+                     passwordLength12(12),
+                     passwordLength13(13),
+                     passwordLength14(14),
+                     passwordLength15(15),
+                     passwordLength16(16)                   
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The required minimum number of characters in the new password.
+                    The default value is 8.
+
+                   A SET of this object is ignored until the complexPasswordRules option is enabled
+                   and the minimumPasswordReuseCycle is not none(0)"
+                   ::= { customSecuritySettings 5 }
+
+           defaultAdminPasswordExpired OBJECT-TYPE  --IMM2-only
+                   SYNTAX  INTEGER {
+                     disabled(0),
+                     enabled(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "If enabled, the factory default 'USERID' account password must
+                   be changed on next login.  The default value is disabled."
+                   ::= { customSecuritySettings 6 }
+
+
+           minimumDiffCharsPassword OBJECT-TYPE  --IMM2-only
+                   SYNTAX  INTEGER {
+                     none(0),
+                     oneChar(1),
+                     twoChars(2),
+                     threeChars(3),
+                     fourChars(4),
+                     fiveChars(5),
+                     sixChars(6),
+                     sevenChars(7),
+                     eightChars(8),
+                     nineChars(9),
+                     tenChars(10),
+                     elevenChars(11),
+                     twelveChars(12),
+                     thirteenChars(13),
+                     fourteenChars(14),
+                     fifteenChars(15)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The required minimum number of characters in the new password
+                   different from the previous password.  The default value is 2.
+
+                   A SET of this object is ignored until the complexPasswordRules option is enabled
+                   and the minimumPasswordReuseCycle is not none(0)"
+                   ::= { customSecuritySettings 7 }
+
+           changePasswordFirstAccess OBJECT-TYPE  --IMM2-only
+                   SYNTAX  INTEGER {
+                     disabled(0),
+                     enabled(1)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "If enabled, the login user will be forced to change their password on
+                   the first access after the account has been established or on
+                   the first access after an administrator has changed the password
+                   for the user, except for the administrator password for USERID.
+                   The default value is disabled."
+                   ::= { customSecuritySettings 8 }
+
+           accountLockoutPeriod OBJECT-TYPE  --IMM2-only
+                   SYNTAX  INTEGER {       
+                     nowait(0),        
+                     oneMinute(1),
+                     twoMinutes(2),
+                     fiveMinutes(5),
+                     tenMinutes(10),
+                     fifteenMinutes(15),
+                     twentyMinutes(20),
+                     thirtyMinutes(30),
+                     sixtyMinutes(60),
+                     oneTwentyMinutes(120),
+                     oneEightyMinutes(180),
+                     twoFortyMinutes(240)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The period of time in minutes that a user is locked out after the
+                   maximum number of login failures was reached.  The minimum value is
+                   is 1 minute and the maximum value is 240 minutes.  The default value
+                   is 2 minutes for the Legacy security level and 60 minutes for the
+                   High security level.  A value of 0 disables this option."
+                   ::= { customSecuritySettings 9 }
+
+           maxLoginFailures OBJECT-TYPE  --IMM2-only
+                   SYNTAX  INTEGER {
+                     none(0),
+                     oneTime(1),
+                     twoTimes(2),
+                     threeTimes(3),
+                     fourTimes(4),
+                     fiveTimes(5),
+                     sixTimes(6),
+                     sevenTimes(7),
+                     eightTimes(8),
+                     nineTimes(9),
+                     tenTimes(10)
+                   }
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "The maximum number of login failures before a user account is locked.
+                   A value of 0 disables this option.  The default value is 5."
+                   ::= { customSecuritySettings 10 }
+
+
+           passwordChangeInterval OBJECT-TYPE  --IMM2-only
+                   SYNTAX  INTEGER
+                   ACCESS  read-write
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "A minimum period of time that user is not able to change
+                   their own password. The range of acceptable values will be
+                   from 0 to 240 (or 10 days). A value of 0 disables this
+                   option. If the password expiration period is set, it must be
+                   greater than the minimum password change interval."
+                   ::= { customSecuritySettings 11 }
+
+
+    -- ***********************************************************************
+    -- IMM Serial Port Configuration
+    -- ***********************************************************************
+     serialPortCfg  OBJECT IDENTIFIER ::= { remoteAccessConfig 2 }
+
+
+     portBaud     OBJECT-TYPE   -- IMM2-only
+                  SYNTAX  INTEGER {
+                    baud9600(3),
+                    baud19200(4),
+                    baud38400(5),
+                    baud57600(6),
+                    baud115200(7)
+                  }
+                  ACCESS  read-write
+                  STATUS  mandatory              
+                  DESCRIPTION
+                  "Baud rate for the serial port."
+                  ::= { serialPortCfg 1 }
+
+
+
+     portParity   OBJECT-TYPE   -- IMM2-only
+                  SYNTAX  INTEGER {
+                    none(0),
+                    odd(1),
+                    even(3)
+                  }
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Parity setting for the serial port."
+                  ::= { serialPortCfg 2 }
+
+      -- ***********************************************************************
+      -- Serial Redirect
+      -- ***********************************************************************
+      serialRedirect OBJECT IDENTIFIER ::= { serialPortCfg 3 }
+     
+      enterCLIkeySeq  OBJECT-TYPE
+                     SYNTAX  OCTET STRING(SIZE(0..15))
+                     ACCESS  read-write
+                     STATUS  mandatory
+                     DESCRIPTION
+                     "This is the keystroke sequence used to enter the CLI. 
+                      This sequence must have at least one character. The caret symbol (^)
+                      has a special meaning in this sequence. It denotes 'Ctrl' for keystrokes that
+                      map to Ctrl sequences (for example, ^[ for the escape key and ^M for carriage
+                      return). All ocurrences of ^ will be interpreted as part of a Ctrl sequence.
+                      Refer to an ASCII-to-key conversion table for a complete list of Ctrl sequences.
+                      The default value for this field is '^[(' i.e. ESC followed by (." 
+                     ::= { serialRedirect 1 }
+
+     portStopBits OBJECT-TYPE   -- IMM2-only
+                  SYNTAX  INTEGER {
+                    oneStopbit(0),
+                    twoOrOnePtFive(1)
+                  }
+                  ACCESS  read-write
+                  STATUS  mandatory
+                  DESCRIPTION
+                  "Number of stop bits for the serial port."
+                  ::= { serialPortCfg 4 }
+
+
+     portCLImode OBJECT-TYPE   -- IMM2-only
+                    SYNTAX  INTEGER {
+                      cliDisable(0),
+                      cliWithEMScompatibleKeystrokeSeq(1),
+                      cliWithUserDefinedKeystrokeSeq(2)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Use this field to select the CLI (command line interface) mode for this port.
+                    The CLI mode disablies serial redirect, or pecifies the type of keystroke
+                    sequences to use for entering (returning to) the CLI from the system console."
+                    ::= { serialPortCfg 18 }
+
+
+     -- ***********************************************************************
+     -- Remote Alert Profiles
+     -- ***********************************************************************
+     remoteAlertIds OBJECT IDENTIFIER ::= { remoteAccessConfig 3 }
+     
+
+    remoteAlertIdsTable  OBJECT-TYPE
+                            SYNTAX  SEQUENCE OF RemoteAlertIdsEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Table of remote alert entries.
+                            This table lets you configure remote alert recipients. 
+ 	                        You can define up to 12 unique recipients. "
+                            ::= {  remoteAlertIds 1 }
+
+      remoteAlertIdsEntry  OBJECT-TYPE
+                            SYNTAX RemoteAlertIdsEntry 
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Remote alert entries."
+                            INDEX { remoteAlertIdEntryIndex }
+                            ::= { remoteAlertIdsTable 1 }
+                     
+
+      RemoteAlertIdsEntry ::= SEQUENCE {
+                   remoteAlertIdEntryIndex INTEGER,
+                   remoteAlertIdEntryStatus INTEGER,
+                   remoteAlertIdEntryName OCTET STRING,
+                   remoteAlertIdEmailAddr OCTET STRING,
+                   remoteAlertIdEntryCriticalAlert INTEGER,
+		   remoteAlertIdEntryWarningAlert INTEGER,
+	           remoteAlertIdEntrySystemAlert INTEGER,
+	 	   remoteAlertIdEntryAttachmentsToEmailAlerts INTEGER,
+                   remoteAlertIdEntrySyslogPortAssignment INTEGER,  -- IMM2-only  
+                   remoteAlertIdEntrySyslogHostname OCTET STRING,  -- IMM2-only
+                   remoteAlertIdEntryType INTEGER  -- IMM2-only
+      }
+
+
+      remoteAlertIdEntryIndex  OBJECT-TYPE
+                                SYNTAX  INTEGER  (1..10000)
+                                ACCESS  read-only
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "Index for remote alert entry."  
+                                ::= { remoteAlertIdsEntry 1 }
+
+      remoteAlertIdEntryStatus OBJECT-TYPE
+                                SYNTAX  INTEGER {
+                                  disabled(1),
+                                  enabled(2)                
+                                }
+                                ACCESS  read-write
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "If enabled alerts will be sent to this alert 
+                                recipient else alerts will not be sent."
+                                ::= { remoteAlertIdsEntry 2 }
+
+
+      remoteAlertIdEntryName	  OBJECT-TYPE
+                                  SYNTAX  OCTET STRING(SIZE(0..50))
+                                  ACCESS  read-write
+                                  STATUS  mandatory
+                                  DESCRIPTION
+                                  "A null terminated string that contains 
+                                  a text description of this entry." 
+                                   
+                                  ::= { remoteAlertIdsEntry 3 }
+
+      remoteAlertIdEmailAddr     OBJECT-TYPE
+                                  SYNTAX  OCTET STRING(SIZE(0..320)) -- IMM1 limited to 64
+                                  ACCESS  read-write
+                                  STATUS  mandatory
+                                  DESCRIPTION
+                                  "A null terminated string that 
+                                  contains a E-Mail Address. For example 'jeb@us.ibm.com'.
+                                  Used only for a E-mail over Lan."
+                                  
+                                  ::= { remoteAlertIdsEntry 4} 
+       
+      remoteAlertIdEntryCriticalAlert OBJECT-TYPE
+                                  SYNTAX  INTEGER {
+					disabled(0),
+					enabled(1)
+                                  }
+                                  ACCESS  read-write
+                                  STATUS  mandatory
+                                  DESCRIPTION
+                                  "If Enabled,criticalAlerts will be sent to this
+                                  remote alert receipient,else critical alerts will not be sent." 
+                                  ::= { remoteAlertIdsEntry 5 }
+
+
+     remoteAlertIdEntryWarningAlert OBJECT-TYPE
+                                  SYNTAX  INTEGER {
+					disabled(0),
+					enabled(1)
+                                  }
+                                  ACCESS  read-write
+                                  STATUS  mandatory
+                                  DESCRIPTION
+                                  "If Enabled,warningAlerts will be sent to this
+                                  remote alert receipient,else warningAlerts will not be sent." 
+                                  ::= { remoteAlertIdsEntry 6 }
+
+     remoteAlertIdEntrySystemAlert OBJECT-TYPE
+                                  SYNTAX  INTEGER {
+					disabled(0),
+					enabled(1)
+                                  }
+                                  ACCESS  read-write
+                                  STATUS  mandatory
+                                  DESCRIPTION
+                                  "If Enabled,systemAlerts will be sent to this
+                                  remote alert receipient,else systemAlerts will not be sent." 
+                                  ::= { remoteAlertIdsEntry 7 }
+	
+
+      remoteAlertIdEntryAttachmentsToEmailAlerts  OBJECT-TYPE
+                    	 SYNTAX  INTEGER {
+		     	   noAttachments(0),
+                      	   attachEventLog(1)
+                    	}
+			ACCESS  read-write
+			STATUS  mandatory
+			DESCRIPTION
+			"Indicates if the event log should be attached to  
+		 	a email alert." 
+		 	::= { remoteAlertIdsEntry 8 }
+
+
+      remoteAlertIdEntrySyslogPortAssignment OBJECT-TYPE  -- IMM2-only
+                      SYNTAX  INTEGER 
+                      ACCESS  read-write
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Syslog port number."
+                      ::= { remoteAlertIdsEntry 9 }                  
+                      
+      remoteAlertIdEntrySyslogHostname OBJECT-TYPE  -- IMM2-only
+                      SYNTAX  OCTET STRING (SIZE(0..63)) 
+                      ACCESS  read-write
+                      STATUS  mandatory
+                      DESCRIPTION
+                      "Syslog hostname or IP address."
+                      ::= { remoteAlertIdsEntry 10 }
+
+      
+      remoteAlertIdEntryType OBJECT-TYPE
+                                SYNTAX  INTEGER {
+                                  email(1),
+                                  syslog(2)                
+                                }
+                                ACCESS  read-write
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "Alert recipient type."
+                                ::= { remoteAlertIdsEntry 11 }                    
+
+      remoteAlertFiltersTable  OBJECT-TYPE
+                            SYNTAX  SEQUENCE OF RemoteAlertFiltersEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Table of Alert Filters.  The  entries (rows) in this table correspond 1-1 with the entries in the 
+                             remoteAlertIdsTable.  They are correlated by index.  "
+                            ::= {  remoteAlertIds 2 }
+                            
+      remoteAlertFiltersEntry  OBJECT-TYPE
+                            SYNTAX RemoteAlertFiltersEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Remote Filters entries."
+                            INDEX { rafIndex }
+                            ::= { remoteAlertFiltersTable 1 }
+                            
+      RemoteAlertFiltersEntry ::= SEQUENCE { 
+                            rafIndex              INTEGER(0..255),   
+                            rafSpTrapTempC        INTEGER,
+                            rafSpTrapVoltC        INTEGER,
+                            rafSpTrapPowerC       INTEGER,
+                            rafSpTrapHdC          INTEGER,
+                            rafSpTrapFanC         INTEGER,
+                            rafSpTrapIhcC         INTEGER,
+                            rafSpTrapCPUC         INTEGER,
+                            rafSpTrapMemoryC      INTEGER,
+                            rafSpTrapRdpsC        INTEGER,
+                            rafSpTrapHardwareC    INTEGER,
+                            rafSpTrapRdpsN        INTEGER,
+                            rafSpTrapTempN        INTEGER,
+                            rafSpTrapVoltN        INTEGER,
+                            rafSpTrapPowerN       INTEGER,
+                            rafSpTrapFanN         INTEGER,
+                            rafSpTrapCPUN         INTEGER,
+                            rafSpTrapMemoryN      INTEGER,
+                            rafSpTrapHardwareN    INTEGER,
+                            rafSpTrapRLogin       INTEGER,
+                            rafSpTrapOsToS        INTEGER,
+                            rafSpTrapAppS         INTEGER,
+                            rafSpTrapPowerS       INTEGER,	
+                            rafSpTrapBootS        INTEGER,
+                            rafSpTrapLdrToS       INTEGER,
+                            rafSpTrapPFAS         INTEGER,
+                            rafSpTrapSysLogS      INTEGER,
+                            rafSpTrapNwChangeS    INTEGER
+      }
+      
+      rafIndex              OBJECT-TYPE
+                            SYNTAX  INTEGER(0..255) 
+                            ACCESS  read-only
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Index for User Authority Level entry."  
+                            ::= { remoteAlertFiltersEntry 1 }
+       
+
+      rafSpTrapTempC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                               disabled(0),
+                               enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Temperature threshold exceeded."
+                            ::= { remoteAlertFiltersEntry 2 }
+
+       rafSpTrapVoltC       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Voltage threshold exceeded."
+                            ::= { remoteAlertFiltersEntry 3 }
+
+       rafSpTrapPowerC      OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Power failure."
+                            ::= { remoteAlertFiltersEntry 4 }
+
+       rafSpTrapHdC         OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Hard disk drive failure."
+                            ::= { remoteAlertFiltersEntry 5 }
+
+       rafSpTrapFanC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Single Fan failure."
+                            ::= { remoteAlertFiltersEntry 6 }
+
+
+       rafSpTrapIhcC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Incompatible hardware configuration."
+                            ::= { remoteAlertFiltersEntry 7 }
+
+       rafSpTrapCPUC        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: CPU Error."
+                            ::= { remoteAlertFiltersEntry 8 }
+
+       rafSpTrapMemoryC     OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Memory Error."
+                            ::= { remoteAlertFiltersEntry 9 }
+
+       rafSpTrapRdpsC       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                  "Critical Alert: Redundant Power Supply failure."
+                            ::= { remoteAlertFiltersEntry 10 }
+
+       rafSpTrapHardwareC   OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Critical Alert: Other Failure - refer to Message ID for specific condition."
+                            ::= { remoteAlertFiltersEntry 11 }
+
+
+       rafSpTrapRdpsN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                  "Non-Critical Alert: Redundant Power Supply failure."
+                            ::= { remoteAlertFiltersEntry 12 }
+
+       rafSpTrapTempN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Temperature threshold exceeded."
+                            ::= { remoteAlertFiltersEntry 13 }
+
+       rafSpTrapVoltN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Voltage threshold exceeded."
+                            ::= { remoteAlertFiltersEntry 14 }
+
+       rafSpTrapPowerN       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Power."
+                            ::= { remoteAlertFiltersEntry 15 }
+
+       rafSpTrapFanN        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Fan Error."
+                            ::= { remoteAlertFiltersEntry 16 }
+
+       rafSpTrapCPUN        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Memory Error."
+                            ::= { remoteAlertFiltersEntry 17 }
+
+       rafSpTrapMemoryN     OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Memory Error."
+                            ::= { remoteAlertFiltersEntry 18 }
+
+       rafSpTrapHardwareN   OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Non-Critical Alert: Warning - refer to Message ID for specific condition."
+                            ::= { remoteAlertFiltersEntry 19 }
+
+       rafSpTrapRLogin      OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "Sev-Off Alert: Event Remote Login."
+                            ::= { remoteAlertFiltersEntry 20 }
+
+
+       rafSpTrapOsToS       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: OS Timeout value exceeded."
+                            ::= { remoteAlertFiltersEntry 21 }
+
+       rafSpTrapAppS        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Application Alert. Refer to Message ID for specific condition."
+                            ::= { remoteAlertFiltersEntry 22 }
+
+       rafSpTrapPowerS       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Power On or Off."  -- Off only for IMM1
+                              ::= { remoteAlertFiltersEntry 23 }
+
+       rafSpTrapBootS       OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: System Boot Failure."
+                            ::= { remoteAlertFiltersEntry 24 }
+
+       rafSpTrapLdrToS      OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: OS Loader Timeout."
+                            ::= { remoteAlertFiltersEntry 25 }
+
+       rafSpTrapPFAS        OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Predictive Failure Analysis(PFA) information."
+                            ::= { remoteAlertFiltersEntry 26 }
+
+       rafSpTrapSysLogS     OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: System Log 75% full."
+                            ::= { remoteAlertFiltersEntry 27 }
+
+       rafSpTrapNwChangeS   OBJECT-TYPE
+                            SYNTAX  INTEGER {
+                              disabled(0),
+                              enabled(1)
+                            }
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                                "System Alert: Network change notification."
+                            ::= { remoteAlertFiltersEntry 28 }
+
+      generateTestAlert  OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                    execute(1)
+                   }
+                   ACCESS  write-only
+                   STATUS  mandatory
+                   DESCRIPTION
+                   "Generate a Test Alert. This will send a test alert to all configured 
+                   and enabled remote alert receipients. The text portion of the 
+                   alert will contain 'Application Posted Alert to IMM'." 
+                   ::= { remoteAlertIds 30 }
+
+     -- ***********************************************************************
+     -- Remote Access Profiles
+     -- ***********************************************************************
+     remoteAccessIds OBJECT IDENTIFIER ::= { remoteAccessConfig 4 }
+     
+
+      remoteAccessIdsTable  OBJECT-TYPE
+                            SYNTAX  SEQUENCE OF RemoteAccessIdsEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Table of remote access profiles.
+
+                            This table lets you to configure all login profiles. 
+                            You can define up to 12 unique profiles. 
+ 	
+                            Note: By default, the remote supervisor adapter  
+                            comes configured with one login profile that allows remote 
+                      	    access using a login ID of 'USERID' and a password of 'PASSW0RD' 
+                      	    (the 0 is a zero). To avoid a potential security exposure, 
+                      	    we strongly recommend that you change this default Login 
+                      	    Profile to values of your choice."
+                            ::= {  remoteAccessIds 1 }
+
+      remoteAccessIdsEntry  OBJECT-TYPE
+                            SYNTAX RemoteAccessIdsEntry 
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Remote access entries."
+                            INDEX { remoteAccessIdEntryIndex }
+                            ::= { remoteAccessIdsTable 1 }
+                     
+
+      RemoteAccessIdsEntry ::= SEQUENCE { 
+                   remoteAccessIdEntryIndex INTEGER,
+                   remoteAccessIdEntryUserId OCTET STRING,
+                   remoteAccessIdEntryPassword OCTET STRING,
+	 	   remoteAccessIdEntryUserPwdLeftDays INTEGER	
+      }
+
+
+      remoteAccessIdEntryIndex  OBJECT-TYPE
+                                SYNTAX  INTEGER(0..255)
+                                ACCESS  read-only
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "Index for Remote access entry."  
+                                ::= { remoteAccessIdsEntry 1 }
+
+      remoteAccessIdEntryUserId    OBJECT-TYPE
+                                SYNTAX  OCTET STRING (SIZE(0..16))
+                                ACCESS  read-write
+                                STATUS  mandatory
+                                DESCRIPTION
+                                "Remote access entry null terminated string that 
+                                contains the user-id. This can only be modified from 
+				blank to non-blank, then back to blank."
+                                ::= { remoteAccessIdsEntry 2 }
+
+      remoteAccessIdEntryPassword OBJECT-TYPE
+                                  SYNTAX  OCTET STRING(SIZE(0..16))
+                                  ACCESS  read-write
+                                  STATUS  mandatory
+                                  DESCRIPTION
+                                  "Remote access entry null terminated string that 
+                                  contains the password. On a read a NULL string 
+                                  will be returned for security reasons." 
+                                  ::= { remoteAccessIdsEntry 3 }
+
+      -- made part of user structure instead of separate structure
+      remoteAccessIdEntryUserPwdLeftDays     OBJECT-TYPE
+                 	        	     SYNTAX  INTEGER(0..365)
+                                	     ACCESS  read-only
+                                	     STATUS  mandatory
+                                	     DESCRIPTION
+                                	     "left days before password expired for selected user"
+                                             ::= {remoteAccessIdsEntry 4  }
+                                  
+      -- 51.1.4.1.4.2
+      remoteAccessUserAuthorityLevelTable  OBJECT-TYPE
+                            SYNTAX  SEQUENCE OF RemoteAccessUserAuthorityLevelEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Table of user authority level profiles."
+                            ::= {  remoteAccessIds 2 }
+                            
+      remoteAccessUserAuthorityLevelEntry  OBJECT-TYPE
+                            SYNTAX RemoteAccessUserAuthorityLevelEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "User authority level entries."
+                            INDEX { ualIndex }
+                            ::= { remoteAccessUserAuthorityLevelTable 1 }
+                            
+      RemoteAccessUserAuthorityLevelEntry ::= SEQUENCE { 
+                   ualIndex INTEGER(0..255),
+                   ualId OCTET STRING (SIZE(0..16)),
+                   ualSupervisor INTEGER,
+                   ualReadOnly INTEGER,
+                   ualAccountManagement INTEGER,
+                   ualConsoleAccess INTEGER,
+                   ualConsoleAndVirtualMediaAccess INTEGER,
+                   ualServerPowerAccess INTEGER,
+                   ualAllowClearLog INTEGER,
+                   ualAdapterBasicConfig INTEGER,
+                   ualAdapterNetworkAndSecurityConfig INTEGER,
+                   ualAdapterAdvancedConfig INTEGER
+      }
+      
+      ualIndex  OBJECT-TYPE
+                    SYNTAX  INTEGER(0..255) 
+                    ACCESS  read-only
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Index for User Authority Level entry."  
+                    ::= { remoteAccessUserAuthorityLevelEntry 1 }
+
+      ualId    OBJECT-TYPE
+                    SYNTAX  OCTET STRING (SIZE(0..16))
+                    ACCESS  read-only
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User ID"
+                    ::= { remoteAccessUserAuthorityLevelEntry 2 }
+
+      ualSupervisor OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User has no restrictions."
+                    ::= { remoteAccessUserAuthorityLevelEntry 3 }
+
+      ualReadOnly OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User has only read-only access, and cannot perform any save, modify, 
+                    clear, or state affecting operations (eg. restart IMM, restore defaults, 
+                    upgrade the firmware, etc.)."
+                    ::= { remoteAccessUserAuthorityLevelEntry 4 }
+
+      ualAccountManagement OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can add/modify/delete users and change the global login settings in 
+                    the Login Profiles panel."
+                    ::= { remoteAccessUserAuthorityLevelEntry 5 }
+
+      ualConsoleAccess OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can access the remote console."
+                    ::= { remoteAccessUserAuthorityLevelEntry 6 }
+
+      ualConsoleAndVirtualMediaAccess OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can access both the remote console and the virtual media feature."
+                    ::= { remoteAccessUserAuthorityLevelEntry 7 }
+
+      ualServerPowerAccess OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can access the power on and restart functions for the remote server. 
+                    These functions are available via the Power/Restart panel."
+                    ::= { remoteAccessUserAuthorityLevelEntry 8 }
+
+      ualAllowClearLog OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can clear the event logs. Everyone can look at the 
+                    event logs, but this particular permission is required to clear the logs."
+                    ::= { remoteAccessUserAuthorityLevelEntry 9 }
+                    
+      ualAdapterBasicConfig OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can modify configuration parameters in the System Settings and Alerts 
+                    panels."
+                    ::= { remoteAccessUserAuthorityLevelEntry 10 }
+                    
+      ualAdapterNetworkAndSecurityConfig OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User can modify configuration parameters in the Security, Network Protocols, 
+                    Network Interface, Port Assignments, and Serial Port panels."
+                    ::= { remoteAccessUserAuthorityLevelEntry 11 }
+                    
+      ualAdapterAdvancedConfig OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "User has no restrictions when configuring the adapter. In addition, the 
+                    user is said to have administrative access to the IMM, meaning that the 
+                    user can also perform the following advanced functions: firmware upgrades, 
+                    PXE network boot, restore adapter factory defaults, modify and restore 
+                    adapter configuration from a configuration file, and restart/reset the 
+                    adapter."
+                    ::= { remoteAccessUserAuthorityLevelEntry 12 }
+
+    -- ************************************************************************************
+    -- Group Profiles for LDAP Users           
+    --    NOTE: This is an IMM1 only function and should return Not Found until implemented                           
+    -- *************************************************************************************
+    groupProfiles  OBJECT IDENTIFIER ::= { remoteAccessConfig 5 }
+      groupIdsTable  OBJECT-TYPE
+                            SYNTAX  SEQUENCE OF GroupIdsEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Table of Group profiles.
+
+                            This table lets you to configure all group profiles.
+                            You can define up to 16 unique profiles."
+                            ::= {  groupProfiles 1 }
+
+      groupIdsEntry  OBJECT-TYPE
+                            SYNTAX GroupIdsEntry
+                            ACCESS  not-accessible
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Group ID entries."
+                            INDEX { groupIndex }
+                            ::= { groupIdsTable 1 }
+
+
+      GroupIdsEntry ::= SEQUENCE {
+                   groupIndex INTEGER,
+                   groupId OCTET STRING,
+                   groupRole OCTET STRING
+                   }
+
+
+      groupIndex  OBJECT-TYPE
+                            SYNTAX  INTEGER(0..255)
+                            ACCESS  read-only
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Index for Group IDs entry."
+                            ::= { groupIdsEntry 1 }
+
+      groupId  OBJECT-TYPE
+                            SYNTAX  OCTET STRING (SIZE(0..63))
+                            ACCESS  read-write
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Group ID. It is a null terminated string that contains the group-id.
+                            It must not be a duplicate of any previously configured ones."
+                            ::= { groupIdsEntry 2 }
+
+
+      groupRole  OBJECT-TYPE
+                            SYNTAX  OCTET STRING
+                            ACCESS  read-only
+                            STATUS  mandatory
+                            DESCRIPTION
+                            "Group Role. It indicates if the group has supervisor, operator,
+                            or custom access."
+                            ::= { groupIdsEntry 3 }
+
+      groupRBSroleTable  OBJECT-TYPE
+                    SYNTAX  SEQUENCE OF GroupRBSroleEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Table of Group Role profiles."
+                    ::= {  groupProfiles 2 }
+
+      groupRBSroleEntry  OBJECT-TYPE
+                    SYNTAX GroupRBSroleEntry
+                    ACCESS  not-accessible
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Group Role entries."
+                    INDEX { groupRBSroleIndex }
+                    ::= { groupRBSroleTable 1 }
+
+      GroupRBSroleEntry ::= SEQUENCE {
+                    groupRBSroleIndex INTEGER,
+                    groupRBSroleId OCTET STRING,
+                    groupRBSSupervisor INTEGER,
+                    groupRBSOperator INTEGER,
+                    groupRBSNetworkSecurity INTEGER,
+                    groupRBSUserAccountManagement INTEGER,
+                    groupRBSRemoteConsoleAccess INTEGER,
+                    groupRBSRemoteConsoleRemoteDiskAccess INTEGER,
+                    groupRBSServerPowerRestartAccess INTEGER,
+                    groupRBSBasicAdapterConfiguration INTEGER,
+                    groupRBSClearEventLog INTEGER,
+                    groupRBSAdvancedAdapterConfiguration INTEGER
+                    }
+
+
+      groupRBSroleIndex  OBJECT-TYPE
+                    SYNTAX  INTEGER(0..255)
+                    ACCESS  read-only
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Index for Group Role entry."
+                    ::= { groupRBSroleEntry 1 }
+
+      groupRBSroleId  OBJECT-TYPE
+                    SYNTAX  OCTET STRING (SIZE(0..63))
+                    ACCESS  read-only
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Group ID"
+                    ::= { groupRBSroleEntry 2 }
+
+      groupRBSSupervisor  OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Group has no restrictions."
+                    ::= { groupRBSroleEntry 3 }
+
+      groupRBSOperator  OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Group has read-only access, and cannot perform
+                    any save, modify, clear, or state affecting operations
+                    (e.g. restart IMM, restore defaults, upgrade the firmware, etc.)."
+                    ::= { groupRBSroleEntry 4 }
+
+      groupRBSNetworkSecurity  OBJECT-TYPE
+                    SYNTAX  INTEGER {
+                       disabled(0),
+                       enabled(1)
+                    }
+                    ACCESS  read-write
+                    STATUS  mandatory
+                    DESCRIPTION
+                    "Group can modify the configuration in the Security, Network Protocols, 
+                    Network Interface, Port Assignments, and Serial Port panels."
+                    ::= { groupRBSroleEntry 5 }
+
+      groupRBSUserAccountManagement  

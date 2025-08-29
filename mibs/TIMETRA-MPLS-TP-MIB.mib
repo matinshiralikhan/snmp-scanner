@@ -1,0 +1,208 @@
+TIMETRA-MPLS-TP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE,
+        NOTIFICATION-TYPE, Unsigned32,
+        Counter32, Integer32                  FROM SNMPv2-SMI
+
+        MODULE-COMPLIANCE, OBJECT-GROUP,
+        NOTIFICATION-GROUP                    FROM SNMPv2-CONF
+
+        TEXTUAL-CONVENTION, RowStatus,
+        TimeStamp, TruthValue, RowPointer,
+        TimeInterval                          FROM SNMPv2-TC
+
+        InterfaceIndexOrZero                  FROM IF-MIB
+
+        InetAddressType, InetAddress          FROM INET-ADDRESS-MIB
+
+        timetraSRMIBModules, tmnxSRObjs,
+        tmnxSRNotifyPrefix, tmnxSRConfs       FROM TIMETRA-GLOBAL-MIB
+
+        tmnxChassisNotifyChassisId,
+        tmnxChassisNotifyHwIndex,
+        tmnxCpmCardEntry,
+        tmnxCpmCardOscillatorType             FROM TIMETRA-CHASSIS-MIB
+
+        TmnxAdminState, TmnxOperState,
+        TItemDescription, TmnxEnabledDisabled,
+        TNamedItem, TNamedItemOrEmpty,
+        TmnxTunnelID, TmnxMplsTpTunnelType,
+        TmnxMplsTpGlobalID, TmnxMplsTpNodeID  FROM TIMETRA-TC-MIB
+
+        vRtrMplsLspIndex                      FROM TIMETRA-MPLS-MIB
+
+        vRtrID                                FROM TIMETRA-VRTR-MIB
+        ;
+
+timetraMplsTpMIBModule          MODULE-IDENTITY
+        LAST-UPDATED "201203070000Z"
+        ORGANIZATION "Alcatel-Lucent"
+        CONTACT-INFO
+            "Alcatel-Lucent SROS Support
+             Web: http://support.alcatel-lucent.com"
+        DESCRIPTION
+        "This document is the SNMP MIB module to manage and provision the
+        MPLS Transport Profile (TP) components of the Alcatel-Lucent SROS.
+
+        Copyright (c) 2012-2013 Alcatel-Lucent.  All rights reserved.
+        Reproduction of this document is authorized on the condition that
+        the foregoing copyright notice is included.
+
+        This SNMP MIB module (Specification) embodies Alcatel-Lucent's
+        proprietary intellectual property.  Alcatel-Lucent retains
+        all title and ownership in the Specification, including any
+        revisions.
+
+        Alcatel-Lucent grants all interested parties a non-exclusive
+        license to use and distribute an unmodified copy of this
+        Specification in connection with management of Alcatel-Lucent
+        products, and without fee, provided this copyright notice and
+        license appear on all copies.
+
+        This Specification is supplied 'as is', and Alcatel-Lucent
+        makes no warranty, either express or implied, as to the use,
+        operation, condition, or performance of the Specification."
+
+--
+-- Revision History
+--
+        REVISION                 "201206010000Z"
+        DESCRIPTION              "Rev 1.0                1 Jun 2012 00:00
+                                  Initial release of the TIMETRA-MPLS-TP-MIB."
+
+        ::= { timetraSRMIBModules 83 }
+
+vRtrMplsTpObjs             OBJECT IDENTIFIER ::= { tmnxSRObjs              83 }
+vRtrMplsTpNotifyPrefix     OBJECT IDENTIFIER ::= { tmnxSRNotifyPrefix      83 }
+vRtrMplsTpConformance      OBJECT IDENTIFIER ::= { tmnxSRConfs             83 }
+
+-- Object Groups in the Alcatel-Lucent MPLS-TP MIB Module
+vRtrMplsTpConfigTimeStamps OBJECT IDENTIFIER ::= { vRtrMplsTpObjs         1 }
+vRtrMplsTpConfigurations   OBJECT IDENTIFIER ::= { vRtrMplsTpObjs         2 }
+vRtrMplsTpStatus           OBJECT IDENTIFIER ::= { vRtrMplsTpObjs         3 }
+vRtrMplsTpStatistics       OBJECT IDENTIFIER ::= { vRtrMplsTpObjs         5 }
+vRtrMplsTpActions          OBJECT IDENTIFIER ::= { vRtrMplsTpObjs         6 }
+vRtrMplsTpNotifyObjects    OBJECT IDENTIFIER ::= { vRtrMplsTpObjs        10 }
+
+-- Notification Groups in the Alcatel-Lucent MPLS-TP MIB Module
+vRtrMplsTpNotifications    OBJECT IDENTIFIER ::= { vRtrMplsTpNotifyPrefix 0 }
+
+-- Compliance Groups in the Alcatel-Lucent MPLS-TP MIB Module
+vRtrMplsTpCompliances      OBJECT IDENTIFIER ::= { vRtrMplsTpConformance  1 }
+vRtrMplsTpGroups           OBJECT IDENTIFIER ::= { vRtrMplsTpConformance  2 }
+
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--  TIMETRA-MPLS-TP-MIB Textual Conventions
+--
+
+VRtrMplsTpLspPathMepPduType      ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The VRtrMplsTpLspPathMepPduType specifies the 4 byte APS-specific
+         information within each MPLS-TP APS PDU.
+
+         The information is encoded as shown below.
+            0                   1                   2                   3
+            0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+           +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+           |Ver|Request|PT |R|  Reserved1  |     FPath     |     Path      |
+           +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+"
+     SYNTAX     OCTET STRING( SIZE(4) )
+
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--  TIMETRA-MPLS-TP-MIB Global Configuration Objects
+--
+
+vRtrMplsTpSystemIdentifiers OBJECT IDENTIFIER ::= { vRtrMplsTpConfigurations 1 }
+
+vRtrMplsTpSystemTableLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of vRtrMplsTpSystemTableLastChanged indicates the time, since
+         system startup, when the vRtrMplsTpSystemTable last changed state."
+    ::= { vRtrMplsTpConfigTimeStamps 1 }
+
+vRtrMplsTpSystemTable            OBJECT-TYPE
+    SYNTAX      SEQUENCE OF VRtrMplsTpSystemEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The vRtrMplsTpSystemTable consists of the globally unique configuration
+         objects for MPLS-TP. These objects are typically required to be set
+         prior to configuring MPLS-TP LSP objects."
+    ::= { vRtrMplsTpSystemIdentifiers 1 }
+
+vRtrMplsTpSystemEntry            OBJECT-TYPE
+    SYNTAX      VRtrMplsTpSystemEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The vRtrMplsTpSystemEntry contains the globally unique configuration
+         objects for MPLS-TP."
+    INDEX       {
+                    vRtrID
+                }
+    ::= { vRtrMplsTpSystemTable 1 }
+
+VRtrMplsTpSystemEntry            ::= SEQUENCE {
+    vRtrMplsTpRowStatus              RowStatus,
+    vRtrMplsTpGlobalId               TmnxMplsTpGlobalID,
+    vRtrMplsTpNodeId                 TmnxMplsTpNodeID,
+    vRtrMplsTpTunnelIdMin            Unsigned32,
+    vRtrMplsTpTunnelIdMax            Unsigned32,
+    vRtrMplsTpAdminState             TmnxAdminState,
+    vRtrMplsTpInheritance            BITS
+}
+
+vRtrMplsTpRowStatus              OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of vRtrMplsTpRowStatus specifies the row status of the
+         MPLS-TP system entry. A row must exist in this table for a specified
+         virtual router ID for MPLS-TP LSP configuration to be allowed."
+    ::= { vRtrMplsTpSystemEntry 1 }
+
+vRtrMplsTpGlobalId               OBJECT-TYPE
+    SYNTAX      TmnxMplsTpGlobalID
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of vRtrMplsTpGlobalId specifies the AS number of the node."
+    DEFVAL { 0 }
+    ::= { vRtrMplsTpSystemEntry 2 }
+
+vRtrMplsTpNodeId                 OBJECT-TYPE
+    SYNTAX      TmnxMplsTpNodeID
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of vRtrMplsTpNodeId specifies the unique node identifier for
+         the given global ID. If not specified, the MPLS Router ID of the node
+         is used."
+    DEFVAL { 0 }
+    ::= { vRtrMplsTpSystemEntry 3 }
+
+vRtrMplsTpTunnelIdMin            OBJECT-TYPE
+    SYNTAX      Unsigned32 (0 | 1..61440)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of vRtrMplsTpTunnelIdMin specifies the start
+         range of tunnel ids reserved for MPLS-TP LSPs.
+
+         This variable must be set along with vRtrMplsTpTunnelIdMax
+         to indicate the range of tunnel ids reserved for MPLS-TP LSPs.
+
+         A value of 0 indicates that tunnel ids are not reserved for
+         MPLS-TP LSPs."
+    DEFVAL { 0 }
+    ::= { vRtrMplsTpSystemEntry 4 }
+
+vRtrMplsTpTunnelIdM

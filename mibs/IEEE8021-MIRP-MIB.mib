@@ -1,0 +1,150 @@
+IEEE8021-MIRP-MIB
+ DEFINITIONS ::= BEGIN
+
+-- ******************************************************************
+-- IEEE P802.1Q(TM) Multiple I-SID Registration Protocol MIB
+-- ******************************************************************
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE
+              FROM SNMPv2-SMI    -- [RFC2578]
+    TruthValue
+               FROM SNMPv2-TC     -- [RFC2579]
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP             FROM SNMPv2-CONF   -- [RFC2580]
+    systemGroup
+              FROM SNMPv2-MIB    -- [RFC3418]
+    VlanIdOrNone
+             FROM Q-BRIDGE-MIB  -- [RFC4363]
+    IEEE8021BridgePortNumberOrZero
+
+                             FROM IEEE8021-TC-MIB  -- IEEE Std 802.1ap
+    ieee8021PbbBackboneEdgeBridgeObjects
+
+                             FROM IEEE8021-PBB-MIB -- IEEE Std 802.1ap
+    ieee8021BridgeBasePortEntry
+
+                         FROM IEEE8021-BRIDGE-MIB -- IEEE Std 802.1ap
+   ;
+
+ieee8021MirpMib
+ MODULE-IDENTITY
+    LAST-UPDATED "201806280000Z" -- June 28, 2018
+    ORGANIZATION "IEEE 802.1 Working Group"
+    CONTACT-INFO
+       "WG-URL:   http://www.ieee802.org/1/
+        WG-EMail: stds-802-1-L@ieee.org 
+        Contact:  IEEE 802.1 Working Group Chair
+        Postal:   IEEE Standards Board
+                  445 Hoes Lane
+                  Piscataway, NJ 08854
+                  USA
+        E-mail:   stds-802-1-L@ieee.org
+       "
+   DESCRIPTION 
+       "Multiple I-SID Registration Protocol module for managing
+        IEEE 802.1Qbe
+
+        Unless otherwise indicated, the references in this MIB
+        module are to IEEE Std 802.1Q.
+
+        Copyright (C) IEEE (2018).
+        This version of this MIB module is part of IEEE Std 802.1Q;
+        see the draft itself for full legal notices.
+       "
+
+
+    REVISION "201806280000Z" -- June 28, 2018
+    DESCRIPTION
+            "Published as part of IEEE Std 802.1Q-2018.
+            Cross references updated and corrected."
+            
+    REVISION "201412150000Z" -- December 15, 2014
+    DESCRIPTION
+            "Published as part of IEEE Std 802.1Q 2014 revision.
+            Cross references updated and corrected.
+            Objects renamed and attached to the proper MIB arc.
+            NOTE THAT the original MIB version incorrectly
+            attached new objects to the CN MIB arc. The old objects
+            and object names SHOULD NOT be used. The old names/objects 
+            concerned are:
+            ieee8021MirpMIBObjects
+            ieee8021MirpConformance
+            ieee8021MirpPortTable
+            ieee8021MirpCompliances
+            ieee8021MirpGroups"
+
+   REVISION       "201104050000Z"    -- (YYYYMMDDHHMM Zulu=GMT)
+   DESCRIPTION 
+      "Included in IEEE Std 802.1Qbe-2011
+
+        Copyright (C) IEEE Std 802.1."
+    ::= { iso(1) org(3) ieee(111)
+         standards-association-numbers-series-standards (2)
+         lan-man-stds (802) ieee802dot1 (1) ieee802dot1mibs (1) 23 }
+
+ieee8021MirpV2MIBObjects
+    OBJECT IDENTIFIER ::= { ieee8021MirpMib 1 }
+ieee8021MirpV2Conformance
+   OBJECT IDENTIFIER ::= { ieee8021MirpMib 2 }
+
+
+-- =============================================================
+-- MIRP augmentation of the Generic Bridge Port Table
+-- =============================================================
+
+ieee8021MirpV2PortTable
+ OBJECT-TYPE
+    SYNTAX SEQUENCE OF Ieee8021MirpV2PortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+       "A table that contains controls for the Multiple I-SID
+        Registration Protocol (MIRP) state machines for all of the Ports
+        of a Bridge."
+    REFERENCE   "12.9.2"
+    ::= { ieee8021MirpV2MIBObjects 1 }
+
+ieee8021MirpV2PortEntry
+ OBJECT-TYPE
+    SYNTAX Ieee8021MirpV2PortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+       "Each entry contains the MIRP Participant controls for one Port."
+AUGMENTS { ieee8021BridgeBasePortEntry }
+    ::= { ieee8021MirpV2PortTable 1 }
+
+Ieee8021MirpV2PortEntry
+ ::= SEQUENCE {
+        ieee8021MirpV2PortEnabledStatus           TruthValue
+    }
+
+ieee8021MirpV2PortEnabledStatus
+ OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+       "The state of MIRP operation on this port. The value
+        true(1) indicates that MIRP is enabled on this port,
+        as long as ieee8021PbbMirpEnableStatus is also enabled
+        for this component. When false(2) but
+        ieee8021PbbMirpEnableStatus is still
+        enabled for the device, MIRP is disabled on this port.
+
+        If MIRP is enabled on a VIP, then the MIRP Participant is
+        enabled on that VIP's PIP.  If MIRP is enabled on none of the
+        VIPs on a PIP, then the MIRP Participant on the PIP is
+        diabled; any MIRP packets received will be silently discarded,
+        and no MIRP registrations will be propagated from the PIP. A
+        transition from all VIPs on a PIP false(2) to at least one VIP
+        on the PIP true(1) will cause a reset of all MIRP state
+        machines on this PIP.
+
+        If MIRP is enabled on any port not a VIP, then the MIRP
+        Participant is enabled on that port.  If MIRP is
+        disabled on a non-VIP port, then MIRP packets received will be
+        silently discarded, and no MIRP registrations will be
+        propagated from the port.  A transition fro

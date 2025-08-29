@@ -1,0 +1,539 @@
+PKTC-IETF-SIG-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Integer32,
+    Unsigned32,
+    mib-2
+          FROM SNMPv2-SMI                   -- [RFC2578]
+    InetAddressType,
+    InetAddress,
+    InetPortNumber
+          FROM INET-ADDRESS-MIB             -- [RFC4001]
+    TEXTUAL-CONVENTION,
+    RowStatus,
+    TruthValue
+          FROM SNMPv2-TC                    -- [RFC2579]
+
+
+
+    OBJECT-GROUP,
+    MODULE-COMPLIANCE
+          FROM SNMPv2-CONF                  -- [RFC2580]
+    SnmpAdminString
+          FROM SNMP-FRAMEWORK-MIB           -- [RFC3411]
+    ifIndex
+          FROM IF-MIB                       -- [RFC2863]
+    Dscp
+          FROM DIFFSERV-DSCP-TC;            -- [RFC3289]
+
+pktcIetfSigMib MODULE-IDENTITY
+    LAST-UPDATED    "200712180000Z" -- December 18, 2007
+    ORGANIZATION    "IETF IPCDN Working Group"
+    CONTACT-INFO
+        "Sumanth Channabasappa
+         Cable Television Laboratories, Inc.
+         858 Coal Creek Circle,
+         Louisville, CO 80027, USA
+         Phone: +1 303-661-3307
+         Email: Sumanth@cablelabs.com
+
+         Gordon Beacham
+         Motorola, Inc.
+         6450 Sequence Drive, Bldg. 1
+         San Diego, CA 92121, USA
+         Phone: +1 858-404-2334
+         Email: gordon.beacham@motorola.com
+
+         Satish Kumar Mudugere Eswaraiah
+         Texas Instruments India (P) Ltd.,
+         Golf view, Wind Tunnel Road
+         Murugesh Palya
+         Bangalore 560 017, INDIA
+         Phone:   +91 80 5269451
+         Email:  satish.kumar@ti.com
+
+    IETF IPCDN Working Group
+         General Discussion: ipcdn@ietf.org
+         Subscribe: http://www.ietf.org/mailman/listinfo/ipcdn
+         Archive: ftp://ftp.ietf.org/ietf-mail-archive/ipcdn
+         Co-Chair: Jean-Francois Mule, jf.mule@cablelabs.com
+         Co-Chair: Richard Woundy, Richard_Woundy@cable.comcast.com"
+
+    DESCRIPTION
+       "This MIB module supplies the basic management
+        objects for the PacketCable and IPCablecom Signaling
+        protocols.  This version of the MIB includes
+        common signaling and Network Call Signaling
+
+
+
+        (NCS)-related signaling objects.
+
+        Copyright (C) The IETF Trust (2008).  This version of
+        this MIB module is part of RFC 5098; see the RFC itself for
+        full legal notices."
+    REVISION                "200712180000Z"
+    DESCRIPTION
+       "Initial version, published as RFC 5098."
+
+::=  { mib-2 169 }
+
+-- Textual Conventions
+
+TenthdBm ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d-1"
+    STATUS       current
+    DESCRIPTION
+        "This TEXTUAL-CONVENTION represents power levels that are
+         normally expressed in dBm.  Units are in tenths of a dBm;
+         for example, -13.5 dBm will be represented as -135."
+    SYNTAX       Integer32
+
+PktcCodecType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        " This TEXTUAL-CONVENTION defines various types of codecs
+          that MAY be supported.  The description for each
+          enumeration is listed below:
+
+          Enumeration     Description
+          other           a defined codec not in the enumeration
+          unknown         a codec not defined by the PacketCable
+                          Codec Specification
+          g729            ITU-T Recommendation G.729
+          reserved        for future use
+          g729E           ITU-T Recommendation G.729E
+          pcmu            Pulse Code Modulation u-law (PCMU)
+          g726at32        ITU-T Recommendation G.726-32 (32 kbit/s)
+          g728            ITU-T Recommendation G.728
+          pcma            Pulse Code Modulation a-law (PCMA)
+          g726at16        ITU-T Recommendation G.726-16 (16 kbit/s)
+          g726at24        ITU-T Recommendation G.726-24 (24 kbit/s)
+          g726at40        ITU-T Recommendation G.726-40 (40 kbit/s)
+          ilbc            IETF Internet low-bit rate codec
+          bv16            Broadcom BroadVoice16
+
+          The list of codecs is consistent with the IETF
+          Real-Time Transport Protocol (RTP) Profile registry and
+
+
+
+          the RTP Map Parameters Table in PacketCable Audio/Video
+          Codecs Specification [PKT-SP-CODEC].  The literal codec
+          name for each codec is listed below:
+
+          Codec     Literal Codec Name
+          g729              G729
+          g729E             G729E
+          pcmu              PCMU
+          g726at32          G726-32
+          g728              G728
+          pcma              PCMA
+          g726at16          G726-16
+          g726at24          G726-24
+          g726at40          G726-40
+          ilbc              iLBC
+          bv16              BV16
+
+          The literal codec name is the second column of the table
+          with codec RTP Map Parameters.  The Literal Codec Name Column
+          contains the codec name used in the local connection
+          options (LCO) of the NCS messages create connection
+          (CRCX)/modify connection (MDCX) and is also used to
+          identify the codec in the Call Management System (CMS)
+          Provisioning Specification.  The RTP Map Parameter column of
+          the Table contains the string used in the media attribute
+          line (a=) of the session description protocol (SDP)
+          parameters in NCS messages."
+    SYNTAX INTEGER {
+               other     (1),
+               unknown   (2),
+               g729      (3),
+               reserved  (4),
+               g729E     (5),
+               pcmu      (6),
+               g726at32  (7),
+               g728      (8),
+               pcma      (9),
+               g726at16  (10),
+               g726at24  (11),
+               g726at40  (12),
+               ilbc      (13),
+               bv16      (14)
+    }
+
+PktcRingCadence   ::= TEXTUAL-CONVENTION
+    STATUS        current
+    DESCRIPTION
+          "This object provides an encoding scheme for ring
+
+
+
+          cadences, including repeatability characteristics.  All
+          fields in this object MUST be encoded in network-byte
+          order.
+
+          The first three higher-order octets are reserved.  The
+          octets that follow are used to encode a 'bit-string', with
+          each bit corresponding to 50 milliseconds.  A bit value of
+          '1' indicates the presence of a ring-tone, and a bit value
+          of '0' indicates the absence of a ring-tone, for that
+          duration (50 ms) (Note: A minimum number of octets
+          required to encode the bit-string MUST be used).
+
+          The first two of the reserved octets MUST indicate the
+          length of the encoded cadence (in bits) and MUST range
+          between 1 and 264.  (Note: The length in bits MUST also be
+          consistent with the number of octets that encode the
+          cadence).  The MTA MUST ignore any unused bits in the last
+          octet, but MUST reflect the value as provided on
+          subsequent SNMP GETs.
+
+          The third of the reserved octets indicates 'repeatability'
+          and MUST be either 0x80 or 0x00 -- the former value
+          indicating 'non-repeatability', and the latter indicating
+          'repeatability'.
+
+          The MTA MUST reject attempts to set a value that violates
+          any of the above requirements."
+
+
+    SYNTAX  OCTET STRING (SIZE(4..36))
+
+
+PktcSigType     ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        " This object lists the various types of signaling that may
+          be supported:
+
+          other(1) - set when signaling other than NCS is used
+          ncs(2)   - Network Call Signaling is a derivation of MGCP
+                    (Media Gateway Control Protocol) defined for
+                     IPCablecom/PacketCable MTAs."
+    SYNTAX INTEGER {
+                   other(1),
+                   ncs(2)
+    }
+
+
+
+
+
+DtmfCode::=TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "This TEXTUAL-CONVENTION represents the Dual-Tone
+         Multi-Frequency (DTMF) Character used
+         to indicate the start or end of the digit transition
+         sequence used for caller id or Visual Message Waiting
+         Indicator (VMWI).
+
+         Note: The DTMF code '*' is indicated using 'dtmfcodeStar',
+         and the DTMF code '#' is indicated using ' dtmfcodeHash'."
+    SYNTAX       INTEGER {
+                  dtmfcode0(0),
+                  dtmfcode1(1),
+                  dtmfcode2(2),
+                  dtmfcode3(3),
+                  dtmfcode4(4),
+                  dtmfcode5(5),
+                  dtmfcode6(6),
+                  dtmfcode7(7),
+                  dtmfcode8(8),
+                  dtmfcode9(9),
+                  dtmfcodeStar(10),
+                  dtmfcodeHash(11),
+                  dtmfcodeA(12),
+                  dtmfcodeB(13),
+                  dtmfcodeC(14),
+                  dtmfcodeD(15)
+}
+
+PktcSubscriberSideSigProtocol::=TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "This TEXTUAL-CONVENTION represents the Signaling
+         protocol being used for purposes such as caller id
+         or VMWI.
+
+         A value of fsk(1) indicates Frequency Shift Keying
+         (FSK).
+         A value of dtmf(2) indicates Dual-Tone Multi-Frequency
+         (DTMF)."
+         SYNTAX INTEGER {
+                fsk(1),
+                dtmf(2)
+         }
+
+pktcSigMibObjects OBJECT IDENTIFIER ::= { pktcIetfSigMib 1 }
+pktcSigDevObjects OBJECT IDENTIFIER ::=
+
+
+
+                                        { pktcSigMibObjects 1 }
+pktcSigEndPntConfigObjects OBJECT IDENTIFIER ::=
+                                        { pktcSigMibObjects 2 }
+--
+-- The codec table (pktcSigDevCodecTable) defines all combinations
+-- of codecs supported by the Multimedia Terminal Adapter (MTA).
+--
+pktcSigDevCodecTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF PktcSigDevCodecEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+         " This table describes the MTA-supported codec types.  An MTA
+          MUST populate this table with all possible combinations of
+          codecs it supports for simultaneous operation.  For example,
+          an MTA with two endpoints may be designed with a particular
+          Digital Signal Processing (DSP) and memory architecture that
+          allows it to support the following fixed combinations of
+          codecs for simultaneous operation:
+
+          Codec Type     Maximum Number of Simultaneous Codecs
+          PCMA                             3
+
+          PCMA                             2
+          PCMU                             1
+
+          PCMA                             1
+
+          PCMU                             2
+
+          PCMU                             3
+
+          PCMA                             1
+          G729                             1
+
+          G729                             2
+
+          PCMU                             1
+          G729                             1
+
+          Based on this example, the entries in the codec table
+          would be:
+
+            pktcSigDev        pktcSigDev        pktcSigDev
+          CodecComboIndex     CodecType          CodecMax
+                 1               pcma                3
+                 2               pcma                2
+                 2               pcmu                1
+
+
+
+                 3               pcma                1
+                 3               pcmu                2
+                 4               pcmu                3
+                 5               pcma                1
+                 5               g729                1
+                 6               g729                2
+                 7               pcmu                1
+                 7               g729                1
+
+          An operator querying this table is able to determine all
+          possible codec combinations the MTA is capable of
+          simultaneously supporting.
+
+          This table MUST NOT include non-voice codecs."
+    ::= { pktcSigDevObjects 1 }
+
+pktcSigDevCodecEntry  OBJECT-TYPE
+    SYNTAX      PktcSigDevCodecEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry represents the maximum number of active
+         connections with a particular codec the MTA is capable of
+         supporting.  Each row is indexed by a composite key
+         consisting of a number enumerating the particular codec
+         combination and the codec type."
+    INDEX { pktcSigDevCodecComboIndex, pktcSigDevCodecType }
+    ::= { pktcSigDevCodecTable 1 }
+
+PktcSigDevCodecEntry  ::= SEQUENCE {
+    pktcSigDevCodecComboIndex    Unsigned32,
+    pktcSigDevCodecType     PktcCodecType,
+    pktcSigDevCodecMax      Unsigned32
+    }
+
+pktcSigDevCodecComboIndex  OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..255)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        " The index value that enumerates a particular codec
+          combination in the pktcSigDevCodecTable."
+    ::= { pktcSigDevCodecEntry 1 }
+
+pktcSigDevCodecType  OBJECT-TYPE
+    SYNTAX       PktcCodecType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+
+
+
+    DESCRIPTION
+        " A codec type supported by this MTA."
+    ::= { pktcSigDevCodecEntry 2 }
+
+pktcSigDevCodecMax  OBJECT-TYPE
+    SYNTAX      Unsigned32(1..255)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        " The maximum number of simultaneous sessions of a
+          particular codec that the MTA can support."
+    ::= { pktcSigDevCodecEntry 3 }
+
+--
+-- These are the common signaling-related definitions that affect
+-- the entire MTA device.
+--
+
+pktcSigDevEchoCancellation  OBJECT-TYPE
+    SYNTAX       TruthValue
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        " This object specifies if the device is capable of echo
+          cancellation.  The MTA MUST set this MIB object to a
+          value of true(1) if it is capable of echo
+          cancellation, and a value of false(2) if not."
+    ::= { pktcSigDevObjects 2 }
+
+pktcSigDevSilenceSuppression  OBJECT-TYPE
+    SYNTAX       TruthValue
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        " This object specifies if the device is capable of
+          silence suppression (as a result of Voice Activity
+          Detection).  The MTA MUST set this MIB object to a
+          value of true(1) if it is capable of silence
+          suppression, and a value of false(2) if not."
+::= { pktcSigDevObjects 3 }
+
+pktcSigDevCidSigProtocol  OBJECT-TYPE
+    SYNTAX       PktcSubscriberSideSigProtocol
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        "This object is used to configure the subscriber-line
+         protocol used for signaling on-hook caller id information.
+
+
+
+         Different countries define different caller id signaling
+         protocols to support caller identification.
+
+         Setting this object at a value fsk(1) sets the subscriber
+         line protocol to be Frequency Shift Keying (FSK).
+
+         Setting this object at a value dtmf(2) sets the subscriber
+         line protocol to be Dual-Tone Multi-Frequency (DTMF).
+
+         The value of this MIB object MUST NOT persist across MTA
+         reboots."
+     REFERENCE
+        "ETSI-EN-300-659-1 Specification"
+     DEFVAL { fsk }
+::= { pktcSigDevObjects 4 }
+
+pktcSigDevR0Cadence     OBJECT-TYPE
+    SYNTAX      PktcRingCadence
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        " This object specifies ring cadence 0 (a user-defined
+          field).
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 5 }
+
+pktcSigDevR1Cadence     OBJECT-TYPE
+    SYNTAX      PktcRingCadence
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        " This object specifies ring cadence 1 (a user-defined
+          field).
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 6 }
+
+pktcSigDevR2Cadence     OBJECT-TYPE
+    SYNTAX       PktcRingCadence
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        " This object specifies ring cadence 2 (a user-defined
+          field).
+
+
+
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 7 }
+
+pktcSigDevR3Cadence     OBJECT-TYPE
+    SYNTAX       PktcRingCadence
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        " This object specifies ring cadence 3 (a user-defined
+          field).
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 8 }
+
+pktcSigDevR4Cadence     OBJECT-TYPE
+    SYNTAX       PktcRingCadence
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        " This object specifies ring cadence 4 (a user-defined
+          field).
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 9 }
+
+pktcSigDevR5Cadence     OBJECT-TYPE
+    SYNTAX       PktcRingCadence
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION
+        " This object specifies ring cadence 5 (a user-defined
+          field).
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 10 }
+
+pktcSigDevR6Cadence     OBJECT-TYPE
+    SYNTAX      PktcRingCadence
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        " This object specifies ring cadence 6 (a user-defined
+          field).
+
+
+
+
+          The value of this MIB object MUST NOT persist across MTA
+          reboots."
+    ::= { pktcSigDevObjects 11 }
+
+pktcSigDevR7Cadence     OBJECT-TYPE
+    SYNTAX       PktcRingCadence
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCR

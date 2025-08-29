@@ -1,0 +1,1077 @@
+
+-- *****************************************************************************
+-- Juniper-MPLS-MIB
+--
+-- Juniper Networks Enterprise MIB
+--   Multiprotocol Label Switching (MPLS) MIB
+--
+-- Copyright (c) 2002 Unisphere Networks, Inc.
+-- Copyright (c) 2002, 2003 Juniper Networks, Inc.
+--   All Rights Reserved.
+-- *****************************************************************************
+
+Juniper-MPLS-MIB  DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32, IpAddress, Unsigned32
+        FROM SNMPv2-SMI
+    RowStatus, DisplayString, TruthValue, TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF
+    InterfaceIndex, InterfaceIndexOrZero
+        FROM IF-MIB
+    juniMibs
+        FROM Juniper-MIBs
+    JuniNextIfIndex
+        FROM Juniper-TC;
+
+juniMplsMIB  MODULE-IDENTITY
+    LAST-UPDATED "200404220123Z"  -- 21-Apr-04 09:23 PM EDT
+    ORGANIZATION "Juniper Networks, Inc."
+    CONTACT-INFO
+        "       Juniper Networks, Inc.
+        Postal: 10 Technology Park Drive
+                Westford, MA  01886-3146
+                USA
+        Tel:    +1 978 589 5800
+        Email:  mib@Juniper.net"
+    DESCRIPTION
+        "The MultiProtocol Label Switching (MPLS) MIB for the Juniper Networks
+        enterprise.  This MIB contains managed objects for basic MPLS
+        configuration of:
+         1. Global tasks - common MPLS usage configurations on a given label
+                           switching router (LSR).
+         2. Interface tasks - MPLS interface (major interface) configurations.
+         3. Tunnel tasks - tunnel interface (minor interface) configurations.
+         4. Tunnel profile tasks - configured to be used by multiple MPLS
+                                   tunnels.
+         5. Explicit paths - supports dynamic and manual configurations of
+                             explicit paths.
+         6. VPNs - supports constraint-based routing label distribution protocol
+                   (CR-LDP) and BGP/MPLS virtual private network (VPN)
+                   configurations."
+    -- Revision History
+    REVISION    "200409150543Z"  -- 15-Sep-04 11:13 AM IST  - JUNOSe 5.2.2
+    DESCRIPTION
+        "Changed the upper bound value of juniMplsGroupLdpSessionRetries from
+         128 to 65535."
+    REVISION    "200404220123Z"  -- 21-Apr-04 09:23 PM EDT  - JUNOSe 6.0
+    DESCRIPTION
+        "Obsoleted some objects."
+    REVISION    "200404151331Z"  -- 15-Apr-04 09:31 AM EDT  - JUNOSe 6.0
+    DESCRIPTION
+		"Removed CR-LDP support."
+    REVISION    "200309291417Z"  -- 29-Sep-03 10:17 AM EDT  - JUNOSe 5.1
+    DESCRIPTION
+        "Product rebranding (JUNOSe)."
+    REVISION    "200301241823Z"  -- 24-Jan-03 01:23 PM EST  - JUNOSe 5.0
+    DESCRIPTION
+        "Replaced Unisphere names with Juniper names.
+         Added IP TTL Propagate object to the MPLS scalar group."
+    REVISION    "200211041535Z"  -- 04-Nov-02 10:35 AM EST  - JUNOSe 4.1
+    DESCRIPTION
+        "Fixed SMIv2 conformance.
+         Added RowStatus support to juniMplsIfMinorPathOptionTable,
+            juniMplsTunnelProfilePathOptionTable,
+            juniMplsTunnelProfileDynamicEndpointTable and
+            juniMplsTunnelProfileTunnelEndpointTable."
+    REVISION    "200204032044Z"  -- 03-Apr-02 03:44 PM EST  - JUNOSe 4.0
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { juniMibs 54 }
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Textual conventions
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+JuniMajorCfgVciRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Generic VCI label range specifier for both resource reservation
+        protocol (RSVP) and label distribution protocol (LDP)."
+    SYNTAX      Integer32 (33..65535)
+
+JuniMajorCfgVpiRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Generic VPI label range specifier for both resource reservation
+        protocol (RSVP) and label distribution protocol (LDP)."
+    SYNTAX      Integer32 (0..255)
+
+JuniMinorCfgBWRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "Specifies bandwidth requirements for each MPLS tunnel."
+    SYNTAX      Unsigned32
+
+JuniMinorCfgHoldingAndSetupPriorityRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Each LSP has a setup and hold priority before setting it up or
+        preempting it relative to the other LSPs.  This convention specifies
+        those ranges."
+    SYNTAX      Integer32 (0..7)
+
+JuniMinorCfgRetryTimesAndNorouteRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "RSVP/LDP will have a number of retries for successfully setting up a
+        tunnel.  This value specifies retry value ranges for LDP/RSVP with or
+        without no-route notification."
+    SYNTAX      Integer32 (0..65535)
+
+JuniMinorCfgRetryIntervalAndNorouteRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "RSVP/LDP will have time interval between two successive retries for
+        setting up tunnel successfully.  This value specifies the interval
+        ranges for LDP/RSVP with or without no-route notification."
+    SYNTAX      Integer32 (0..60)
+
+JuniProfileCfgBWRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Bandwidth range specified for each tunnel in tunnel profiling."
+    SYNTAX      Unsigned32
+
+JuniProfileCfgHoldingAndSetupPriorityRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Tunnel setup and hold priority range specified for each tunnel in
+        tunnel profile configuration."
+    SYNTAX      Integer32 (0..7)
+
+JuniProfileCfgRetryTimesAndNorouteRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Range specified for number of retries for tunnel with or without
+        no-route notification for RSVP/LDP."
+    SYNTAX      Integer32 (0..65535)
+
+JuniProfileCfgRetryIntervalAndNorouteRanges ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Range specified for retry interval for tunnel with or without no-route
+        notification for RSVP/LDP."
+    SYNTAX     Integer32 (0..60)
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Managed objects
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniMplsObjects     OBJECT IDENTIFIER ::= { juniMplsMIB 1 }
+
+--
+-- MIB object definitions are organized into the following functional sections:
+--
+juniMplsLsrGlobalConfig     OBJECT IDENTIFIER ::= { juniMplsObjects 1 }
+juniMplsMajorLayer          OBJECT IDENTIFIER ::= { juniMplsObjects 2 }
+juniMplsMinorLayer          OBJECT IDENTIFIER ::= { juniMplsObjects 3 }
+juniMplsTunnelProfile       OBJECT IDENTIFIER ::= { juniMplsObjects 4 }
+juniMplsExplicitPath        OBJECT IDENTIFIER ::= { juniMplsObjects 5 }
+
+juniMplsGroup               OBJECT IDENTIFIER ::= { juniMplsLsrGlobalConfig  1 }
+juniMplsGroupList           OBJECT IDENTIFIER ::= { juniMplsLsrGlobalConfig  2 }
+
+juniMplsIfMajorLayer        OBJECT IDENTIFIER ::= { juniMplsMajorLayer 1 }
+
+juniMplsIfMinorLayer        OBJECT IDENTIFIER ::= { juniMplsMinorLayer 1 }
+juniMplsMinorLayerList      OBJECT IDENTIFIER ::= { juniMplsMinorLayer 2 }
+
+juniMplsTunnelProfileGroup  OBJECT IDENTIFIER ::= { juniMplsTunnelProfile  1 }
+juniMplsTunnelProfileList   OBJECT IDENTIFIER ::= { juniMplsTunnelProfile  2 }
+
+juniMplsExplicitPathGroup   OBJECT IDENTIFIER ::= { juniMplsExplicitPath 1 }
+
+
+-- /////////////////////////////////////////////////////////////////////////////
+--
+-- Global tasks configurations.
+--
+-- The set of objects defined under this section supports MPLS global
+-- configurations for each virtual router to function as a label switch router
+-- (LSR).
+-- Apart from that, the set of objects includes topology driven LSP setup
+-- configurations.
+--
+-- /////////////////////////////////////////////////////////////////////////////
+
+juniMplsGroupMplsEnable OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    disable(0),
+                    enable(1) }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Enables or disables MPLS on the virtual router.  When MPLS is created
+        on the virtual router (VR), it remains adminstratively disabled untill
+        it is enabled explicitly.  Without administratively enabling the MPLS on
+        VR, it won't function as an LSR even though it holds the MPLS
+        configurations until the MPLS context is destroyed for the VR."
+    ::= { juniMplsGroup 1 }
+
+juniMplsGroupReopTimer OBJECT-TYPE
+    SYNTAX      Integer32 (0..604800)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "All LSPs setup in MPLS domain are reoptimized for better LSPs as and
+        when available.  This object allows configuration of the frequency of
+        reoptimization in time interval."
+    DEFVAL    { 3600 }
+    ::= { juniMplsGroup 2 }
+
+juniMplsGroupLabelRangeLow OBJECT-TYPE
+    SYNTAX      Integer32 (16..1048576)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The lower end of the range of the platform label space from which the
+        interfaces on a given LSR derive their label space.  Ethernet interfaces
+        can use only platform label space while ATM interfaces can use either
+        platform or interface label space.  For the successful configuration of
+        the label range both lower and higher end values must be set
+        cuncurrently."
+    DEFVAL    { 16 }
+    ::= { juniMplsGroup 3 }
+
+juniMplsGroupLabelRangeHigh OBJECT-TYPE
+    SYNTAX      Integer32 (16..1048576)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The higher end of the range of the platform label space from which the
+        interfaces on a given LSR derive their label space.  Ethernet interfaces
+        can use only platform label space while ATM interfaces can use either
+        platform or interface label space.  For the successful configuration of
+        the label range both lower and higher end values must be set
+        cuncurrently."
+    DEFVAL    { 1048575 }
+    ::= { juniMplsGroup 4 }
+
+juniMplsGroupLspRetryTimesNoroute OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object configures the number of retries for LSP setup after a
+        failure due to no available route."
+    DEFVAL    { 0 }
+    ::= { juniMplsGroup 5 }
+
+juniMplsGroupLspRetryIntervalNoroute OBJECT-TYPE
+    SYNTAX      Integer32 (0..60)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object configures the time interval between two successive LSP
+        setup retries after a failure due to no available route."
+    DEFVAL    { 5 }
+    ::= { juniMplsGroup 6 }
+
+juniMplsGroupLspRetryTimes OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Use this object to configure number of retries for LSP setup after a
+        failure other than one due to no available route."
+    DEFVAL    { 0 }
+    ::= { juniMplsGroup 7 }
+
+juniMplsGroupLspRetryInterval OBJECT-TYPE
+    SYNTAX      Integer32 (0..60)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Use this object to configure the time interval between two LSP setup
+        retries after a failure other than one due to no available route."
+    DEFVAL    { 5 }
+    ::= { juniMplsGroup 8 }
+
+juniMplsGroupLdpRetryTimesNoroute OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      obsolete
+    DESCRIPTION
+        "Use this object to configure the number of retries for LDP to setup LSP
+        after a failure due to no available route."
+    DEFVAL { 0 }
+    ::= { juniMplsGroup 9 }
+
+juniMplsGroupLdpRetryIntervalNoroute OBJECT-TYPE
+    SYNTAX      Integer32 (0..60)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      obsolete
+    DESCRIPTION
+        "Use this object to configure the time interval between two successive
+        LSP setup retries by LDP after a failure due to no available route."
+    DEFVAL    { 30 }
+    ::= { juniMplsGroup 10 }
+
+juniMplsGroupLdpRetryTimes OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      obsolete
+    DESCRIPTION
+        "Use this object to configure LSP setup retries by LDP after a failure
+        other than one due to no available route."
+    DEFVAL    { 0 }
+    ::= { juniMplsGroup 11 }
+
+juniMplsGroupLdpRetryInterval OBJECT-TYPE
+    SYNTAX      Integer32 (1..60)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Use this object to configure time interval between two LSP setup
+        retries by LDP after a failure other than one due to no available
+        route."
+    DEFVAL    { 30 }
+    ::= { juniMplsGroup 12 }
+
+juniMplsGroupLdpSessionRetries OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Use this object to configure the number of LDP session retries."
+    DEFVAL    { 10 }
+    ::= { juniMplsGroup 13 }
+
+juniMplsGroupLdpSessionRetryTimer OBJECT-TYPE
+    SYNTAX      Integer32 (1..60)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Use this object to configure the time interval between two LDP session
+        retries."
+    DEFVAL    { 10 }
+    ::= { juniMplsGroup 14 }
+
+juniMplsGroupTopologyDrivenIpProfileName OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Usually IP interfaces are stacked on top of the MPLS tunnels.  The
+        profiled tunnels are associated with IP interfaces with profile of IP
+        interfaces.  This object configures the name for the IP profile."
+    DEFVAL    { "" }
+    ::= { juniMplsGroup 15 }
+
+juniMplsGroupTopologyDrivenLdpEgressIpIntf OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object allows enabling/disabling of IP interfaces created over
+        egress LSPs setup by topology driven LSP setup configurations."
+    DEFVAL    { false }
+    ::= { juniMplsGroup 16 }
+
+juniMplsGroupTopologyDrivenLdpIngressIpIntf OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object allows enabling/disabling of IP interfaces created over
+        ingress LSPs setup by topology driven LSP setup configurations."
+    DEFVAL    { false }
+    ::= { juniMplsGroup 17 }
+
+juniMplsGroupTopologyDrivenLdpEgressIpIntfHostOnly OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object allows enabling/disabling of IP interfaces created over
+        egress LSPs to host only IP addresses setup by topology driven LSP setup
+        configurations."
+    DEFVAL    { false }
+    ::= { juniMplsGroup 18 }
+
+juniMplsGroupTopologyDrivenLdpIngressIpIntfHostOnly OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object allows enabling/disabling of IP interfaces created over
+        ingress LSPs to host only IP addresses setup by topology driven LSP
+        setup configurations."
+    DEFVAL    { false }
+    ::= { juniMplsGroup 19 }
+
+juniMplsGroupTopologyDrivenLdpEgressIpIntfPolicyListType OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    accessList(1),
+                    prefixList(2),
+                    noPolicyList(3) }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "There are two types of policy list type defined for the locally defined
+        labels advertisement to neighbors; viz. accessList and prefixList.  This
+        object allows configuration of the egress side of LSR for topology
+        driven LSPs.  Set the list type and list name cuncurrently."
+    DEFVAL    { noPolicyList }
+    ::= { juniMplsGroup 20 }
+
+juniMplsGroupTopologyDrivenLdpIngressIpIntfPolicyListType OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    accessList(1),
+                    prefixList(2),
+                    noPolicyList(3) }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "There are two types of policy list type defined for the locally defined
+        labels advertisement to neighbors; viz. accessList and prefixList.  This
+        object allows configuration of the ingress side of LSR for topology
+        driven LSPs.  Set the list type and list name cuncurrently."
+    DEFVAL    { noPolicyList }
+    ::= { juniMplsGroup 21 }
+
+juniMplsGroupTopologyDrivenLdpEgressIpIntfPolicyList OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object used to configure egress list name of topology driven LSPs
+        over IP interfaces.  For successful configurations the egress list name
+        must be set cunncurently with egress list type.  Set the list type and
+        list name cuncurrently."
+    DEFVAL    { "" }
+    ::= { juniMplsGroup 22 }
+
+juniMplsGroupTopologyDrivenLdpIngressIpIntfPolicyList OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object used to configure ingress list name of topology driven LSPs
+        over IP interfaces.  For successful configurations ingress listname set
+        cunncurently with ingress list type.  Set the list type and list name
+        cuncurrently."
+    DEFVAL    { "" }
+    ::= { juniMplsGroup 23 }
+
+juniMplsGroupTopologyDrivenLdp OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    disable(0),
+                    enable(1) }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "LDP is used for label distributions control for setting up the LSPs.
+        Topology driven LSPs also setup using LDP label distribution control.
+        This object allows to enable/disable LDP admin state used for
+        topology driven LSPs setup."
+    DEFVAL    { disable }
+    ::= { juniMplsGroup 24 }
+
+juniMplsGroupLspLabelDistCtrlMode OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    ordered(0),
+                    independent(1),
+                    undefined(2) }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Some FECs correspond to address prefixes which are distributed via a
+        dynamic routing algorithm.  The setup of the LSPs for these FECs can be
+        done in one of two ways: Independent LSP Control or Ordered LSP Control.
+        This object displays the LSP lable distribution control mode."
+    DEFVAL    { ordered }
+    ::= { juniMplsGroup 25 }
+
+juniMplsGroupLdpAdvHostOnly OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object allows to enable/disable LDP label advertisement mode for
+        host only LSPs."
+    DEFVAL    { false }
+    ::= { juniMplsGroup 26 }
+
+juniMplsGroupLsrState OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object value displays the status of MPLS enabled LSR such as state
+        is up or down etc."
+    ::= { juniMplsGroup 27 }
+
+juniMplsGroupReopNow OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "All LSPs setup in MPLS domain are reoptimized for better LSPs as and
+        when available.  Setting this object forces an immediate check for
+        better paths for the existing LSPs."
+    DEFVAL    { false }
+    ::= { juniMplsGroup 28 }
+
+juniMplsGroupIpTtlPropagate OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    none(0),
+                    hideForwardedAndLocal(1),
+                    hideForwarded(2),
+                    hideLocal(3) }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Indicate the IP TTL propagation status on ingress LSPs.
+            none                  - Not set to anything.
+            hideForwardedAndLocal - Hide LSP topology from local and forwarded
+                                    traffic.
+            hideForwarded         - Hide LSP topology from forwarded traffic
+                                    only.
+            hideLocal             - Hide LSP topology from local traffic only."
+    DEFVAL    { none }
+    ::= { juniMplsGroup 29 }
+
+--
+-- Targeted hello send table
+--
+juniMplsGroupTargetedHelloSendTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniMplsGroupTargetedHelloSendEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains list of send side IP addresses for LDP targeted
+        hello messages."
+    ::= { juniMplsGroupList 1 }
+
+juniMplsGroupTargetedHelloSendEntry OBJECT-TYPE
+    SYNTAX      JuniMplsGroupTargetedHelloSendEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry represents send IP address for targeted hello message."
+    INDEX     { juniMplsGroupTargetedHelloSendAddress }
+    ::= { juniMplsGroupTargetedHelloSendTable 1 }
+
+JuniMplsGroupTargetedHelloSendEntry ::= SEQUENCE {
+    juniMplsGroupTargetedHelloSendAddress    IpAddress,
+    juniMplsGroupLdpTargetedHelloSendMode    INTEGER }
+
+juniMplsGroupTargetedHelloSendAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Configure the send side address for targeted hello messages."
+    ::= { juniMplsGroupTargetedHelloSendEntry 1 }
+
+juniMplsGroupLdpTargetedHelloSendMode OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    add(0),
+                    delete(1),
+                    none(2) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Select mode to add/delete to the list of IP addresses for targeted
+        hello messages."
+    ::= { juniMplsGroupTargetedHelloSendEntry 2 }
+
+
+--
+-- Targeted hello receive table
+--
+juniMplsGroupTargetedHelloReceiveTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniMplsGroupTargetedHelloReceiveEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains list of receive side IP addresses for LDP targeted
+        hello messages."
+    ::= { juniMplsGroupList 2 }
+
+juniMplsGroupTargetedHelloReceiveEntry OBJECT-TYPE
+    SYNTAX      JuniMplsGroupTargetedHelloReceiveEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry represents receive IP address for targeted hello message."
+    INDEX     { juniMplsGroupTargetedHelloReceiveAddress }
+    ::= { juniMplsGroupTargetedHelloReceiveTable 1 }
+
+JuniMplsGroupTargetedHelloReceiveEntry ::= SEQUENCE {
+    juniMplsGroupTargetedHelloReceiveAddress    IpAddress,
+    juniMplsGroupLdpTargetedHelloReceiveMode    INTEGER }
+
+juniMplsGroupTargetedHelloReceiveAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Configure the receive side address for targeted hello messages."
+    ::= { juniMplsGroupTargetedHelloReceiveEntry 1 }
+
+juniMplsGroupLdpTargetedHelloReceiveMode OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    add(0),
+                    delete(1),
+                    none(2) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Select mode to add/delete to the list of IP addresses for targeted
+        hello messages."
+    ::= { juniMplsGroupTargetedHelloReceiveEntry 2 }
+
+
+--
+-- Label Advertisement access list table
+--
+juniMplsGroupLdpLabelAdverRouteListTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniMplsGroupLdpLabelAdverRouteListEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Table is a list of LDP label advertisement entries."
+    ::= { juniMplsGroupList 3 }
+
+juniMplsGroupLdpLabelAdverRouteListEntry OBJECT-TYPE
+    SYNTAX      JuniMplsGroupLdpLabelAdverRouteListEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry represents access list pairs for the LDP peers label
+        advertisement."
+    INDEX     { juniMplsGroupLdpLabelAdverRouteListName,
+                juniMplsGroupLdpLabelAdverNbrListName }
+    ::= { juniMplsGroupLdpLabelAdverRouteListTable 1 }
+
+JuniMplsGroupLdpLabelAdverRouteListEntry ::= SEQUENCE {
+    juniMplsGroupLdpLabelAdverRouteListName  DisplayString,
+    juniMplsGroupLdpLabelAdverNbrListName    DisplayString,
+    juniMplsGroupLabelAdverListMode          INTEGER }
+
+juniMplsGroupLdpLabelAdverRouteListName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..32))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This LDP label advertisement route list name for which this entry
+        contains information."
+    ::= { juniMplsGroupLdpLabelAdverRouteListEntry 1 }
+
+juniMplsGroupLdpLabelAdverNbrListName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..32))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The LDP label advertisement neighbor route list name for which this
+        entry contains information."
+    ::= { juniMplsGroupLdpLabelAdverRouteListEntry 2 }
+
+juniMplsGroupLabelAdverListMode OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    add(0),
+                    delete(1),
+                    none(2) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object selects the mode of addition/deletion to the list."
+    ::= { juniMplsGroupLdpLabelAdverRouteListEntry 3 }
+
+
+--
+-- LDP Profile table
+--
+juniMplsGroupLdpProfileTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniMplsGroupLdpProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Table is a list of LDP Profile entries."
+    ::= { juniMplsGroupList 4 }
+
+juniMplsGroupLdpProfileEntry OBJECT-TYPE
+    SYNTAX      JuniMplsGroupLdpProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry represents one LDP profile settings."
+    INDEX     { juniMplsGroupLdpProfileName }
+    ::= { juniMplsGroupLdpProfileTable 1 }
+
+JuniMplsGroupLdpProfileEntry ::= SEQUENCE {
+    juniMplsGroupLdpProfileName              DisplayString,
+    juniMplsGroupLdpProfileHelloHoldTime     Integer32,
+    juniMplsGroupLdpProfileCrLdpAdminState   INTEGER,
+    juniMplsGroupLdpProfileRowStatus         RowStatus }
+
+juniMplsGroupLdpProfileName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..20))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "LDP profile name identifies unique entry in the table."
+    ::= { juniMplsGroupLdpProfileEntry 1 }
+
+juniMplsGroupLdpProfileHelloHoldTime OBJECT-TYPE
+    SYNTAX      Integer32 (0..120)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Configure the LDP peers hello hold time period."
+    DEFVAL    { 0 }
+    ::= { juniMplsGroupLdpProfileEntry 2 }
+
+juniMplsGroupLdpProfileCrLdpAdminState OBJECT-TYPE
+    SYNTAX      INTEGER {
+                 disable(0),
+                 enable(1) }
+    MAX-ACCESS  read-create
+    STATUS      obsolete
+    DESCRIPTION
+        "Enable or disable the constraint-based routing label distribution
+        protocol (CR-LDP) admin state."
+    ::= { juniMplsGroupLdpProfileEntry 3 }
+
+juniMplsGroupLdpProfileRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Controls creation/deletion of entries in this table according to the
+        RowStatus textual convention, constrained to support the following
+        values only:
+           createAndGo
+           destroy
+
+        To create an entry in this table, the following entry objects MUST be
+        explicitly configured:
+           juniMplsGroupLdpProfileCrLdpAdminState
+           juniMplsGroupLdpProfileRowStatus "
+   ::= { juniMplsGroupLdpProfileEntry 4 }
+
+
+--
+-- RSVP Profile table
+--
+juniMplsGroupRsvpProfileTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniMplsGroupRsvpProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Table is a list of LDP Profile entries."
+    ::= { juniMplsGroupList 5 }
+
+juniMplsGroupRsvpProfileEntry OBJECT-TYPE
+    SYNTAX      JuniMplsGroupRsvpProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry represents one LDP profile settings."
+    INDEX     { juniMplsGroupRsvpProfileName }
+    ::= { juniMplsGroupRsvpProfileTable 1 }
+
+JuniMplsGroupRsvpProfileEntry ::= SEQUENCE {
+    juniMplsGroupRsvpProfileName                 DisplayString,
+    juniMplsGroupRsvpProfileRefreshPeriod        Unsigned32,
+    juniMplsGroupRsvpProfileCleanupTimeoutFactor Integer32,
+    juniMplsGroupRsvpProfileRowStatus            RowStatus }
+
+juniMplsGroupRsvpProfileName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..20))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The RSVP profile name identifies unique entry in the table."
+    ::= { juniMplsGroupRsvpProfileEntry 1 }
+
+juniMplsGroupRsvpProfileRefreshPeriod OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..1000000000)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Configure the time out period between the generation of two refresh
+        messages."
+    DEFVAL    { 30000 }
+    ::= { juniMplsGroupRsvpProfileEntry 2 }
+
+juniMplsGroupRsvpProfileCleanupTimeoutFactor OBJECT-TYPE
+    SYNTAX      Integer32 (1..10)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Confgure the number of refresh messages can be lost before PATH or RESV
+        state is ended."
+    DEFVAL    { 3 }
+    ::= { juniMplsGroupRsvpProfileEntry 3 }
+
+juniMplsGroupRsvpProfileRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Controls creation/deletion of entries in this table according to the
+        RowStatus textual convention, constrained to support the following
+        values only:
+           createAndGo
+           destroy
+
+       To create an entry in this table, the following entry object MUST be
+       explicitly configured:
+           juniMplsGroupRsvpProfileRowStatus "
+   ::= { juniMplsGroupRsvpProfileEntry 4 }
+
+
+
+-- //////////////////////////////////////////////////////////////////////////
+--
+-- MPLS  MAJOR INTERFACE LAYER
+--
+-- The set of obejcts supports the MPLS major interface specific configurations.
+-- Interface specific label space configurations are also part of this.
+--
+-- Management objects are provided to query for an available interface index,
+-- and to create/delete interface of this type.
+-- Creating/deleting interface of this type using this MIB has
+-- the side effect of creating/deleting corresponding entries
+-- in the Interface MIB ifTable/ifXTable, and in the Juniper
+-- Enterprise Interface MIB juniIfTable.
+--
+-- //////////////////////////////////////////////////////////////////////////
+juniMplsIfMajorNextIfIndex OBJECT-TYPE
+    SYNTAX      JuniNextIfIndex
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Coordinate ifIndex value allocation for entries in the
+        juniMplsIfMajorTable.  A GET of this object returns the next available
+        ifIndex value to be used to create an entry in the associated interface
+        table; or zero, if no valid ifIndex value is available.  This object
+        also returns a value of zero when it is the lexicographic successor of a
+        varbind presented in an SNMP GETNEXT or GETBULK request, for which
+        circumstance it is assumed that ifIndex allocation is unintended.
+
+        Successive GETs will typically return different values, thus avoiding
+        collisions among cooperating management clients seeking to create table
+        entries simultaneously."
+    ::= { juniMplsIfMajorLayer 1 }
+
+
+--
+-- The MPLS Major Interface Table
+--
+juniMplsIfMajorTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniMplsIfMajorEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains entries for MPLS Major interfaces present in the
+        system."
+    ::= { juniMplsIfMajorLayer 2 }
+
+juniMplsIfMajorEntry OBJECT-TYPE
+    SYNTAX      JuniMplsIfMajorEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry describes the characteristics of an MPLS Major interface.
+        Creating/deleting entries in this table causes corresponding entries to
+        be created/deleted in ifTable/ifXTable/juniIfTable."
+    INDEX     { juniMplsIfMajorIndex }
+    ::= { juniMplsIfMajorTable 1 }
+
+JuniMplsIfMajorEntry ::= SEQUENCE {
+    juniMplsIfMajorIndex             InterfaceIndex,
+    juniMplsIfMajorRowStatus         RowStatus,
+    juniMplsIfMajorLowerIfIndex      InterfaceIndexOrZero,
+    juniMplsIfMajorAdminStatus       INTEGER,
+    juniMplsIfMajorLdpAdminStatus    INTEGER,
+    juniMplsIfMajorLdpProfileName    DisplayString,
+    juniMplsIfMajorLdpVpiStart       JuniMajorCfgVpiRanges,
+    juniMplsIfMajorLdpVpiStop        JuniMajorCfgVpiRanges,
+    juniMplsIfMajorLdpVciStart       JuniMajorCfgVciRanges,
+    juniMplsIfMajorLdpVciStop        JuniMajorCfgVciRanges,
+    juniMplsIfMajorRsvpAdminStatus   INTEGER,
+    juniMplsIfMajorRsvpProfileName   DisplayString,
+    juniMplsIfMajorRsvpVpiStart      JuniMajorCfgVpiRanges,
+    juniMplsIfMajorRsvpVpiStop       JuniMajorCfgVpiRanges,
+    juniMplsIfMajorRsvpVciStart      JuniMajorCfgVciRanges,
+    juniMplsIfMajorRsvpVciStop       JuniMajorCfgVciRanges,
+    juniMplsIfMajorLabelSpaceType    INTEGER,
+    juniMplsIfMajorOpState           INTEGER,
+    juniMplsIfMajorCrLdpAdminState   INTEGER }
+
+juniMplsIfMajorIndex OBJECT-TYPE
+    SYNTAX      InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The ifIndex of the MPLS Major interface.  When creating entries in this
+        table, suitable values for this object are determined by reading
+        juniMplsIfMajorNextIfIndex."
+    ::= { juniMplsIfMajorEntry 1 }
+
+juniMplsIfMajorRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Controls creation/deletion of entries in this table according to the
+        RowStatus textual convention, constrained to support the following
+        values only:
+            createAndGo
+            destroy
+
+        To create an entry in this table, the following entry objects MUST be
+        explicitly configured:
+            juniMplsIfMajorRowStatus
+            juniMplsIfMajorLowerIfIndex
+
+        In addition, when creating an entry the following conditions must hold:
+            A value for juniMplsIfMajorIndex must have been determined
+            previously, by reading juniMplsIfMajorNextIfIndex.
+
+        A corresponding entry in ifTable/ifXTable/juniIfTable is created/
+        destroyed as a result of creating/destroying an entry in this table."
+    ::= { juniMplsIfMajorEntry 2 }
+
+juniMplsIfMajorLowerIfIndex OBJECT-TYPE
+    SYNTAX      InterfaceIndexOrZero
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The ifIndex of an interface over which this MPLS Major interface to be
+        layered.  A value of zero indicates no layering.  An implementation may
+        choose to require that a nonzero value be configured at entry creation."
+    ::= { juniMplsIfMajorEntry 3 }
+
+juniMplsIfMajorAdminStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    disable(0),
+                    enable(1) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Use this object to create MPLS major interface stacked over any link
+        layer interface.  Lower layer(index) over which major stacks has to be
+        specified for successful creation of the major interface."
+    ::= { juniMplsIfMajorEntry  4 }
+
+juniMplsIfMajorLdpAdminStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    disable(0),
+                    enable(1) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object enables/disables LDP admin status on the MPLS interface."
+    ::= { juniMplsIfMajorEntry 5 }
+
+juniMplsIfMajorLdpProfileName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..20))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "All the LDP settings on the MPLS interface be will associated with the
+        profile.  This object allows to associate those configured settings to
+        interface by using the LDP profile name."
+     DEFVAL    { "" }
+    ::= { juniMplsIfMajorEntry 6 }
+
+juniMplsIfMajorLdpVpiStart OBJECT-TYPE
+    SYNTAX      JuniMajorCfgVpiRanges
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is defined to support configurations of interface label
+        space.  This configures the start range of the LDP VPI.  For successful
+        configuration of interface label space LDP VPI ranges, set this object
+        with the stop range cunncurrently."
+    DEFVAL    { 0 }
+    ::= { juniMplsIfMajorEntry 7 }
+
+juniMplsIfMajorLdpVpiStop OBJECT-TYPE
+    SYNTAX      JuniMajorCfgVpiRanges
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is defined to support configurations of interface label
+        space.  This configures the stop range of the LDP VPI.  For successful
+        configuration of interface label space LDP VPI ranges, set this object
+        with the start range cunncurrently."
+    DEFVAL    { 0 }
+    ::= { juniMplsIfMajorEntry 8 }
+
+juniMplsIfMajorLdpVciStart OBJECT-TYPE
+    SYNTAX      JuniMajorCfgVciRanges
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is defined to support configurations of interface label
+        space.  This configures the start range of the LDP VCI.  For successful
+        configuration of interface label space LDP VCI ranges, set this object
+        with the stop range cunncurrently."
+    ::= { juniMplsIfMajorEntry 9 }
+
+juniMplsIfMajorLdpVciStop OBJECT-TYPE
+    SYNTAX      JuniMajorCfgVciRanges
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is defined to support configurations of interface label
+        space.  This configures the stop range of the LDP VCI.  For successful
+        configuration of interface label space LDP VCI ranges, set this object
+        with the start range cunncurrently."
+    ::= { juniMplsIfMajorEntry 10 }
+
+juniMplsIfMajorRsvpAdminStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    disable(0),
+                    enable(1) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object configures RSVP admin status for MPLS interface."
+    DEFVAL    { enable }
+    ::= { juniMplsIfMajorEntry 11 }
+
+juniMplsIfMajorRsvpProfileName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..20))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "All the RSVP settings on the MPLS interface be will associated with the
+        profile.  This object allows to associate those configured settings to
+        interface by using the RSVP profile name."
+    DEFVAL    { "" }
+    ::= { juniMplsIfMajorEntry 12 }
+
+juniMplsIfMajorRsvpVpiStart OBJECT-TYPE
+    SYNTAX      JuniMajorCfgVpiRanges
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is defined to support configurations of interface label
+        space.  This configures the start range of the RSVP VPI.  For successful
+        configuration of interface label space RSVP VPI ranges, set this object
+        with the stop range cunncurrently."
+    DEFVAL    { 0 }
+    ::= { juniMplsIfMajorEntry 13 }
+
+juniMplsIfMajorRsvpVpiStop OBJECT-TYPE
+    SYNTAX      JuniMajorCfgVpiRanges
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object is defined to support configurations of inter

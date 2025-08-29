@@ -1,0 +1,2846 @@
+             --   ***********************************************************
+             --    *********************************************************
+             --    **                                                     **
+             --    **   The ICN WN BA E12 SNMP-Team proudly presents:     **
+             --    **                                                     **
+             --    **                  The XLDV20 MIB                     **
+             --    **                                                     **
+             --    *********************************************************
+             --   ***********************************************************
+             --  *************************************************************
+             -- ***************************************************************
+             --
+             --
+
+
+
+             -- The XLDV20-MIB comprises managed entities for different versions of XLD.
+             -- The snmpAgent of the DSLAM implements the features of the XLD version.
+             -- Therefore the MIB objects are labeled with the corresponding XLD Version.
+             -- Managed objects with no labels are objects which have been already defined
+             -- in the xldv1.mib. The labels are the following :
+             --
+             --      XLDV2.0  SNMP IF for TMN45020
+             --      XLDV2.x  (late feature not yet supported).
+             --
+             -- include header files needed by the method routines
+             --
+             XLDV20-MIB              DEFINITIONS ::= BEGIN
+
+             IMPORTS
+	Counter32, Gauge32, Unsigned32, Integer32 FROM SNMPv2-SMI				 
+	TEXTUAL-CONVENTION FROM SNMPv2-TC
+                 IpAddress, TimeTicks
+                       FROM RFC1155-SMI
+                 OBJECT-TYPE
+                       FROM RFC-1212
+                 TRAP-TYPE
+                       FROM RFC-1215
+                 onu 
+                    FROM AN-MIB ;
+
+
+       -- ***************
+       -- Ip Addres is defined as: 
+       -- IpAddress ::=                    ( in network byte order )
+       -- [APPLICATION 0]
+       -- IMPLICIT OCTET STRING ( SIZE (4) )
+       -- ************
+
+
+             --  VERSION XLDV2.0 and following
+             --  ORGANIZATION "Siemens AG, ICN WN BA E"
+             --  CONTACT-INFO
+             --  "      Angelika Svoboda
+             --         ICN WN BA E12
+             --         Tel.: +49 89 722 48063
+             --
+             --         Thomas Vetter
+             --         ICN WN BA E12
+             --         Tel.: +49 89 722 44323
+             --
+             -- **************************************************************
+             --                      Versions and Revisions
+             -- **************************************************************
+             -- Date      Changes                                    MR/Author
+             -- --------------------------------------------------------------
+             -- 00-12-01 MOD:    kbps224Cps528 (7)  to            MR2872/Muhn
+             --                  kbps208Cps490 (7)  in       
+             --                Xldv20SdslDataRate and    
+             --                Xldv20SdslDataRateCurrent
+             -- --------------------------------------------------------------
+             -- 00-11-30 ADD: new values to Xldv20SdslDataRate    MR2872/tv  
+             --               u,nd Xldv20SdslDataRateCurrent 
+             --                  kbps400Cps943     (  13 )
+             --                  kbps784Cps1849    (  25 )
+             --                  kbps1168Cps2754   (  37 )
+             --                  kbps1552Cps3660   (  49 )
+             -- --------------------------------------------------------------
+             -- 00-10-23 ADD: new type                             MR2757/asvo
+	     --               Xldv20AdslDataRateDownCurrent 
+	     --               Xldv20AdslDataRateUpCurrent 
+	     --               add new value rateInvalid (32767)
+	     --               to be used for current rate attributes :
+	     --               - xldv20AdcDataRateDown
+	     --               - xldv20AdcDataRateUp
+	     --          ADD: new type Xldv20SdslDataRateCurrent
+	     --               add new value rateInvalid (32767)
+	     --               to be used for current rate attribute :
+	     --               - xldv20SdcDataRate
+             -- --------------------------------------------------------------
+             -- 00-10-18 CHG: type Xldv20Latency                   MR2725/asvo
+	     --               values are now :
+	     --               - interleavedLow
+	     --               - interleavedHigh
+	     --               - fast
+             -- --------------------------------------------------------------
+             -- 00-10-17 ADD: new attributes to xldv20SdcPPTPTable MR2726/asvo
+	     --               - xldv20SdcTransceiverOutputPower,
+	     --               - xldv20SdcXdslServiceType
+	     --          CHG: Xldv20SdslDataRate : delete values
+	     --               (as not supported by the HW)
+	     --          ADD: new values                           MR2729/asvo
+	     --               - marginNotApplicable (32766)
+	     --               - attenuationNotApplicable (32766)
+             -- --------------------------------------------------------------
+             -- 00-10-10 ADD: new value  to Xldv20ControlReq:      MR2709/asvo
+	     --               - sucAlreadyLoaded
+             -- --------------------------------------------------------------
+             -- 00-10-04 ADD: new values to Xldv20XdslInitStatus:  MR2682/asvo
+	     --               - gliteModeNotPossibleInPCM,
+	     --               - alarmsDetected,
+	     --               - initStatusUnknown
+             -- --------------------------------------------------------------
+             -- 00-10-04 CHG: default value for subCarrier         MR2558/asvo
+	     --               to 64 (up) and 256 (downstream)
+             -- --------------------------------------------------------------
+             -- 00-09-28 CHG: sequence of trap variable of         MR2674/Muhn
+	     --               atmLayerMultiAlarm trap         
+             --          CHG: new size of xldv20AlmIndex:1..700    MR2669/Muhn
+             -- --------------------------------------------------------------
+             -- 00-09-26 ADD: define new type                      MR2558/asvo
+	     --                  Xldv20AdslOutputPower,
+	     --               add new  attributes                 
+	     --                  xldv20AdcTransceiverOutputPower,
+	     --                  xldv20AdcFirstUsedSubCarrierUpstream,
+	     --                  xldv20AdcFirstUsedSubCarrierDownstream,
+	     --                  xldv20AdcLastUsedSubCarrierUpstream,
+	     --                  xldv20AdcLastUsedSubCarrierDownstream,
+	     --          ADD: add new attribute                    MR2569/asvo
+	     --                  xldv20AdcXdslServiceType       
+	     --               define new type 
+	     --                  Xldv20XdslServiceTypeCurrent
+             -- --------------------------------------------------------------
+             -- 00-09-20 ADD: define new type Xldv20AdslMinMargin  MR2619/asvo
+	     --               for Xldv20AdcCtrlMinMarginUp/Dn
+             -- --------------------------------------------------------------
+             -- 00-09-12 ADD: for Xldv20XdslServiceType            MR2556/asvo
+             --               new value gDotAll (4)
+	     --          ADD: define new types Xldv20AdslMargin for  MR2564
+	     --               xldv20AdcMarginUp,
+	     --               xldv20AdcMarginDn,
+	     --               xldv20SdcMarginUp,
+	     --               xldv20SdcMarginDn,
+	     --               define new type Xldv20AdslAttenuation for
+	     --               xldv20AdcAttenuationUp,
+	     --               xldv20AdcAttenuationDn,
+	     --               xldv20SdcAttenuationUp,
+	     --               xldv20SdcAttenuationDn,
+             -- --------------------------------------------------------------
+             -- 00-09-05 ADD:  xldv20VpcEthVpcIndex                MR2525/tv
+             --                xldv20VpcAtmfVplIndex
+             -- --------------------------------------------------------------
+             -- 00-09-04 ADD:  HPOV comment tags for HPVO - tools ....../tv
+             -- --------------------------------------------------------------
+             -- 00-08-30 CHG:  extend range of CDVT attributes    MR2518/tv
+	     --                   to 504.000.000 microsecs
+             -- --------------------------------------------------------------
+             -- 00-08-17 ADD : new attribute                      MR2473/asvo
+	     --                xldv20ActCDVTAutoConfig
+             -- --------------------------------------------------------------
+             -- 00-08-02 CHG : Xldv20StartupType                  MR2411/asvo
+	     --                change enumeration values as sent by STARTUP
+             -- --------------------------------------------------------------
+             -- 00-08-02 CHG : type of xldv20TvCallpObjectType    MR2410/asvo
+             --                to Xldv20RepSource
+             -- --------------------------------------------------------------
+             -- 00-07-20 CHG : Xldv20SdslDataRate                 MR2327/asvo
+	     --                correct Cps values :
+             --                   kbps2320Cps5471   (  72 )
+	     --                   kbps1744Cps4113   (  54 ),
+             -- --------------------------------------------------------------
+             -- 00-07-19 CHG : xldv20SdslDataRate                 MR2327/asvo
+             --               add new value kbps2320Cps5433   (  72 )
+	     --               modify value  kbps1744Cps4075   (  54 ),
+	     --               NOTE : both are not multiples of 32kbps 
+             --          ADD : new attributes                     MR2326/asvo
+	     --                xldv20SdcCtrlMinMarginUp,
+	     --                xldv20SdcMinMarginUpCfg,
+             --          CHG : routing info SET to tm of
+	     --                xldv20ImaGroupTxImaId 
+             -- --------------------------------------------------------------
+             -- 00-07-17 MR2303 :                                   V2.0 asvo
+	     --          CHG : change range to 32..127 of  
+	     --                   xldv20ActInbandVci
+	     --          CHG : type of xldv20TvRestoreResult to
+	     --                   Xldv20ControlReq      
+             -- --------------------------------------------------------------
+             -- 00-07-10 MR2210 :                                    V2.0 asvo
+             --          CHG: change rate to 32..3500 of
+	     --                  xldv20VccVciValue 
+	     --                  xldv20VclVciValue 
+	     --          CHG: change range to 5..71 of SDSL data rate
+	     --               xldv20SdcCtrlRate  
+	     --               xldv20SdcRateCfg
+	     --               Xldv20SdslDataRate
+             -- --------------------------------------------------------------
+             -- 00-07-05 IUS version for LUIMADS1                    V2.0 asvo
+             --              Use new typesXldv20AdslDataRateDown/Up  MR2223
+	     --              for attributes :
+             --                  xldv20AdcRateDn
+             --                  xldv20AdcRateUp
+             -- --------------------------------------------------------------
+             -- 00-06-26 IUS version for LUIMADS1                    V2.0 asvo
+	     --          Changes according review comments :
+	     --          ADD: for trap xldv20TrRAI add new value 
+	     --               in Xldv20AlarmState : rai (413),
+	     --               in Xldv20TrapIds    : trRAI (413)
+	     --          CHG: make trap results and ControlReqResult 
+	     --               consistent : replace following types of
+	     --               trap variables by Xldv20ControlReq :
+	     --               Xldv20CACProblemType (TvCACProblemType), 
+	     --               Xldv20DbuReadStatus (TvDbuxxxLogReadResult),
+	     --               Xldv20HwuControlResult (TvHwuControlResult),
+	     --          DEL: in Xldv20ControlReq: delete value
+	     --               actMaxNrOfCcsExceeded
+	     --          ADD: in Xldv20ControlReq: add values
+	     --               actMaxNrOfCcsInDbExceeded,
+	     --               actMaxNrOfCcsOnHwExceeded
+             --          ADD: for xldv20StcTelnetAccess add comment that
+	     --               feature is currently not supported.
+	     --          CHG: range 32..3500 for 
+	     --                  xldv20ActVciNni,
+	     --                  xldv20ActVciUni,
+             --               range 0..255 of 
+	     --                  xldv20ActInbandVpi 
+             --               range 32..3500 of
+	     --                  xldv20ActInbandVci
+             -- --------------------------------------------------------------
+	     --          Changes according MR's :
+	     --          ADD: New type for ADSL/SDSL data rate       MR 2210,
+	     --               with reduced ranges :                  MR 2223
+	     --               Xldv20AdslDataRateDown : 1..253
+	     --               Xldv20AdslDataRateUp   : 1..24
+             --               Use these types for attributes :
+             --                  xldv20AdcCtrlMinRateDn
+             --                  xldv20AdcCtrlMinRateUp
+             --                  xldv20AdcCtrlMaxRateDn
+             --                  xldv20AdcCtrlMaxRateUp
+             --                  xldv20AdcMinRateDnCfg
+             --                  xldv20AdcMinRateUpCfg
+             --                  xldv20AdcMaxRateDnCfg
+             --                  xldv20AdcMaxRateUpCfg
+	     --               Xldv20SdslDataRate : 5..253
+             --                  xldv20SdcCtrlRate
+             --                  xldv20SdcRateCfg
+             --                  xldv20SdcRate
+             -- --------------------------------------------------------------
+             -- 00-06-08 ADD: new value in Xldv20ControlReq  MR1934  V2.0 Muhn
+	     --               hwuUpgradeRunning (3116)
+             -- --------------------------------------------------------------
+             -- 00-06-07 ADD: new trap for LUIMADS1          MR2013  V2.0 asvo
+	     --               xldv20TrRAI for d1nIma
+	     --          CHG: range to 1..512 of 
+	     --               xldv20HwContainedUnitAddr
+	     --               xldv20HwuContainedUnitAddr (former Integer32
+	     --               to avoid SimpleTester problems in Test22,23)
+	     --               xldv20TvHwContainedUnitAddr
+	     --          CHG: correct the enum-value for
+             --               gmt12FidschiKamtschatkaMarschallIslands (44)        
+	     --          CHG: type of xldv20ImaControlGroupIndex to
+	     --               INTEGER (1..2147483647) (former Integer32
+	     --               to avoid SimpleTester problems in Test22,23)
+             -- --------------------------------------------------------------
+             -- 00-05-29 CHG: rename xldv20ActNumberOfVcs to  MR2073 V2.0 asvo
+	     --               xldv20ActMaxVciValue
+	     --               change range to 32..3500
+             -- --------------------------------------------------------------
+             -- 00-05-17 ADD: new type Xldv20TimeZone         MR1933 V2.0 asvo
+	     --               for attribute xldv20NeTimeZone;
+	     --               new attribute xldv20NeSummerTime
+	     --               new type Xldv20DayLightSavingTime
+	     --          ADD: new enum values 
+             --               actSegmentEndPointNtFaulty      (2142)
+             --               continuityCheckTrafficDirectionConflict (2356)
+             -- --------------------------------------------------------------
+             -- 00-05-16 ADD: new MIB table                   MR2033 V2.0 asvo
+	     --               xldv20HwUnitMappingTable
+	     --          ADD: new PIU type LUIMADS1           MR2013
+	     --               (comment only)
+             -- --------------------------------------------------------------
+             -- 00-05-09 CHG: ranges for COH attributes of type      V2.0 asvo
+             --               xldv20xxxCellDelayVariationToleranceUpstream
+             --               xldv20xxxCellDelayVariationToleranceDownstream :
+	     --               2..200000 micro seconds, default 3000
+             -- --------------------------------------------------------------
+             -- 00-05-03 CHG: ranges for COH attributes of type      V2.0 asvo
+             --               xldv20xxxVbrCDVTUpstream 
+             --               xldv20xxxVbrCDVTDownstream  :
+	     --               2..200000 micro seconds, default 3000
+             -- --------------------------------------------------------------
+             -- 00-04-25 ADD: new hwm controlreq values                V2.0 tv  
+             --                        changeHwUnitForced        and 
+             --                        hwuForcedChangeNotAllowed
+             -- --------------------------------------------------------------
+             -- 00-04-25 CHG: change the name of ...ServiceType values V2.0 tv  
+             -- --------------------------------------------------------------
+             -- 00-04-19 ADD: Define new type Xldv20SdslServiceType  V2.0 asvo
+	     --               to be used for attributes :
+	     --               xldv20SdcCtrlXdslServiceType,
+	     --               xldv20SdcXdslServiceTypeCfg
+             -- --------------------------------------------------------------
+             -- 00-04-18 CHG: Delete Xldv2oControlReqResult type,    V2.0 asvo
+	     --               use Xldv20ControlReq instead (as in V1.3)
+	     --               add command result values to Xldv20ControlReq
+             -- --------------------------------------------------------------
+             -- 00-04-17 CHG: ranges of                              V2.0 asvo
+	     --               xldv20AccVpiNniIndex : 1..2000
+	     --               xldv20VpcIndex,
+             --               xldv20VclVpcIndex ,
+             --               xldv20AccEthVpcIndex,
+             --               xldv20VccVpcIndex,
+             --               xldv20VcxEthVpcIndex : 1..2000
+	     --               xldv20VplIndex ,
+             --               xldv20AccAtmfVplIndex ,
+             --               xldv20VcxAtmfVplIndex : 1..4000
+	     --          ADD: new values vplCC, vclCC in Xldv20RepSource
+             -- --------------------------------------------------------------
+             -- 00-04-12 ADD: TCON as marker for TEXTUAL CONVENTIONS  V2.0 TV
+             --               for snmpinfo.dat tool                          
+             -- --------------------------------------------------------------
+             -- 00-04-06 CHG:  range of xldv20ActVpiUni to 0..63     V2.0 asvo
+             --          DEL:  value in xldv20TrapIds : trHistoryDayCounters
+	     --          CHG:  correct name of trap of
+             --                xldv20TrUnsufficientLinksFe to        
+	     --                xldv20TrInsufficientLinksFe
+	     --          ADD: routing info for ..S3nPathTraceSendDefault,
+	     --                ..S3PathTraceTIMDetectionActivate
+             -- --------------------------------------------------------------
+             -- 00-04-04 ADD:  new values in Xldv20XdslInitStatus    V2.0 asvo
+             --		    ,trainingBlockedBySu               (16)
+             --		    ,trainingBlockedByCi               (17)
+             --		    ,ntNotPresentDetectedOnCi          (18)
+             -- --------------------------------------------------------------
+	     --          I U S V e r s i o n for S D S L, N T 4 5 0 0 :
+             -- 00-03-29 CHG:  'UPL' to 'UPL:A'                      V2.0 asvo
+             -- --------------------------------------------------------------
+             -- 00-03-22 CHG:  OID-sequence from onu 5 to onu 4       V2.0  tv 
+	     --          ADD:  sucLoadTypeUnknown  (10)
+             -- --------------------------------------------------------------
+             -- 00-03-20 DEL: value line in Xldv20RepSource    V20        asvo
+	     --          CHG: Default of xldv20S3nSDThreshold to exp10E5
+	     --          CHG: range of xldv20VplCvpIndexSegment to 0..2000
+             -- 00-03-14 ADD: cacMbsScrError   (2562)          V20        asvo
+             --               cacInternalError (2563)                            
+	     --          CHG: Adjust Xldv20AlarmState values 450-457
+	     --               to values of Xldv20TrapIds
+	     --          CHG: Default of xldv20S1nSDThreshold to exp10E5
+             -- --------------------------------------------------------------
+             -- 00-02-28 CHG: xldv20ExtAlarmIndex range 1..3   V20        asvo
+	     --               change description in xldv20ExtAlarmName
+	     --          CHG: xxxControlTimer type to Unsigned32
+             -- --------------------------------------------------------------
+	     --          A F I  V e r s i o n for S D S L, N T 4 5 0 0 :
+             -- 00-02-16 SDSL specific extensions :            V20        asvo
+             --          ADD: xldv20SdcControl, xldv20SdcPPTPTable
+             --          ADD: sdc, sdr to Xldv20IfType
+             -- --------------------------------------------------------------
+             -- 00-02-16 NT4500 specific extensions :          V20        asvo
+             --          Feature : Specify segment end point at NT :
+             --          ADD: xldv20ActSegmentEndPointNt,
+             --          ADD: pointer to additional VplTp at Atmf port of NT :
+             --               xldv20AccAtmfVplIndex,
+             --               xldv20VcxAtmfVplIndex
+             --          Feature : Continuity Check at NT :
+             --          ADD: new value continuityCheckNotSupportedOnNt
+             --          ADD: xldv20ActTestTypeNt,
+             --               xldv20ActContinuityCheckNt,
+             --               xldv20ActEndpointTypeNt
+             --          ADD: trap variable xldv20TvVplTpIndex within traps:
+             --               TrVplCcCreation,
+             --               TrVplCcDeletion,
+             --               TrVclCcCreation,
+             --               TrVclCcDeletion
+             --          Feature : Enable/Disable VP-AIS filtering at NT :
+             --          ADD: xldv20IbmVpAISFiltering
+             -- --------------------------------------------------------------
+             -- 00-02-17 ADD: xldv20NeExternalTime45020 as in V13  MR1925 asvo
+             -- --------------------------------------------------------------
+             -- 00-02-15 DEL: trap TrStartup, TrTimingMismatch V20 MR1904 asvo
+	     --          ADD: xldv20SutTimeStamp in SEQUENCE 
+	     --          ADD: add info-VALUE line in xldv20SutPiuType 
+	     --          ADD: add info-VALUE line in xldv20ImaGroupMappingIndex
+             -- --------------------------------------------------------------
+             -- **************************************************************
+             -- **************************************************************
+
+
+             -- **************************************************************
+             --             Information Block for Version Control
+             --             of MIB nodes and attributes (template)
+             -- **************************************************************
+             --
+             -- info-TRAPTYPE:  alarm/event            ==>> for traps only
+             -- info-VALUE:     minValue..maxValue; attrValue[(V2.0->)]
+             -- info-ROU:       GET  SET [db,gf,up,tm,hm,ut,so,sn,cp]
+             -- info-FAILEDSRC: hwm, tlm, callp       ==>> for alarm traps only
+             -- info-FAILEDOBJ: [hwm] LU155,LUDSX3,LUPON,CI ,SUAD,
+             -- info-FAILEDOBJ: [hwm] LIETH,LI25,NTAD,
+             -- info-FAILEDOBJ: [tlm] S1n(= STM-1 NePPTP),S1f,S3n,E3n,D3n,S3f,
+             -- info-FAILEDOBJ: [tlm] D3f,E3f,Pon,Adc(= Adc-PPTP),Adr,Vdc,Vdr,
+             -- info-FAILEDOBJ: [tlm] Ibm(= Ibm-PPTP),Eth,Tca  
+             -- info-FAILEDOBJ: [callp] VpcTP, VccTP  
+             -- info-IMPL:      [V2.0,V2.x]:[rw,ro,*]
+             -- info-IMPL:      e.g.: V1.1U-> (= all vers. begin. with V1.1U)
+             -- info-IMPL:      e.g.: V1.0->V1.1U V1.2B:rw->V1.3A V1.3B 
+             -- info-VERCTRL:   [GET,SET [db,asw,agent,blocked] or "-" 
+             --                             (blocked == blocked by SNMP agent)
+             --                             ("-"     == no special handling)
+             -- **************************************************************
+
+
+
+             xldv20 OBJECT IDENTIFIER
+                -- info-IMPL:    V2.0->
+                -- info-VERCTRL: -
+             ::= { onu 4 }
+
+             -- **************************************************************
+             --             TEXTUAL-CONVENTIONs for XLDV20-MIB
+             --
+             -- use of textual convention syntax necessary for the exported
+             -- types Xldv20ControlStatus, Xldv20AdminState, Unsigned16 and
+             -- Xldv20FlowDirection in order to create the file snmpinfo.dat
+             -- For load production the textual convention definitions are
+             -- hidden by comment signs.
+             --
+             -- ATTENTION  use TCON: after comment sign for mosy tools
+             --            to prepare the snmpinfo.dat file           
+
+             -- **************************************************************
+             --
+             -- --------------------------------------------------------------
+             --                            States
+             -- --------------------------------------------------------------
+
+             -- The control status of an entity.
+             --
+             --TCON: Xldv20ControlStatus ::= TEXTUAL-CONVENTION
+             --TCON:      STATUS current
+             --TCON:      DESCRIPTION
+             --TCON:        "This data type is used as the syntax for the control status 
+             --TCON:         attributes."
+             --TCON:      SYNTAX INTEGER {
+             --TCON:        requestIdle(1),
+             --TCON:        requestBusy(2),
+             --TCON:        requestPassed(3),
+             --TCON:        requestFailed(4)
+             --TCON:      }
+
+             Xldv20ControlStatus ::=
+                 INTEGER {
+                     requestIdle(1),
+                     requestBusy(2),
+                     requestPassed(3),
+                     requestFailed(4)
+                 }
+
+             -- The operating state of an entity.
+             --
+             Xldv20OperState ::=
+                 INTEGER {
+                     enabled(1),
+                     disabled(2)
+                 }
+
+             -- Indicates whether a slot is empty or not.
+             --
+             Xldv20SlotStatus ::=
+                 INTEGER {
+                     unknown(0),
+                     used(1),
+                     empty(2)
+                 }
+
+             -- The administrative state of an entity.
+             --
+             --TCON: Xldv20AdminState ::= TEXTUAL-CONVENTION
+             --TCON:      STATUS current
+             --TCON:      DESCRIPTION
+             --TCON:        "This data type is used as the syntax for the admin state 
+             --TCON:         attributes. "
+             --TCON:      SYNTAX INTEGER {
+             --TCON:        unlocked(1),
+             --TCON:        locked(2)
+             --TCON:      }
+
+             Xldv20AdminState ::=
+                 INTEGER {
+                     unlocked(1),
+                     locked(2)
+                 }
+
+             -- The availability status of a hardware unit
+             --
+             Xldv20AvailStatus ::=
+                 INTEGER {
+                         available(1),
+                         failed(2),
+                         degraded(3),
+                         offline(4),
+                         notInstalled(5),
+                         dependency(7)
+            -- only internal states
+            --               noDependency(6),
+            --               noRestart(8),
+            --               warmRestart(9),
+            --               coldRestart(10),
+            --               reloadRestart(11),
+            --               noUpgrade(12),
+            --               upgrade(13)
+                }
+
+             -- The attribute reflects upon the internal states of the
+             -- Central Office Modem.
+             --
+             Xldv20LinkState ::=
+                 INTEGER {
+                     quiet(0),
+                     idle(1),
+                     train(2),
+                     active(3),
+                     download(4),
+                     remoteDownload(6),
+                     sleepMode(7),
+                     unknown(255)
+                 }
+
+             -- The log read status.
+             --
+             Xldv20DbuReadStatus ::=
+                 INTEGER {
+                    dbuReadComplete                     (7081),
+                    dbuReadFailed                       (7082),
+                    dbuFileCreationFailed               (7083),
+                    dbuFileTransmissionFailed           (7084)
+                 }
+     
+             -- The access mode of a telnet session
+             --
+             Xldv20TelnetAccess ::=
+                 INTEGER {
+                     read(1),
+                     trace(2),
+                     write(3),
+                     noAccess(4)
+                 }
+
+             -- The status of a telnet session
+             --
+             Xldv20TvTelnetSessionStatus ::=
+                 INTEGER {
+                     running(1),
+                     stopped(2)
+                 }
+
+             -- The type of endpoint for continuity check
+             --
+             Xldv20EndpointType ::=
+                 INTEGER { 
+                     source  (1),
+                     sink    (2),
+                     both    (3)
+                     }
+
+             -- The type of reset result
+             --
+             Xldv20RstResult ::=
+                 INTEGER { 
+                     requestFailed (4)
+                     }
+
+             -- State of IMA group
+             --
+             Xldv20ImaGroupState ::=
+                 INTEGER {
+                   notConfigured(1),
+                   startUp(2),
+                   startUpAck(3),
+                   configAbortUnsupported(4),
+                   configAbortIncompatibleSymmetry(5),
+                   configAbortOther(6),
+                   insufficientLinks(7),
+                   blocked(8),
+                   operational(9),
+                   configAbortUnsupportedImaVersion(10) }
+ 
+              -- Failure Reason of an IMA group
+              -- ATM Forum IMA v1.1, Section 10.2.1, page 55
+              --
+              Xldv20ImaGroupFailureStatus ::=
+                  INTEGER {
+                    noFailure(1), -- unit is up
+                    startUpNe(2),
+                    startUpFe(3),
+                    invalidValueNe(4),
+                    invalidValueFe(5),
+                    failedAssymetricNe(6),
+                    failedAssymetricFe(7),
+                    insufficientLinksNe(8),
+                    insufficientLinksFe(9),
+                    blockedNe(10),
+                    blockedFe(11),
+                    otherFailure(12),
+                    invalidImaVersionNe(13),
+                    invalidImaVersionFe(14) }
+ 
+              -- Failure Reason of an IMA group
+              -- Indicate the transmit clock mode of the IMA group.
+              -- There are two possible modes: the Common Transmit
+              -- Clock (CTC) and the Independent Transmit Clock (ITC).
+              -- The CTC mode corresponds to the case when the transmit clock
+              -- of all IMA links are derived from the same source.  The ITC
+              -- configuration corresponds to the case where there is at least
+              -- one IMA link whose transmit clock is derived from a source
+              -- different than at least another link transmit clock. "
+              -- ATM Forum IMA v1.1, Section 7 on page 38
+              --
+              Xldv20ImaGroupTxClkMode  ::=
+                  INTEGER {
+                    ctc(1),
+                    itc(2) }
+ 
+              -- Group Symmetry of IMA group
+              -- adjusted during group start-up
+              -- ATM Forum IMA v1.1, Section 5.2.2.7 on page 35
+              --
+              Xldv20ImaGroupSymmetry ::=
+                  INTEGER {
+                    symmetricOperation(1),
+                    asymmetricOperation(2),
+                    asymmetricConfiguration(3) }
+ 
+              -- Length of the IMA frames
+              -- ATM Forum IMA v1.1, Section 5.2.2.4.2 on page 34
+              --
+              Xldv20ImaFrameLength ::=
+                  INTEGER {
+                    m32(32),
+                    m64(64),
+                    m128(128),
+                    m256(256) }
+ 
+              -- State of IMA link
+              -- ATM Forum IMA v1.1, Section 10.1.2 on page 48
+              --
+              Xldv20ImaLinkState ::=
+                  INTEGER {
+                    notInGroup(1),
+                    unusableNoGivenReason(2),
+                    unusableFault(3),
+                    unusableMisconnected(4),
+                    unusableInhibited(5),
+                    unusableFailed(6),
+                    usable(7),
+                    active(8) }
+ 
+              -- Local Failure status of an IMA link
+              -- ATM Forum IMA v1.1, Section 10.1.2 on page 48
+              --
+              Xldv20ImaLinkFailureStatus ::=
+                  INTEGER {
+                    noFailure(1),
+                    imaLinkFailure(2),
+                    lifFailure(3),
+                    lodsFailure(4),
+                    misConnected(5),
+                    blocked(6),
+                    fault(7),
+                    farEndTxLinkUnusable(8),
+                    farEndRxLinkUnusable(9) }
+
+
+             -- --------------------------------------------------------------
+             --                           Types
+             -- --------------------------------------------------------------
+
+             --
+             --
+             -- The textual convention like SNMPv2-TC. See rfc1903.
+             -- In the Xld system we terminate all strings with '\0'.
+             --
+             --
+             DisplayString ::= OCTET STRING (SIZE (0..255))
+
+
+
+
+             -- The textual convention for a 32 bit integer index , 
+              -- positive, beginning with value 1.
+                      Unsigned16 ::= TEXTUAL-CONVENTION
+                         STATUS current
+                         DESCRIPTION
+                           "Textual convention for a 16 bit integer value. "
+                         SYNTAX INTEGER (0..65535)
+ 
+
+             -- Following type as in IMA-MIB
+             --
+             MilliSeconds ::= Integer32
+
+             -- The following types as in SNMPv2-SMIi
+             -- (IMPORT makes problems during compilation)
+             --
+
+             -- A general hardware unit type identifier.
+             --
+             Xldv20HwUnitType ::=
+                 INTEGER {
+                     equipment(1),
+                     equipmentHolder(2),
+                     plugInUnit(3)
+                 }
+
+             -- The type of a TLM interface.
+             --
+             Xldv20IfType ::=
+                 INTEGER {
+                     s1n(1),         -- stm1nePPTP
+                     s1f(2),         -- stm1fePPTP
+                     adc(3),         -- adslcPPTP
+                     adr(4),         -- adslrPPTP
+                     ibm(5),         -- ibmPPTP
+                     tca(6),         -- TC Adaptors
+                     pon(7),         -- BPON           not supported
+                     vdc(8),         -- vdslcPPTP      not supported
+                     vdr(9),         -- vdslrPPTP      not supported
+                     eth(10),        -- LIETH PPTP
+                     d3n(11),        -- d3nePPTP
+                     d3f(12),        -- d3fePPTP
+                     e3n(13),        -- e3nePPTP
+                     e3f(14),        -- e3fePPTP
+                     s3n(15),        -- sts3nePPTP
+                     s3f(16),        -- sts3fePPTP
+                     e1nIma(20),     -- E1 near end
+                     e1fIma(21),     -- E1 far end
+                     d1nIma(22),     -- Ds1 near end   not supported
+                     d1fIma(23),     -- Ds1 far end    not supported
+                     sdc(24),        -- sdslcPPTP
+                     sdr(25),        -- sdslrPPTP
+                                     --
+                     atmIma(107)     -- IMA group (value according
+                                     -- AF-Phy-0086.000)
+                 }
+
+             -- The alarm state of a TLM entity.
+             --
+             Xldv20AlarmState ::=
+                 INTEGER {
+                     noAlarm                       (0),
+                     hpEBER                        (1),
+                     hpUNEQ                        (2),
+                     lcd                           (3),
+                     lof                           (4),
+                     lop                           (5),
+                     los                           (6),
+                     msAIS                         (7),
+                     msEBER                        (8),
+                     msRDI                         (9),
+                     msSD                          (10),
+                     pAIS                          (11),
+                     pRDI                          (12),
+                     rsEBER                        (13),
+                     slm                           (14),
+                     tim                           (15),
+                     actFault                      (16),
+                     xmissionErr                   (105),
+                     ais                           (114),
+                     rdi                           (115),
+                     plcpLof                       (116),
+                     plcpRDI                       (117),
+                     internalFault                 (123),
+                     immMNR                        (130),          
+                     lpr                           (131),
+                     lol                           (132),
+                     wrongServiceConfigData        (141),
+
+                     -- E1/Ds1 near-end
+                     excBER                        ( 407 ),
+                     lif                           ( 408 ),
+                     lods                          ( 409 ),
+                           
+                     -- E1/Ds1 far-end
+                     txUnusableFe                  ( 410 ),
+                     rxUnusableFe                  ( 411 ),
+                     rfiIma                        ( 412 ),
+		     rai                           ( 413 ),
+
+                     -- IMA group 
+                    startUpFe                     ( 450 ),
+                    configAbort                   ( 451 ),
+                    configAbortFe                 ( 452 ),
+                    insufficientLinks             ( 453 ),
+                    insufficientLinksFe           ( 454 ),
+                    blockedFe                     ( 455 ),
+                    imaMinNumOfLinks              ( 456)
+                 }
+
+             -- This type selects the mode for the trap flow control :
+             --   noTraps  : no traps are sent
+             --   allTraps : all traps are sent
+             --   noEvents : only alarms but no events are sent
+             --   noAlarms : only events but no alarms are sent
+             --
+             Xldv20SuppressionType ::=
+                 INTEGER {
+                     noTraps(1),
+                     allTraps(2),
+                     noEvents(3),
+                     noAlarms(4)
+                 }
+             --
+             -- This type selects the traffic type of a VPC.    
+             -- for the trap flow control
+             --
+             Xldv20TrafficType ::=
+                 INTEGER {
+                     cbr    (1),              -- constant bit rate, default
+                     ubr    (2),              -- unspecified bit rate,
+                     nrtVbr (3),              
+                     rtVbr  (4)              
+                 }
+
+
+             --  this type selects the traffic direction
+             --
+            Xldv20TrafficDirection ::=
+                   INTEGER {
+                         bidirectional (1),
+                         upstream      (2),
+                         downstream    (3) }
+
+             -- 
+             -- This type selects the equipment holder type.    
+             --
+             Xldv20EqhType ::=
+                 INTEGER {
+                     shelf(1),    -- unused 
+                     slot(2),   
+                     basicShelf(3),
+                     extendedShelf(4),
+                     ntAdslShelf(5), 
+                     ntVdslShelf(6),
+                     cpeShelf(7)
+                 }
+             --
+             --
+             -- This type specifies the different line types
+             --
+             Xldv20LineType ::=
+                 INTEGER {
+                     other(1),
+                     shortSingleMode(2),          -- s1n, s3n
+                     mediumSingleMode(3),         -- s1n, s3n
+                     longSingleMode(4),           -- s1n, s3n
+                     coax(5),                     -- s1n, s3n
+                     utp(6),                      -- s1n, s3n
+                     e3direct(7),                 -- e3n 
+                     ds3plcp(8)                   -- d3n
+                 }
+
+         
+              -- Default value of all current xldv20Adc... attributes of table
+              -- xldv20AdcPPTPTable
+              --
+              -- THIS CUR DEFAULT WILL NOT BE USED IN THE MIB, BUT WILL BE USED BY 
+              -- THE DSLAM SW TO SIGNALIZE A DEFAULT VALUE TO THE TMN_OS
+              -- Xldv20AdcCurDefault ::=
+              --     INTEGER {
+              --             adcCurDefault(32767)
+              --          }
+
+
+             -- TLM S1n/S3n excessive bit error check threshold
+             --
+             Xldv20S1nS3nEberThreshold ::=
+                 INTEGER {
+                     exp10E3(1),
+                     exp10E4(2),
+                     exp10E5(3),
+                     noSupervision(255)
+                 }
+
+             -- TLM S1n/S3n signal degration check threshold
+             --
+             Xldv20S1nS3nSDThreshold ::=
+                 INTEGER {
+                     exp10E5(3),
+                     exp10E6(4),
+                     exp10E7(5),
+                     exp10E8(6),
+                     exp10E9(7),
+                     noSupervision(255)
+                 }
+
+             -- The value of this object identifies the severity
+             -- of an alarm that has occured.
+             --
+             Xldv20AlarmSeverity ::=
+                 INTEGER {
+                     critical(1),
+                     major(2),
+                     minor(3),
+                     warning(4),
+                     noAlarming(5)
+                 }
+
+             -- The value of this object identifies the range
+             -- of the alarm severity index.
+             --
+             Xldv20AlmSevProfileIndex ::= INTEGER (1..40) 
+
+             -- The value of this object identifies the range
+             -- of the alarm filtering index.
+             --
+             Xldv20AlmFiltProfileIndex ::= INTEGER (1..40) 
+
+             -- This type specifies remote inventory result type
+             --
+             Xldv20RiResultType ::=
+                 INTEGER {
+                     riRemoteInventoryComplete(1),
+                     riFileCreationFailed(2),
+                     riFileTransmissionFailed(3)
+                 }
+             --
+             -- This type specifies row status type
+             --
+             Xldv20RowStatus ::=
+                 INTEGER {
+                     create(1),
+                     delete(2)
+                 }
+
+             --
+             -- This type specifies the coding type of a E3/Ds3 interface
+             --
+             Xldv20CodingType ::=
+                 INTEGER {
+                     e3HDB3(1),
+                     dsx3B3ZS(2)
+                 }
+             --
+             -- This type specifies the external alarm state
+             --
+             Xldv20ExtAlarmActivityState ::=
+                 INTEGER {
+                     undeterminate(0),
+                     on(1),
+                     off(2)
+                 }
+
+             -- This type specifies the empty cell variant
+             --
+             Xldv20EmptyCellType ::=
+                 INTEGER {
+                     idle(1),
+                     unassigned(2)
+                 }
+
+             -- Indicates the log to be read.
+             --
+             Xldv20LogType ::=
+                 INTEGER {
+                      hwmLog(1),
+                      sweLog(2),
+                      swTraceLog(3)
+                 }
+
+             -- Indicates the validity of a request.
+             --
+             Xldv20SucAllOfType ::=
+                 INTEGER {
+                      sucUpgrSingle (1),
+                      sucUpgrAll    (2),
+                      sucLoadTypeUnknown (10)
+                 }
+
+             -- Indicates the validity of a request.
+             --
+             Xldv20ResetLevel ::=
+                 INTEGER {
+                      plugInUnit(3),
+                      system(4)
+                 }
+
+             -- Indicates the downstream data rate.
+             --
+             Xldv20VdcRateDn ::=
+                 INTEGER { rateDn2(2),
+                           rateDn4(4),
+                           rateDn6(6),
+                           rateDn8(8),
+                           rateDn12(12),
+                           rateDn16(16),
+                           rateDn24(24),
+                           rateDn32(32),
+                           rateDn48(48),
+                           rateDn64(64) }
+
+             -- Indicates the upstream data rate.
+             --
+             Xldv20VdcRateUp ::=
+                 INTEGER { rateUp1(1),
+                           rateUp2(2),
+                           rateUp4(4),
+                           rateUp8(8),
+                           rateUp12(12),
+                           rateUp16(16) }
+
+             -- Indicates the latency period in downstream direction.
+             --
+             Xldv20VdcLatencyDn ::=
+                 INTEGER { latencyDn0(0),
+                           latencyDn2(2),
+                           latencyDn4(4),
+                           latencyDn8(8),
+                           latencyDn12(12),
+                           latencyDn16(16),
+                           latencyDn20(20),
+                           latencyDn32(32) }
+
+             -- Indicates the latency period in upstream direction.
+             --
+             Xldv20VdcLatencyUp ::=
+                 INTEGER { latencyUp0(0),
+                           latencyUp2(2),
+                           latencyUp4(4),
+                           latencyUp8(8),
+                           latencyUp10(10),
+                           latencyUp20(20) }
+
+             -- Indicates the configured power boost mode/power adaptation option.
+             --
+             Xldv20VdcPowerBoostAdaptationType ::=
+                 INTEGER { suEnabled(1),
+                           ntEnabled(2),
+                           bothEnabled(3),
+                           bothDisabled(4) }
+
+             -- Indicates the configured VDSL mode option.
+             --
+             Xldv20VdcVdslMode ::=
+                 INTEGER { adslFriendly(1),
+                           vdslEfficient(2) }
+
+             -- Indicates the configured PSD mask option.
+             --
+             Xldv20VdcPsdMask ::=
+                 INTEGER { m1(1),
+                           m2(2) }
+
+             -- This type represents the Ethernet NT modes
+             --
+             Xldv20EthNtMode ::=
+                 INTEGER { bridging    (1),
+                           routing     (2),
+                           currentConfiguration (4)} 
+            
+             -- This type represents the received payload types
+             -- of e3n interface
+             --
+             Xldv20E3nPayloadType ::=
+                 INTEGER { unequipped  (1),
+                           nonSpecific (2),
+                           atm         (3)}
+
+             -- This type represents the alarm state for COH objects
+             --
+             Xldv20CallpAlarmState ::=
+                 INTEGER {  noAlarm      (1),
+                            alarmPresent (2) }
+
+             -- This type represents the alarm state for COH termination point objects
+             --
+             Xldv20TpAlarmState ::=
+                 INTEGER {  noAlarm              (1),
+                            upstreamAlarm        (2),
+                            downstreamAlarm      (3),
+                            upAndDownstreamAlarm (4) }
+
+             -- This type represents the latency for ADSL modems
+             --
+             Xldv20Latency ::=
+                 INTEGER {  interleavedLow        (0),
+                            interleavedHigh       (1),
+			    fast                 (256) }
+             
+             -- This type represents test type for OAM functions
+             --
+             Xldv20TestType ::=
+                 INTEGER {  segment                  (1),
+                            endToEnd                 (2) }
+
+             -- A type which selects the flow direction of 
+             -- OAM cells during ATM loop test
+             --
+             --TCON: Xldv20FlowDirection ::= TEXTUAL-CONVENTION
+             --TCON:      STATUS current
+             --TCON:      DESCRIPTION
+             --TCON:        "This data type is used as the syntax for
+             --TCON:         the flow direction attributes. "
+             --TCON:      SYNTAX INTEGER {
+             --TCON:        undefined (1),
+             --TCON:        inwards (2),
+             --TCON:        outwards (3)
+             --TCON:      }
+
+             Xldv20FlowDirection ::=
+                  INTEGER { undefined         (1),
+                            inwards           (2),
+                            outwards          (3) }
+
+             -- A type which selects the OAM level       
+             -- for OAM functions
+             --
+             Xldv20OamLevel ::=
+                  INTEGER { undefined         (0),
+                            f1                (1),
+                            f2                (2),
+                            f3                (3),
+                            f4                (4),
+                            f5                (5)  }
+
+             -- This type represents the traps and their IDs
+             --
+             Xldv20TrapIds ::=
+                 INTEGER { trNoTrapId                ( 0 ),  
+                           trHpExcBER                ( 1 ),
+                           trHpUNEQ                  ( 2 ),
+                           trLcd                     ( 3 ),
+                           trLof                     ( 4 ),
+                           trLop                     ( 5 ),
+                           trLos                     ( 6 ),
+                           trMsAIS                   ( 7 ),
+                           trMsExcBER                ( 8 ),
+                           trMsRDI                   ( 9 ),
+                           trMsSD                    ( 10 ),
+                           trPAIS                    ( 11 ),
+                           trPRDI                    ( 12 ),
+                           trRsExcBER                ( 13 ),
+                           trSlm                     ( 14 ),
+                           trTim                     ( 15 ),
+                           trActFault                ( 16 ),
+                           trReplaceableUnitTypeMismatch ( 17 ),
+                           trReplaceableUnitFailure      ( 18 ),
+                           trReplaceableUnitProblem      ( 19 ),
+                           trReplaceableUnitNotInstalled ( 20 ),
+                           trReplaceableUnitSwMismatch   ( 21 ),
+                           trReplaceableUnitReset        ( 22 ),
+                           trReplaceableUnitResetEnd     ( 23 ),
+                           trStartupEnd           ( 24 ),
+                           trLctSession           ( 25 ),
+                           trAgentRunning         ( 26 ),
+                           trRstResult            ( 27 ),
+                           trPltTestResult        ( 28 ),
+                           trStateChangeAdmin     ( 29 ),
+
+                           trStateChangeOper      ( 30 ),
+                           trChangeRate           ( 31 ),
+                           trCmuReadyForReset     ( 32 ),
+                           trAltTestResult        ( 33 ),
+                           trActivateLoadResult   ( 34 ),
+                           trPUUpgradeSucc        ( 35 ),
+                           trUpgradeCancelled     ( 36 ),
+
+                           trFtpError             ( 38 ),
+
+                           trSweLogRead           ( 40 ),
+                           trHwmLogRead           ( 41 ),
+                           trTraceLogRead         ( 42 ),
+
+                           trActCcReload          ( 44 ),
+                           trVplCcCreation        ( 45 ),
+                           trVplCcDeletion        ( 46 ),
+
+                           trObjCreate                  ( 100 ),
+                           trObjDelete                  ( 101 ),
+                           trXmissionErr                ( 105 ),
+                           trExternalAlarm              ( 110 ),
+                           trUnitReadyForReset          ( 111 ),
+                           trHwuControl                 ( 112 ),
+                           trReplaceableUnitRemoved     ( 113 ),
+                           trAIS                        ( 114 ),
+                           trRDI                        ( 115 ),
+                           trPlcpLof                    ( 116 ),
+                           trPlcpRDI                    ( 117 ),
+                           trRemInvReady                ( 118 ),
+                           trDbBackup                   ( 119 ),
+                           trSwVersionSet               ( 120 ),
+                           trReadSAPSContentFileReady   ( 121 ),
+                           trReplaceableUnitSwMissing   ( 122 ),
+                           trInternalFault              ( 123 ),
+                           trAttributeValueChange       ( 124 ),
+
+                           trVclCcCreation              ( 127 ),
+                           trVclCcDeletion              ( 128 ),
+
+                           trImmMNR                     ( 130 ),
+                           trLpr                        ( 131 ),
+                           trLol                        ( 132 ),
+                           trAtmLayerMultiAlarm         ( 135 ),
+                           trTelnetSession              ( 136 ),
+
+                           trVplCACProblem              ( 137 ),
+
+                           trVclCACProblem              ( 139 ),
+                           trVplTpReload                ( 140 ),
+                           trWrongServiceConfigData     ( 141 ),
+                           trReplaceableUnitPlugged     ( 142 ),
+                           trReplaceableUnitUnplugged   ( 143 ),
+                           trStateChangeOperExt         ( 144 ),
+                           trLOC                        ( 145 ),
+
+                           trDbRestore                   ( 150 ), 
+                           trUpgradeEndRequestResult     ( 151 ), 
+                           trUnitUpgradeNotRequested     ( 152 ), 
+
+
+                           -- trap ID's for Performance Management
+                           trThresholdCrossingAlert     ( 200 ),
+
+                           -- trap ID's for Version 2.0
+                           trVpcTpCreation                 ( 400 ),
+                           trVpcTpDeletion                 ( 401 ),
+                           trVpcTpCACProblem               ( 402 ),
+                           trContinuityCheckVpEntryCreated ( 403 ),
+                           trContinuityCheckVpEntryDeleted ( 404 ),
+                           trContinuityCheckVcEntryCreated ( 405 ),
+                           trContinuityCheckVcEntryDeleted ( 406 ),
+                           
+                           -- trap ID's for LUIMA
+                           -- E1/Ds1 near-end
+                           trExcBER                        ( 407 ),
+                           trLif                           ( 408 ),
+                           trLods                          ( 409 ),
+                           
+                           -- E1/Ds1 far-end
+                           trTxUnusableFe                  ( 410 ),
+                           trRxUnusableFe                  ( 411 ),
+                           trRfiIma                        ( 412 ),
+                           trRAI                           ( 413 ),
+
+                           -- IMA group 
+                           trStartUpFe                     ( 450 ),
+                           trConfigAbort                   ( 451 ),
+                           trConfigAbortFe                 ( 452 ),
+                           trInsufficientLinks             ( 453 ),
+                           trInsufficientLinksFe           ( 454 ),
+                           trBlockedFe                     ( 455 ),
+                           trImaMinNumOfLinks              ( 456 ),
+
+                           -- HWM
+                           trStateChangeAvail              ( 457),
+
+                           -- LAST TABLE ENTRY FOR RANGE CHECK
+                           -- CORRECT THIS AND 
+			   -- ADD NEW VALUES ABOVE THIS LINE
+                           trMaxTrapId                     ( 458 )
+                           }
+
+             -- Specifies the requesting unit of a SW upgrade task
+             --
+             Xldv20Requester ::=
+                 INTEGER {
+                     tmn (1),
+                     hwm (2)
+                          }
+
+             -- Specifies the time zones
+             -- GMT : Greenwich Mean Time
+	     -- gmt-12 means DMT minus 12 hours
+	     -- gmt1 means GMT plus 1 hour
+	     --
+             Xldv20TimeZone ::=
+                 INTEGER {
+                     gmt-12Eniwetok                           ( 1),
+                     gmt-11MidwayIslandsSamoa                 ( 2),
+		     gmt-10Hawaii                             ( 3),
+                     gmt-9Alaska                              ( 4),
+                     gmt-8TijuanaLosAngelesSeattleVancouver   ( 5),
+                     gmt-7ArizonaDenverSaltLakeCityCalgary    ( 6),
+                     gmt-6ChicagoDallasKansasCityWinnipeg     ( 7),
+                     gmt-6MexicoCityTegucigalpaSaskatchewan   ( 8),
+                     gmt-5BogotaLimaQuito                     ( 9),
+                     gmt-5IndianaEast                         (10),
+                     gmt-5NewYorkMiamiAtlantaDetroitToronto   (11),
+                     gmt-4CaracasLaPazMontrealQuebec          (12),
+                     gmt-330Neufundland                       (13),
+                     gmt-3BrasiliaBuenosAiresGeorgetown       (14),
+                     gmt-2MiddleAtlantic                      (15),
+                     gmt-1AzorenKaverdIslands                 (16),
+                     gmtCasablancaDublinLissabonLondon        (17),
+                     gmt1AmsterdamMadridParisBelgradZagreb   (18),
+                     gmt1BerlinBernRomeStockholmVienna       (19),
+                     gmt1BudapestPrahaBratislavaWarschau     (20),
+                     gmt2AthensIstanbulMinskBukarest         (21),
+                     gmt2HararePretoriaHelsinkiRevalRiga     (22),
+                     gmt2IsraelKairo                         (23),
+                     gmt3BagdadKuwaitErRiad                  (24),
+                     gmt3MoskowStPetersburgWolgograd         (25),
+                     gmt3Nairobi                             (26),
+                     gmt330Teheran                           (27),
+                     gmt4AbuDhabiMuskatBakuTiflis            (28),
+                     gmt430Kabul                             (29),
+                     gmt5IslamabadKarartschiTaschkent        (30),
+                     gmt5Jekaterinburg                       (31),
+                     gmt530BombayKaluttaMadrasNewDehli       (32),
+                     gmt6AkmolaAlmaAtaDhakaColombo           (33),
+                     gmt7BangkokHanoiJakarta                 (34),
+                     gmt8PekingChongqingHongkongUrumchi      (35),
+                     gmt8PerthSingapurTaipeh                 (36),
+                     gmt9IrkutskOsakaSapporoTokyoSeoul       (37),
+                     gmt930AdelaideDarwin                    (38),
+                     gmt10BrisbaneCanberraMlebourneSydney    (39),
+                     gmt10GuamPortMoresbyHobart              (40),
+                     gmt10Wladiwostok                        (41),
+                     gmt11MagadanSalomonenNewCaledonia       (42),
+                     gmt12AucklandWellington                 (43),
+                     gmt12FidschiKamtschatkaMarschallIslands (44)        
+                          }
+
+             -- This type specifies the day light saving time
+             --
+             Xldv20DayLightSavingTime ::=
+                 INTEGER {
+                     summerTime1 ( 1),
+                     summerTime2 ( 2),
+                     winterTime  (10)
+                 }
+
+             -- The type of ADSL margins                             
+             --
+             Xldv20AdslMargin ::=
+                 INTEGER {
+                    dB-127    (-127),
+                    dB-126    (-126),
+                    dB-125    (-125),
+                    dB-124    (-124),
+                    dB-123    (-123),
+                    dB-122    (-122),
+                    dB-121    (-121),
+                    dB-120    (-120),
+                    dB-119    (-119),
+                    dB-118    (-118),
+                    dB-117    (-117),
+                    dB-116    (-116),
+                    dB-115    (-115),
+                    dB-114    (-114),
+                    dB-113    (-113),
+                    dB-112    (-112),
+                    dB-111    (-111),
+                    dB-110    (-110),
+                    dB-109    (-109),
+                    dB-108    (-108),
+                    dB-107    (-107),
+                    dB-106    (-106),
+                    dB-105    (-105),
+                    dB-104    (-104),
+                    dB-103    (-103),
+                    dB-102    (-102),
+                    dB-101    (-101),
+                    dB-100    (-100),
+                    dB-99     (-99),
+                    dB-98     (-98),
+                    dB-97     (-97),
+                    dB-96     (-96),
+                    dB-95     (-95),
+                    dB-94     (-94),
+                    dB-93     (-93),
+                    dB-92     (-92),
+                    dB-91     (-91),
+                    dB-90     (-90),
+                    dB-89     (-89),
+                    dB-88     (-88),
+                    dB-87     (-87),
+                    dB-86     (-86),
+                    dB-85     (-85),
+                    dB-84     (-84),
+                    dB-83     (-83),
+                    dB-82     (-82),
+                    dB-81     (-81),
+                    dB-80     (-80),
+                    dB-79     (-79),
+                    dB-78     (-78),
+                    dB-77     (-77),
+                    dB-76     (-76),
+                    dB-75     (-75),
+                    dB-74     (-74),
+                    dB-73     (-73),
+                    dB-72     (-72),
+                    dB-71     (-71),
+                    dB-70     (-70),
+                    dB-69     (-69),
+                    dB-68     (-68),
+                    dB-67     (-67),
+                    dB-66     (-66),
+                    dB-65     (-65),
+                    dB-64     (-64),
+                    dB-63     (-63),
+                    dB-62     (-62),
+                    dB-61     (-61),
+                    dB-60     (-60),
+                    dB-59     (-59),
+                    dB-58     (-58),
+                    dB-57     (-57),
+                    dB-56     (-56),
+                    dB-55     (-55),
+                    dB-54     (-54),
+                    dB-53     (-53),
+                    dB-52     (-52),
+                    dB-51     (-51),
+                    dB-50     (-50),
+                    dB-49     (-49),
+                    dB-48     (-48),
+                    dB-47     (-47),
+                    dB-46     (-46),
+                    dB-45     (-45),
+                    dB-44     (-44),
+                    dB-43     (-43),
+                    dB-42     (-42),
+                    dB-41     (-41),
+                    dB-40     (-40),
+                    dB-39     (-39),
+                    dB-38     (-38),
+                    dB-37     (-37),
+                    dB-36     (-36),
+                    dB-35     (-35),
+                    dB-34     (-34),
+                    dB-33     (-33),
+                    dB-32     (-32),
+                    dB-31     (-31),
+                    dB-30     (-30),
+                    dB-29     (-29),
+                    dB-28     (-28),
+                    dB-27     (-27),
+                    dB-26     (-26),
+                    dB-25     (-25),
+                    dB-24     (-24),
+                    dB-23     (-23),
+                    dB-22     (-22),
+                    dB-21     (-21),
+                    dB-20     (-20),
+                    dB-19     (-19),
+                    dB-18     (-18),
+                    dB-17     (-17),
+                    dB-16     (-16),
+                    dB-15     (-15),
+                    dB-14     (-14),
+                    dB-13     (-13),
+                    dB-12     (-12),
+                    dB-11     (-11),
+                    dB-10     (-10),
+                    dB-9      (-9),
+                    dB-8      (-8),
+                    dB-7      (-7),
+                    dB-6      (-6),
+                    dB-5      (-5),
+                    dB-4      (-4),
+                    dB-3      (-3),
+                    dB-2      (-2),
+                    dB-1      (-1),
+                    dB0       (0 ),
+                    dB1      (1 ),
+                    dB2      (2 ),
+                    dB3      (3 ),
+                    dB4      (4 ),
+                    dB5      (5 ),
+                    dB6      (6 ),
+                    dB7      (7 ),
+                    dB8      (8 ),
+                    dB9      (9 ),
+                    dB10     (10),
+                    dB11     (11),
+                    dB12     (12),
+                    dB13     (13),
+                    dB14     (14),
+                    dB15     (15),
+                    dB16     (16),
+                    dB17     (17),
+                    dB18     (18),
+                    dB19     (19),
+                    dB20     (20),
+                    dB21     (21),
+                    dB22     (22),
+                    dB23     (23),
+                    dB24     (24),
+                    dB25     (25),
+                    dB26     (26),
+                    dB27     (27),
+                    dB28     (28),
+                    dB29     (29),
+                    dB30     (30),
+                    dB31     (31),
+                    dB32     (32),
+                    dB33     (33),
+                    dB34     (34),
+                    dB35     (35),
+                    dB36     (36),
+                    dB37     (37),
+                    dB38     (38),
+                    dB39     (39),
+                    dB40     (40),
+                    dB41     (41),
+                    dB42     (42),
+                    dB43     (43),
+                    dB44     (44),
+                    dB45     (45),
+                    dB46     (46),
+                    dB47     (47),
+                    dB48     (48),
+                    dB49     (49),
+                    dB50     (50),
+                    dB51     (51),
+                    dB52     (52),
+                    dB53     (53),
+                    dB54     (54),
+                    dB55     (55),
+                    dB56     (56),
+                    dB57     (57),
+                    dB58     (58),
+                    dB59     (59),
+                    dB60     (60),
+                    dB61     (61),
+                    dB62     (62),
+                    dB63     (63),
+                    dB64     (64),
+                    dB65     (65),
+                    dB66     (66),
+                    dB67     (67),
+                    dB68     (68),
+                    dB69     (69),
+                    dB70     (70),
+                    dB71     (71),
+                    dB72     (72),
+                    dB73     (73),
+                    dB74     (74),
+                    dB75     (75),
+                    dB76     (76),
+                    dB77     (77),
+                    dB78     (78),
+                    dB79     (79),
+                    dB80     (80),
+                    dB81     (81),
+                    dB82     (82),
+                    dB83     (83),
+                    dB84     (84),
+                    dB85     (85),
+                    dB86     (86),
+                    dB87     (87),
+                    dB88     (88),
+                    dB89     (89),
+                    dB90     (90),
+                    dB91     (91),
+                    dB92     (92),
+                    dB93     (93),
+                    dB94     (94),
+                    dB95     (95),
+                    dB96     (96),
+                    dB97     (97),
+                    dB98     (98),
+                    dB99     (99),
+                    dB100    (100),
+                    dB101    (101),
+                    dB102    (102),
+                    dB103    (103),
+                    dB104    (104),
+                    dB105    (105),
+                    dB106    (106),
+                    dB107    (107),
+                    dB108    (108),
+                    dB109    (109),
+                    dB110    (110),
+                    dB111    (111),
+                    dB112    (112),
+                    dB113    (113),
+                    dB114    (114),
+                    dB115    (115),
+                    dB116    (116),
+                    dB117    (117),
+                    dB118    (118),
+                    dB119    (119),
+                    dB120    (120),
+                    dB121    (121),
+                    dB122    (122),
+                    dB123    (123),
+                    dB124    (124),
+                    dB125    (125),
+                    dB126    (126),
+                    dB127    (127),
+                    dB128    (128),
+	            marginNotApplicable (32766),
+                    marginInvalid       (32767)
+                  }
+
+          
+             -- The type of ADSL attenuation
+	     -- in steps of 0.5 decibel
+             --
+             Xldv20AdslAttenuation ::=
+                 INTEGER {
+                    dB0             (0 ),
+                    dB0Dot5         (1 ),
+                    dB1             (2 ),
+                    dB1Dot5         (3 ),
+                    dB2             (4 ),
+                    dB2Dot5         (5 ),
+                    dB3             (6 ),
+                    dB3Dot5         (7 ),
+                    dB4             (8 ),
+                    dB4Dot5         (9 ),
+                    dB5             (10),
+                    dB5Dot5         (11),
+                    dB6             (12),
+                    dB6Dot5         (13),
+                    dB7             (14),
+                    dB7Dot5         (15),
+                    dB8             (16),
+                    dB8Dot5         (17),
+                    dB9             (18),
+                    dB9Dot5         (19),
+                    dB10            (20),
+                    dB10Dot5        (21),
+                    dB11            (22),
+                    dB11Dot5        (23),
+                    dB12            (24),
+                    dB12Dot5        (25),
+                    dB13            (26),
+                    dB13Dot5        (27),
+                    dB14            (28),
+                    dB14Dot5        (29),
+                    dB15            (30),
+                    dB15Dot5        (31),
+                    dB16            (32),
+                    dB16Dot5        (33),
+                    dB17            (34),
+                    dB17Dot5        (35),
+                    dB18            (36),
+                    dB18Dot5        (37),
+                    dB19            (38),
+                    dB19Dot5        (39),
+                    dB20            (40),
+                    dB20Dot5        (41),
+                    dB21            (42),
+                    dB21Dot5        (43),
+                    dB22            (44),
+                    dB22Dot5        (45),
+                    dB23            (46),
+                    dB23Dot5        (47),
+                    dB24            (48),
+                    dB24Dot5        (49),
+                    dB25            (50),
+                    dB25Dot5        (51),
+                    dB26            (52),
+                    dB26Dot5        (53),
+                    dB27            (54),
+                    dB27Dot5        (55),
+                    dB28            (56),
+                    dB28Dot5        (57),
+                    dB29            (58),
+                    dB29Dot5        (59),
+                    dB30            (60),
+                    dB30Dot5        (61),
+                    dB31            (62),
+                    dB31Dot5        (63),
+                    dB32            (64),
+                    dB32Dot5        (65),
+                    dB33            (66),
+                    dB33Dot5        (67),
+                    dB34            (68),
+                    dB34Dot5        (69),
+                    dB35            (70),
+                    dB35Dot5        (71),
+                    dB36            (72),
+                    dB36Dot5        (73),
+                    dB37            (74),
+                    dB37Dot5        (75),
+                    dB38            (76),
+                    dB38Dot5        (77),
+                    dB39            (78),
+                    dB39Dot5        (79),
+                    dB40            (80),
+                    dB40Dot5        (81),
+                    dB41            (82),
+                    dB41Dot5        (83),
+                    dB42            (84),
+                    dB42Dot5        (85),
+                    dB43            (86),
+                    dB43Dot5        (87),
+                    dB44            (88),
+                    dB44Dot5        (89),
+                    dB45            (90),
+                    dB45Dot5        (91),
+                    dB46            (92),
+                    dB46Dot5        (93),
+                    dB47            (94),
+                    dB47Dot5        (95),
+                    dB48            (96),
+                    dB48Dot5        (97),
+                    dB49            (98),
+                    dB49Dot5        (99),
+                    dB50            (100),
+                    dB50Dot5        (101),
+                    dB51            (102),
+                    dB51Dot5        (103),
+                    dB52            (104),
+                    dB52Dot5        (105),
+                    dB53            (106),
+                    dB53Dot5        (107),
+                    dB54            (108),
+                    dB54Dot5        (109),
+                    dB55            (110),
+                    dB55Dot5        (111),
+                    dB56            (112),
+                    dB56Dot5        (113),
+                    dB57            (114),
+                    dB57Dot5        (115),
+                    dB58            (116),
+                    dB58Dot5        (117),
+                    dB59            (118),
+                    dB59Dot5        (119),
+                    dB60            (120),
+                    dB60Dot5        (121),
+                    dB61            (122),
+                    dB61Dot5        (123),
+                    dB62            (124),
+                    dB62Dot5        (125),
+                    dB63            (126),
+                    dB63Dot5        (127),
+                    dB64            (128),
+                    dB64Dot5        (129),
+                    dB65            (130),
+                    dB65Dot5        (131),
+                    dB66            (132),
+                    dB66Dot5        (133),
+                    dB67            (134),
+                    dB67Dot5        (135),
+                    dB68            (136),
+                    dB68Dot5        (137),
+                    dB69            (138),
+                    dB69Dot5        (139),
+                    dB70            (140),
+                    dB70Dot5        (141),
+                    dB71            (142),
+                    dB71Dot5        (143),
+                    dB72            (144),
+                    dB72Dot5        (145),
+                    dB73            (146),
+                    dB73Dot5        (147),
+                    dB74            (148),
+                    dB74Dot5        (149),
+                    dB75            (150),
+                    dB75Dot5        (151),
+                    dB76            (152),
+                    dB76Dot5        (153),
+                    dB77            (154),
+                    dB77Dot5        (155),
+                    dB78            (156),
+                    dB78Dot5        (157),
+                    dB79            (158),
+                    dB79Dot5        (159),
+                    dB80            (160),
+                    dB80Dot5        (161),
+                    dB81            (162),
+                    dB81Dot5        (163),
+                    dB82            (164),
+                    dB82Dot5        (165),
+                    dB83            (166),
+                    dB83Dot5        (167),
+                    dB84            (168),
+                    dB84Dot5        (169),
+                    dB85            (170),
+                    dB85Dot5        (171),
+                    dB86            (172),
+                    dB86Dot5        (173),
+                    dB87            (174),
+                    dB87Dot5        (175),
+                    dB88            (176),
+                    dB88Dot5        (177),
+                    dB89            (178),
+                    dB89Dot5        (179),
+                    dB90            (180),
+                    dB90Dot5        (181),
+                    dB91            (182),
+                    dB91Dot5        (183),
+                    dB92            (184),
+                    dB92Dot5        (185),
+                    dB93            (186),
+                    dB93Dot5        (187),
+                    dB94            (188),
+                    dB94Dot5        (189),
+                    dB95            (190),
+                    dB95Dot5        (191),
+                    dB96            (192),
+                    dB96Dot5        (193),
+                    dB97            (194),
+                    dB97Dot5        (195),
+                    dB98            (196),
+                    dB98Dot5        (197),
+                    dB99            (198),
+                    dB99Dot5        (199),
+                    dB100           (200),
+                    dB100Dot5       (201),
+                    dB101           (202),
+                    dB101Dot5       (203),
+                    dB102           (204),
+                    dB102Dot5       (205),
+                    dB103           (206),
+                    dB103Dot5       (207),
+                    dB104           (208),
+                    dB104Dot5       (209),
+                    dB105           (210),
+                    dB105Dot5       (211),
+                    dB106           (212),
+                    dB106Dot5       (213),
+                    dB107           (214),
+                    dB107Dot5       (215),
+                    dB108           (216),
+                    dB108Dot5       (217),
+                    dB109           (218),
+                    dB109Dot5       (219),
+                    dB110           (220),
+                    dB110Dot5       (221),
+                    dB111           (222),
+                    dB111Dot5       (223),
+                    dB112           (224),
+                    dB112Dot5       (225),
+                    dB113           (226),
+                    dB113Dot5       (227),
+                    dB114           (228),
+                    dB114Dot5       (229),
+                    dB115           (230),
+                    dB115Dot5       (231),
+                    dB116           (232),
+                    dB116Dot5       (233),
+                    dB117           (234),
+                    dB117Dot5       (235),
+                    dB118           (236),
+                    dB118Dot5       (237),
+                    dB119           (238),
+                    dB119Dot5       (239),
+                    dB120           (240),
+                    dB120Dot5       (241),
+                    dB121           (242),
+                    dB121Dot5       (243),
+                    dB122           (244),
+                    dB122Dot5       (245),
+                    dB123           (246),
+                    dB123Dot5       (247),
+                    dB124           (248),
+                    dB124Dot5       (249),
+                    dB125           (250),
+                    dB125Dot5       (251),
+                    dB126           (252),
+                    dB126Dot5       (253),
+                    dB127           (254),
+                    dB127Dot5       (255),
+	            attenuationNotApplicable (32766),
+                    attenuationInvalid       (32767)
+                  }
+
+             -- Type for configurable minimum ADSL margin
+             --
+             Xldv20AdslMinMargin ::=
+                 INTEGER {
+                    dB-6      (-6),
+                    dB-5      (-5),
+                    dB-4      (-4),
+                    dB-3      (-3),
+                    dB-2      (-2),
+                    dB-1      (-1),
+                    dB0       (0 ),
+                    dB1      (1 ),
+                    dB2      (2 ),
+                    dB3      (3 ),
+                    dB4      (4 ),
+                    dB5      (5 ),
+                    dB6      (6 ),
+                    dB7      (7 ),
+                    dB8      (8 ),
+                    dB9      (9 ),
+                    dB10     (10),
+                    dB11     (11),
+                    dB12     (12),
+		    auto     (255)
+                  }
+
+             -- Type for ADSL output power
+             --
+            Xldv20AdslOutputPower ::=
+                 INTEGER {
+                    dBm-31     (-31),
+                    dBm-30     (-30),
+                    dBm-29     (-29),
+                    dBm-28     (-28),
+                    dBm-27     (-27),
+                    dBm-26     (-26),
+                    dBm-25     (-25),
+                    dBm-24     (-24),
+                    dBm-23     (-23),
+                    dBm-22     (-22),
+                    dBm-21     (-21),
+                    dBm-20     (-20),
+                    dBm-19     (-19),
+                    dBm-18     (-18),
+                    dBm-17     (-17),
+                    dBm-16     (-16),
+                    dBm-15     (-15),
+                    dBm-14     (-14),
+                    dBm-13     (-13),
+                    dBm-12     (-12),
+                    dBm-11     (-11),
+                    dBm-10     (-10),
+                    dBm-9      (-9),
+                    dBm-8      (-8),
+                    dBm-7      (-7),
+                    dBm-6      (-6),
+                    dBm-5      (-5),
+                    dBm-4      (-4),
+                    dBm-3      (-3),
+                    dBm-2      (-2),
+                    dBm-1      (-1),
+                    dBm0       (0 ),
+                    dBm1       (1 ),
+                    dBm2       (2 ),
+                    dBm3       (3 ),
+                    dBm4       (4 ),
+                    dBm5       (5 ),
+                    dBm6       (6 ),
+                    dBm7       (7 ),
+                    dBm8       (8 ),
+                    dBm9       (9 ),
+                    dBm10      (10),
+                    dBm11      (11),
+                    dBm12      (12),
+                    dBm13      (13),
+                    dBm14      (14),
+                    dBm15      (15),
+                    dBm16      (16),
+                    dBm17      (17),
+                    dBm18      (18),
+                    dBm19      (19),
+                    dBm20      (20),
+                    dBm21      (21),
+                    dBm22      (22),
+                    dBm23      (23),
+                    dBm24      (24),
+                    dBm25      (25),
+                    dBm26      (26),
+                    dBm27      (27),
+                    dBm28      (28),
+                    dBm29      (29),
+                    dBm30      (30),
+                    dBm31      (31),
+                    dBm32      (32),
+		    outputPowerInvalid (32767)
+                  }
+
+             -- --------------------------------------------------------------
+             --                       Trap Var values
+             -- --------------------------------------------------------------
+
+             -- Describes the result of a startup.
+             --
+             Xldv20StartupResult ::=
+                 INTEGER {
+                     suFinished(1),
+                     suFailed(2),
+                     suStandaloneStartupFinished(3),
+                     suInProgress(4)
+                 }
+
+             -- Indicates the startup type.
+             -- Do not change enumeration !!!
+	     --
+             Xldv20StartupType ::=
+                 INTEGER {
+                     warm         (6300),
+                     cold         (6301),
+                     reload       (6302),
+                     cmuUpgrade   (6303),
+                     powerUp      (6304)
+                 }
+
+             -- Indicates a session with a connected LCT.
+             --
+             Xldv20SnmLctSession ::=
+                 INTEGER {
+                     connected(1),
+                     disconnected(2),
+                     sessionCancelled(3),
+                     sessionTimeout(4),
+                     onuCutSession(5)
+                 }
+
+             -- Indicates the source of a reporting entity.
+             --
+             Xldv20RepSource ::=
+                 INTEGER {
+                     hwm(1),
+                     tlm(2),
+                     vplNni(3),
+                     vplUni(4),
+                     extAlarm(5),
+                     vccTp(6),
+                     vpcTp(7),
+                     vclTp(9),
+                     vplTp(10),
+                     vclNni(11),
+                     vclUni(12),
+		     vplCC(13),
+		     vclCC(14)
+                 }
+
+             -- Type of polling flags
+             --
+             Xldv20PollingFlagType ::=
+                 INTEGER {
+                     flagSet(1),
+                     flagNotSet(2)
+                 }
+
+             -- Type of Terminal
+             --
+             Xldv20TerminalType ::=
+                 INTEGER {
+                     tmn(1),
+                     lct(2),
+                     unknown(10)
+                 }
+
+             -- Type of communication channel
+             --
+             Xldv20ChannelType ::=
+                 INTEGER {
+                     inband(1),
+                     outband(2),
+                     unknown(10)
+                 }
+
+             -- the configurable service modes of ADSL modem according to ITU norm
+             -- gDotHsMode (handshake mode) for automatic link up either 
+             -- to ADSL equipment or to UDSL equipment
+             -- or ansiT1Dot413 for ADSL equipment
+             -- or gDotLiteMode for UDSL equipment
+	     -- or gDotAll for automatic configuration (depending on HW)
+             --
+             Xldv20XdslServiceType ::=
+                 INTEGER {
+                     gDotHsMode   (1), -- handshake mode, ITU G.994.1
+                     ansiT1Dot413 (2), -- full rate mode, ADSL,  ITU G.992.1
+                     gDotLiteMode (3), -- UDSL ITU G.992.2
+                     gDotAll      (4)  -- allows any service type
+                 }
+
+             -- the current service mode of ADSL modem according to ITU norm
+             --
+             Xldv20XdslServiceTypeCurrent ::=
+                 INTEGER {
+                     gDotDmtMode  (1),
+                     ansiT1Dot413 (2),
+                     gDotLiteMode (3),
+	             serviceTypeUnknown (10)
+                 }
+
+             -- loop modes of ATM loopback point
+             --
+             Xldv20LoopMode ::=
+                 INTEGER {
+                     forward(1),
+                     loopAndForward(2) 
+                 }
+
+             -- The initialization status field type
+             -- of an XDSL line
+             --
+             Xldv20XdslInitStatus ::=
+                 INTEGER {
+                     ntNotPresent                      (1)  
+                    ,communicationFailed               (2)
+                    ,fastRetrainProfileError           (3)
+                    ,rateParameterConfigurationError   (4)
+                    ,serviceTypeAdrRequestRejected     (5)
+                    ,serviceTypeAdcRequestRejected     (6)
+                    ,configuredRatesOutOfRange         (7)      -- not in g.992.2 range
+                    ,configuredMinMaxRelationInvalid   (8)
+                    ,channelRatesExceedsSystemLimits   (9)
+                    ,adaptationCombinationInvalid      (10)
+                    ,configuredDualChannelInvalid      (11)
+                    ,marginLessThanMinMargin           (12)
+                    ,adrNotCapableOfDualLatency        (13)
+                    ,reserved1                         (14)
+                    ,reserved2                         (15)
+		    ,trainingBlockedBySu               (16)
+		    ,trainingBlockedByCi               (17)
+		    ,ntNotPresentDetectedOnCi          (18)
+	            ,gliteModeNotPossibleInPCM         (19)
+	            ,alarmsDetected                    (20)
+	            ,initStatusUnknown                 (21)
+                    ,noInitError                       (255)    -- default value
+                 }
+
+             -- The initialization status field type
+             -- of an XDSL line
+             --
+             Xldv20AdcTrainingMode ::=
+                 INTEGER {
+                     enableParallelTraining(1),
+                     avoidParallelTrainingOnCI(2),
+                     avoidParallelTrainingOnSU(3),
+                     combinedTraining(4)
+                 }
+
+	     -- The SDSL service type
+	     --
+             Xldv20SdslServiceType ::=
+                 INTEGER {
+		    diamondLaneFraming  ( 1 ),
+		    clearChannelFraming ( 2 ),
+		    ituFraming          ( 3 )
+                 }
+
+	     -- Type for ADSLLL nd downstream data rates .
+	     -- The enumeration shows the mapping
+	     -- Bitrates in kbits/sec (kbps) and 
+	     -- ATM Cellrate in cells/sec (cps).
+	     -- k means 1000. 
+	     -- The bit rate of an ATM cell is 424=53*8 bits/sec.
+	     --
+	     Xldv20AdslDataRateDown ::=
+               INTEGER {
+                 kbps32Cps75       (   1 ),
+                 kbps64Cps150      (   2 ),
+                 kbps96Cps226      (   3 ),
+                 kbps128Cps301     (   4 ),
+                 kbps160Cps377     (   5 ),
+                 kbps192Cps452     (   6 ),
+                 kbps224Cps528     (   7 ),
+                 kbps256Cps603     (   8 ),
+                 kbps288Cps679     (   9 ),
+                 kbps320Cps754     (  10 ),
+                 kbps352Cps830     (  11 ),
+                 kbps384Cps905     (  12 ),
+                 kbps416Cps981     (  13 ),
+                 kbps448Cps1056    (  14 ),
+                 kbps480Cps1132    (  15 ),
+                 kbps512Cps1207    (  16 ),
+                 kbps544Cps1283    (  17 ),
+                 kbps576Cps1358    (  18 ),
+                 kbps608Cps1433    (  19 ),
+                 kbps640Cps1509    (  20 ),
+                 kbps672Cps1584    (  21 ),
+                 kbps704Cps1660    (  22 ),
+                 kbps736Cps1735    (  23 ),
+                 kbps768Cps1811    (  24 ),
+                 kbps800Cps1886    (  25 ),
+                 kbps832Cps1962    (  26 ),
+                 kbps864Cps2037    (  27 ),
+                 kbps896Cps2113    (  28 ),
+                 kbps928Cps2188    (  29 ),
+                 kbps960Cps2264    (  30 ),
+                 kbps992Cps2339    (  31 ),
+                 kbps1024Cps2415   (  32 ),
+                 kbps1056Cps2490   (  33 ),
+                 kbps1088Cps2566   (  34 ),
+                 kbps1120Cps2641   (  35 ),
+                 kbps1152Cps2716   (  36 ),
+                 kbps1184Cps2792   (  37 ),
+                 kbps1216Cps2867   (  38 ),
+                 kbps1248Cps2943   (  39 ),
+                 kbps1280Cps3018   (  40 ),
+                 kbps1312Cps3094   (  41 ),
+                 kbps1344Cps3169   (  42 ),
+                 kbps1376Cps3245   (  43 ),
+                 kbps1408Cps3320   (  44 ),
+                 kbps1440Cps3396   (  45 ),
+                 kbps1472Cps3471   (  46 ),
+                 kbps1504Cps3547   (  47 ),
+                 kbps1536Cps3622   (  48 ),
+                 kbps1568Cps3698   (  49 ),
+                 kbps1600Cps3773   (  50 ),
+                 kbps1632Cps3849   (  51 ),
+                 kbps1664Cps3924   (  52 ),
+                 kbps1696Cps4000   (  53 ),
+                 kbps1728Cps4075   (  54 ),
+                 kbps1760Cps4150   (  55 ),
+                 kbps1792Cps4226   (  56 ),
+                 kbps1824Cps4301   (  57 ),
+                 kbps1856Cps4377   (  58 ),
+                 kbps1888Cps4452   (  59 ),
+                 kbps1920Cps4528   (  60 ),
+                 kbps1952Cps4603   (  61 ),
+                 kbps1984Cps4679   (  62 ),
+                 kbps2016Cps4754   (  63 ),
+                 kbps2048Cps4830   (  64 ),
+                 kbps2080Cps4905   (  65 ),
+                 kbps2112Cps4981   (  66 ),
+                 kbps2144Cps5056   (  67 ),
+                 kbps2176Cps5132   (  68 ),
+                 kbps2208Cps5207   (  69 ),
+                 kbps2240Cps5283   (  70 ),
+                 kbps2272Cps5358   (  71 ),
+                 kbps2304Cps5433   (  72 ),
+                 kbps2336Cps5509   (  73 ),
+                 kbps2368Cps5584   (  74 ),
+                 kbps2400Cps5660   (  75 ),
+                 kbps2432Cps5735   (  76 ),
+                 kbps2464Cps5811   (  77 ),
+                 kbps2496Cps5886   (  78 ),
+                 kbps2528Cps5962   (  79 ),
+                 kbps2560Cps6037   (  80 ),
+                 kbps2592Cps6113   (  81 ),
+                 kbps2624Cps6188   (  82 ),
+                 kbps2656Cps6264   (  83 ),
+                 kbps2688Cps6339   (  84 ),
+                 kbps2720Cps6415   (  85 ),
+                 kbps2752Cps6490   (  86 ),
+                 kbps2784Cps6566   (  87 ),
+                 kbps2816Cps6641   (  88 ),
+                 kbps2848Cps6716   (  89 ),
+                 kbps2880Cps6792   (  90 ),
+                 kbps2912Cps6867   (  91 ),
+                 kbps2944Cps6943   (  92 ),
+                 kbps2976Cps7018   (  93 ),
+                 kbps3008Cps7094   (  94 ),
+                 kbps3040Cps7169   (  95 ),
+                 kbps3072Cps7245   (  96 ),
+                 kbps3104Cps7320   (  97 ),
+                 kbps3136Cps7396   (  98 ),
+                 kbps3168Cps7471   (  99 ),
+                 kbps3200Cps7547   ( 100 ),
+                 kbps3232Cps7622   ( 101 ),
+                 kbps3264Cps7698   ( 102 ),
+                 kbps3296Cps7773   ( 103 ),
+                 kbps3328Cps7849   ( 104 ),
+                 kbps3360Cps7924   ( 105 ),
+                 kbps3392Cps8000   ( 106 ),
+                 kbps3424Cps8075   ( 107 ),
+                 kbps3456Cps8150   ( 108 ),
+                 kbps3488Cps8226   ( 109 ),
+                 kbps3520Cps8301   ( 110 ),
+                 kbps3552Cps8377   ( 111 ),
+                 kbps3584Cps8452   ( 112 ),
+                 kbps3616Cps8528   ( 113 ),
+                 kbps3648Cps8603   ( 114 ),
+                 kbps3680Cps8679   ( 115 ),
+                 kbps3712Cps8754   ( 116 ),
+                 kbps3744Cps8830   ( 117 ),
+                 kbps3776Cps8905   ( 118 ),
+                 kbps3808Cps8981   ( 119 ),
+                 kbps3840Cps9056   ( 120 ),
+                 kbps3872Cps9132   ( 121 ),
+                 kbps3904Cps9207   ( 122 ),
+                 kbps3936Cps9283   ( 123 ),
+                 kbps3968Cps9358   ( 124 ),
+                 kbps4000Cps9433   ( 125 ),
+                 kbps4032Cps9509   ( 126 ),
+                 kbps4064Cps9584   ( 127 ),
+                 kbps4096Cps9660   ( 128 ),
+                 kbps4128Cps9735   ( 129 ),
+                 kbps4160Cps9811   ( 130 ),
+                 kbps4192Cps9886   ( 131 ),
+                 kbps4224Cps9962   ( 132 ),
+                 kbps4256Cps10037  ( 133 ),
+                 kbps4288Cps10113  ( 134 ),
+                 kbps4320Cps10188  ( 135 ),
+                 kbps4352Cps10264  ( 136 ),
+                 kbps4384Cps10339  ( 137 ),
+                 kbps4416Cps10415  ( 138 ),
+                 kbps4448Cps10490  ( 139 ),
+                 kbps4480Cps10566  ( 140 ),
+                 kbps4512Cps10641  ( 141 ),
+                 kbps4544Cps10716  ( 142 ),
+                 kbps4576Cps10792  ( 143 ),
+                 kbps4608Cps10867  ( 144 ),
+                 kbps4640Cps10943  ( 145 ),
+                 kbps4672Cps11018  ( 146 ),
+                 kbps4704Cps11094  ( 147 ),
+                 kbps4736Cps11169  ( 148 ),
+                 kbps4768Cps11245  ( 149 ),
+                 kbps4800Cps11320  ( 150 ),
+                 kbps4832Cps11396  ( 151 ),
+                 kbps4864Cps11471  ( 152 ),
+                 kbps4896Cps11547  ( 153 ),
+                 kbps4928Cps11622  ( 154 ),
+                 kbps4960Cps11698  ( 155 ),
+                 kbps4992Cps11773  ( 156 ),
+                 kbps5024Cps11849  ( 157 ),
+                 kbps5056Cps11924  ( 158 ),
+                 kbps5088Cps12000  ( 159 ),
+                 kbps5120Cps12075  ( 160 ),
+                 kbps5152Cps12150  ( 161 ),
+                 kbps5184Cps12226  ( 162 ),
+                 kbps5216Cps12301  ( 163 ),
+                 kbps5248Cps12377  ( 164 ),
+                 kbps5280Cps12452  ( 165 ),
+                 kbps5312Cps12528  ( 166 ),
+                 kbps5344Cps12603  ( 167 ),
+                 kbps5376Cps12679  ( 168 ),
+                 kbps5408Cps12754  ( 169 ),
+                 kbps5440Cps12830  ( 170 ),
+                 kbps5472Cps12905  ( 171 ),
+                 kbps5504Cps12981  ( 172 ),
+                 kbps5536Cps13056  ( 173 ),
+                 kbps5568Cps13132  ( 174 ),
+                 kbps5600Cps13207  ( 175 ),
+                 kbps5632Cps13283  ( 176 ),
+                 kbps5664Cps13358  ( 177 ),
+                 kbps5696Cps13433  ( 178 ),
+                 kbps5728Cps13509  ( 179 ),
+                 kbps5760Cps13584  ( 180 ),
+                 kbps5792Cps13660  ( 181 ),
+                 kbps5824Cps13735  ( 182 ),
+                 kbps5856Cps13811  ( 183 ),
+                 kbps5888Cps13886  ( 184 ),
+                 kbps5920Cps13962  ( 185 ),
+                 kbps5952Cps14037  ( 186 ),
+                 kbps5984Cps14113  ( 187 ),
+                 kbps6016Cps14188  ( 188 ),
+                 kbps6048Cps14264  ( 189 ),
+                 kbps6080Cps14339  ( 190 ),
+                 kbps6112Cps14415  ( 191 ),
+                 kbps6144Cps14490  ( 192 ),
+                 kbps6176Cps14566  ( 193 ),
+                 kbps6208Cps14641  ( 194 ),
+                 kbps6240Cps14716  ( 195 ),
+                 kbps6272Cps14792  ( 196 ),
+                 kbps6304Cps14867  ( 197 ),
+                 kbps6336Cps14943  ( 198 ),
+                 kbps6368Cps15018  ( 199 ),
+                 kbps6400Cps15094  ( 200 ),
+                 kbps6432Cps15169  ( 201 ),
+                 kbps6464Cps15245  ( 202 ),
+                 kbps6496Cps15320  ( 203 ),
+                 kbps6528Cps15396  ( 204 ),
+                 kbps6560Cps15471  ( 205 ),
+                 kbps6592Cps15547  ( 206 ),
+                 kbps6624Cps15622  ( 207 ),
+                 kbps6656Cps15698  ( 208 ),
+                 kbps6688Cps15773  ( 209 ),
+                 kbps6720Cps15849  ( 210 ),
+                 kbps6752Cps15924  ( 211 ),
+                 kbps6784Cps16000  ( 212 ),
+                 kbps6816Cps16075  ( 213 ),
+                 kbps6848Cps16150  ( 214 ),
+                 kbps6880Cps16226  ( 215 ),
+                 kbps6912Cps16301  ( 216 ),
+                 kbps6944Cps16377  ( 217 ),
+                 kbps6976Cps16452  ( 218 ),
+                 kbps7008Cps16528  ( 219 ),
+                 kbps7040Cps16603  ( 220 ),
+                 kbps7072Cps16679  ( 221 ),
+                 kbps7104Cps16754  ( 222 ),
+                 kbps7136Cps16830  ( 223 ),
+                 kbps7168Cps16905  ( 224 ),
+                 kbps7200Cps16981  ( 225 ),
+                 kbps7232Cps17056  ( 226 ),
+                 kbps7264Cps17132  ( 227 ),
+                 kbps7296Cps17207  ( 228 ),
+                 kbps7328Cps17283  ( 229 ),
+                 kbps7360Cps17358  ( 230 ),
+                 kbps7392Cps17433  ( 231 ),
+                 kbps7424Cps17509  ( 232 ),
+                 kbps7456Cps17584  ( 233 ),
+                 kbps7488Cps17660  ( 234 ),
+                 kbps7520Cps17735  ( 235 ),
+                 kbps7552Cps17811  ( 236 ),
+                 kbps7584Cps17886  ( 237 ),
+                 kbps7616Cps17962  ( 238 ),
+                 kbps7648Cps18037  ( 239 ),
+                 kbps7680Cps18113  ( 240 ),
+                 kbps7712Cps18188  ( 241 ),
+                 kbps7744Cps18264  ( 242 ),
+                 kbps7776Cps18339  ( 243 ),
+                 kbps7808Cps18415  ( 244 ),
+                 kbps7840Cps18490  ( 245 ),
+                 kbps7872Cps18566  ( 246 ),
+                 kbps7904Cps18641  ( 247 ),
+                 kbps7936Cps18716  ( 248 ),
+                 kbps7968Cps18792  ( 249 ),
+                 kbps8000Cps18867  ( 250 ),
+                 kbps8032Cps18943  ( 251 ),
+                 kbps8064Cps19018  ( 252 ),
+                 kbps8096Cps19094  ( 253 )
+                 }
+
+	     
+	     Xldv20AdslDataRateUp ::=
+               INTEGER {
+                 kbps32Cps75       (   1 ),
+                 kbps64Cps150      (   2 ),
+                 kbps96Cps226      (   3 ),
+                 kbps128Cps301     (   4 ),
+                 kbps160Cps377     (   5 ),
+                 kbps192Cps452     (   6 ),
+                 kbps224Cps528     (   7 ),
+                 kbps256Cps603     (   8 ),
+                 kbps288Cps679     (   9 ),
+                 kbps320Cps754     (  10 ),
+                 kbps352Cps830     (  11 ),
+                 kbps384Cps905     (  12 ),
+                 kbps416Cps981     (  13 ),
+                 kbps448Cps1056    (  14 ),
+                 kbps480Cps1132    (  15 ),
+                 kbps512Cps1207    (  16 ),
+                 kbps544Cps1283    (  17 ),
+                 kbps576Cps1358    (  18 ),
+                 kbps608Cps1433    (  19 ),
+                 kbps640Cps1509    (  20 ),
+                 kbps672Cps1584    (  21 ),
+                 kbps704Cps1660    (  22 ),
+                 kbps736Cps1735    (  23 ),
+                 kbps768Cps1811    (  24 )
+                 }
+
+	     Xldv20AdslDataRateDownCurrent ::=
+               INTEGER {
+                 kbps32Cps75       (   1 ),
+                 kbps64Cps150      (   2 ),
+                 kbps96Cps226      (   3 ),
+                 kbps128Cps301     (   4 ),
+                 kbps160Cps377     (   5 ),
+                 kbps192Cps452     (   6 ),
+                 kbps224Cps528     (   7 ),
+                 kbps256Cps603     (   8 ),
+                 kbps288Cps679     (   9 ),
+                 kbps320Cps754     (  10 ),
+                 kbps352Cps830     (  11 ),
+                 kbps384Cps905     (  12 ),
+                 kbps416Cps981     (  13 ),
+                 kbps448Cps1056    (  14 ),
+                 kbps480Cps1132    (  15 ),
+                 kbps512Cps1207    (  16 ),
+                 kbps544Cps1283    (  17 ),
+                 kbps576Cps1358    (  18 ),
+                 kbps608Cps1433    (  19 ),
+                 kbps640Cps1509    (  20 ),
+                 kbps672Cps1584    (  21 ),
+                 kbps704Cps1660    (  22 ),
+                 kbps736Cps1735    (  23 ),
+                 kbps768Cps1811    (  24 ),
+                 kbps800Cps1886    (  25 ),
+                 kbps832Cps1962    (  26 ),
+                 kbps864Cps2037    (  27 ),
+                 kbps896Cps2113    (  28 ),
+                 kbps928Cps2188    (  29 ),
+                 kbps960Cps2264    (  30 ),
+                 kbps992Cps2339    (  31 ),
+                 kbps1024Cps2415   (  32 ),
+                 kbps1056Cps2490   (  33 ),
+                 kbps1088Cps2566   (  34 ),
+                 kbps1120Cps2641   (  35 ),
+                 kbps1152Cps2716   (  36 ),
+                 kbps1184Cps2792   (  37 ),
+                 kbps1216Cps2867   (  38 ),
+                 kbps1248Cps2943   (  39 ),
+                 kbps1280Cps3018   (  40 ),
+                 kbps1312Cps3094   (  41 ),
+                 kbps1344Cps3169   (  42 ),
+                 kbps1376Cps3245   (  43 ),
+                 kbps1408Cps3320   (  44 ),
+                 kbps1440Cps3396   (  45 ),
+                 kbps1472Cps3471   (  46 ),
+                 kbps1504Cps3547   (  47 ),
+                 kbps1536Cps3622   (  48 ),
+                 kbps1568Cps3698   (  49 ),
+                 kbps1600Cps3773   (  50 ),
+                 kbps1632Cps3849   (  51 ),
+                 kbps1664Cps3924   (  52 ),
+                 kbps1696Cps4000   (  53 ),
+                 kbps1728Cps4075   (  54 ),
+                 kbps1760Cps4150   (  55 ),
+                 kbps1792Cps4226   (  56 ),
+                 kbps1824Cps4301   (  57 ),
+                 kbps1856Cps4377   (  58 ),
+                 kbps1888Cps4452   (  59 ),
+                 kbps1920Cps4528   (  60 ),
+                 kbps1952Cps4603   (  61 ),
+                 kbps1984Cps4679   (  62 ),
+                 kbps2016Cps4754   (  63 ),
+                 kbps2048Cps4830   (  64 ),
+                 kbps2080Cps4905   (  65 ),
+                 kbps2112Cps4981   (  66 ),
+                 kbps2144Cps5056   (  67 ),
+                 kbps2176Cps5132   (  68 ),
+                 kbps2208Cps5207   (  69 ),
+                 kbps2240Cps5283   (  70 ),
+                 kbps2272Cps5358   (  71 ),
+                 kbps2304Cps5433   (  72 ),
+                 kbps2336Cps5509   (  73 ),
+                 kbps2368Cps5584   (  74 ),
+                 kbps2400Cps5660   (  75 ),
+                 kbps2432Cps5735   (  76 ),
+                 kbps2464Cps5811   (  77 ),
+                 kbps2496Cps5886   (  78 ),
+                 kbps2528Cps5962   (  79 ),
+                 kbps2560Cps6037   (  80 ),
+                 kbps2592Cps6113   (  81 ),
+                 kbps2624Cps6188   (  82 ),
+                 kbps2656Cps6264   (  83 ),
+                 kbps2688Cps6339   (  84 ),
+                 kbps2720Cps6415   (  85 ),
+                 kbps2752Cps6490   (  86 ),
+                 kbps2784Cps6566   (  87 ),
+                 kbps2816Cps6641   (  88 ),
+                 kbps2848Cps6716   (  89 ),
+                 kbps2880Cps6792   (  90 ),
+                 kbps2912Cps6867   (  91 ),
+                 kbps2944Cps6943   (  92 ),
+                 kbps2976Cps7018   (  93 ),
+                 kbps3008Cps7094   (  94 ),
+                 kbps3040Cps7169   (  95 ),
+                 kbps3072Cps7245   (  96 ),
+                 kbps3104Cps7320   (  97 ),
+                 kbps3136Cps7396   (  98 ),
+                 kbps3168Cps7471   (  99 ),
+                 kbps3200Cps7547   ( 100 ),
+                 kbps3232Cps7622   ( 101 ),
+                 kbps3264Cps7698   ( 102 ),
+                 kbps3296Cps7773   ( 103 ),
+                 kbps3328Cps7849   ( 104 ),
+                 kbps3360Cps7924   ( 105 ),
+                 kbps3392Cps8000   ( 106 ),
+                 kbps3424Cps8075   ( 107 ),
+                 kbps3456Cps8150   ( 108 ),
+                 kbps3488Cps8226   ( 109 ),
+                 kbps3520Cps8301   ( 110 ),
+                 kbps3552Cps8377   ( 111 ),
+                 kbps3584Cps8452   ( 112 ),
+                 kbps3616Cps8528   ( 113 ),
+                 kbps3648Cps8603   ( 114 ),
+                 kbps3680Cps8679   ( 115 ),
+                 kbps3712Cps8754   ( 116 ),
+                 kbps3744Cps8830   ( 117 ),
+                 kbps3776Cps8905   ( 118 ),
+                 kbps3808Cps8981   ( 119 ),
+                 kbps3840Cps9056   ( 120 ),
+                 kbps3872Cps9132   ( 121 ),
+                 kbps3904Cps9207   ( 122 ),
+                 kbps3936Cps9283   ( 123 ),
+                 kbps3968Cps9358   ( 124 ),
+                 kbps4000Cps9433   ( 125 ),
+                 kbps4032Cps9509   ( 126 ),
+                 kbps4064Cps9584   ( 127 ),
+                 kbps4096Cps9660   ( 128 ),
+                 kbps4128Cps9735   ( 129 ),
+                 kbps4160Cps9811   ( 130 ),
+                 kbps4192Cps9886   ( 131 ),
+                 kbps4224Cps9962   ( 132 ),
+                 kbps4256Cps10037  ( 133 ),
+                 kbps4288Cps10113  ( 134 ),
+                 kbps4320Cps10188  ( 135 ),
+                 kbps4352Cps10264  ( 136 ),
+                 kbps4384Cps10339  ( 137 ),
+                 kbps4416Cps10415  ( 138 ),
+                 kbps4448Cps10490  ( 139 ),
+                 kbps4480Cps10566  ( 140 ),
+                 kbps4512Cps10641  ( 141 ),
+                 kbps4544Cps10716  ( 142 ),
+                 kbps4576Cps10792  ( 143 ),
+                 kbps4608Cps10867  ( 144 ),
+                 kbps4640Cps10943  ( 145 ),
+                 kbps4672Cps11018  ( 146 ),
+                 kbps4704Cps11094  ( 147 ),
+                 kbps4736Cps11169  ( 148 ),
+                 kbps4768Cps11245  ( 149 ),
+                 kbps4800Cps11320  ( 150 ),
+                 kbps4832Cps11396  ( 151 ),
+                 kbps4864Cps11471  ( 152 ),
+                 kbps4896Cps11547  ( 153 ),
+                 kbps4928Cps11622  ( 154 ),
+                 kbps4960Cps11698  ( 155 ),
+                 kbps4992Cps11773  ( 156 ),
+                 kbps5024Cps11849  ( 157 ),
+                 kbps5056Cps11924  ( 158 ),
+                 kbps5088Cps12000  ( 159 ),
+                 kbps5120Cps12075  ( 160 ),
+                 kbps5152Cps12150  ( 161 ),
+                 kbps5184Cps12226  ( 162 ),
+                 kbps5216Cps12301  ( 163 ),
+                 kbps5248Cps12377  ( 164 ),
+                 kbps5280Cps12452  ( 165 ),
+                 kbps5312Cps12528  ( 166 ),
+                 kbps5344Cps12603  ( 167 ),
+                 kbps5376Cps12679  ( 168 ),
+                 kbps5408Cps12754  ( 169 ),
+                 kbps5440Cps12830  ( 170 ),
+                 kbps5472Cps12905  ( 171 ),
+                 kbps5504Cps12981  ( 172 ),
+                 kbps5536Cps13056  ( 173 ),
+                 kbps5568Cps13132  ( 174 ),
+                 kbps5600Cps13207  ( 175 ),
+                 kbps5632Cps13283  ( 176 ),
+                 kbps5664Cps13358  ( 177 ),
+                 kbps5696Cps13433  ( 178 ),
+                 kbps5728Cps13509  ( 179 ),
+                 kbps5760Cps13584  ( 180 ),
+                 kbps5792Cps13660  ( 181 ),
+                 kbps5824Cps13735  ( 182 ),
+                 kbps5856Cps13811  ( 183 ),
+                 kbps5888Cps13886  ( 184 ),
+                 kbps5920Cps13962  ( 185 ),
+                 kbps5952Cps14037  ( 186 ),
+                 kbps5984Cps14113  ( 187 ),
+                 kbps6016Cps14188  ( 188 ),
+                 kbps6048Cps14264  ( 189 ),
+                 kbps6080Cps14339  ( 190 ),
+                 kbps6112Cps14415  ( 191 ),
+                 kbps6144Cps14490  ( 192 ),
+                 kbps6176Cps14566  ( 193 ),
+                 kbps6208Cps14641  ( 194 ),
+                 kbps6240Cps14716  ( 195 ),
+                 kbps6272Cps14792  ( 196 ),
+                 kbps6304Cps14867  ( 197 ),
+                 kbps6336Cps14943  ( 198 ),
+                 kbps6368Cps15018  ( 199 ),
+                 kbps6400Cps15094  ( 200 ),
+                 kbps6432Cps15169  ( 201 ),
+                 kbps6464Cps15245  ( 202 ),
+                 kbps6496Cps15320  ( 203 ),
+                 kbps6528Cps15396  ( 204 ),
+                 kbps6560Cps15471  ( 205 ),
+                 kbps6592Cps15547  ( 206 ),
+                 kbps6624Cps15622  ( 207 ),
+                 kbps6656Cps15698  ( 208 ),
+                 kbps6688Cps15773  ( 209 ),
+                 kbps6720Cps15849  ( 210 ),
+                 kbps6752Cps15924  ( 211 ),
+                 kbps6784Cps16000  ( 212 ),
+                 kbps6816Cps16075  ( 213 ),
+                 kbps6848Cps16150  ( 214 ),
+                 kbps6880Cps16226  ( 215 ),
+                 kbps6912Cps16301  ( 216 ),
+                 kbps6944Cps16377  ( 217 ),
+                 kbps6976Cps16452  ( 218 ),
+                 kbps7008Cps16528  ( 219 ),
+                 kbps7040Cps16603  ( 220 ),
+                 kbps7072Cps16679  ( 221 ),
+                 kbps7104Cps16754  ( 222 ),
+                 kbps7136Cps16830  ( 223 ),
+                 kbps7168Cps16905  ( 224 ),
+                 kbps7200Cps16981  ( 225 ),
+                 kbps7232Cps17056  ( 226 ),
+                 kbps7264Cps17132  ( 227 ),
+                 kbps7296Cps17207  ( 228 ),
+                 kbps7328Cps17283  ( 229 ),
+                 kbps7360Cps17358  ( 230 ),
+                 kbps7392Cps17433  ( 231 ),
+                 kbps7424Cps17509  ( 232 ),
+                 kbps7456Cps17584  ( 233 ),
+                 kbps7488Cps17660  ( 234 ),
+                 kbps7520Cps17735  ( 235 ),
+                 kbps7552Cps17811  ( 236 ),
+                 kbps7584Cps17886  ( 237 ),
+                 kbps7616Cps17962  ( 238 ),
+                 kbps7648Cps18037  ( 239 ),
+                 kbps7680Cps18113  ( 240 ),
+                 kbps7712Cps18188  ( 241 ),
+                 kbps7744Cps18264  ( 242 ),
+                 kbps7776Cps18339  ( 243 ),
+                 kbps7808Cps18415  ( 244 ),
+                 kbps7840Cps18490  ( 245 ),
+                 kbps7872Cps18566  ( 246 ),
+                 kbps7904Cps18641  ( 247 ),
+                 kbps7936Cps18716  ( 248 ),
+                 kbps7968Cps18792  ( 249 ),
+                 kbps8000Cps18867  ( 250 ),
+                 kbps8032Cps18943  ( 251 ),
+                 kbps8064Cps19018  ( 252 ),
+                 kbps8096Cps19094  ( 253 ),
+                 rateInvalid       (32767)
+                 }
+
+	     
+	     Xldv20AdslDataRateUpCurrent ::=
+               INTEGER {
+                 kbps32Cps75       (   1 ),
+                 kbps64Cps150      (   2 ),
+                 kbps96Cps226      (   3 ),
+                 kbps128Cps301     (   4 ),
+                 kbps160Cps377     (   5 ),
+                 kbps192Cps452     (   6 ),
+                 kbps224Cps528     (   7 ),
+                 kbps256Cps603     (   8 ),
+                 kbps288Cps679     (   9 ),
+                 kbps320Cps754     (  10 ),
+                 kbps352Cps830     (  11 ),
+                 kbps384Cps905     (  12 ),
+                 kbps416Cps981     (  13 ),
+                 kbps448Cps1056    (  14 ),
+                 kbps480Cps1132    (  15 ),
+                 kbps512Cps1207    (  16 ),
+                 kbps544Cps1283    (  17 ),
+                 kbps576Cps1358    (  18 ),
+                 kbps608Cps1433    (  19 ),
+                 kbps640Cps1509    (  20 ),
+                 kbps672Cps1584    (  21 ),
+                 kbps704Cps1660    (  22 ),
+                 kbps736Cps1735    (  23 ),
+                 kbps768Cps1811    (  24 ),
+                 rateInvalid       (32767)
+                 }
+
+	     -- Type for SDSL up and downstream data rates .
+	     -- The enumeration shows the mapping
+	     -- Bitrates in kbits/sec (kbps) and 
+	     -- ATM Cellrate in cells/sec (cps).
+	     -- k means 1000. 
+	     -- The bit rate of an ATM cell is 424=53*8 bits/sec.
+	     --
+	     Xldv20SdslDataRate ::= 
+               INTEGER {
+                 kbps160Cps377     (   5 ),
+                 kbps192Cps452     (   6 ),
+                 kbps208Cps490     (   7 ),
+                 kbps256Cps603     (   8 ),
+                 kbps288Cps679     (   9 ),
+                 kbps320Cps754     (  10 ),
+                 kbps352Cps830     (  11 ),
+                 kbps384Cps905     (  12 ),
+                 kbps400Cps943     (  13 ),
+                 kbps768Cps1811    (  24 ),
+                 kbps784Cps1849    (  25 ),
+                 kbps1152Cps2716   (  36 ),
+                 kbps1168Cps2754   (  37 ),
+                 kbps1536Cps3622   (  48 ),
+                 kbps1552Cps3660   (  49 ),
+                 kbps1744Cps4113   (  54 ), 
+                 kbps2320Cps5471   (  72 )
+                 }
+
+
+	     Xldv20SdslDataRateCurrent ::=
+               INTEGER {
+                 kbps160Cps377     (   5 ),
+                 kbps192Cps452     (   6 ),
+                 kbps208Cps490     (   7 ),
+                 kbps256Cps603     (   8 ),
+                 kbps288Cps679     (   9 ),
+                 kbps320Cps754     (  10 ),
+                 kbps352Cps830     (  11 ),
+                 kbps384Cps905     (  12 ),
+                 kbps400Cps943     (  13 ),
+                 kbps768Cps1811    (  24 ),
+                 kbps784Cps1849    (  25 ),
+                 kbps1152Cps2716   (  36 ),
+                 kbps1168Cps2754   (  37 ),
+                 kbps1536Cps3622   (  48 ),
+                 kbps1552Cps3660   (  49 ),
+                 kbps1744Cps4113   (  54 ), 
+                 kbps2320Cps5471   (  72 ),
+                 rateInvalid       (32767)
+                 }
+
+
+
+             -- --------------------------------------------------------------
+             --                          Commands
+             -- --------------------------------------------------------------
+
+
+             -- This type specifies the user commands (control requests) 
+	     -- from the TMN-OS or LCT
+	     -- and the results of user commands
+	     -- 
+
+
+         Xldv20ControlReq ::=
+            INTEGER {
+
+              -- GENERAL VALUES FOR USER COMMAND HANDLING
+              --
+              noRequest                         (1) 
+              ,commExecStarted                  (5) 
+              ,paramFaulty                      (11)
+              ,requestBusy                      (12)
+              ,setDataFailed                    (13)
+              ,aswTimeout                       (14)
+              ,commandFailed                    (15)
+              ,commandSucceeded                 (16)
+
+              -- S N M P
+
+              ,snmUpdateSnmpConfigFile          (1000)
+
+              ,snmUpdateComplete                (1051)
+              ,snmUpdateFailed                  (1052)
+              ,snmFtpError                      (1053)
+              ,snmUpFtpIpAddrFailed             (1054)
+              ,snmUpFtpAccountFailed            (1055)
+              ,snmUpFtpPasswdFailed             (1056)
+              ,snmUpFtpDescPathFailed           (1057)
+
+              -- C O H  CONNECTION HANDLING
+
+              ,createVplCC                      (2001)
+              ,deleteVplCC                      (2002)
+
+              ,createEthVplCC                   (2003)
+              ,deleteEthVplCC                   (2004)
+
+              ,createVpcTp                      (2005)
+              ,deleteVpcTp                      (2006)
+
+              ,createEthVpcTp                   (2007)
+              ,deleteEthVpcTp                   (2008)
+              
+              ,createVclCC                      (2009)
+              ,deleteVclCC                      (2010)
+
+              ,createEthVclCC                   (2011)
+              ,deleteEthVclCC                   (2012)
+
+              ,modifyNumberOfVcs                (2013)
+
+
+              ,actVpiNniFaulty                  (2100)
+              ,actVpiUniFaulty                  (2101)
+              ,actPortLocationIdFaulty          (2102)
+              ,actControlReqFaulty              (2103)
+
+              ,actPeakCellRateUpstreamFaulty    (2106)
+              ,actPeakCellRateDownstreamFaulty  (2107)
+              ,actCellDelayVariationUpstreamFaulty  (2108)
+              ,actCellDelayVariationDownstreamFaulty(2109)
+              ,actTrafficTypeFaulty             (2110)
+
+              ,actSCRUpstreamFaulty             (2114)
+              ,actSCRDownstreamFaulty           (2115)
+              ,actMBSUpstreamFaulty             (2116)
+              ,actMBSDownstreamFaulty           (2117)
+              ,actVpcTpNotExisting              (2118)
+              ,actTrafficDirectionFaulty        (2119)
+              ,actVciNniFaulty                  (2120)
+              ,actVciUniFaulty                  (2121)
+              ,actLineBlocked                   (2122)
+              ,actVpcTpExists                   (2123)
+
+              ,actWrongLiType                   (2132)
+              ,actSegmentEndPointUniFaulty      (2133)
+              ,actSegmentEndPointNniFaulty      (2134)
+              ,actVclCCExists                   (2135)
+              ,actNumberOfVcsFaulty             (2136)
+              ,actVbrCDVTUpstreamFaulty         (2137)
+              ,actVbrCDVTDownstreamFaulty       (2138)
+
+     

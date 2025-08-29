@@ -1,0 +1,193 @@
+-- *****************************************************************
+-- Transition Networks CES MIB
+--
+-- Copyright (C) 2013  Transition Networks, Inc. All Rights Reserved.
+-- *****************************************************************
+
+-- ---------------------------------------------------------- --
+-- MIB for the Circuit Emulation Service (CES) features of
+-- Transition Networks products.
+-- ---------------------------------------------------------- --
+
+TN-CES-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, Unsigned32, Counter32,
+    Integer32 FROM SNMPv2-SMI
+    InetAddressType, InetAddress FROM INET-ADDRESS-MIB
+    TruthValue, MacAddress, DisplayString, DateAndTime FROM SNMPv2-TC
+    OBJECT-GROUP, NOTIFICATION-GROUP, MODULE-COMPLIANCE FROM SNMPv2-CONF
+    tnProducts FROM TRANSITION-SMI;
+
+tnCesMIB MODULE-IDENTITY
+    LAST-UPDATED "201511250000Z"
+    ORGANIZATION "Transition Networks, Inc."
+    CONTACT-INFO
+    "Transition Networks
+     Technical Support
+
+     10900 Red Circle Drive
+     Minnetonka, MN 55343 USA
+     Tel: +1-800-526-9267
+
+     E-mail: techsupport@transition.com"
+    DESCRIPTION
+    "The MIB module for the Circuit Emulation Service."
+    REVISION "201511250000Z"
+    DESCRIPTION
+    "Initial version."
+    ::= { tnProducts 60 }
+
+-- Top level structure
+
+tnCesNotifications OBJECT IDENTIFIER ::= { tnCesMIB 0 }
+tnCesEventId OBJECT IDENTIFIER ::= { tnCesNotifications 3 }
+tnCesEventIdGeneral OBJECT IDENTIFIER ::= { tnCesEventId 0 }
+tnCesObjects OBJECT IDENTIFIER ::= { tnCesMIB 1 }
+tnCesConformance OBJECT IDENTIFIER ::= { tnCesMIB 2 }
+tnCesCompliances OBJECT IDENTIFIER ::= { tnCesConformance 1 }
+tnCesGroups OBJECT IDENTIFIER ::= { tnCesConformance 2 }
+
+-- Protocol configuration.
+
+tnCesProtocol OBJECT IDENTIFIER ::= { tnCesObjects 1 }
+
+tnCesProtocolType OBJECT-TYPE
+    SYNTAX      INTEGER {
+                ipUdpRtp (0),
+                ip (1),
+                mpls (2),
+                ethernet (3)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Which network protocol to use for TDM over IP packets. Note that MPLS is not currenly supported."
+    ::= { tnCesProtocol 1 }
+
+tnCesProtocolUnderrunFixed OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Determins the underrun value in a TDM timeslot when no data was available in the logical link jitter buffer. When true, use the fixed value specified by tnCesProtocolUnderrunValue. When false, use the last value sent on the timeslot."
+    ::= { tnCesProtocol 2 }
+
+tnCesProtocolUnderrunValue OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..255)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Determins the underrun value in a TDM timeslot when no data was available in the logical link jitter buffer. Used when tnCesProtocolUnderrunFixed is false."
+    ::= { tnCesProtocol 3 }
+
+tnCesProtocolUDPBasePort OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..65472)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "The UDP port number used for the first logical link. The 2nd logical link uses this value plus one, and so on. Only relevent when tnCesProtocolType is ipUdpRtp."
+    ::= { tnCesProtocol 4 }
+
+tnCesProtocolEnableSSRCChecking OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Whether to check the RTP SSRC value on received packets. Disabling the check can be useful in aiding compatibility with equipment from other vendors. Only used when tnCesProtocolType is ipUdpRtp."
+    ::= { tnCesProtocol 5 }
+
+-- Alternate clock architecture global configuration.
+
+tnCesClockingAlternate OBJECT IDENTIFIER ::= { tnCesObjects 2 }
+
+tnCesClockingAlternateEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Whether to use the alternate clocking architecure which supports asymmeric and plesiosynchronous operation."
+    ::= { tnCesClockingAlternate 1 }
+
+-- Clock recovery configuration.
+
+tnCesClockRecovery OBJECT IDENTIFIER ::= { tnCesObjects 3 }
+
+tnCesClockRecoveryAlgorithm OBJECT-TYPE
+    SYNTAX      INTEGER {
+                adaptive (1),
+                adaptiveEnhanced (2),
+                adaptiveFrequency (3)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Which algorithm to use for TDM over IP clock recovery."
+    ::= { tnCesClockRecovery 1 }
+
+tnCesClockRecoveryFilter OBJECT-TYPE
+    SYNTAX      INTEGER {
+                type1 (1),
+                type2 (2)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Which filter setting to use for TDM over IP clock recovery."
+    ::= { tnCesClockRecovery 2 }
+
+tnCesClockRecoveryMaxDeviation OBJECT-TYPE
+    SYNTAX      Unsigned32 (5..200)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "The maximum step change allowed in the recovered clock in PPM."
+    ::= { tnCesClockRecovery 3 }
+
+-- Event reporting configuration.
+
+tnCesEvent OBJECT IDENTIFIER ::= { tnCesObjects 4 }
+
+tnCesEventThreshold OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..5)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Priority threshold for reporting events related to CES. Events with a priority above this level are not reported to the system log or notified in SNMP traps."
+    ::= { tnCesEvent 1 }
+
+tnCesEventReportingInterval OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..1440)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "How frequently to report certain CES events when thesholds are exceeded. The interval is specicifed in minutes."
+    ::= { tnCesEvent 2 }
+
+tnCesEventThresholdEarly OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Threshold above which to report early packet errors. When this value is zero, reporting is disabled."
+    ::= { tnCesEvent 3 }
+
+tnCesEventThresholdLate OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Threshold above which to report late packet errors. When this value is zero, reporting is disabled."
+    ::= { tnCesEvent 4 }
+
+tnCesEventThresholdUnderrun OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..65535)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    "Threshold above which to report underrun errors. When this value is zero, reporting is disabled."
+    ::= { tnCesEvent 5 }
+
+tnCesEventThresholdDCO OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..65535)
+    MAX-ACC

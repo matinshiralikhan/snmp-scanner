@@ -1,0 +1,892 @@
+--------------------------------------------------------------------------------
+
+--  Revision 
+-- Date        Version   Author         Chanage Description
+--    
+-- 2014/09/04   1.01.B013 D-Link         1. Add SSH .
+--
+-- 2014/07/22   1.01.B011 D-Link         1. Add mib dhcpRetryCount
+--                                       2. Add CPU ACL.
+--                                       3. Add sysDot1qPVIDAutoAssign 
+--                                       4. Add qinQMissDrop, qinQAddInnerTag, qinQVlanTranslationTable   
+--                                       5. Add Trust Host.
+--                                       6. Add ACL, CPU ACL.
+--   
+-- 2014/05/26   1.00.010  D-Link         1. add ipifDuplicateIPDetected
+--  
+-- 2014/05/21   1.00.009  D-Link         1. change limitIPMulticastPortMaxGrp range to (1..32)
+--  
+-- 2014/05/16   1.00.008  D-Link         1. change index in static mib to read-only
+--  
+-- 2014/05/12   1.00.007  D-Link         1. fix some bugs
+--  
+-- 2014/05/07   1.00.006  D-Link         1. add sysTftpTrapGroup
+--
+-- 2014/04/25   1.00.005  D-Link         1. delete unknown(0) value in sysTraceRouteCtlAddressType  
+--
+-- 2014/04/21   1.00.004  D-Link         1. add arpRowStatus .
+-- 									    2. add sysCliPromptStr 
+--
+-- 2014/03/24   1.00.003  D-Link         1. Change snmp oid from "1.3.6.1.4.1.171.10.135.1" to "1.3.6.1.4.1.171.10.134.2".
+--                                      2. Add dhcpRelayInterface
+-- 2014/02/28   1.00.002  D-Link         1. Move "sysStaticMacAutoLearn" as "portCtrlDynamicMacAutoLearn" of PortCtrlEntry.
+-- 
+-- 2014/01/27   1.00.001  D-Link         1. Add "sysTftpSyslogTargetGroup" mib group
+--                                      2. Add portUtilizTable 
+--                                      3. Changed igsReportToAllPort ->igsReportForwardRouterOnly 
+-- 
+-- 2014/01/15   1.00.000  D-Link         1.Initial version.
+-- 
+--  Revision End 
+
+--------------------------------------------------------------------------------
+-- mib version: dgs-1100-10ME-A1-V1.01.B013
+
+
+        DGS-1100-10ME-A1 DEFINITIONS ::= BEGIN
+
+IMPORTS 
+   MODULE-IDENTITY, OBJECT-TYPE, 
+   enterprises, IpAddress, Integer32, Unsigned32, TimeTicks, Counter32,Counter64,
+   Gauge32
+                                                  FROM SNMPv2-SMI 
+   InetAddress ,InetAddressType                                  FROM INET-ADDRESS-MIB                                                  
+   InterfaceIndex,InterfaceIndexOrZero    
+                                                  FROM IF-MIB
+   SnmpAdminString,SnmpEngineID,SnmpSecurityLevel FROM SNMP-FRAMEWORK-MIB 
+   dot1dBridge, dot1dBasePortEntry, dot1dBasePort FROM BRIDGE-MIB                                                  
+   RowStatus, TruthValue, DisplayString, 
+   TEXTUAL-CONVENTION, MacAddress,TimeStamp       FROM SNMPv2-TC
+   VlanId                                         FROM Q-BRIDGE-MIB   
+   AddressFamilyNumbers                           FROM IANA-ADDRESS-FAMILY-NUMBERS-MIB;
+
+        
+
+    d-link						OBJECT IDENTIFIER ::= { enterprises 171 }  
+    dlink-products				OBJECT IDENTIFIER ::= { d-link 10 }
+    dlink-DGS1100SeriesProd	    OBJECT IDENTIFIER ::= { dlink-products 134}
+    dgs-1100-10ME				OBJECT IDENTIFIER ::= { dlink-DGS1100SeriesProd 2 }  
+    dgs-1100-10ME-A1			OBJECT IDENTIFIER ::= { dgs-1100-10ME 1 }  
+   
+VlanIndex ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "A value used to index per-VLAN tables: values of 0 and
+        4095 are not permitted; if the value is between 1 and
+        4094 inclusive, it represents an IEEE 802.1Q VLAN-ID with
+        global scope within a given bridged domain (see VlanId
+        textual convention).  If the value is greater than 4095
+        then it represents a VLAN with scope local to the
+        particular agent, i.e. one without a global VLAN-ID
+        assigned to it. Such VLANs are outside the scope of
+        IEEE 802.1Q but it is convenient to be able to manage them
+        in the same way using this MIB."
+    SYNTAX      Unsigned32
+
+PortList ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Each octet within this value specifies a set of eight
+        ports, with the first octet specifying ports 1 through
+        8, the second octet specifying ports 9 through 16, etc.
+        Within each octet, the most significant bit represents
+        the lowest numbered port, and the least significant bit
+        represents the highest numbered port.  Thus, each port
+        of the bridge is represented by a single bit within the
+        value of this object.  If that bit has a value of '1'
+        then that port is included in the set of ports; the port
+        is not included if its bit has a value of '0'."
+    SYNTAX      OCTET STRING
+
+
+BridgeId ::= TEXTUAL-CONVENTION
+     STATUS  current
+     DESCRIPTION
+           "The Bridge-Identifier as used in the
+           Spanning Tree
+           Protocol to uniquely identify a bridge.  Its first two
+           octets (in network byte order) contain a priority
+           value and its last 6 octets contain the MAC address
+           used to refer to a bridge in a unique fashion
+           (typically, the numerically smallest MAC address
+           of all ports on the bridge).
+           Several objects in this MIB module represent values of
+           timers used by the Spanning Tree Protocol.  In this
+           MIB, these timers have values in units of hundreths of
+           a second (i.e. 1/100 secs).
+           These timers, when stored in a Spanning Tree Protocol's
+           BPDU, are in units of 1/256 seconds.  Note, however,
+           that 802.1D-1990 specifies a settable granularity of
+           no more than 1 second for these timers.  To avoid
+           ambiguity, a data type is defined here as a textual
+           convention and all representation of these timers
+           in this MIB module are defined using this data type.  An
+           algorithm is also defined for converting between the
+           different units, to ensure a timer's value is not 
+		   distorted by multiple conversions."
+     SYNTAX          OCTET STRING (SIZE (8))
+     
+Timeout ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d4"
+     STATUS       current
+     DESCRIPTION
+           "A STP timer in units of 1/100 seconds
+           
+            To convert a Timeout value into a value in units of
+            1/256 seconds, the following algorithm should be used:
+           
+                 b  = floor( (n * 256) / 100)
+            
+            where:
+                 floor   =  quotient [ignore remainder]
+                 n is the value in 1/100 second units
+                 b is the value in 1/256 second units
+                  To convert the value from 1/256 second units back to
+				  1/100 seconds, the following algorithm should be used:
+            
+                 n = ceiling( (b * 100) / 256)
+            
+            where:
+                  ceiling =  quotient [if remainder is 0], or
+                             quotient + 1 [if remainder is non-zero]
+                  n is the value in 1/100 second units
+                  b is the value in 1/256 second units
+             
+             Note: it is important that the arithmetic operations are
+             done in the order specified (i.e., multiply first, divide
+             second)."
+     SYNTAX       INTEGER
+         
+ OwnerString ::= TEXTUAL-CONVENTION
+     STATUS current
+     DESCRIPTION
+         "This data type is used to model an administratively
+         assigned name of the owner of a resource. Implementations
+         must accept values composed of well-formed NVT ASCII
+         sequences. In addition, implementations should accept
+         values composed of well-formed UTF-8 sequences.
+
+         It is suggested that this name contain one or more of
+         the following: IP address, management station name,
+         network manager's name, location, or phone number.
+         In some cases the agent itself will be the owner of
+         an entry.  In these cases, this string shall be set
+         to a string starting with 'monitor'.
+
+         SNMP access control is articulated entirely in terms
+         of the contents of MIB views; access to a particular
+         SNMP object instance depends only upon its presence
+         or absence in a particular MIB view and never upon
+         its value or the value of related object instances.
+         Thus, objects of this type afford resolution of
+         resource contention only among cooperating
+         managers; they realize no access control function
+         with respect to uncooperative parties."
+     SYNTAX DisplayString (SIZE (0..32))
+
+ RmonStatus ::= TEXTUAL-CONVENTION
+     STATUS current
+     DESCRIPTION
+         "The status of a table entry.
+
+         Setting this object to the value invalid(4) has the
+         effect of invalidating the corresponding entry.
+         That is, it effectively disassociates the mapping
+         identified with said entry.
+         It is an implementation-specific matter as to whether
+         the agent removes an invalidated entry from the table.
+         Accordingly, management stations must be prepared to
+         receive tabular information from agents that corresponds
+         to entries currently not in use.  Proper
+         interpretation of such entries requires examination
+         of the relevant RmonStatus object.
+
+         An existing instance of this object cannot be set to
+         createRequest(2).  This object may only be set to
+         createRequest(2) when this instance is created.  When
+         this object is created, the agent may wish to create
+         supplemental object instances with default values
+         to complete a conceptual row in this table.  Because the
+
+         creation of these default objects is entirely at the option
+         of the agent, the manager must not assume that any will be
+         created, but may make use of any that are created.
+         Immediately after completing the create operation, the agent
+         must set this object to underCreation(3).
+
+         When in the underCreation(3) state, an entry is allowed to
+         exist in a possibly incomplete, possibly inconsistent state,
+         usually to allow it to be modified in multiple PDUs.  When in
+         this state, an entry is not fully active.
+         Entries shall exist in the underCreation(3) state until
+         the management station is finished configuring the entry
+         and sets this object to valid(1) or aborts, setting this
+         object to invalid(4).  If the agent determines that an
+         entry has been in the underCreation(3) state for an
+         abnormally long time, it may decide that the management
+         station has crashed.  If the agent makes this decision,
+         it may set this object to invalid(4) to reclaim the
+         entry.  A prudent agent will understand that the
+         management station may need to wait for human input
+         and will allow for that possibility in its
+         determination of this abnormally long period.
+
+         An entry in the valid(1) state is fully configured and
+         consistent and fully represents the configuration or
+         operation such a row is intended to represent.  For
+         example, it could be a statistical function that is
+         configured and active, or a filter that is available
+         in the list of filters processed by the packet capture
+         process.
+
+         A manager is restricted to changing the state of an entry in
+         the following ways:
+
+              To:       valid  createRequest  underCreation  invalid
+         From:
+         valid             OK             NO             OK       OK
+         createRequest    N/A            N/A            N/A      N/A
+         underCreation     OK             NO             OK       OK
+         invalid           NO             NO             NO       OK
+         nonExistent       NO             OK             NO       OK
+
+         In the table above, it is not applicable to move the state
+         from the createRequest state to any other state because the
+         manager will never find the variable in that state.  The
+         nonExistent state is not a value of the enumeration, rather
+         it means that the entryStatus variable does not exist at all.
+
+         An agent may allow an entryStatus variable to change state in
+         additional ways, so long as the semantics of the states are
+         followed.  This allowance is made to ease the implementation of
+         the agent and is made despite the fact that managers should
+         never exercise these additional state transitions."
+     SYNTAX INTEGER {
+                valid(1),
+                createRequest(2),
+                underCreation(3),
+                invalid(4)
+            }
+
+OperationResponseStatus ::= TEXTUAL-CONVENTION
+   STATUS  current
+   DESCRIPTION
+
+       "Used to report the result of an operation:
+
+        responseReceived(1) - Operation is completed successfully.
+        unknown(2) - Operation failed due to unknown error.
+        internalError(3) - An implementation detected an error
+             in its own processing that caused an operation
+             to fail.
+        requestTimedOut(4) - Operation failed to receive a
+             valid reply within the time limit imposed on it.
+        unknownDestinationAddress(5) - Invalid destination
+             address.
+        noRouteToTarget(6) - Could not find a route to target.
+        interfaceInactiveToTarget(7) - The interface to be
+             used in sending a probe is inactive, and an
+             alternate route does not exist.
+        arpFailure(8) - Unable to resolve a target address to a
+             media-specific address.
+        maxConcurrentLimitReached(9) - The maximum number of
+             concurrent active operations would have been exceeded
+             if the corresponding operation was allowed.
+        unableToResolveDnsName(10) - The DNS name specified was
+             unable to be mapped to an IP address.
+        invalidHostAddress(11) - The IP address for a host
+             has been determined to be invalid.  Examples of this
+             are broadcast or multicast addresses."
+   SYNTAX INTEGER {
+                responseReceived(1),
+                unknown(2),
+                internalError(3),
+                requestTimedOut(4),
+                unknownDestinationAddress(5),
+                noRouteToTarget(6),
+                interfaceInactiveToTarget(7),
+                arpFailure(8),
+                maxConcurrentLimitReached(9),
+                unableToResolveDnsName(10),
+                invalidHostAddress(11)
+             }	
+ LldpChassisIdSubtype ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the source of a chassis identifier.
+
+            The enumeration 'chassisComponent(1)' represents a chassis
+            identifier based on the value of entPhysicalAlias object
+            (defined in IETF RFC 2737) for a chassis component (i.e.,
+            an entPhysicalClass value of 'chassis(3)').
+
+            The enumeration 'interfaceAlias(2)' represents a chassis
+            identifier based on the value of ifAlias object (defined in
+            IETF RFC 2863) for an interface on the containing chassis.
+
+            The enumeration 'portComponent(3)' represents a chassis
+            identifier based on the value of entPhysicalAlias object
+            (defined in IETF RFC 2737) for a port or backplane
+            component (i.e., entPhysicalClass value of 'port(10)' or
+            'backplane(4)'), within the containing chassis.
+
+            The enumeration 'macAddress(4)' represents a chassis
+            identifier based on the value of a unicast source address
+            (encoded in network byte order and IEEE 802.3 canonical bit
+            order), of a port on the containing chassis as defined in
+            IEEE Std 802-2001.
+
+            The enumeration 'networkAddress(5)' represents a chassis
+            identifier based on a network address, associated with
+            a particular chassis.  The encoded address is actually
+            composed of two fields.  The first field is a single octet,
+            representing the IANA AddressFamilyNumbers value for the
+            specific address type, and the second field is the network
+            address value.
+
+            The enumeration 'interfaceName(6)' represents a chassis
+            identifier based on the value of ifName object (defined in
+            IETF RFC 2863) for an interface on the containing chassis.
+
+            The enumeration 'local(7)' represents a chassis identifier
+            based on a locally defined value."
+    SYNTAX  INTEGER {
+            chassisComponent(1),
+            interfaceAlias(2),
+            portComponent(3),
+            macAddress(4),
+            networkAddress(5),
+            interfaceName(6),
+            local(7)
+    }
+
+LldpChassisId ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the format of a chassis identifier string.
+            Objects of this type are always used with an associated
+            LldpChassisIdSubtype object, which identifies the format of
+            the particular LldpChassisId object instance.
+
+            If the associated LldpChassisIdSubtype object has a value of
+            'chassisComponent(1)', then the octet string identifies
+            a particular instance of the entPhysicalAlias object
+            (defined in IETF RFC 2737) for a chassis component (i.e.,
+            an entPhysicalClass value of 'chassis(3)').
+
+            If the associated LldpChassisIdSubtype object has a value
+            of 'interfaceAlias(2)', then the octet string identifies
+            a particular instance of the ifAlias object (defined in
+            IETF RFC 2863) for an interface on the containing chassis.
+            If the particular ifAlias object does not contain any values,
+            another chassis identifier type should be used.
+
+            If the associated LldpChassisIdSubtype object has a value
+            of 'portComponent(3)', then the octet string identifies a
+            particular instance of the entPhysicalAlias object (defined
+            in IETF RFC 2737) for a port or backplane component within
+            the containing chassis.
+
+            If the associated LldpChassisIdSubtype object has a value of
+            'macAddress(4)', then this string identifies a particular
+            unicast source address (encoded in network byte order and
+            IEEE 802.3 canonical bit order), of a port on the containing
+            chassis as defined in IEEE Std 802-2001.
+
+            If the associated LldpChassisIdSubtype object has a value of
+            'networkAddress(5)', then this string identifies a particular
+            network address, encoded in network byte order, associated
+            with one or more ports on the containing chassis.  The first
+            octet contains the IANA Address Family Numbers enumeration
+            value for the specific address type, and octets 2 through
+            N contain the network address value in network byte order.
+
+            If the associated LldpChassisIdSubtype object has a value
+            of 'interfaceName(6)', then the octet string identifies
+            a particular instance of the ifName object (defined in
+            IETF RFC 2863) for an interface on the containing chassis.
+            If the particular ifName object does not contain any values,
+            another chassis identifier type should be used.
+
+            If the associated LldpChassisIdSubtype object has a value of
+            'local(7)', then this string identifies a locally assigned
+            Chassis ID."
+    SYNTAX      OCTET STRING (SIZE (1..255))
+
+LldpPortIdSubtype ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the source of a particular type of port
+            identifier used in the LLDP MIB.
+
+            The enumeration 'interfaceAlias(1)' represents a port
+            identifier based on the ifAlias MIB object, defined in IETF
+            RFC 2863.
+
+            The enumeration 'portComponent(2)' represents a port
+            identifier based on the value of entPhysicalAlias (defined in
+            IETF RFC 2737) for a port component (i.e., entPhysicalClass
+            value of 'port(10)'), within the containing chassis.
+
+            The enumeration 'macAddress(3)' represents a port identifier
+            based on a unicast source address (encoded in network
+            byte order and IEEE 802.3 canonical bit order), which has
+            been detected by the agent and associated with a particular
+            port (IEEE Std 802-2001).
+
+            The enumeration 'networkAddress(4)' represents a port
+            identifier based on a network address, detected by the agent
+            and associated with a particular port.
+
+            The enumeration 'interfaceName(5)' represents a port
+            identifier based on the ifName MIB object, defined in IETF
+            RFC 2863.
+
+            The enumeration 'agentCircuitId(6)' represents a port
+            identifier based on the agent-local identifier of the circuit
+            (defined in RFC 3046), detected by the agent and associated
+            with a particular port.
+
+            The enumeration 'local(7)' represents a port identifier
+            based on a value locally assigned."
+
+    SYNTAX  INTEGER {
+            interfaceAlias(1),
+            portComponent(2),
+            macAddress(3),
+            networkAddress(4),
+            interfaceName(5),
+            agentCircuitId(6),
+            local(7)
+    }
+
+LldpPortId ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the format of a port identifier string.
+            Objects of this type are always used with an associated
+            LldpPortIdSubtype object, which identifies the format of the
+            particular LldpPortId object instance.
+
+            If the associated LldpPortIdSubtype object has a value of
+            'interfaceAlias(1)', then the octet string identifies a
+            particular instance of the ifAlias object (defined in IETF
+            RFC 2863).  If the particular ifAlias object does not contain
+            any values, another port identifier type should be used.
+
+            If the associated LldpPortIdSubtype object has a value of
+            'portComponent(2)', then the octet string identifies a
+            particular instance of the entPhysicalAlias object (defined
+            in IETF RFC 2737) for a port or backplane component.
+
+            If the associated LldpPortIdSubtype object has a value of
+            'macAddress(3)', then this string identifies a particular
+            unicast source address (encoded in network byte order
+            and IEEE 802.3 canonical bit order) associated with the port
+            (IEEE Std 802-2001).
+
+            If the associated LldpPortIdSubtype object has a value of
+            'networkAddress(4)', then this string identifies a network
+            address associated with the port.  The first octet contains
+            the IANA AddressFamilyNumbers enumeration value for the
+            specific address type, and octets 2 through N contain the
+            networkAddress address value in network byte order.
+
+            If the associated LldpPortIdSubtype object has a value of
+            'interfaceName(5)', then the octet string identifies a
+            particular instance of the ifName object (defined in IETF
+            RFC 2863).  If the particular ifName object does not contain
+            any values, another port identifier type should be used.
+
+            If the associated LldpPortIdSubtype object has a value of
+            'agentCircuitId(6)', then this string identifies a agent-local
+            identifier of the circuit (defined in RFC 3046).
+
+            If the associated LldpPortIdSubtype object has a value of
+            'local(7)', then this string identifies a locally
+            assigned port ID."
+    SYNTAX      OCTET STRING (SIZE (1..255))
+
+LldpManAddrIfSubtype ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the basis of a particular type of
+            interface associated with the management address.
+
+            The enumeration 'unknown(1)' represents the case where the
+            interface is not known.
+
+            The enumeration 'ifIndex(2)' represents interface identifier
+            based on the ifIndex MIB object.
+
+            The enumeration 'systemPortNumber(3)' represents interface
+            identifier based on the system port numbering convention."
+    REFERENCE 
+            "IEEE 802.1AB-2005 9.5.9.5"
+            
+    SYNTAX  INTEGER {
+            unknown(1),
+            ifIndex(2),
+            systemPortNumber(3)
+    }
+
+LldpManAddress ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "The value of a management address associated with the LLDP
+            agent that may be used to reach higher layer entities to
+            assist discovery by network management.
+
+            It should be noted that appropriate security credentials,
+            such as SNMP engineId, may be required to access the LLDP
+            agent using a management address.  These necessary credentials
+            should be known by the network management and the objects
+            associated with the credentials are not included in the
+            LLDP agent."
+    SYNTAX      OCTET STRING (SIZE (1..31))
+
+LldpSystemCapabilitiesMap ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the system capabilities.
+
+            The bit 'other(0)' indicates that the system has capabilities
+            other than those listed below.
+
+            The bit 'repeater(1)' indicates that the system has repeater
+            capability.
+
+            The bit 'bridge(2)' indicates that the system has bridge
+            capability.
+
+            The bit 'wlanAccessPoint(3)' indicates that the system has 
+            WLAN access point capability.
+
+            The bit 'router(4)' indicates that the system has router
+            capability.
+
+            The bit 'telephone(5)' indicates that the system has telephone
+            capability.
+
+            The bit 'docsisCableDevice(6)' indicates that the system has
+            DOCSIS Cable Device capability (IETF RFC 2669 & 2670).
+
+            The bit 'stationOnly(7)' indicates that the system has only
+            station capability and nothing else."
+    SYNTAX  BITS {
+            other(0),
+            repeater(1),
+            bridge(2),
+            wlanAccessPoint(3),
+            router(4),
+            telephone(5),
+            docsisCableDevice(6),
+            stationOnly(7)
+    }
+
+LldpPortNumber ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d"
+    STATUS     current 
+    DESCRIPTION
+            "Each port contained in the chassis (that is known to the
+            LLDP agent) is uniquely identified by a port number.
+
+            A port number has no mandatory relationship to an
+            InterfaceIndex object (of the interfaces MIB, IETF RFC 2863).
+            If the LLDP agent is a IEEE 802.1D, IEEE 802.1Q bridge, the
+            LldpPortNumber will have the same value as the dot1dBasePort
+            object (defined in IETF RFC 1493) associated corresponding
+            bridge port.  If the system hosting LLDP agent is not an
+            IEEE 802.1D or an IEEE 802.1Q bridge, the LldpPortNumber
+            will have the same value as the corresponding interface's
+            InterfaceIndex object.
+
+            Port numbers should be in the range of 1 and 4096 since a
+            particular port is also represented by the corresponding
+            port number bit in LldpPortList."
+    SYNTAX 	Integer32(1..4096)
+
+LldpPortList ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "Each octet within this value specifies a set of eight ports,
+            with the first octet specifying ports 1 through 8, the second
+            octet specifying ports 9 through 16, etc.  Within each octet,
+            the most significant bit represents the lowest numbered port,
+            and the least significant bit represents the highest numbered
+            port.  Thus, each port of the system is represented by a
+            single bit within the value of this object.  If that bit has
+            a value of '1' then that port is included in the set of ports;
+            the port is not included if its bit has a value of '0'."
+    REFERENCE 
+            "IETF RFC 2674 section 5"
+    SYNTAX  OCTET STRING(SIZE(0..512))
+TimeFilter ::= TEXTUAL-CONVENTION
+  STATUS        current
+  DESCRIPTION
+      "To be used for the index to a table.  Allows an application
+      to download only those rows changed since a particular time.
+      Note that this is not a history mechanism.  Only current values
+      of underlying objects are returned; saved instance values
+      associated with particular values of sysUpTime are not.
+
+      An entry is considered changed if the value of any object in the
+      entry changes, if the row is created, or if any object in the
+      entry is created or deleted.  Note that deleted entries cannot
+      be detected or downloaded.
+
+      A time-filtered conceptual table is created by inserting a
+      single object of SYNTAX TimeFilter as the first INDEX component
+      in a copy of an existing basic conceptual table (i.e., any
+      SEQUENCE without a TimeFilter INDEX component).  Thus, for
+      each conceptual entry 'I' in the basic table, there exists N
+      conceptual entries in the time-filtered version, indexed N.I,
+      where 'N' is equal to the value of sysUpTime.
+
+      When an application retrieves conceptual instances from a
+      time-filtered table, and an INDEX value is provided for the
+      TimeFilter INDEX component 'N', the agent will only consider
+      returning basic conceptual entries (e.g., 'fooColumn.N.I') if
+      any column within the basic conceptual entry has changed since
+      sysUpTime 'N'.  If not, the basic conceptual entry will
+      be ignored for the particular retrieval operation.
+
+      When sysUpTime is equal to zero, this table shall be empty.
+
+      One conceptual entry exists for each past value of sysUpTime,
+      except that the whole table is purged should sysUpTime wrap.
+
+      As an entry in a time-filtered table is updated (i.e., one of
+      the columns in the basic conceptual table is changed), new
+      conceptual entries are also created in the time-filtered version
+      (which still shares the now updated object values with all other
+      instances).  The number of unique time-filtered instances that
+      are created is determined by the value of sysUpTime at which the
+      basic entry was last updated.  One unique instance will exist
+      for each value of sysUpTime at the last update time for the row.
+      However, a new TimeFilter index instance is created for each new
+      sysUpTime value.  The TimeFilter index values not associated
+      with entry updates are called duplicate time-filtered instances.
+
+      After some deployment experience, it has been determined that
+      a time-filtered table is more efficient if the agent
+      stops a MIB walk operation by skipping over rows with a
+      TimeFilter index value higher than the value in the received
+      GetNext/GetBulk request.  That is, instead of incrementing a
+      TimeFilter index value, the agent will continue to the next
+      object or table.  As a consequence, GetNext or GetBulk
+      operations will provide only one pass through a time-filtered
+      table.
+
+      It is suggested that an agent implement a time-filtered table
+      in this manner to improve performance and avoid a MIB walk
+      getting stuck in time-filtered tables.  It is, however, still
+      acceptable for an agent to implement a time-filtered table in
+      the traditional manner (i.e., every conceptual time-filtered
+      instance is returned in GetNext and GetBulk PDU responses), and
+      management applications must be able to deal with such
+      traditional implementations.
+
+      See the appendix for further discussion of this textual
+      convention.
+
+      The following example is provided to demonstrate TimeFilter
+      behavior:
+
+      Consider the following basic conceptual table, basicFooTable.
+      (Note that the basic version of a time-filtered table may not
+      actually be defined.)
+
+          basicFooTable:
+
+          basicFooTable ...
+          INDEX { fooIndex }
+
+          BasicFooEntry {
+             fooIndex     Integer32,
+             fooCounts    Counter32
+          }
+
+      For this example, the basicFooTable contains two static
+      conceptual entries (fooIndex equals '1' and '2'), created at
+      time zero.  It also contains one dynamic conceptual entry
+      (fooIndex equals '3'), which is created at time '3' and deleted
+      at time '7'.
+
+      The time-filtered version of the basicFooTable could be defined
+      as follows:
+
+          FooTable:
+
+          fooTable ...
+          INDEX { fooTimeMark, fooIndex }
+
+          FooEntry {
+             fooTimeMark  TimeFilter,
+             fooIndex     Integer32,
+             fooCounts    Counter32
+          }
+
+
+      Note that entries exist in the time-filtered conceptual table
+      only if they actually exist in the underlying (basic) table.
+
+      For this example, the fooTable will have three underlying
+      basic entries (fooIndex == 1, 2, and 3), with the following
+      activity (for sysUpTime equal 0 to 9):
+
+         - fooEntry.N.1 is created at time '0' and most recently
+           updated at time '6' to the value '5'.
+         - fooEntry.N.2 is created at time '0' and most recently
+           updated at time '8' to the value '9'.
+         - fooEntry.N.3 is created at time '3', updated at time '5'
+           to the value '17', and deleted at time '7'.
+
+     The following tables show the values that would be returned for
+     MIB walk operations with various TimeFilter values, done at
+     different times.  An application issues a retrieval request at
+     time 'T', with a TimeFilter value, 'N' (typically set to a lower
+     value, such as the value of sysUpTime at the last polling cycle).
+
+     The following values would be returned in a MIB walk of
+     fooCounts.N if T equals '0' and N equals '0':
+
+           fooCounts.N.I    Value
+           ==========================
+           fooCounts.0.1    0
+           fooCounts.0.2    0
+
+       Note that nothing is returned for fooCounts.0.3, since that
+       entry does not exist at sysUpTime equals '0'.
+
+     The following values would be returned in a full (traditional) MIB
+     walk of fooCounts.N if T equals '3' and N equals '0':
+
+           fooCounts.N.I    Value
+           =======================
+           fooCounts.0.1    0
+           fooCounts.0.2    0
+           fooCounts.0.3    0
+           fooCounts.1.3    0
+           fooCounts.2.3    0
+           fooCounts.3.3    0
+
+       Note that there are no instances for T equals 1 or 2 for the
+       first two values of N, as these entries did not change
+       since they were created at time '0'.
+
+       Note that the current value for 'fooCounts.N.3' is returned
+       here, even for values of N less than '3' (when the entry was
+       created).  The agent only considers the current existence of an
+       entry in the TimeFilter algorithm, not the time when the entry
+       was created.
+
+       Note that the instances 'fooCounts.0.3', 'fooCounts.1.3',
+       and 'fooCounts.2.3' are duplicates and can be suppressed by the
+       agent in a MIB walk.
+
+     The following values would be returned in a full (traditional)
+     MIB walk of fooCounts.N if T equals '6' and N equals '3':
+
+           fooCounts.N.I    Value
+           =======================
+           fooCounts.3.1    5
+           fooCounts.3.3    17
+           fooCounts.4.1    5
+           fooCounts.4.3    17
+           fooCounts.5.1    5
+           fooCounts.5.3    17
+           fooCounts.6.1    5
+
+        Note that no instances for entry 'fooCounts.N.2' are returned,
+        since it has not changed since time '3'.
+
+        Note that all instances except 'fooCounts.5.3' and
+        'fooCounts.6.1' are duplicates and can be suppressed by the
+        agent in a MIB walk.
+
+     The following values would be returned in a full (traditional)
+     MIB walk of fooCounts.N if T equals '9' and N equals '6':
+
+           fooCounts.N.I    Value
+           =======================
+           fooCounts.6.1    5
+           fooCounts.6.2    9
+           fooCounts.7.2    9
+           fooCounts.8.2    9
+
+        Note that no instances for entry 'fooCounts.N.3' are returned,
+        since it was deleted at time '7'.
+
+        Note that instances 'fooCounts.6.2' and 'fooCounts.7.2'
+        are duplicates and can be suppressed by the agent in a MIB
+        walk."
+
+  SYNTAX    TimeTicks
+LldpPowerPortClass ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the Power over Ethernet (PoE) port class."
+    SYNTAX  INTEGER {
+            pClassPSE(1),
+            pClassPD(2)
+    }
+LldpLinkAggStatusMap ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+            "This TC describes the link aggregation status.
+
+            The bit 'aggCapable(0)' indicates the link is capable of being
+            aggregated. 
+
+            The bit 'aggEnabled(1)' indicates the link is currently in
+            aggregation."
+    SYNTAX  BITS {
+            aggCapable(0),
+            aggEnabled(1)
+    }  
+ZeroBasedCounter32 ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+        "This TC describes an object that counts events with the
+        following semantics: objects of this type will be set to
+        zero(0) on creation and will thereafter count appropriate
+        events, wrapping back to zero(0) when the value 2^32 is
+        reached.
+
+        Provided that an application discovers the new object within
+        the minimum time to wrap, it can use the initial value as a
+        delta since it last polled the table of which this object is
+        part.  It is important for a management station to be aware of
+        this minimum time and the actual time between polls, and to
+        discard data if the actual time is too long or there is no
+        defined minimum time.
+
+        Typically, this TC is used in tables where the INDEX space is
+        constantly changing and/or the TimeFilter mechanism is in use."
+    SYNTAX Gauge32
+	
+Ipv6Address ::= TEXTUAL-CONVENTION
+             DISPLAY-HINT "2x:"
+             STATUS       current
+             DESCRIPTION
+               "This data type is used to model IPv6 addresses.
+                This is a binary string of 16 octets in network
+                byte-order."
+             SYNTAX       OCTET STRING (SIZE (16))	
+-- ----------------------------------------------------------------- -- 
+-- groups in the MIB  
+-- ----------------------------------------------------------------- -- 
+
+	companySystem				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 1 }
+	sysPort				OBJECT IDENTIFIER ::= { companySystem 100 }
+	companyIpifGroup				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 2 }
+	companyTftpGroup				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 3 }
+	companyUserAccount				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 4 }
+	companySNMP				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 5 }
+	companyDot1qVlanGroup				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 7 }
+	companyStaticMac				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 9 }
+	companyIgsGroup				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 10 }
+	companyQoSGroup				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 12 }
+	companyTrafficMgmt				OBJECT IDENTIFIER ::= { dgs-1100-10ME-A1 13 }
+	companySecurity				OBJE

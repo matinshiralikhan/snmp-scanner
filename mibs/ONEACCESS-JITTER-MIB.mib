@@ -1,0 +1,183 @@
+--------------------------------------------------------------------
+--          *****************************
+--          *                           *
+--          *         ONEOS MIB         *
+--          *                           *
+--          *****************************
+--
+--          ONEOS_MIB_STD_V05.1.R005_E001
+--
+--          Creation date : 2006-01-31
+--
+--          2006-02-10 : add object oacJitterControlAdminStatus and suppress
+--                       oacJitterControlIndex from Conformance definitions
+--
+--          2006-02-17 : remove object oacJitterControlAdminStatus and add
+--                       default values for oacJitterStatsPacketLossSD, oacJitterStatsPacketLossDS,
+--                       oacJitterStatsPacketOutOfSequence, oacJitterStatsPacketLateArrival,
+--                       oacJitterStatsPacketLoss
+--
+--          2006-06-27 : TF3778: oacJitterStatsTime SNMP attribute from TimeTicks to
+--                       DateAndTime
+--
+--          2006-09-12 : TF4306:added Max jitter objects to oacJitterStatsTable:
+--                       oacJitterStatsMaxPosSD, oacJitterStatsMaxNegSD,
+--                       oacJitterStatsMaxPosDS, oacJitterStatsMaxNegDS
+--
+--          2009-03-31 : TF16991: added oacJitterStatsHistoryTable, oacJitterStatsHistoryEntry,
+--      				 updated oacJitterGeneralGroup
+--
+--          2009-05-04 : TF11960: add status noStatisticsAvailable for oacJitterStatsCompleted object
+
+--          2009-08-28 : TF30635:added Deviation jitter objects to oacJitterStatsTable:
+--                       oacJitterStatsSum2PosSD, oacJitterStatsSum2NegSD,
+--                       oacJitterStatsSum2PosDS, oacJitterStatsSum2NegDS,
+--                       oacJitterStatsDeviationSD, oacJitterStatsDeviationDS
+--
+--          2012-04-10 : TF 52698: added Probe's VRF name to oacJitterControlTable
+--                       oacJitterControlVrfName
+--------------------------------------------------------------------
+
+    ONEACCESS-JITTER-MIB DEFINITIONS ::= BEGIN
+
+--------------------------------------------------------------------
+-- Imports
+--------------------------------------------------------------------
+
+    IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE, Integer32
+            FROM SNMPv2-SMI
+    --
+        RowStatus, TimeStamp, DateAndTime, TEXTUAL-CONVENTION
+            FROM SNMPv2-TC
+    --
+		MODULE-COMPLIANCE, OBJECT-GROUP
+			FROM SNMPv2-CONF
+    --
+        OwnerString
+            FROM IF-MIB
+    --
+        oacMIBModules, oacExpIMManagement, oacRequirements
+            FROM ONEACCESS-GLOBAL-REG
+    --
+        InetAddress
+            FROM INET-ADDRESS-MIB;           -- RFC2851
+
+--------------------------------------------------------------------
+-- Module Entity
+--------------------------------------------------------------------
+
+    oacJitterMIBModule MODULE-IDENTITY
+        LAST-UPDATED "201110270000Z"
+        ORGANIZATION " OneAccess "
+        CONTACT-INFO
+            "Pascal KESTELOOT
+             Postal: ONE ACCESS
+                    381 Avenue du Général de Gaulle
+                    92140 Clamart, France
+             FRANCE
+
+            Tel: (+33) 01 41 87 70 00
+            Fax: (+33) 01 41 87 74 00
+
+             E-mail: pascal.kesteloot@oneaccess-net.com"
+		
+		DESCRIPTION
+                    	"Contact updated"
+    	REVISION        "201110270000Z"
+		
+		DESCRIPTION
+			"Fixed minor corrections."
+		REVISION	"201007081000Z"
+			 
+        DESCRIPTION
+            "This MIB module describes a MIB for getting statistics as jitter
+             calculation, transit time measurement and loss packet rate between
+             nodes"
+        ::= { oacMIBModules 2000 }
+
+--------------------------------------------------------------------
+-- Textual Conventions
+--------------------------------------------------------------------
+
+    OacJitterControlJitterType ::= TEXTUAL-CONVENTION
+        STATUS         current
+        DESCRIPTION    "Describes the type of probe to execute."
+        SYNTAX         INTEGER
+        {
+            jitter-ICMP-TIMESTAMP(1),
+            jitter-UDP-PING(2),
+            jitter-UDP-PING-TIMESTAMP(3)
+        }
+
+    OacJitterResponseSense ::= TEXTUAL-CONVENTION
+        STATUS        current
+        DESCRIPTION   "Values for status of the operation."
+        SYNTAX        INTEGER
+        {
+            ok(1),
+            disconnected(2),
+            overThreshold(3),
+            timeout(4),
+            busy(5),
+            notConnected(6),
+            dropped(7),
+            sequenceError(8),
+            verifyError(9),
+            applicationSpecific(10),
+            noStatisticsAvailable(11),
+            error(16)
+        }
+
+
+--------------------------------------------------------------------
+-- Objects Definitions
+--------------------------------------------------------------------
+
+    oacExpIMJitter        OBJECT IDENTIFIER ::= { oacExpIMManagement 5 }
+    oacJitterObjects      OBJECT IDENTIFIER ::= { oacExpIMJitter 1 }
+
+    --------------------------------------------------------------------
+    -- Control Table Definition
+    --------------------------------------------------------------------
+
+    oacJitterControlTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF OacJitterControlEntry
+        MAX-ACCESS         not-accessible
+        STATUS             current
+        DESCRIPTION        "Config Table for JITTER probe."
+        ::= { oacJitterObjects 1 }
+
+    oacJitterControlEntry OBJECT-TYPE
+        SYNTAX         OacJitterControlEntry
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION    "List of objects defining a conceptual JITTER probe."
+        INDEX          { oacJitterControlIndex }
+        ::= { oacJitterControlTable 1 }
+
+    OacJitterControlEntry ::= SEQUENCE {
+        oacJitterControlIndex               INTEGER,
+        oacJitterControlOwner               OwnerString,
+        oacJitterControlType                OacJitterControlJitterType,
+        oacJitterControlFrequency           INTEGER,
+        oacJitterControlTimeout             INTEGER,
+        oacJitterControlTargetAddress       InetAddress,
+        oacJitterControlTargetPort          Integer32,
+        oacJitterControlSourceAddress       InetAddress,
+        oacJitterControlInterval            Integer32,
+        oacJitterControlPktDataRequestSize  Integer32,
+        oacJitterControlPacketCount         Integer32,
+        oacJitterControlTos                 Integer32,
+        oacJitterControlStatus              RowStatus,
+        oacJitterControlVrfName             OCTET STRING
+    }
+
+    oacJitterControlIndex OBJECT-TYPE
+        SYNTAX         INTEGER (1..2147483647)
+        MAX-ACCESS     not-accessible
+        STATUS         current
+        DESCRIPTION    "Identifies a row (session number) in the control table."
+        ::= { oacJitterControlEntry 1 }
+
+    oacJitterCont

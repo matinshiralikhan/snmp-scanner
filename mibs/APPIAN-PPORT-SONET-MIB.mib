@@ -1,0 +1,1023 @@
+
+--
+-- ===                                                                      ===
+-- ===      Appian Enterprise Version of SONET Object Definitions           ===
+-- ===                                                                      ===
+-- ===                            SONETMIB.txt                              ===
+-- ===                            June  28, 2000                            ===
+-- ============================================================================
+
+-- ============
+-- Action Items
+-- ============
+-- The method of setting thresholds has to be determined.  See the list of
+--    possible standards under sonetSESthresholdSet.
+-- Add threshold crossing alert indications.
+-- The SDP overhead byte channel, via Z4 per path, and V4 per VT needs to be
+--    described in detail.  Any of this available to the user?
+-- Possibly remove various BER reports.  Not really required, and may require
+--      too much work for first release.
+-- Configuration and status of DCC channels.  What else is needed?
+-- Add support for protection switch enable table.
+-- Add support for fault report enable table. 
+--
+-- [dt 2/15/2k] 
+--
+-- Need to add in support to configure J0/J1 bytes used for discovery
+-- Need to add in trap definitions
+-- Need to generate default params (started today)
+--
+
+-------------------------------------------------------------------------------
+--                             ADDITIONAL NOTES  
+-------------------------------------------------------------------------------
+--
+-- This MIB was originally derived from RFC 2558.  It was then extensively
+-- modified.
+-- 
+-- Based on an Oct. 28, 199 meeting with D. Theriault, D. Chiu, B. Johnson,
+-- S. Aggarwal, D. Stahl, the following changes were made:
+--  + An Appian Enterprise MIB would be created independently from the 
+--       other standard (SONET, DS1, DS3, Ethernet, etc.) MIBs.
+--  + The tables would comprise of separate 15 minute and day intervals
+--       which would be indexed.  The current interval would have a 
+--       number = 1.  The current tables of the standard MIB were 
+--       absorbed into the interval tables as a result.
+--  + A new PM counter reset was introduced on a per port basis.
+--       This will make it easier to reset all the PM registers in the
+--       box.
+--
+--  Per the MRD, an intermediate single mode fiber was added to the 
+--            sonetMediumLineType table.
+--
+-- ======== From GR-820, Section 3 Common Monitoring REQUIREMENTS ========
+--
+--   ( PM current register = 
+--     the 15 minute and 1 day current performance monitoring registers)
+--
+-- Reset PM current registers collectively per entity per direction.
+-- Reset all PM current registers collectively.
+--
+-- Reset PM registers collectively per entity per direction.
+-- Reset all PM registers collectively.
+--
+-- Invalid flag for each PM register group per entity per direction.
+-- Cause for invalid flag: time of day change (more than 10 second change), 
+--    alarm, line or system failure, register was reset, overflow. 
+--    (GR-253, 6.2.2.1)
+-- Changing the time of day does not affect the counts in the PM registers.  
+--    But the invalid flag should be raised if the change is more than 10 
+--    seconds.
+--
+-- All PM registers cannot roll over, but rather are pegged at a max value.
+-- All PM 15 minute registers are synchronized to the hour boundary. 
+-- All PM day registers should be able to begin measurement collectively 
+--    at the start of any hour (user defined).
+--
+-- All PM current registers will have a user-settable threshold, which can
+--    vary to any legitimate value.
+-- If the threshold is exceeded, the register count still continues without 
+--    being reset.
+--
+-- =========== From GR-253, Section 6 Maintenance REQUIREMENTS ===========
+--
+-- From 6.2.2.4 - Line Layer PM Criteria
+--    Add failure counts.
+--    Add protection switching counts
+--    Add protection switching durations
+--    Add enable/disable to these PM counters.
+--
+-- From 6.2.2.5 - STS Path Layer PM Criteria
+--    Add failure counts.
+--    Add enable/disable to these PM counters.
+--
+-- From 6.2.2.6 VT Path Layer PM Criteria
+--    Add failure counts.
+--    Add enable/disable to these PM counters.
+--
+-- From 6.2.1.1.7 DCC Failure
+--    Add failure indication.
+--
+-- From 6.2.1.3 Remote Defect Indication
+--    Add RDI/ERDI mode selection to path and VTs.
+--
+-- From 6.2.1.1.9 Path Trace Identifier Mismatch
+--    Add TIM-P capability.
+--
+-- From 6.2.1.1.8 Signal Label Mismatch
+--    Add payload label mismatch, unequipped to path, VTs.
+--
+-- From 5.3, 6.2.1.1.6 Automatic Protection Switching
+--    Add protection switching (also UPSR, GR-1400)
+--
+-- From 5.3.3.1 Switch Initiation Criteria
+--    Add Signal Failure and Signal Degrade thresholds.
+--
+-- Optional - Intermediate node PM 6.2.2.9.
+--
+-- Optional - Payload Defect Indication 6.2.1.4.
+--
+-- Optional - Pointer Justification 6.2.2.5.
+--
+--
+-------------------------------------------------------------------------------
+
+APPIAN-PPORT-SONET-MIB DEFINITIONS ::= BEGIN
+
+
+IMPORTS
+
+    acPport, AcAdminStatus, AcOpStatus, 
+    AcSlotNumber, AcPortNumber, AcNodeId                FROM APPIAN-SMI-MIB
+    
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32             FROM SNMPv2-SMI
+    
+    TEXTUAL-CONVENTION, DisplayString, TruthValue       FROM SNMPv2-TC
+    
+    PerfIntervalCount                                   FROM PerfHist-TC-MIB;
+
+
+acSonet MODULE-IDENTITY
+
+    LAST-UPDATED                "0002231600Z"
+    ORGANIZATION                "Appian Communications, Inc."
+    CONTACT-INFO                "Douglas Stahl"
+    DESCRIPTION                 "The MIB module to describe SONET/SDH objects."
+
+    REVISION                    "0002231600Z"
+    DESCRIPTION                 "Engineering draft, not for release."
+
+    ::= { acPport 6 }
+
+
+    AcTraceString   ::= TEXTUAL-CONVENTION
+                STATUS          current
+                DESCRIPTION
+                        "A string of up to printable characters, followed by padding 
+                        NULL characters, and terminated with <CR> and <LF> characters,
+                        for a total of 64 characters. The maximum number of printable
+                        characters is 62 and if it's less, it's padded with NULL.
+                        Therefore the number of padding NULL characters is 0 to 62."
+                SYNTAX OCTET STRING (SIZE(64))
+
+--
+--  Heirarchy for SONET MIB
+--
+
+acSonetObjects          OBJECT IDENTIFIER ::= { acSonet 1 }
+acSonetObjectsPath      OBJECT IDENTIFIER ::= { acSonet 2 }
+acSonetObjectsVT        OBJECT IDENTIFIER ::= { acSonet 3 }
+-- acSonetTraps            OBJECT IDENTIFIER ::= { acSonet 4 }
+
+--
+-- sub groups within the SONET/SDH MIB module
+--
+
+acSonetPort             OBJECT IDENTIFIER ::= { acSonetObjects 1 }
+acSonetSection          OBJECT IDENTIFIER ::= { acSonetObjects 2 }
+acSonetLine             OBJECT IDENTIFIER ::= { acSonetObjects 3 }
+acSonetFarEndLine       OBJECT IDENTIFIER ::= { acSonetObjects 4 }
+
+acSonetPath             OBJECT IDENTIFIER ::= { acSonetObjectsPath 1 }
+acSonetFarEndPath       OBJECT IDENTIFIER ::= { acSonetObjectsPath 2 }
+
+acSonetVT               OBJECT IDENTIFIER ::= { acSonetObjectsVT 1 }
+acSonetFarEndVT         OBJECT IDENTIFIER ::= { acSonetObjectsVT 2 }
+
+
+
+-------------------------------------------------------------------------------
+--                         the SONET/SDH Port group
+-------------------------------------------------------------------------------
+
+--  The overall status and configuration of a SONET/SDH port belongs in this
+--  group.
+
+-- ==================================
+-- General Port Table
+-- ==================================
+
+acSonetPortTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AcSonetPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+    "The SONET/SDH Port table which must be created by the management 
+    client."
+        
+    ::= { acSonetPort 1 }
+
+acSonetPortEntry OBJECT-TYPE
+    SYNTAX  AcSonetPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "An entry in the SONET/SDH Port table."
+
+    INDEX   { acSonetPortNodeId, acSonetPortSlot, acSonetPortPort }
+
+    ::= { acSonetPortTable 1 }
+
+AcSonetPortEntry ::=
+    SEQUENCE {
+         acSonetPortNodeId                 AcNodeId,
+         acSonetPortSlot                   AcSlotNumber,
+         acSonetPortPort                   AcPortNumber,
+         acSonetPortAdminStatus            AcAdminStatus,
+         acSonetPortOpStatus               AcOpStatus,
+         acSonetPortOpCode                 INTEGER,
+         acSonetPortMediumType             INTEGER,
+         acSonetPortTimeElapsed            Integer32,
+         acSonetPortValidIntervals         Integer32,
+         acSonetPortMediumLineCoding       INTEGER,
+         acSonetPortMediumLineType         INTEGER,
+         acSonetPortTransmitterEnable      TruthValue,
+         acSonetPortCircuitIdentifier      DisplayString,
+         acSonetPortInvalidIntervals       Integer32,
+         acSonetPortLoopbackConfig         INTEGER,
+         acSonetPortResetCurrentPMregs     TruthValue, 
+         acSonetPortResetAllPMregs         TruthValue,
+         acSonetPortConnectionType         INTEGER,
+         acSonetPortRingIdentifier         INTEGER,
+         acSonetPortRingName               DisplayString
+    }
+
+acSonetPortNodeId OBJECT-TYPE
+    SYNTAX  AcNodeId
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The node id is the id for this specific node in the OSAP ring."
+
+    ::= { acSonetPortEntry 1 }
+
+acSonetPortSlot OBJECT-TYPE
+    SYNTAX  AcSlotNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The physical slot number of the port."
+    
+    ::= { acSonetPortEntry 2 }
+
+acSonetPortPort OBJECT-TYPE
+    SYNTAX  AcPortNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The physical port number of the port."
+
+    ::= { acSonetPortEntry 3 }
+
+acSonetPortAdminStatus OBJECT-TYPE
+    SYNTAX  AcAdminStatus
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+    "Appian Administrative Status attribute used to set the provisioning
+    state as either activate(1), inactivate(2) or delete(3).  Refer to
+    the Appian-SMI.mib file for additional information."
+
+    DEFVAL { inactivate }
+        
+    ::= { acSonetPortEntry 4 }
+
+acSonetPortOpStatus OBJECT-TYPE
+    SYNTAX  AcOpStatus
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+    "The current operational status for the SONET module controlling 
+    this port."        
+    ::= { acSonetPortEntry 5 }
+    
+acSonetPortOpCode OBJECT-TYPE
+    SYNTAX  INTEGER
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+    "Provides a detailed status code which can be used to isolate a problem
+    or state condition reported in acSonetPortOpStatus."
+        
+    ::= { acSonetPortEntry 6 }
+    
+    
+acSonetPortMediumType OBJECT-TYPE
+    SYNTAX  INTEGER  {
+               sonet(1),
+               sdh(2)
+        }
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+    "This variable identifies whether a SONET or a SDH signal is used across
+    this interface."
+
+    DEFVAL { sonet }
+    
+    ::= { acSonetPortEntry 7 }
+
+acSonetPortTimeElapsed OBJECT-TYPE
+    SYNTAX  Integer32 (1..900)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "The number of seconds, including partial seconds, that have elapsed 
+       since the beginning of the current measurement period. If, for some 
+       reason, such as an adjustment in the system's time-of-day clock, the
+       current interval exceeds the maximum value, the agent will return the 
+       maximum value."
+
+    ::= { acSonetPortEntry 8 }
+
+acSonetPortValidIntervals OBJECT-TYPE
+    SYNTAX  Integer32 (0..96)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "The number of previous 15-minute intervals for which data was 
+        collected.  A SONET/SDH interface must be capable of supporting at 
+        least n intervals.  The minimum value of n is 4.  The default of n is 
+        32. The maximum value of n is 96. The value will be <n> unless the 
+        measurement was (re-)started within the last (<n>*15) minutes, in which
+        case the value will be the number of complete 15 minute intervals for 
+        which the agent has at least some data. In certain cases (e.g., in the 
+        case where the agent is a proxy) it is possible that some intervals 
+        are unavailable.  In this case, this interval is the maximum interval 
+        number for which data is available. "
+
+    ::= { acSonetPortEntry 9 }
+
+acSonetPortMediumLineCoding OBJECT-TYPE
+    SYNTAX  INTEGER {
+                other(1),
+                b3zs(2),
+                cmi(3),
+                nrz(4),
+                rz(5)
+    }
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+       "This variable describes the line coding for this interface. The B3ZS 
+       and CMI are used for electrical SONET/SDH signals (STS-1 and STS-3).
+       The Non-Return to Zero (NRZ) and the Return to Zero are used for 
+       optical SONET/SDH signals."
+
+    DEFVAL { nrz }
+    
+    ::= { acSonetPortEntry 10 }
+
+acSonetPortMediumLineType OBJECT-TYPE
+    SYNTAX  INTEGER {
+                other(1),
+                short-single(2),
+                long-single(3),
+                multi(4),
+                coax(5),
+                utp(6),
+                intermediate(7) 
+            }
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+       "This variable describes the line type for this interface. The line 
+        types are Short and Long Range Single Mode fiber or Multi-Mode fiber 
+        interfaces, and coax and UTP for electrical interfaces.  The value 
+        acSonetOther should be used when the Line Type is not one of the listed 
+        values."
+        
+    DEFVAL { multi }
+
+    ::= { acSonetPortEntry 11 }
+
+acSonetPortTransmitterEnable OBJECT-TYPE
+    SYNTAX  TruthValue
+    MAX-ACCESS read-create
+    STATUS current
+    DESCRIPTION
+       "Turns the laser on and off."
+       
+    DEFVAL { false }
+    
+    ::= { acSonetPortEntry 12 }
+
+acSonetPortCircuitIdentifier OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+       "This variable contains the transmission vendor's circuit identifier, 
+        for the purpose of facilitating troubleshooting. Note that the circuit
+        identifier, if available, is also represented by ifPhysAddress."
+
+    DEFVAL { "" }
+    
+    ::= { acSonetPortEntry 13 }
+
+acSonetPortInvalidIntervals OBJECT-TYPE
+    SYNTAX  Integer32 (0..96)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The number of intervals in the range from 0 to 
+        acSonetPortValidIntervals for which no data is available. This object 
+        will typically be zero except in cases where the data for some
+        intervals are not available (e.g., in proxy situations)."
+
+    ::= { acSonetPortEntry 14 }
+
+acSonetPortLoopbackConfig OBJECT-TYPE
+    SYNTAX  INTEGER {
+              none(0),
+              facility(1),
+              terminal(2),
+              other(3) 
+           }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+       "The current loopback state of the SONET/SDH interface.  The
+        values mean:
+
+          none(0)
+             Not in the loopback state. A device that is not
+             capable of performing a loopback on this interface
+             shall always return this value.
+
+          facility(1)
+             The received signal at this interface is looped back
+             out through the corresponding transmitter in the return
+             direction.
+
+          terminal(2)
+             The signal that is about to be transmitted is connected
+             to the associated incoming receiver.
+
+          other(3)
+             Loopbacks that are not defined here."
+
+    ::= { acSonetPortEntry 15 }
+
+acSonetPortResetCurrentPMregs  OBJECT-TYPE 
+    SYNTAX  TruthValue
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+       "Reset Performance Monitoring Registers for current 15 minute and day 
+       to zero for entity-related statisics.  Reset on receiving a 1, will 
+       automatically go to 0 at next 15 minute or day interval."
+
+    DEFVAL { false }
+    
+    ::= { acSonetPortEntry 16 }
+
+acSonetPortResetAllPMregs    OBJECT-TYPE  
+    SYNTAX  TruthValue
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+       "Reset Performance Monitoring Registers to zero for all entity-related 
+       statisics.  Reset on receiving a 1, will automatically go to 0 at next
+       15 minute or day interval."
+
+    DEFVAL { false }
+    
+    ::= { acSonetPortEntry 17 }
+
+acSonetPortConnectionType OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ring(1),
+               interconnect(2)
+            }
+    MAX-ACCESS read-create
+    STATUS current
+    DESCRIPTION
+       "Whether the port is used on the ring side or the interconnect side. 
+        An interconnect interface is the one that connects to the ADM."
+        
+    DEFVAL { interconnect }
+    
+    ::= { acSonetPortEntry 18 }
+
+acSonetPortRingIdentifier OBJECT-TYPE
+    SYNTAX     INTEGER
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+       "This is a number assigned by carrier. It is contained here as a convenience
+        for carrier and the EMS. It is not used by the device.
+
+        When used, this should be set in east facing port row in this table. It can
+        also be optionally set in the west facing port row in this table but it must
+        be the same as the set in the east facing port row."
+        
+    DEFVAL { 1 }
+    
+    ::= { acSonetPortEntry 19 }
+
+acSonetPortRingName OBJECT-TYPE
+    SYNTAX     DisplayString (SIZE (0..32))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+       "An ASCII text name up to 32 characters in length which is assigned to this
+        optical ring. Like the RingIdentifier, this is contained here as a
+        convenience for the carrier and the EMS. It is not used by the device.
+
+        When used, this should be set in east facing port row in this table. It can
+        also be optionally set in the west facing port row in this table but it must
+        be the same as the set in the east facing port row."
+        
+    DEFVAL { "" }
+    
+    ::= { acSonetPortEntry 20 }
+
+-- ==============
+-- Port Threshold
+-- ==============
+
+acSonetThresholdTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AcSonetThresholdEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "The SONET/SDH Threshold Table."
+     ::= { acSonetPort 2 }
+
+acSonetThresholdEntry OBJECT-TYPE
+    SYNTAX  AcSonetThresholdEntry
+    MAX-ACCESS  not-accessible 
+    STATUS  current
+    DESCRIPTION
+       "An entry in the SONET/SDH Port Table."
+    INDEX  { acSonetThresholdNodeId, 
+             acSonetThresholdSlot, 
+             acSonetThresholdPort }
+      ::= { acSonetThresholdTable 1 }
+
+AcSonetThresholdEntry ::=
+    SEQUENCE {
+         acSonetThresholdNodeId              AcNodeId,
+         acSonetThresholdSlot                AcSlotNumber,
+         acSonetThresholdPort                AcPortNumber,
+         acSonetThresholdSESSet              INTEGER    
+    }
+
+acSonetThresholdNodeId OBJECT-TYPE
+    SYNTAX  AcNodeId
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The node id is the id for this specific node in the OSAP ring."
+
+    ::= { acSonetThresholdEntry 1 }
+
+acSonetThresholdSlot OBJECT-TYPE
+    SYNTAX  AcSlotNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical slot number of the port."
+    
+    ::= { acSonetThresholdEntry 2 }
+
+acSonetThresholdPort OBJECT-TYPE
+    SYNTAX  AcPortNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical port number of the port."
+
+    ::= { acSonetThresholdEntry 3 }
+    
+
+acSonetThresholdSESSet    OBJECT-TYPE    
+    SYNTAX   INTEGER {                
+               other(1),
+               bellcore(2),
+               ansi93(3),
+               itu(4),
+               ansi97(5)     
+             }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+      "An enumerated integer indicating which
+       recognized set of thresholds that
+       the agent uses for determining severely
+       errored seconds and unavailable time.
+
+       other(1)
+         None of the following.
+
+       Bellcore1991(2)
+         Bellcore TR-NWT-000253, 1991 [32], or
+         ANSI T1M1.3/93-005R2, 1993 [22].
+         See also Appendix B.
+
+       ansi1993(3)
+         ANSI T1.231, 1993 [31], or
+         Bellcore GR-253-CORE, Issue 2, 1995 [34]
+
+       itu1995(4)
+         ITU Recommendation G.826, 1995 [33]
+
+       ansi1997(5)
+         ANSI T1.231, 1997 [35]
+
+       If a manager changes the value of this
+       object then the SES statistics collected
+       prior to this change must be invalidated."
+     ::= { acSonetThresholdEntry 4 }
+
+-- ========
+-- Port DCC
+-- ========
+
+acSonetDCCTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AcSonetDCCEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "The SONET/SDH DCC Table."
+     ::= {acSonetPort 3 }
+
+acSonetDCCEntry OBJECT-TYPE
+    SYNTAX  AcSonetDCCEntry
+    MAX-ACCESS  not-accessible 
+    STATUS  current
+    DESCRIPTION
+       "An entry in the SONET/SDH Port Table."
+    INDEX  { acSonetDCCNodeId, acSonetDCCSlot, acSonetDCCPort }
+      ::= { acSonetDCCTable 1 }
+
+AcSonetDCCEntry ::=
+    SEQUENCE {
+         acSonetDCCNodeId              AcNodeId,
+         acSonetDCCSlot                AcSlotNumber,
+         acSonetDCCPort                AcPortNumber,
+         acSonetDCCSectionEnable       TruthValue, 
+         acSonetDCCLineEnable          TruthValue, 
+         acSonetDCCAppianEnable        TruthValue, 
+         acSonetDCCSectionFail         TruthValue, 
+         acSonetDCCLineFail            TruthValue,
+         acSonetDCCAppianFail          TruthValue
+    }
+
+acSonetDCCNodeId OBJECT-TYPE
+    SYNTAX  AcNodeId
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The node id is the id for this specific node in the OSAP ring."
+
+    ::= { acSonetDCCEntry 1 }
+
+acSonetDCCSlot OBJECT-TYPE
+    SYNTAX  AcSlotNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical slot number of the port."
+    
+    ::= { acSonetDCCEntry 2 }
+
+acSonetDCCPort OBJECT-TYPE
+    SYNTAX  AcPortNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical port number of the port."
+
+    ::= { acSonetDCCEntry 3 }
+    
+acSonetDCCSectionEnable OBJECT-TYPE
+    SYNTAX  TruthValue 
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates that the DCC for the section is enabled."
+
+    DEFVAL { false }
+        
+    ::= { acSonetDCCEntry 4 }
+
+acSonetDCCLineEnable OBJECT-TYPE
+    SYNTAX  TruthValue 
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates that the DCC for the line is enabled."
+
+    DEFVAL { false }
+    
+    ::= { acSonetDCCEntry 5 }
+
+acSonetDCCAppianEnable OBJECT-TYPE
+    SYNTAX  TruthValue 
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates that the Appian DCC is enabled."
+
+    DEFVAL { true }
+        
+    ::= { acSonetDCCEntry 6 }
+
+acSonetDCCSectionFail OBJECT-TYPE
+    SYNTAX  TruthValue 
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates that the DCC for the section has failed."
+
+    ::= { acSonetDCCEntry 7 }
+
+acSonetDCCLineFail OBJECT-TYPE
+    SYNTAX  TruthValue 
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates that the DCC for the line has failed."
+
+    ::= { acSonetDCCEntry 8 }
+
+acSonetDCCAppianFail OBJECT-TYPE
+    SYNTAX  TruthValue 
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates that the Appian DCC has failed."
+
+    ::= { acSonetDCCEntry 9 }
+
+-------------------------------------------------------------------------------
+--                        the SONET/SDH Section group
+-------------------------------------------------------------------------------
+
+-- this group consists of 3 tables:
+-- - the SONET/SDH Section 15Minute Interval Table
+-- - the SONET/SDH Section Day Interval Table
+-- - the SONET/SDH Section Threshold Table
+
+--  ==============================================
+--  the SONET/SDH Section 15 Minute Interval Table 
+--  ==============================================
+
+-- The SONET/SDH Section 15 minute interval table contains 
+-- various statistics being collected for the current 15 
+-- minute interval, and previously stored 15 minute intervals.
+
+-- The SONET/SDH Section 15 Minute Interval Table
+-- contains various statistics
+-- collected by the system over a maximum
+-- of the previous 24 hours of
+-- operation.  The past 24 hours may be broken into 96
+-- completed 15 minute intervals.
+-- A system is required to store at
+-- least 4 completed 15 minute intervals.
+-- The default value is 32 intervals.
+
+-- The first interval is the current 15 minute register.
+-- IntervalNumber = 2-97 are the completed 15 minute
+-- intervals, with IntervalNumber = 2 being the most recent.
+-- Interval Number 98 is the total of the last 96 intervals of 
+-- 15 minutes.
+
+acSonetSection15MinuteIntervalTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AcSonetSection15MinuteIntervalEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "The SONET/SDH Section 15Minute Interval table."
+     ::= { acSonetSection 1 }
+
+acSonetSection15MinuteIntervalEntry OBJECT-TYPE
+    SYNTAX  AcSonetSection15MinuteIntervalEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "An entry in the SONET/SDH Section 15Minute Interval table."
+    INDEX   { acSonetSection15MinuteIntervalNodeId,
+              acSonetSection15MinuteIntervalSlot,
+              acSonetSection15MinuteIntervalPort,
+              acSonetSection15MinuteIntervalNumber }
+     ::= { acSonetSection15MinuteIntervalTable 1 }
+
+AcSonetSection15MinuteIntervalEntry ::=     
+    SEQUENCE {
+         acSonetSection15MinuteIntervalNodeId     AcNodeId,
+         acSonetSection15MinuteIntervalSlot       AcSlotNumber,
+         acSonetSection15MinuteIntervalPort       AcPortNumber,
+         acSonetSection15MinuteIntervalNumber     INTEGER,
+         acSonetSection15MinuteIntervalValidStats TruthValue,
+         acSonetSection15MinuteIntervalResetStats TruthValue,
+         acSonetSection15MinuteIntervalStatus     Integer32,
+         acSonetSection15MinuteIntervalESs        PerfIntervalCount,
+         acSonetSection15MinuteIntervalSESs       PerfIntervalCount,
+         acSonetSection15MinuteIntervalSEFSs      PerfIntervalCount,
+         acSonetSection15MinuteIntervalCVs        PerfIntervalCount
+    }
+
+acSonetSection15MinuteIntervalNodeId OBJECT-TYPE
+    SYNTAX  AcNodeId
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The node id is the id for this specific node in the OSAP ring."
+    ::= { acSonetSection15MinuteIntervalEntry 1 }
+
+acSonetSection15MinuteIntervalSlot OBJECT-TYPE
+    SYNTAX  AcSlotNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical slot number of the port."
+    ::= { acSonetSection15MinuteIntervalEntry 2 }
+
+acSonetSection15MinuteIntervalPort OBJECT-TYPE
+    SYNTAX  AcPortNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical port number of the port."
+    ::= { acSonetSection15MinuteIntervalEntry 3 }
+
+acSonetSection15MinuteIntervalNumber OBJECT-TYPE
+    SYNTAX  INTEGER (1..98)
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+      "A number between 1 and 98, which identifies the
+      interval for which the set of statistics is available.
+      The interval identified by 1 is the ongoing, current
+      15 minute interval.
+      The interval identified by 2 is the most recently
+      completed 15 minute interval.  The interval identified
+      by 97 is the oldest 15 minute interval.  The interval
+      identified by 98 is a total of the previous 96 stored
+      15 minute intervals."
+     ::= { acSonetSection15MinuteIntervalEntry 4 }
+
+acSonetSection15MinuteIntervalValidStats OBJECT-TYPE
+    SYNTAX  TruthValue
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "This flag indicates if the data for this interval is valid."
+    ::= { acSonetSection15MinuteIntervalEntry 5 }
+
+acSonetSection15MinuteIntervalResetStats    OBJECT-TYPE
+    SYNTAX  TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This flag is used to reset the data for a 15 minute interval."
+        
+    DEFVAL { false }
+    
+    ::= { acSonetSection15MinuteIntervalEntry 6 }
+
+acSonetSection15MinuteIntervalStatus OBJECT-TYPE
+    SYNTAX  Integer32 (1..6)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "This variable indicates the status of the interface.  The 
+       acSonetSectionCurrentStatus is a bit map represented as a sum, 
+       therefore, it can represent multiple defects simultaneously.
+       The acSonetSectionNoDefect should be set if and only if no other 
+       flag is set.
+
+       The various bit positions are:
+             1   acSonetSectionNoDefect
+             2   acSonetSectionLOS
+             4   acSonetSectionLOF"
+     ::= { acSonetSection15MinuteIntervalEntry 7 }
+
+acSonetSection15MinuteIntervalESs OBJECT-TYPE
+    SYNTAX  PerfIntervalCount
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "The counter associated with the number of Errored Seconds 
+       encountered by a SONET/SDH Section in a particular 15-minute 
+       interval in the past 24 hours."
+     ::= { acSonetSection15MinuteIntervalEntry 8 }
+
+acSonetSection15MinuteIntervalSESs OBJECT-TYPE
+    SYNTAX  PerfIntervalCount
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "The counter associated with the number of Severely Errored 
+       Seconds encountered by a SONET/SDH Section in a particular 
+       15-minute interval in the past 24 hours."
+    ::= { acSonetSection15MinuteIntervalEntry 9 }
+
+acSonetSection15MinuteIntervalSEFSs OBJECT-TYPE
+    SYNTAX  PerfIntervalCount
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "The counter associated with the number of Severely Errored 
+       Framing Seconds encountered by a SONET/SDH Section in a particular 
+       15-minute interval in the past 24 hours."
+    ::= { acSonetSection15MinuteIntervalEntry 10 }
+
+acSonetSection15MinuteIntervalCVs OBJECT-TYPE
+    SYNTAX  PerfIntervalCount
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+       "The counter associated with the number of Coding Violations 
+       encountered by a SONET/SDH Section in a particular 15-minute 
+       interval in the past 24 hours."
+    ::= { acSonetSection15MinuteIntervalEntry 11 }
+
+
+--  ========================================
+--  the SONET/SDH Section Day Interval Table 
+--  ========================================
+
+-- The SONET/SDH Section day interval table contains 
+-- various statistics being collected for the current day 
+-- interval, and previously stored day intervals.
+
+-- The SONET/SDH Section day Interval Table
+-- contains various statistics
+-- collected by the system over a maximum
+-- of the previous 30 days of
+-- operation.  
+
+-- The first interval is the current day register.
+-- IntervalNumber = 2-31 are the completed day
+-- intervals, with IntervalNumber = 2 being the most recent.
+
+acSonetSectionDayIntervalTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AcSonetSectionDayIntervalEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "The SONET/SDH Section Day Interval table."
+     ::= { acSonetSection 2 }
+
+acSonetSectionDayIntervalEntry OBJECT-TYPE
+    SYNTAX  AcSonetSectionDayIntervalEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+       "An entry in the SONET/SDH Section Day Interval table."
+    INDEX   { acSonetSectionDayIntervalNodeId,
+              acSonetSectionDayIntervalSlot,
+              acSonetSectionDayIntervalPort,
+              acSonetSectionDayIntervalNumber }
+     ::= { acSonetSectionDayIntervalTable 1 }
+
+AcSonetSectionDayIntervalEntry ::=     
+    SEQUENCE {
+         acSonetSectionDayIntervalNodeId     AcNodeId,
+         acSonetSectionDayIntervalSlot       AcSlotNumber,
+         acSonetSectionDayIntervalPort       AcPortNumber,
+         acSonetSectionDayIntervalNumber     INTEGER,
+         acSonetSectionDayIntervalValidStats TruthValue,
+         acSonetSectionDayIntervalResetStats TruthValue,
+         acSonetSectionDayIntervalStatus     Integer32,
+         acSonetSectionDayIntervalESs        PerfIntervalCount,
+         acSonetSectionDayIntervalSESs       PerfIntervalCount,
+         acSonetSectionDayIntervalSEFSs      PerfIntervalCount,
+         acSonetSectionDayIntervalCVs        PerfIntervalCount
+    }
+
+acSonetSectionDayIntervalNodeId OBJECT-TYPE
+    SYNTAX  AcNodeId
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+    "The node id is the id for this specific node in the OSAP ring."
+    ::= { acSonetSectionDayIntervalEntry 1 }
+
+acSonetSectionDayIntervalSlot OBJECT-TYPE
+    SYNTAX  AcSlotNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical slot number of the port."
+    ::= { acSonetSectionDayIntervalEntry 2 }
+
+acSonetSectionDayIntervalPort OBJECT-TYPE
+    SYNTAX  AcPortNumber
+    MAX-ACCESS accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+       "The physical port number of the port."
+    ::= { acSonetSectionDayIntervalEntry 3 }
+
+acSonetSectionDayIntervalNumber OBJECT-TYPE
+    SYNTAX  INTEGER (1..31)
+    MAX-ACCESS  accessible-for-notify
+    STATUS  current
+    DESCRIPTION
+      "A number between 1 and 31, which identifies the interval for 
+      which the set of statistics i

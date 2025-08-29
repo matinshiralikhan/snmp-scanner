@@ -1,0 +1,325 @@
+Nortel-MsCarrier-MscPassport-TimeMIB
+DEFINITIONS ::= BEGIN
+
+
+
+IMPORTS
+
+      OBJECT-TYPE
+   FROM RFC-1212
+
+      IpAddress
+   FROM RFC1155-SMI
+
+      mscPassportMIBs,
+      mscComponents
+   FROM Nortel-MsCarrier-MscPassport-UsefulDefinitionsMIB
+
+      Counter32,
+      RowPointer,
+      DisplayString,
+      StorageType,
+      RowStatus,
+      Integer32,
+      Unsigned32
+   FROM Nortel-MsCarrier-MscPassport-StandardTextualConventionsMIB
+
+      NonReplicated,
+      EnterpriseDateAndTime
+   FROM Nortel-MsCarrier-MscPassport-TextualConventionsMIB;
+
+
+
+
+-- LAST-UPDATED   "9909010000Z"
+-- ORGANIZATION   "Nortel Networks"
+-- CONTACT-INFO   "
+--         Nortel Carrier Data Network Management
+--         
+--         Postal:       P.O. Box 3511, Station C 
+--                       Ottawa, Ontario 
+--                       Canada  K1Y 4H7
+--         
+--         via the WEB:  http://www.nortelnetworks.com  
+--                       select 'Contact Us' from the menu
+--          
+--         via phone:    1-800-4NORTEL"
+-- DESCRIPTION
+--    "The module describing the Nortel MsCarrier MscPassport
+--     Time Enterprise MIB."
+
+timeMIB OBJECT IDENTIFIER ::= { mscPassportMIBs 13 }
+
+
+
+
+
+
+
+
+
+
+-- Time
+-- The Time component provides access to time and date information 
+-- on this module. It has operational attributes and optional 
+-- provisionable Server subcomponents.
+
+mscTime OBJECT IDENTIFIER ::= { mscComponents 19 }
+
+
+
+mscTimeRowStatusTable OBJECT-TYPE
+   SYNTAX     SEQUENCE OF MscTimeRowStatusEntry
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "This entry controls the addition and deletion of 
+      mscTime components."
+::= { mscTime 1 }
+
+mscTimeRowStatusEntry OBJECT-TYPE
+   SYNTAX     MscTimeRowStatusEntry
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "A single entry in the table represents a single 
+      mscTime component."
+   INDEX {
+      mscTimeIndex }
+::= { mscTimeRowStatusTable 1 }
+
+MscTimeRowStatusEntry ::= SEQUENCE {
+   mscTimeRowStatus
+      RowStatus,
+   mscTimeComponentName
+      DisplayString,
+   mscTimeStorageType
+      StorageType,
+   mscTimeIndex
+      NonReplicated }
+
+mscTimeRowStatus OBJECT-TYPE
+   SYNTAX     RowStatus 
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This variable is used as the basis for SNMP naming of
+      mscTime components.
+      These components cannot be added nor deleted."
+::= { mscTimeRowStatusEntry 1 }
+
+mscTimeComponentName OBJECT-TYPE
+   SYNTAX     DisplayString 
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This variable provides the component's string name for
+      use with the ASCII Console Interface"
+::= { mscTimeRowStatusEntry 2 }
+
+mscTimeStorageType OBJECT-TYPE
+   SYNTAX     StorageType 
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This variable represents the storage type value for the
+      mscTime tables."
+::= { mscTimeRowStatusEntry 4 }
+
+mscTimeIndex OBJECT-TYPE
+   SYNTAX     NonReplicated 
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "This variable represents the index for the mscTime tables."
+::= { mscTimeRowStatusEntry 10 }
+
+mscTimeOperTable OBJECT-TYPE
+   SYNTAX     SEQUENCE OF MscTimeOperEntry
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "This group contains the operational attributes of the Time 
+      component."
+::= { mscTime 10 }
+
+mscTimeOperEntry OBJECT-TYPE
+   SYNTAX     MscTimeOperEntry
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "An entry in the mscTimeOperTable."
+   INDEX {
+      mscTimeIndex }
+::= { mscTimeOperTable 1 }
+
+MscTimeOperEntry ::= SEQUENCE {
+   mscTimeNetworkTime
+      EnterpriseDateAndTime,
+   mscTimeSyncStatus
+      INTEGER,
+   mscTimeSyncSource
+      IpAddress,
+   mscTimeTimeOffset
+      Unsigned32,
+   mscTimeModuleTime
+      EnterpriseDateAndTime,
+   mscTimeOffset
+      INTEGER,
+   mscTimeMainServer
+      IpAddress,
+   mscTimeXntpVersion
+      Unsigned32 }
+
+mscTimeNetworkTime OBJECT-TYPE
+   SYNTAX     EnterpriseDateAndTime (SIZE (0 | 19))
+   ACCESS     read-write
+   STATUS     obsolete
+   DESCRIPTION
+     "The networkTime attribute represents the current date and time. The 
+      operator resets the current date and time by setting this attribute. If 
+      syncStatus is synchronized or synchronizing, the set verb is 
+      disabled."
+::= { mscTimeOperEntry 1 }
+
+mscTimeSyncStatus OBJECT-TYPE
+   SYNTAX     INTEGER  {
+                 synchronized(0),
+                 unsynchronized(1),
+                 synchronizing(4),
+                 unspecified(5) }
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This attribute indicates the XNTP (Network Time Protocol) 
+      synchronization status of this module. If the value is synchronized 
+      or synchronizing, the syncSource attribute indicates the IP address 
+      of the main network time server.
+      The values have the following meanings:
+      synchronized -- The module is synchronized with the network time 
+      server.
+      unsynchronized -- There is no network time server selected as 
+      XNTP server for the module to synchronize its time with.
+      synchronizing -- The module is trying to synchronize with the 
+      network time server.
+      unknown -- The synchronization status of the module is unknown."
+::= { mscTimeOperEntry 2 }
+
+mscTimeSyncSource OBJECT-TYPE
+   SYNTAX     IpAddress 
+   ACCESS     read-only
+   STATUS     obsolete
+   DESCRIPTION
+     "The syncSource is the IP address of the time server host to which 
+      the module's syncStatus is synchronized. If the module's syncStatus 
+      is unsynchronized, the address is 0.0.0.0."
+::= { mscTimeOperEntry 3 }
+
+mscTimeTimeOffset OBJECT-TYPE
+   SYNTAX     Unsigned32 (0..1440)
+   ACCESS     read-write
+   STATUS     obsolete
+   DESCRIPTION
+     "The timeOffset attribute is the number of minutes, to add to the 
+      reference time, which is equal to the Universal Coordinated Time 
+      (UTC), to obtain the moduleTime."
+   DEFVAL     { 0 }
+::= { mscTimeOperEntry 4 }
+
+mscTimeModuleTime OBJECT-TYPE
+   SYNTAX     EnterpriseDateAndTime (SIZE (0 | 19))
+   ACCESS     read-write
+   STATUS     mandatory
+   DESCRIPTION
+     "This attribute indicates the current date and time on this module. 
+      The moduleTime is obtained by adding an offset to the reference 
+      time, which is the Universal Time Coordinated (UTC). When the 
+      moduleTime is set, it keeps the value even if the card boots. It is the 
+      time used for time stamps, such as in alarms and accounting data. 
+      The operator resets the current date and time by setting this attribute 
+      when syncStatus is unsynchronized. Setting this attribute is not 
+      allowed if syncStatus is synchronized or synchronizing."
+::= { mscTimeOperEntry 5 }
+
+mscTimeOffset OBJECT-TYPE
+   SYNTAX     INTEGER (-720..1440)
+   ACCESS     read-write
+   STATUS     mandatory
+   DESCRIPTION
+     "This attribute specifies the number of minutes to be added to the 
+      reference time, which is Universal Coordinated Time (UTC), to 
+      obtain the moduleTime. It keeps its value even if the card boots. 
+      However, if the node is powered-off for more than 24 hours, it 
+      resets to the default value, which is 0. The specified value should be 
+      in the range -720 (-12 hours) to 720 (+12 hours). Values greater 
+      than 720 are accepted for backward compatibility; for example, 780 
+      (13 hours) corresponds to an offset of -11 hours. If a value greater 
+      than 720 is entered, it will be displayed as a negative offset."
+   DEFVAL     { 0 }
+::= { mscTimeOperEntry 6 }
+
+mscTimeMainServer OBJECT-TYPE
+   SYNTAX     IpAddress 
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This attribute indicates the IP address of the main network time 
+      server that this module synchronizes with. If syncStatus is 
+      unsynchronized, then mainServer is 0.0.0.0."
+::= { mscTimeOperEntry 7 }
+
+mscTimeXntpVersion OBJECT-TYPE
+   SYNTAX     Unsigned32 (0..15)
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This attribute indicates the current protocol version of XNTP 
+      running on this module."
+::= { mscTimeOperEntry 8 }
+
+mscTimeSyncSourcesTable OBJECT-TYPE
+   SYNTAX     SEQUENCE OF MscTimeSyncSourcesEntry
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "This attribute indicates the IP addresses of the network time servers 
+      that this module synchronizes with. XNTP uses the clock values of 
+      the network time servers to set its moduleTime."
+::= { mscTime 391 }
+
+mscTimeSyncSourcesEntry OBJECT-TYPE
+   SYNTAX     MscTimeSyncSourcesEntry
+   ACCESS     not-accessible
+   STATUS     mandatory
+   DESCRIPTION
+     "An entry in the mscTimeSyncSourcesTable."
+   INDEX {
+      mscTimeIndex,
+      mscTimeSyncSourcesValue }
+::= { mscTimeSyncSourcesTable 1 }
+
+MscTimeSyncSourcesEntry ::= SEQUENCE {
+   mscTimeSyncSourcesValue
+      IpAddress }
+
+mscTimeSyncSourcesValue OBJECT-TYPE
+   SYNTAX     IpAddress 
+   ACCESS     read-only
+   STATUS     mandatory
+   DESCRIPTION
+     "This variable represents both the value and the index for the
+      mscTimeSyncSourcesTable."
+::= { mscTimeSyncSourcesEntry 1 }
+
+
+-- Time Server/n
+-- The Server component represents a single network time server that 
+-- this module can use for network time synchronization.
+
+mscTimeServer OBJECT IDENTIFIER ::= { mscTime 3 }
+
+
+
+mscTimeServerRowStatusTable OBJECT-TYPE
+   SYNTAX     SEQUENCE OF MscTimeServerRowStatusEntry
+   ACCESS     not-

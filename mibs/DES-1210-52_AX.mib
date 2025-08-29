@@ -1,0 +1,210 @@
+--------------------------------------------------------------------------------
+
+-- --------------------------- Revision ----------------------------------------
+-- Date        Version   Author         Chanage Description
+-- 2010/8/27  2.00.004   D-Link        	Modify Surveillance Vlan MIB object description
+-- 2010/8/26  2.00.003   D-Link        	Remove table of Surveillance Vlan MIB
+-- 2010/8/13  2.00.002   D-Link        	Modify Surveillance Vlan MIB object 
+-- 2010/5/26  2.00.001   D-Link        	Change string "Camera" to "Surveillance" in mib file.                                   
+-- 2010/4/16  2.00.000   D-Link        	1. Change version from 1.01.004 to 2.00.000 
+--										2. Change DHCP Server Screen form per-port setting to 
+--										   port-list setting.
+-- 2010/3/25   1.01.004  D-Link         1.New Features: 
+--                                        Auto Camera Vlan
+--                                      2.Fix multicast filter function private MIB 
+--                                        description error.
+-- 2010/2/26   1.01.003  D-Link         Fix the private MIB DHCP auto configuration 
+--                                      description error and D-View compile error.
+-- 2010/2/12   1.01.002  D-Link         Change Multicast Filtering Mode from per 
+--                                      port to per VLAN.
+-- 2010/1/7    1.01.001  D-Link         1.Change version from 1.00.014 to 1.01.001.
+--                                      2.New Features:
+--                                        SSL
+--                                        SNMPV3
+--                                        ARP Spoofing Prevention
+--                                        DHCP Auto Configuration
+--                                        DHCP Server Screening
+--                                        Multicast Filtering
+-- 2009/11/17  1.00.014  D-Link         1.Modify all MIB object's description.
+--                                      2.Change version from 1.00.013 to 1.00.014.
+--                                      3.Change REFERENCE from "IEEE 802.1D-1990" 
+--                                        and "IEEE 802.1w" to "IEEE 802.1D 2004" 
+--                                        in dlink.mib.
+--                                      4.tftpFwTftpOperationStatus add new status 
+--                                        " 5: transmit(4) ".
+-- 2009/09/08  1.00.013  D-Link         Add release information to MIB and change
+--                                      version from 1.02 to 1.00.013.
+-- 
+-- -------------------------- Revision End -------------------------------------
+
+--------------------------------------------------------------------------------
+
+        DES-1210-52_AX DEFINITIONS ::= BEGIN
+
+IMPORTS 
+   MODULE-IDENTITY, OBJECT-TYPE, 
+   enterprises, IpAddress, Integer32, Unsigned32, TimeTicks, Counter32
+                                                  FROM SNMPv2-SMI 
+   InetAddress                                    FROM INET-ADDRESS-MIB                                                  
+   InterfaceIndex,InterfaceIndexOrZero    
+                                                  FROM IF-MIB
+   SnmpAdminString,SnmpEngineID,SnmpSecurityLevel FROM SNMP-FRAMEWORK-MIB 
+   dot1dBridge, dot1dBasePortEntry, dot1dBasePort FROM BRIDGE-MIB                                                  
+   RowStatus, TruthValue, DisplayString, 
+   TEXTUAL-CONVENTION, MacAddress                 FROM SNMPv2-TC; 
+        
+
+    d-link						OBJECT IDENTIFIER ::= { enterprises 171 }  
+    dlink-products				OBJECT IDENTIFIER ::= { d-link 10 }
+    dlink-DES1210SeriesProd	    OBJECT IDENTIFIER ::= { dlink-products 75}
+    des-1210-52ax					OBJECT IDENTIFIER ::= { dlink-DES1210SeriesProd 7 }  
+   
+VlanIndex ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "A value used to index per-VLAN tables: values of 0 and
+        4095 are not permitted; if the value is between 1 and
+        4094 inclusive, it represents an IEEE 802.1Q VLAN-ID with
+        global scope within a given bridged domain (see VlanId
+        textual convention).  If the value is greater than 4095
+        then it represents a VLAN with scope local to the
+        particular agent, i.e. one without a global VLAN-ID
+        assigned to it. Such VLANs are outside the scope of
+        IEEE 802.1Q but it is convenient to be able to manage them
+        in the same way using this MIB."
+    SYNTAX      Unsigned32
+
+PortList ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Each octet within this value specifies a set of eight
+        ports, with the first octet specifying ports 1 through
+        8, the second octet specifying ports 9 through 16, etc.
+        Within each octet, the most significant bit represents
+        the lowest numbered port, and the least significant bit
+        represents the highest numbered port.  Thus, each port
+        of the bridge is represented by a single bit within the
+        value of this object.  If that bit has a value of '1'
+        then that port is included in the set of ports; the port
+        is not included if its bit has a value of '0'."
+    SYNTAX      OCTET STRING
+
+
+BridgeId ::= TEXTUAL-CONVENTION
+     STATUS  current
+     DESCRIPTION
+           "The Bridge-Identifier as used in the
+           Spanning Tree
+           Protocol to uniquely identify a bridge.  Its first two
+           octets (in network byte order) contain a priority
+           value and its last 6 octets contain the MAC address
+           used to refer to a bridge in a unique fashion
+           (typically, the numerically smallest MAC address
+           of all ports on the bridge).
+           Several objects in this MIB module represent values of
+           timers used by the Spanning Tree Protocol.  In this
+           MIB, these timers have values in units of hundreths of
+           a second (i.e. 1/100 secs).
+           These timers, when stored in a Spanning Tree Protocol's
+           BPDU, are in units of 1/256 seconds.  Note, however,
+           that 802.1D-1990 specifies a settable granularity of
+           no more than 1 second for these timers.  To avoid
+           ambiguity, a data type is defined here as a textual
+           convention and all representation of these timers
+           in this MIB module are defined using this data type.  An
+           algorithm is also defined for converting between the
+           different units, to ensure a timer's value is not                                  distorted by multiple conversions."
+     SYNTAX          OCTET STRING (SIZE (8))
+     
+Timeout ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d4"
+     STATUS       current
+     DESCRIPTION
+           "A STP timer in units of 1/100 seconds
+           
+            To convert a Timeout value into a value in units of
+            1/256 seconds, the following algorithm should be used:
+           
+                 b  = floor( (n * 256) / 100)
+            
+            where:
+                 floor   =  quotient [ignore remainder]
+                 n is the value in 1/100 second units
+                 b is the value in 1/256 second units
+                                                                                               To convert the value from 1/256 second units back to
+            1/100 seconds, the following algorithm should be used:
+            
+                 n = ceiling( (b * 100) / 256)
+            
+            where:
+                  ceiling =  quotient [if remainder is 0], or
+                             quotient + 1 [if remainder is non-zero]
+                  n is the value in 1/100 second units
+                  b is the value in 1/256 second units
+             
+             Note: it is important that the arithmetic operations are
+             done in the order specified (i.e., multiply first, divide
+             second)."
+     SYNTAX       INTEGER
+     
+
+-- ----------------------------------------------------------------- -- 
+-- groups in the MIB  
+-- ----------------------------------------------------------------- -- 
+
+      companySystem           OBJECT IDENTIFIER ::= { des-1210-52ax 1 }
+      companyIpifGroup            OBJECT IDENTIFIER ::= { des-1210-52ax 2 } 
+      companyTftpGroup            OBJECT IDENTIFIER ::= { des-1210-52ax 3 } 
+      companyMiscGroup            OBJECT IDENTIFIER ::= { des-1210-52ax 4 }
+      companyRSTP                 OBJECT IDENTIFIER ::= { des-1210-52ax 6 }
+      companyDot1qVlanGroup       OBJECT IDENTIFIER ::= { des-1210-52ax 7 }      
+      companyLA                   OBJECT IDENTIFIER ::= { des-1210-52ax 8 }
+      companyStaticMAC   	      OBJECT IDENTIFIER ::= { des-1210-52ax 9 }          
+      companyIgsGroup             OBJECT IDENTIFIER ::= { des-1210-52ax 10 }
+      companyDot1xGroup           OBJECT IDENTIFIER ::= { des-1210-52ax 11 }
+      companyQoSGroup             OBJECT IDENTIFIER ::= { des-1210-52ax 12 }
+      companyTrafficMgmt          OBJECT IDENTIFIER ::= { des-1210-52ax 13 }
+      companySecurity             OBJECT IDENTIFIER ::= { des-1210-52ax 14 }
+      companyACLGroup             OBJECT IDENTIFIER ::= { des-1210-52ax 15 }
+      companySyslog               OBJECT IDENTIFIER ::= { des-1210-52ax 16 } 
+	  companyLBD                  OBJECT IDENTIFIER ::= { des-1210-52ax 17 }        
+      companyMirror             OBJECT IDENTIFIER ::= { des-1210-52ax 18 }
+      companyTrapSetting	      OBJECT IDENTIFIER ::= { des-1210-52ax 19 }
+      companySNTPSetting          OBJECT IDENTIFIER ::= { des-1210-52ax 20 }
+      companyVoiceVlan                   OBJECT IDENTIFIER ::= { des-1210-52ax 21 }
+      companySNMPV3                 OBJECT IDENTIFIER ::= { des-1210-52ax 25 }
+      companyAutoSurveillanceVlan                   OBJECT IDENTIFIER ::= { des-1210-52ax 26 }
+      companyTraps	      OBJECT IDENTIFIER ::= { des-1210-52ax 27 }
+      
+-- ---------------------------------------------------------------- --
+
+    -- ------------------------------------------------------------------ 
+    -- companySystem
+    -- ------------------------------------------------------------------
+    
+    sysSwitchName OBJECT-TYPE 
+       SYNTAX      DisplayString (SIZE(1..20))
+       MAX-ACCESS  read-write 
+       STATUS      current 
+       DESCRIPTION 
+          "System name used for identification of the device.
+          The following characters are allowed to input.
+          0 ~ 9 / a ~ z / A ~ Z
+          Special character: (  )   ¡V  +  _  =  ."
+       ::= { companySystem 1 }
+
+    sysHardwareVersion OBJECT-TYPE 
+       SYNTAX      DisplayString (SIZE(1..15))
+       MAX-ACCESS  read-only 
+       STATUS      current 
+       DESCRIPTION 
+          "Version number of the Hardware."
+          DEFVAL { "" }
+       ::= { companySystem 2 }
+
+    sysFirmwareVersion OBJECT-TYPE 
+       SYNTAX      DisplayString (SIZE(1..15))
+       MAX-ACCESS  read-only 
+       STATUS      current 
+       DESCRIPTION 
+          "Version number of

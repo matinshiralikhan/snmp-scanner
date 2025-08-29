@@ -1,0 +1,4872 @@
+-- ----------------------------------------------------------------------------
+-- File Main Owner: 
+-- File Peer Owner:   
+-- File Description:  Main entry point to build private MIBs.
+--                    
+--
+-- { COPYRIGHT / HISTORY
+--
+--
+--
+-- PORTING HISTORY
+--
+-- } COPYRIGHT / HISTORY (end)
+--
+
+-- ----------------------------------------------------------------------------
+-- { INSERT:  blade
+-- ----------------------------------------------------------------------------
+
+IBM-GbTOR-G8264T-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    OBJECT-TYPE, Integer32, Unsigned32, Counter32, Gauge32, Counter64,
+    TimeTicks, IpAddress
+        FROM SNMPv2-SMI
+    DisplayString, PhysAddress, MacAddress, TruthValue, RowStatus
+        FROM SNMPv2-TC
+    BridgeId
+        FROM BRIDGE-MIB
+    sysName, sysLocation, sysContact, ifIndex
+        FROM RFC1213-MIB
+    enterprises 
+        FROM RFC1155-SMI
+    InetAddressType, InetAddress, InetAddressIPv6
+        FROM INET-ADDRESS-MIB
+    OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE, OBJECT-IDENTITY,
+    Integer32, Unsigned32, Counter32, Gauge32, Counter64,
+    TimeTicks, IpAddress, mib-2
+        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION, TruthValue, DisplayString, PhysAddress,
+    MacAddress, RowStatus, TimeInterval, TimeStamp, RowPointer,
+    AutonomousType, StorageType, TDomain, TAddress
+        FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+    BridgeId, dot1dTp, dot1dTpPort, dot1dBridge, dot1dBasePortEntry,
+    dot1dBasePort
+        FROM BRIDGE-MIB
+    EnabledStatus
+        FROM P-BRIDGE-MIB
+    PortList
+        FROM Q-BRIDGE-MIB
+    SnmpAdminString, SnmpEngineID,SnmpMessageProcessingModel,
+     SnmpSecurityModel,SnmpSecurityLevel  FROM SNMP-FRAMEWORK-MIB
+    usmNoAuthProtocol, usmNoPrivProtocol  FROM SNMP-USER-BASED-SM-MIB
+    sysName, sysLocation, sysContact, ifIndex
+        FROM RFC1213-MIB
+    InterfaceIndex, InterfaceIndexOrZero
+        FROM IF-MIB
+    InetAddressType, InetAddress
+        FROM INET-ADDRESS-MIB
+    ;
+
+-- ----------------------------------------------------------------------------
+-- { INSERT: module identity 
+-- ----------------------------------------------------------------------------
+
+ibmGbTORG8264TMIB MODULE-IDENTITY
+         LAST-UPDATED "201504271937Z"    -- Apr 27, 2015 07:37:36 PM
+         ORGANIZATION "IBM/System Networking"
+         CONTACT-INFO "
+                IBM/System Networking 
+                4400 North First Street
+                San Jose, CA 95134
+                408-956-3239
+                "             
+         DESCRIPTION " 
+         MIB for IBM Networking Operating System RackSwitch G8264-T 
+         All Rights reserved
+         DEVICE VERSION: 7.9.13.0
+                "
+          ::= { ibmnetwork 3 }
+
+-- ----------------------------------------------------------------------------
+-- } INSERT: module identity 
+-- ----------------------------------------------------------------------------
+
+
+-- ----------------------------------------------------------------------------
+-- { INSERT:  textual conventions
+-- ----------------------------------------------------------------------------
+
+PortNumber ::= TEXTUAL-CONVENTION
+    STATUS        current
+    DESCRIPTION
+                  "Represents a port number of a switch."
+    SYNTAX        Unsigned32
+
+VlanId ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT  "d"
+    STATUS      current
+    DESCRIPTION
+        "A 12-bit VLAN ID used in the VLAN Tag header."
+    SYNTAX      Integer32 (1..4094)
+
+
+Timeout ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d4"
+    STATUS       current
+    DESCRIPTION
+                " Time out value in 4 byte"
+    SYNTAX       Integer32
+
+
+-- ----------------------------------------------------------------------------
+-- } INSERT:  textual conventions
+-- ----------------------------------------------------------------------------
+
+
+-- blade OID reference  http://www.iana.org/assignments/enterprise-numbers
+-- defined in /vobs/webos/src/lib/epi/target/h/wrn/wm/snmp/engine/mib.h
+
+ibmnetwork                   OBJECT IDENTIFIER ::= { enterprises 20301 }
+
+-- Groups in blade
+registration            OBJECT IDENTIFIER ::= { ibmnetwork 1 }
+private-mibs            OBJECT IDENTIFIER ::= { ibmnetwork 2 }
+
+
+
+
+-- Access Switch for BNT Private MIBs
+-- bnt-switch           OBJECT IDENTIFIER ::= { private-mibs 7 }
+-- ----------------------------------------------------------------------------
+-- { INSERT:  bntRoot
+-- ----------------------------------------------------------------------------
+
+-- Access Web Switch Module for Private MIBs
+ibm-switch-mgmt  OBJECT IDENTIFIER
+    ::= { private-mibs 7 }
+
+g8264T-mgmt  OBJECT IDENTIFIER
+    ::= { ibm-switch-mgmt 13 }
+
+
+
+
+
+
+
+
+-------------------------------------------------------------------------------
+-- Platform Dependent Registration sysObjectID
+-- Must correspond to g_sysobjid in /vobs/webos/src/<bert>/ts/mp/sys/config.c
+-- and defined in /vobs/webos/src/lib/epi/target/h/wrn/wm/snmp/engine/mib.h.
+-- Careful when re-numbering sysObjectIDs due to hard coded references in
+-- /vobs/webos/src/<bert>/ts/mp/epi/trap.c
+-------------------------------------------------------------------------------
+
+-- Top of Rack Switch
+ibm-switch  OBJECT IDENTIFIER
+    ::= { registration 7 }
+
+g8264T  OBJECT IDENTIFIER
+    ::= { ibm-switch 13 } -- G8264T switch
+
+
+
+
+
+-------------------------------------------------------------------------------
+-- Platform Common Private MIBs for g8264T-mgmt
+-------------------------------------------------------------------------------
+agent                   OBJECT IDENTIFIER ::= { g8264T-mgmt 1 }
+-- ----------------------------------------------------------------------------
+-- { INSERT:  agent
+-- ----------------------------------------------------------------------------
+
+agentConfig       OBJECT IDENTIFIER ::= { agent 1 }
+agentStats        OBJECT IDENTIFIER ::= { agent 2 }
+agentInfo         OBJECT IDENTIFIER ::= { agent 3 }
+agentOper         OBJECT IDENTIFIER ::= { agent 4 }
+
+agSystem          OBJECT IDENTIFIER ::= { agentConfig 1 }
+agPortConfig      OBJECT IDENTIFIER ::= { agentConfig 2 }
+agRadiusConfig    OBJECT IDENTIFIER ::= { agentConfig 3 }
+agNTP             OBJECT IDENTIFIER ::= { agentConfig 4 }
+agSyslog          OBJECT IDENTIFIER ::= { agentConfig 5 }
+agTransfer        OBJECT IDENTIFIER ::= { agentConfig 7 }
+agApply           OBJECT IDENTIFIER ::= { agentConfig 8 }
+agTacacsConfig    OBJECT IDENTIFIER ::= { agentConfig 11 }
+agMgmtNetConfig   OBJECT IDENTIFIER ::= { agentConfig 12 }
+agBoot            OBJECT IDENTIFIER ::= { agentConfig 13 }
+agAccess          OBJECT IDENTIFIER ::= { agentConfig 19 }
+agLdapConfig      OBJECT IDENTIFIER ::= { agentConfig 21 }
+agSSHConfig       OBJECT IDENTIFIER ::= { agentConfig 22 }
+agsFlowConfig     OBJECT IDENTIFIER ::= { agentConfig 24 }
+agUSBCopy         OBJECT IDENTIFIER ::= { agentConfig 25 }
+agQsfp40GConfig   OBJECT IDENTIFIER ::= { agentConfig 26 }
+
+
+
+
+pktStats          OBJECT IDENTIFIER ::= { agentStats 1 }
+mpCpuStats        OBJECT IDENTIFIER ::= { agentStats 2 }
+portStats         OBJECT IDENTIFIER ::= { agentStats 3 }
+agClearStats      OBJECT IDENTIFIER ::= { agentStats 7 }
+ntpStats          OBJECT IDENTIFIER ::= { agentStats 9 }
+aclStats          OBJECT IDENTIFIER ::= { agentStats 11 }
+memoryStats       OBJECT IDENTIFIER ::= { agentStats 12 }
+snmpStats         OBJECT IDENTIFIER ::= { agentStats 20 }
+mpTcbStats        OBJECT IDENTIFIER ::= { agentStats 21 }
+mpUdpStats        OBJECT IDENTIFIER ::= { agentStats 22 }
+
+hardware          OBJECT IDENTIFIER ::= { agentInfo 1 }
+portInfo          OBJECT IDENTIFIER ::= { agentInfo 2 }
+agDiff            OBJECT IDENTIFIER ::= { agentInfo 4 }
+agCfgDump         OBJECT IDENTIFIER ::= { agentInfo 5 }
+geaportInfo       OBJECT IDENTIFIER ::= { agentInfo 9 }
+sfpInfo           OBJECT IDENTIFIER ::= { agentInfo 11 }
+
+
+accessInfo        OBJECT IDENTIFIER ::= { agentInfo 13 }
+
+agNTPOper         OBJECT IDENTIFIER ::= { agentOper 2 }
+
+-- There are two configuration blocks.
+-- The "current_config" reflects the configuration parameters that the
+-- switch is operating on and it is read-only.  The objects with "CurCfg"
+-- in the name are reflect to this configuration block.
+--
+-- The "new_config" accepts user configurations on set.  The objects with
+-- "NewCfg" in the name are reflect to this configuration block.
+--
+-- The newly set configurations will not take effect until a "apply"
+-- command has been issued (See agApplyConfiguration object)
+--
+-- The newly set configurations will not be saved through next restarting
+-- of the switch unless a "save" command has been issued (See
+-- agSaveConfiguration object).
+
+-- Hardware Information
+
+hwPartNumber OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The hardware part number of the Switch."
+    ::= { hardware 1 }
+
+hwRevision OBJECT-TYPE
+    SYNTAX DisplayString (SIZE(0..16))
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+	"The hardware revision.  If the revision is not
+	 available, a zero length string should be returned."
+    ::= { hardware 2 }
+
+
+hwFanStatus OBJECT-TYPE
+    SYNTAX DisplayString (SIZE(0..255))
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The fan status on the system."
+    ::= { hardware 12 }
+
+hwFanSpeed OBJECT-TYPE
+    SYNTAX DisplayString (SIZE(0..255))
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The fan speed on the system."
+    ::= { hardware 13 }
+hwTempSensors OBJECT-TYPE
+    SYNTAX DisplayString (SIZE(0..255))
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The temperature sensors on the system."
+    ::= { hardware 14 }
+hwGlobalHealthStatus OBJECT-TYPE
+    SYNTAX INTEGER {
+        ok(1),
+        noncritical(2),
+        critical(3)
+        }
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+       "
+       This variable summarizes the status of several key elements of the device.
+       OK:
+          - All temperature sensors are below the warning threshold (eg. < 85 C);
+          - All fans are running at >= 100 RPMs;
+          - Both power supplies are on;
+          - No panic dump exists in flash.
+       Non-critical:
+          - One or more temperature sensors is in the warning range (eg. >= 85 and < 100 C);
+          - A panic dump exists in flash.
+       Critical:
+          - One or more temperature sensors is in the failure range (eg. >= 100 C);
+          - One or more fans are running < 100 RPM;
+          - One power supply is off.
+         "
+    ::= { hardware 15 }
+
+
+
+hwESN OBJECT-TYPE
+    SYNTAX DisplayString (SIZE(0..12))
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+	"The ESN of the switch."
+    ::= { hardware 40 }
+
+
+
+    -- Port operation table
+    agPortOperTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF AgPortOperTableEntry
+	MAX-ACCESS  not-accessible
+	STATUS  current
+	DESCRIPTION
+	    "The table of port operations."
+	::= { agentOper 1 }
+
+    agPortOperTableEntry OBJECT-TYPE
+	SYNTAX  AgPortOperTableEntry
+	MAX-ACCESS  not-accessible
+	STATUS  current
+	DESCRIPTION
+	    "A row in the port operations table."
+	INDEX   { portOperIdx }
+	::= { agPortOperTable 1 }
+
+    AgPortOperTableEntry ::=
+	SEQUENCE {
+	    portOperIdx	    PortNumber,
+	    portOperRmon	    INTEGER,
+	    portOperLearning    INTEGER,
+	    portOperState	    INTEGER
+	}
+
+    portOperIdx OBJECT-TYPE
+	SYNTAX  PortNumber
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+	    "The port index."
+	::= { agPortOperTableEntry 1 }
+
+    portOperState OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    enabled(1),
+	    disabled(2)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Enable/Disable port."
+	::= { agPortOperTableEntry 2 }
+
+    portOperRmon OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    enabled(1),
+	    disabled(2)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Enable/Disable RMON for port."
+	::= { agPortOperTableEntry 3 }
+
+    portOperLearning OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    enabled(1),
+	    disabled(2)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Enable/Disable L2 (FDB) Learning for this port."
+	::= { agPortOperTableEntry 4 }
+
+
+    --portOperDot1x	    OBJECT IDENTIFIER ::= { agPortOperTableEntry 4 }
+
+    portOperDot1xTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF PortOperDot1xTableEntry
+	MAX-ACCESS  not-accessible
+	STATUS  current
+	DESCRIPTION
+	    "The table of port operations."
+	::= { agentOper 4 }
+
+    portOperDot1xTableEntry OBJECT-TYPE
+	SYNTAX  PortOperDot1xTableEntry
+	MAX-ACCESS  not-accessible
+	STATUS  current
+	DESCRIPTION
+	    "A row in the port 802.1x operation table."
+	INDEX   { portOperDot1xIndx }
+	::= { portOperDot1xTable 1 }
+
+    PortOperDot1xTableEntry ::= SEQUENCE {
+	portOperDot1xIndx        	PortNumber,
+	portOperDot1xReset		INTEGER,
+	portOperDot1xReauth		INTEGER
+	}
+
+    portOperDot1xIndx OBJECT-TYPE
+	SYNTAX  PortNumber
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+	    "The port index."
+	::= { portOperDot1xTableEntry 1 }
+
+    portOperDot1xReset OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    no(1),
+	    yes(2)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Reinitialize 802.1x access control on port."
+	::= { portOperDot1xTableEntry 2 }
+
+    portOperDot1xReauth OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    no(1),
+	    yes(2)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Initiate reauthentication on port."
+	::= { portOperDot1xTableEntry 3 }
+
+    ntpOperSendReq OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    no(1),
+	    yes(2)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Allows the user to send requests to the NTP server."
+	::= { agNTPOper 1 }
+
+-- Oper PRM settings
+
+
+agSrvLedOper         OBJECT IDENTIFIER ::= { agentOper 5 }
+
+srvLedOper OBJECT-TYPE
+	SYNTAX  INTEGER {
+	    enabled(0),
+	    disabled(1)
+	    }
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "Enable/disable Service Required LED."
+	::= { agSrvLedOper 1 }
+
+-- Port information table
+
+portInfoTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF PortInfoTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "The table of port information."
+    ::= { portInfo 1 }
+
+portInfoTableEntry OBJECT-TYPE
+    SYNTAX  PortInfoTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A row in the port information table."
+    INDEX   { portInfoIndx }
+    ::= { portInfoTable 1 }
+
+PortInfoTableEntry ::= SEQUENCE {
+    portInfoIndx                PortNumber,
+    portInfoSpeed               INTEGER,
+    portInfoMode                INTEGER,
+    portInfoFlowCtrl            INTEGER,
+    portInfoLink                INTEGER,
+    portInfoPhyIfDescr          DisplayString,
+    portInfoPhyIfType           INTEGER,
+    portInfoPhyIfMtu            Integer32,
+    portInfoPhyIfPhysAddress    PhysAddress,
+    portInfoPhyIfOperStatus     INTEGER,
+    portInfoPhyIfLastChange     TimeTicks,
+    portInfoLearning            INTEGER,
+    portInfoBpduGuard           INTEGER,
+    portInfoPvid                Unsigned32,
+    portInfoVlanTag             INTEGER
+   ,portInfoErrDisableRecovery  INTEGER
+   ,portInfoErrDisableTimeLeft  INTEGER
+   ,portInfoExtGuard            INTEGER
+   ,portInfoLFDState            INTEGER
+    }
+
+portInfoIndx OBJECT-TYPE
+    SYNTAX  PortNumber
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The port index."
+    ::= { portInfoTableEntry 1 }
+
+portInfoSpeed OBJECT-TYPE
+    SYNTAX  INTEGER {
+        mbs10(2),
+        mbs100(3),
+        mbs1000(4),
+        any(5)
+	,
+        mbs10000(6)
+        ,
+        mbs40000(7)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The current operational speed of the port."
+    ::= { portInfoTableEntry 2 }
+
+portInfoMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+        full-duplex(2),
+        half-duplex(3)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The current operational mode of the port."
+    ::= { portInfoTableEntry 3 }
+
+portInfoFlowCtrl OBJECT-TYPE
+    SYNTAX  INTEGER {
+        transmit(2),
+        receive(3),
+        both(4),
+        none(5)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The current operational flow control of the port."
+    ::= { portInfoTableEntry 4 }
+
+portInfoLink OBJECT-TYPE
+    SYNTAX  INTEGER {
+        up(1),
+        down(2),
+        disabled(3),
+        inoperative(4), -- unrecognized PCI device
+        errdisabled(5)
+        }
+     MAX-ACCESS  read-only
+     STATUS  current
+     DESCRIPTION
+         "The current operational link status of the port."
+     ::= { portInfoTableEntry 5 }
+
+portInfoPhyIfDescr OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "A textual string containing information about the
+	    interface.  This string should include the name of
+	    the manufacturer, the product name and the version
+	    of the hardware interface."
+    ::= { portInfoTableEntry 6 }
+
+portInfoPhyIfType OBJECT-TYPE
+    SYNTAX  INTEGER {
+		other(1),          -- none of the following
+		regular1822(2),
+		hdh1822(3),
+		ddn-x25(4),
+		rfc877-x25(5),
+		ethernet-csmacd(6),
+		iso88023-csmacd(7),
+		iso88024-tokenBus(8),
+		iso88025-tokenRing(9),
+		iso88026-man(10),
+		starLan(11),
+		proteon-10Mbit(12),
+		proteon-80Mbit(13),
+		hyperchannel(14),
+		fddi(15),
+		lapb(16),
+		sdlc(17),
+		ds1(18),           -- T-1
+		e1(19),            -- european equiv. of T-1
+		basicISDN(20),
+		primaryISDN(21),   -- proprietary serial
+		propPointToPointSerial(22),
+		ppp(23),
+		softwareLoopback(24),
+		eon(25),            -- CLNP over IP [11]
+		ethernet-3Mbit(26),
+		nsip(27),           -- XNS over IP
+		slip(28),           -- generic SLIP
+		ultra(29),          -- ULTRA technologies
+		ds3(30),            -- T-3
+		sip(31),            -- SMDS
+		frame-relay(32)
+	    }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "The type of interface, distinguished according to
+	    the physical/link protocol(s) immediately `below'
+	    the network layer in the protocol stack."
+    ::= { portInfoTableEntry 7 }
+
+portInfoPhyIfMtu OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "The size of the largest datagram which can be
+	    sent/received on the interface, specified in
+	    octets.  For interfaces that are used for
+	    transmitting network datagrams, this is the size
+	    of the largest network datagram that can be sent
+	    on the interface."
+    ::= { portInfoTableEntry 8 }
+
+portInfoPhyIfPhysAddress OBJECT-TYPE
+    SYNTAX  PhysAddress
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "The interface's address at the protocol layer
+	    immediately `below' the network layer in the
+	    protocol stack. For interfaces which do not have
+	    such an address (e.g., a serial line), this object
+	    should contain an octet string of zero length."
+    ::= { portInfoTableEntry 9 }
+
+portInfoPhyIfOperStatus OBJECT-TYPE
+    SYNTAX  INTEGER {
+	up(1),       -- ready to pass packets
+	down(2),
+	testing(3)   -- in some test mode
+	}
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "The current operational state of the interface.
+	    The testing(3) state indicates that no operational
+	    packets can be passed."
+    ::= { portInfoTableEntry 10 }
+
+portInfoPhyIfLastChange OBJECT-TYPE
+    SYNTAX  TimeTicks
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "The value of sysUpTime at the time the interface
+	    entered its current operational state.  If the
+	    current state was entered prior to the last re-
+	    initialization of the local network management
+	    subsystem, then this object contains a zero
+	    value."
+    ::= { portInfoTableEntry 11 }
+
+
+portInfoLearning OBJECT-TYPE
+    SYNTAX  INTEGER {
+		enabled(1),
+		disabled(2)
+	    }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+	    "The port L2 (FDB) Learning state."
+    ::= { portInfoTableEntry 18 }
+
+portInfoBpduGuard OBJECT-TYPE
+    SYNTAX INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The operational status of BPDU Guard on the port."
+    ::= { portInfoTableEntry 20 }
+
+portInfoPvid    OBJECT-TYPE
+    SYNTAX  Unsigned32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "This is the operational port vlan-id of the port. Typically,
+         the value of this object is the same as the value of the
+         agPortCurCfgPVID object. But if, for example, 802.1x is
+         enabled on the port and the port is assigned a vlan-id via
+         802.1x, this port will be moved to the assigned vlan even
+         when the port is configured with a different PVID."
+    ::= { portInfoTableEntry 21}
+
+portInfoVlanTag OBJECT-TYPE
+    SYNTAX  INTEGER {
+        untagged(0),
+        tagged(1)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "This is the operational VLAN tag state of the port. Typically,
+         the value of this object is the same as the value of the
+         agPortCurCfgVlanTag objec. But if, for example, 802.1x is
+         enabled on the port and if the port is assigned a vlan via
+         802.1x, the port will be operationally untagged even when the
+         port is configured to be tagged."
+    ::= { portInfoTableEntry 22}
+
+portInfoErrDisableRecovery OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates whether the system will automatically
+         re-enable an error-disabled port after the time interval
+         indicated by agCurCfgErrDisableTimeout has elapsed. A port
+         is in error-disabled state when it has been operationally
+         disabled by the system due to an error condition.
+
+         The value of this object is 'enable' if the values of both
+         the global agCurCfgErrDisableRecovery object and the port's
+         agPortCurCfgErrDisableRecovery object are 'enable'."
+    ::= { portInfoTableEntry 23 }
+
+portInfoErrDisableTimeLeft OBJECT-TYPE
+    SYNTAX      INTEGER (0 .. 86400)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "If the portInfoErrDisableRecovery object has a value of 'enable'
+         and the portInfoLink object has a value of 'errdisabled', the
+         value of this object indicates the remaining time, in seconds,
+         before the system automatically re-enables this port."
+    ::= { portInfoTableEntry 24 }
+
+portInfoExtGuard OBJECT-TYPE
+    SYNTAX INTEGER {
+        loop(1),
+        root(2),
+        global-loop(3),
+        no-guard(0)
+        }
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The operational status of STP Loop/Root Guard on the port."
+    ::= { portInfoTableEntry 25 }
+
+
+portInfoLFDState OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    yes(1),
+                    no(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates whether the port is error-disabled due
+         to excessive link flaps.  The value of this object is 'yes'
+         if the port is error-disabled due to excessive link flaps,
+         otherwise the value is 'no'."
+    ::= { portInfoTableEntry 26 }
+
+
+
+
+
+
+
+
+-- Agent System Group
+-- This group of objects take effect on the 'SET' request.
+-- There is no need to 'apply' or 'save'.
+
+agApplyConfiguration OBJECT-TYPE
+    SYNTAX  INTEGER {
+        other(1),
+        apply(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to apply the changes made to configuration
+         of the switch. By setting the value to apply(2), all the changes
+         made since the last apply are written to the new configuration block.
+
+         other(1) is returned when this object ie read. "
+    ::= { agSystem 2 }
+
+agSavePending OBJECT-TYPE
+    SYNTAX  INTEGER {
+        saveNeeded(1),
+        noSaveNeeded(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "This object, when read, gives the user information
+         whether an save action is needed and that the configuration
+         has been applied but not saved to the flash."
+    ::= { agSystem 3 }
+
+agSaveConfiguration OBJECT-TYPE
+    SYNTAX  INTEGER {
+        ok(1),
+        saveActive(2),
+        notSaveActive(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to write current configuration to
+         nonvolatile storage.
+
+         When issued with the saveActive, the active configuration
+         in flash is saved to backup in flash and then the new
+         configuration is saved to the active configuration in flash.
+
+         When issued with notSaveActive, the active configuration
+         is NOT saved to the flash and the active configuration is
+         overwritten with the new configuration.
+
+         ok(1) is returned always when read."
+    ::= { agSystem 4 }
+
+agRevert OBJECT-TYPE
+    SYNTAX  INTEGER {
+        other(1),
+        revert(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to revert the unapplied changes
+         made to the switch. By setting the value to revert(2),
+         all the unapplied changes will be reverted. This action
+         will copy the current_config to the new configuration block.
+
+         other(1) is returned when this object is read. "
+    ::= { agSystem 5 }
+
+
+agReset OBJECT-TYPE
+    SYNTAX  INTEGER {
+        other(1),
+        reset(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to reboot the agent.
+         other(1) is returned always when read."
+    ::= { agSystem 7 }
+
+agConfigForNxtReset OBJECT-TYPE
+    SYNTAX  INTEGER {
+        active(2),
+        backup(3),
+        default(4)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The configuration information to be loaded from at next reset.
+
+          The following values are writable:
+              active(2)...active configuration block
+              backup(3)...backup configuration block
+              default(4)..default configuration block"
+    ::= { agSystem 8 }
+
+agImageForNxtReset OBJECT-TYPE
+    SYNTAX  INTEGER {
+        image1(2),
+        image2(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The software image to be booted from at next reset.
+
+         The following values are writable:
+             image1(2)...image 1
+             image2(3)...image 2"
+    ::= { agSystem 9 }
+
+agSoftwareVersion OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The version of the software image that is currently running on the
+         system in the form of 'major.minor.maintenance.bugfix'.  A zero
+         length string is returned if version is not available."
+    ::= { agSystem 10 }
+
+agBootVer OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The version of the boot code in the form of 'major.minor.bugfix'.
+         A zero length string is returned if version is not available."
+    ::= { agSystem 11 }
+
+agImage1Ver OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The version of the software image stored in image 1 storage in the
+         form of 'major.minor.bugfix'.  A zero length string is returned if
+         version is not available or there is no valid software image."
+    ::= { agSystem 12 }
+
+agImage2Ver OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The version of the software image stored in image 2 storage in the
+         form of 'major.minor.bugfix'.  A zero length string is returned if
+         version is not available or there is no valid software image."
+    ::= { agSystem 13 }
+
+agRtcDate OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The date on the real time clock in the form of 'mm/dd/yy'.
+         A zero length string is returned if date is not available."
+    ::= { agSystem 14 }
+
+agRtcTime OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The time on the real time clock in the form of 'hh:mm:ss'.
+         A zero length string is returned if time is not available."
+    ::= { agSystem 15 }
+
+agLastSetErrorReason   OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..255))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The error reason of the last SET failure."
+    ::= { agSystem 16 }
+
+agCurCfgHttpServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the HTTP server is listening to
+         in the current configuration block."
+    ::= { agSystem 17 }
+
+agNewCfgHttpServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the HTTP server is listening to
+         in the new configuration block."
+    ::= { agSystem 18 }
+
+agCurCfgLoginBanner OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..80))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The user defined login banner."
+    ::= { agSystem 19 }
+
+agNewCfgLoginBanner OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..80))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The user defined login banner."
+    ::= { agSystem 20 }
+
+agCurCfgLoginNotice OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..80))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The user defined login notice."
+    ::= { agSystem 78 }
+
+agNewCfgLoginNotice OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..80))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The user defined login notice."
+    ::= { agSystem 79 }
+
+
+agCurCfgConsole OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable console output of syslog messages."
+    ::= { agSystem 23 }
+
+agNewCfgConsole OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable console output of syslog messages."
+    ::= { agSystem 24 }
+
+
+agCurCfgBootp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(2),
+        disabled(3)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable the use of BootP, as currently configured in the
+         current configuration block."
+    ::= { agSystem 29 }
+
+agNewCfgBootp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(2),
+        disabled(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable the use of BootP, in the new configuration block."
+    ::= { agSystem 30 }
+
+agSlotNumber OBJECT-TYPE
+    SYNTAX INTEGER (1..10)
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+	"Identifies the slot in which this switch is installed. If the
+         agent implementing this MIB is not a blade in a chassis this
+         value has no meaning."
+    ::= { agSystem 31 }
+
+agCurCfgSnmpTimeout OBJECT-TYPE
+    SYNTAX  INTEGER (1..30)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Once SNMP operations like agApplyConfig, agDiffState and
+         agDumpState, which use the state machine are done the resources
+         used by these operations need to be freed by setting the state
+         back to 'idle' so others can issue the commands via SNMP.
+         agSnmpTimeout indicates the number of minutes before the resources
+         are freed and the state set back to 'idle' if this operation is not
+         performed by the user."
+    ::= { agSystem 32 }
+
+agNewCfgSnmpTimeout OBJECT-TYPE
+    SYNTAX  INTEGER (1..30)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Once SNMP operations like agApplyConfig, agDiffState and
+         agDumpState, which use the state machine are done the resources
+         used by these operations need to be freed by setting the state
+         back to 'idle' so others can issue the commands via SNMP.
+         agSnmpTimeout indicates the number of minutes before the resources
+         are freed and the state set back to 'idle' if this operation is not
+         performed by the user."
+    ::= { agSystem 33 }
+
+agCurCfgTelnetServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the telnet server listens for telnet
+         sessions."
+    ::= { agSystem 34 }
+
+agNewCfgTelnetServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the telnet server listens for telnet
+         sessions."
+    ::= { agSystem 35 }
+
+agClearFlashDump OBJECT-TYPE
+    SYNTAX  INTEGER {
+        ok(1),
+        clear(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to clear the FLASH dump.
+         ok(1) is returned when this object is read. "
+    ::= { agSystem 36 }
+
+
+
+
+agCurCfgTrapSrcIf OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The SNMP trap source interface number."
+    ::= { agSystem 39 }
+
+agNewCfgTrapSrcIf OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The SNMP trap source interface number."
+    ::= { agSystem 40 }
+
+
+
+
+agCurCfgHttpsServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the HTTPS server is listening to
+         in the current configuration block."
+    ::= { agSystem 49 }
+
+agNewCfgHttpsServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the HTTPS server is listening to
+         in the new configuration block."
+    ::= { agSystem 50 }
+
+agCurCfgTftpServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the TFTP server is listening to
+         in the current configuration block."
+    ::= { agSystem 51 }
+
+agNewCfgTftpServerPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the TFTP server is listening to
+         in the new configuration block."
+    ::= { agSystem 52 }
+
+agRackId OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..127))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The rack unique identifier."
+    ::= { agSystem 53 }
+
+agChassis OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..127))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Chassis serial number."
+    ::= { agSystem 54 }
+
+agCurTimeZone   OBJECT-TYPE
+    SYNTAX  INTEGER {
+    none(0),
+    africa-Algeria(1),
+    africa-Angola(2),
+    africa-Benin(3),
+    africa-Botswana(4),
+    africa-Burkina-Faso(5),
+    africa-Burundi(6),
+    africa-Cameroon(7),
+    africa-Central-African-Rep(8),
+    africa-Chad(9),
+    africa-Congo-WestDemRepCongo(10),
+    africa-Congo-EastDemRepCongo(11),
+    africa-Congo-Rep(12),
+    africa-Cote-dIvoire(13),
+    africa-Djibouti(14),
+    africa-Egypt(15),
+    africa-Equatorial-Guinea(16),
+    africa-Eritrea(17),
+    africa-Ethiopia(18),
+    africa-Gabon(19),
+    africa-Gambia(20),
+    africa-Ghana(21),
+    africa-Guinea(22),
+    africa-Guinea-Bissau(23),
+    africa-Kenya(24),
+    africa-Lesotho(25),
+    africa-Liberia(26),
+    africa-Libya(27),
+    africa-Malawi(28),
+    africa-Mali-SouthWestMali(29),
+    africa-Mali-NorthEastMali(30),
+    africa-Mauritania(31),
+    africa-Morocco(32),
+    africa-Mozambique(33),
+    africa-Namibia(34),
+    africa-Niger(35),
+    africa-Nigeria(36),
+    africa-Rwanda(37),
+    africa-SaoTome-And-Principe(38),
+    africa-Senegal(39),
+    africa-SierraLeone(40),
+    africa-Somalia(41),
+    africa-SouthAfrica(42),
+    africa-Spain-Mainland(43),
+    africa-Spain-CeutaMelilla(44),
+    africa-Spain-CanaryIslands(45),
+    africa-Sudan(46),
+    africa-Swaziland(47),
+    africa-Tanzania(48),
+    africa-Togo(49),
+    africa-Tunisia(50),
+    africa-Uganda(51),
+    africa-Western-Sahara(52),
+    africa-Zambia(53),
+    africa-Zimbabwe(54),
+    americas-Anguilla(55),
+    americas-Antigua-Barbuda(56),
+    americas-Argentina-EArgentina(57),
+    americas-Argentina-MostLocations(58),
+    americas-Argentina-Jujuy(59),
+    americas-Argentina-Catamarca(60),
+    americas-Argentina-Mendoza(61),
+    americas-Aruba(62),
+    americas-Bahamas(63),
+    americas-Barbados(64),
+    americas-Belize(65),
+    americas-Bolivia(66),
+    americas-Brazil-AtlanticIslands(67),
+    americas-Brazil-AmapaEPara(68),
+    americas-Brazil-NEBrazil(69),
+    americas-Brazil-Pernambuco(70),
+    americas-Brazil-Tocantins(71),
+    americas-Brazil-AlagoasSergipe(72),
+    americas-Brazil-SSEBrazil(73),
+    americas-Brazil-MatoGrossoDoSul(74),
+    americas-Brazil-WParaRondonia(75),
+    americas-Brazil-Roraima(76),
+    americas-Brazil-EAmazonas(77),
+    americas-Brazil-WAmazonas(78),
+    americas-Brazil-Acre(79),
+    americas-Canada-NewfoundlandIsland(80),
+    americas-Canada-AtlanTime-NovaScotia(81),
+    americas-Canada-AtlanTime-ELabrador(82),
+    americas-Canada-EastTime-OntarioMostlocation(83),
+    americas-Canada-EastTime-ThunderBay(84),
+    americas-Canada-EastStdTime-PangnirtungNunavut(85),
+    americas-Canada-EastStdTime-EastNunavut(86),
+    americas-Canada-EastStdTime-CenNunavut(87),
+    americas-Canada-CenTime-ManitobaWestOntario(88),
+    americas-Canada-CenTime-RainyRiver(89),
+    americas-Canada-CenTime-WestNunavut(90),
+    americas-Canada-CenStdTime-SaskatchewanMostlocation(91),
+    americas-Canada-CenStdTime-SaskatchewanMidwest(92),
+    americas-Canada-MountTime-AlbertaEastBritishColumbia(93),
+    americas-Canada-MountTime-CentralNorthwestTerritories(94),
+    americas-Canada-MountTime-WestNorthwestTerritories(95),
+    americas-Canada-MountStdTime-DawsonCrkStJohnBritColumbia(96),
+    americas-Canada-PacificTime-WestBritishColumbia(97),
+    americas-Canada-PacificTime-SouthYukon(98),
+    americas-Canada-PacificTime-NorthYukon(99),
+    americas-CaymanIslands(100),
+    americas-Chile-MostLocation(101),
+    americas-Chile-EasterIsland(102),
+    americas-Colombia(103),
+    americas-CostaRica(104),
+    americas-Cuba(105),
+    americas-Dominica(106),
+    americas-DominicanRepublic (107),
+    americas-Ecuador(108),
+    americas-ElSalvado(109),
+    americas-FrenchGuiana(110),
+    americas-Greenland-MostLocation(111),
+    americas-Greenland-EastCoastNorthScoresbysund(112),
+    americas-Greenland-ScoresbysundIttoqqortoormiit(113),
+    americas-Greenland-ThulePituffik(114),
+    americas-Grenada(115),
+    americas-Guadeloupe(116),
+    americas-Guatemala(117),
+    americas-Guyana(118),
+    americas-Haiti(119),
+    americas-Honduras(120),
+    americas-Jamaica(121),
+    americas-Martinique(122),
+    americas-Mexico-CentTime-Mostlocations(123),
+    americas-Mexico-CentTime-QuintanaRoo(124),
+    americas-Mexico-CentTime-CampecheYucatan(125),
+    americas-Mexico-CentTime-CoahuilaDurNuevoLeonTam(126),
+    americas-Mexico-MountTime-SBajaNayaritSinaloa(127),
+    americas-Mexico-MountTime-Chihuahua(128),
+    americas-Mexico-MountStdTime-Sonora(129),
+    americas-Mexico-PacificTime(130),
+    americas-Montserrat(131),
+    americas-NetherlandsAntilles(132),
+    americas-Nicaragua(133),
+    americas-Panama(134),
+    americas-Paraguay(135),
+    americas-Peru(136),
+    americas-PuertoRico(137),
+    americas-StKittsAndNevis(138),
+    americas-StLucia(139),
+    americas-StPierreAndMiquelon(140),
+    americas-StVincent(141),
+    americas-Suriname(142),
+    americas-TrinidadAndTobago(143),
+    americas-TurksAndCaicosIs(144),
+    americas-USA-EastTime(145),
+    americas-USA-EastTime-MichiganMostLocation(146),
+    americas-USA-EastTime-KentuckyLouisvilleArea(147),
+    americas-USA-EastTime-KentuckyWayneCounty(148),
+    americas-USA-EastStdTime-IndianaMostLocations(149),
+    americas-USA-EastStdTime-IndianaCrawfordCounty(150),
+    americas-USA-EastStdTime-IndianaStarkeCounty(151),
+    americas-USA-EastStdTime-IndianaSwitzerlandCounty(152),
+    americas-USA-CentTime(153),
+    americas-USA-CentTime-MichiganWisconsinborder(154),
+    americas-USA-CentTime-NorthDakotaOliverCounty(155),
+    americas-USA-MountTime(156),
+    americas-USA-MountTime-SouthIdahoAndEastOregon(157),
+    americas-USA-MountTime-Navajo(158),
+    americas-USA-MountStdTime-Arizona(159),
+    americas-USA-PacificTime(160),
+    americas-USA-AlaskaTime(161),
+    americas-USA-AlaskaTime-AlaskaPanhandle(162),
+    americas-USA-AlaskaTime-AlaskaPanhandleNeck(163),
+    americas-USA-AlaskaTime-WestAlaska(164),
+    americas-USA-AleutianIslands(165),
+    americas-USA-Hawaii(166),
+    americas-Uruguay(167),
+    americas-Venezuela(168),
+    americas-VirginIslands-UK(169),
+    americas-VirginIslands-US(170),
+    antarctica-McMurdoStationRossIsland(171),
+    antarctica-Amundsen-ScottStationSouthPole(172),
+    antarctica-PalmerStationAnversIsland(173),
+    antarctica-MawsonStationHolmeBay(174),
+    antarctica-DavisStationVestfoldHills(175),
+    antarctica-CaseyStationBaileyPeninsula(176),
+    antarctica-VostokStationSMagneticPole(177),
+    antarctica-Dumont-dUrvilleBaseTerreAdelie(178),
+    antarctica-SyowaStationEOngulI(179),
+    arcticOcean-Svalbard(180),
+    arcticOcean-JanMayen(181),
+    asia-Afghanistan(182),
+    asia-Armenia(183),
+    asia-Azerbaijan(184),
+    asia-Bahrain(185),
+    asia-Bangladesh(186),
+    asia-Bhutan(187),
+    asia-Brunei(188),
+    asia-Cambodia(189),
+    asia-China-EastChinaBeijingGuangdongShanghai(190),
+    asia-China-Heilongjiang(191),
+    asia-China-CentralChinaGansuGuizhouSichuanYunnan(192),
+    asia-China-TibetmostofXinjiangUyghur(193),
+    asia-China-SouthwestXinjiangUyghur(194),
+    asia-Cyprus(195),
+    asia-EastTimor(196),
+    asia-Georgia(197),
+    asia-HongKong(198),
+    asia-India(199),
+    asia-Indonesia-JavaAndSumatra(200),
+    asia-Indonesia-WestCentralBorneo(201),
+    asia-Indonesia-ESBorneoCelebesBaliNusaTengaWTimor(202),
+    asia-Indonesia-IrianJayaAndMoluccas(203),
+    asia-Iran(204),
+    asia-Iraq(205),
+    asia-Israel(206),
+    asia-Japan(207),
+    asia-Jordan(208),
+    asia-Kazakhstan-MostLocations(209),
+    asia-Kazakhstan-QyzylordaKyzylorda(210),
+    asia-Kazakhstan-Aqtobe(211),
+    asia-Kazakhstan-AtyrauMangghystau(212),
+    asia-Kazakhstan-WestKazakhstan(213),
+    asia-Korea-North(214),
+    asia-Korea-South(215),
+    asia-Kuwait(216),
+    asia-Kyrgyzstan(217),
+    asia-Laos(218),
+    asia-Lebanon(219),
+    asia-Macau(220),
+    asia-Malaysia-PeninsularMalaysia(221),
+    asia-Malaysia-SabahSarawak(222),
+    asia-Mongolia-MostLocations(223),
+    asia-Mongolia-BayanOlgiyGoviAltaiHovdUvsZavkhan(224),
+    asia-Mongolia-DornodSukhbaatar(225),
+    asia-Myanmar(226),
+    asia-Nepal(227),
+    asia-Oman(228),
+    asia-Pakistan(229),
+    asia-Palestine(230),
+    asia-Philippines(231),
+    asia-Qatar(232),
+    asia-Russia-Moscow-01Kaliningrad(233),
+    asia-Russia-Moscow00WestRussia(234),
+    asia-Russia-Moscow01CaspianSea(235),
+    asia-Russia-Moscow02Urals(236),
+    asia-Russia-Moscow03WestSiberia(237),
+    asia-Russia-Moscow03Novosibirsk(238),
+    asia-Russia-Moscow04YeniseiRiver(239),
+    asia-Russia-Moscow05LakeBaikal(240),
+    asia-Russia-Moscow06LenaRiver(241),
+    asia-Russia-Moscow07AmurRiver(242),
+    asia-Russia-Moscow07SakhalinIsland(243),
+    asia-Russia-Moscow08Magadan(244),
+    asia-Russia-Moscow09Kamchatka(245),
+    asia-Russia-Moscow10BeringSea(246),
+    asia-SaudiArabia(247),
+    asia-Singapore(248),
+    asia-SriLanka(249),
+    asia-Syria(250),
+    asia-Taiwan(251),
+    asia-Tajikistan(252),
+    asia-Thailand(253),
+    asia-Turkmenistan(254),
+    asia-UnitedArabEmirates(255),
+    asia-Uzbekistan-WestUzbekistan(256),
+    asia-Uzbekistan-EastUzbekistan(257),
+    asia-Vietnam(258),
+    asia-Yemen(259),
+    atlanticOcean-Bermuda(260),
+    atlanticOcean-CapeVerde(261),
+    atlanticOcean-FaeroeIslands(262),
+    atlanticOcean-FalklandIslands(263),
+    atlanticOcean-Iceland(264),
+    atlanticOcean-Portugal-Mainland(265),
+    atlanticOcean-Portugal-MadeiraIslands(266),
+    atlanticOcean-Portugal-Azores(267),
+    atlanticOcean-SouthGeorgia-SouthSandwichIslands(268),
+    atlanticOcean-Spain-Mainland(269),
+    atlanticOcean-Spain-CeutaMelilla(270),
+    atlanticOcean-Spain-CanaryIslands(271),
+    atlanticOcean-StHelena(272),
+    atlanticOcean-Svalbard-JanMayen(273),
+    australia-LordHoweIsland(274),
+    australia-Tasmania(275),
+    australia-Victoria(276),
+    australia-NewSouthWales-MostLocations(277),
+    australia-NewSouthWales-Yancowinna(278),
+    australia-Queensland-MostLocations(279),
+    australia-Queensland-HolidayIslands(280),
+    australia-SouthAustralia(281),
+    australia-NorthernTerritory(282),
+    australia-WesternAustralia(283),
+    europe-Albania(284),
+    europe-Andorra(285),
+    europe-Austria(286),
+    europe-Belarus(287),
+    europe-Belgium(288),
+    europe-BosniaHerzegovina(289),
+    europe-Britain-UKGreatBritain(290),
+    europe-Britain-UKNorthernIreland(291),
+    europe-Bulgaria(292),
+    europe-Croatia(293),
+    europe-CzechRepublic(294),
+    europe-Denmark(295),
+    europe-Estonia(296),
+    europe-Finland(297),
+    europe-France(298),
+    europe-Germany(299),
+    europe-Gibraltar(300),
+    europe-Greece(301),
+    europe-Hungary(302),
+    europe-Ireland(303),
+    europe-Italy(304),
+    europe-Latvia(305),
+    europe-Liechtenstein(306),
+    europe-Lithuania(307),
+    europe-Luxembourg(308),
+    europe-Macedonia(309),
+    europe-Malta(310),
+    europe-Moldova(311),
+    europe-Monaco(312),
+    europe-Montenegro(421),
+    europe-Netherlands(313),
+    europe-Norway(314),
+    europe-Poland(315),
+    europe-Portugal-Mainland(316),
+    europe-Portugal-MadeiraIslands(317),
+    europe-Portugal-Azores(318),
+    europe-Romania(319),
+    europe-Russia-Moscow-01Kaliningrad(320),
+    europe-Russia-Moscow00WestRussia(321),
+    europe-Russia-Moscow01CaspianSea(322),
+    europe-Russia-Moscow02Urals(323),
+    europe-Russia-Moscow03WestSiberia(324),
+    europe-Russia-Moscow03Novosibirsk(325),
+    europe-Russia-Moscow04YeniseiRiver(326),
+    europe-Russia-Moscow05LakeBaikal(327),
+    europe-Russia-Moscow06LenaRiver(328),
+    europe-Russia-Moscow07AmurRiver(329),
+    europe-Russia-Moscow07SakhalinIsland(330),
+    europe-Russia-Moscow08Magadan(331),
+    europe-Russia-Moscow09Kamchatka(332),
+    europe-Russia-Moscow10BeringSea(333),
+    europe-SanMarino(334),
+    europe-Serbia(348),
+    europe-Slovakia(335),
+    europe-Slovenia(336),
+    europe-Spain-Mainland(337),
+    europe-Spain-CeutaAndMelilla(338),
+    europe-Spain-CanaryIslands(339),
+    europe-Sweden(340),
+    europe-Switzerland(341),
+    europe-Turkey(342),
+    europe-Ukraine-MostLocations(343),
+    europe-Ukraine-Ruthenia(344),
+    europe-Ukraine-Zaporozhye-ELugansk(345),
+    europe-Ukraine-CentralCrimea(346),
+    europe-VaticanCity(347),
+    indianOcean-BritishIndianOceanTerritory(349),
+    indianOcean-ChristmasIsland(350),
+    indianOcean-CocosOrKeelingIslands(351),
+    indianOcean-Comoros(352),
+    indianOcean-FrenchSouthernAndAntarcticLands(353),
+    indianOcean-Madagascar(354),
+    indianOcean-Maldives(355),
+    indianOcean-Mauritius(356),
+    indianOcean-Mayotte(357),
+    indianOcean-Reunion(358),
+    indianOcean-Seychelles(359),
+    pacificOcean-Chile-MostLocations(360),
+    pacificOcean-Chile-EasterIslandSalayGomez(361),
+    pacificOcean-CookIslands(362),
+    pacificOcean-Ecuador(363),
+    pacificOcean-Fiji(364),
+    pacificOcean-FrenchPolynesia-SocietyIslands(365),
+    pacificOcean-FrenchPolynesia-MarquesasIslands(366),
+    pacificOcean-FrenchPolynesia-GambierIslands(367),
+    pacificOcean-Guam(368),
+    pacificOcean-Kiribati-GilbertIslands(369),
+    pacificOcean-Kiribati-PhoenixIslands(370),
+    pacificOcean-Kiribati-LineIslands(371),
+    pacificOcean-MarshallIslands-MostLocations(372),
+    pacificOcean-MarshallIslands-Kwajalein(373),
+    pacificOcean-Micronesia-Yap(374),
+    pacificOcean-Micronesia-TrukOrChuuk(375),
+    pacificOcean-Micronesia-PonapeOrPohnpei(376),
+    pacificOcean-Micronesia-Kosrae(377),
+    pacificOcean-Nauru(378),
+    pacificOcean-NewCaledonia(379),
+    pacificOcean-NewZealand-MostLocations(380),
+    pacificOcean-NewZealand-ChathamIslands(381),
+    pacificOcean-Niue(382),
+    pacificOcean-NorfolkIsland(383),
+    pacificOcean-NorthernMarianaIslands(384),
+    pacificOcean-Palau(385),
+    pacificOcean-PapuaNewGuinea(386),
+    pacificOcean-Pitcairn(387),
+    pacificOcean-SamoaAmerican(388),
+    pacificOcean-SamoaWestern(389),
+    pacificOcean-SolomonIslands(390),
+    pacificOcean-Tokelau(391),
+    pacificOcean-Tonga(392),
+    pacificOcean-Tuvalu(393),
+    pacificOceanUSA-EastTime(394),
+    pacificOceanUSA-EastTime-MichiganMostLocations(395),
+    pacificOceanUSA-EastTime-KentuckyLouisvilleArea(396),
+    pacificOceanUSA-EastTime-KentuckyWayneCounty(397),
+    pacificOceanUSA-EastStdTime-IndianaMostLocations(398),
+    pacificOceanUSA-EastStdTime-IndianaCrawfordCounty(399),
+    pacificOceanUSA-EastStdTime-IndianaStarkeCounty(400),
+    pacificOceanUSA-EastStdTime-IndianaSwitzerlandCounty(401),
+    pacificOceanUSA-CentTime(402),
+    pacificOceanUSA-CentTime-MichiganWisconsinborder(403),
+    pacificOceanUSA-CentTime-NorthDakotaOliverCounty(404),
+    pacificOceanUSA-MountTime(405),
+    pacificOceanUSA-MountTime-SouthIdahoAndEastOregon(406),
+    pacificOceanUSA-MountTime-Navajo(407),
+    pacificOceanUSA-MountStdTime-Arizona(408),
+    pacificOceanUSA-PacificTime(409),
+    pacificOceanUSA-AlaskaTime(410),
+    pacificOceanUSA-AlaskaTime-AlaskaPanhandle(411),
+    pacificOceanUSA-AlaskaTime-AlaskaPanhandleNeck(412),
+    pacificOceanUSA-AlaskaTime-WestAlaska(413),
+    pacificOceanUSA-AleutianIslands(414),
+    pacificOceanUSA-Hawaii(415),
+    pacificOcean-USMinorOutlyingIslands-JohnstonAtoll(416),
+    pacificOcean-USMinorOutlyingIslands-MidwayIslands(417),
+    pacificOcean-USMinorOutlyingIslands-WakeIsland(418),
+    pacificOcean-Vanuatu(419),
+    pacificOcean-WallisAndFutuna(420)
+	}
+    MAX-ACCESS read-only
+    STATUS  current
+    DESCRIPTION
+        "The time zone.
+         Note: Locations are alphabetically ordered and
+         the corresponding code is not reflected in CLI."
+    ::= { agSystem 55 }
+
+agNewTimeZone   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+    none(0),
+    africa-Algeria(1),
+    africa-Angola(2),
+    africa-Benin(3),
+    africa-Botswana(4),
+    africa-Burkina-Faso(5),
+    africa-Burundi(6),
+    africa-Cameroon(7),
+    africa-Central-African-Rep(8),
+    africa-Chad(9),
+    africa-Congo-WestDemRepCongo(10),
+    africa-Congo-EastDemRepCongo(11),
+    africa-Congo-Rep(12),
+    africa-Cote-dIvoire(13),
+    africa-Djibouti(14),
+    africa-Egypt(15),
+    africa-Equatorial-Guinea(16),
+    africa-Eritrea(17),
+    africa-Ethiopia(18),
+    africa-Gabon(19),
+    africa-Gambia(20),
+    africa-Ghana(21),
+    africa-Guinea(22),
+    africa-Guinea-Bissau(23),
+    africa-Kenya(24),
+    africa-Lesotho(25),
+    africa-Liberia(26),
+    africa-Libya(27),
+    africa-Malawi(28),
+    africa-Mali-SouthWestMali(29),
+    africa-Mali-NorthEastMali(30),
+    africa-Mauritania(31),
+    africa-Morocco(32),
+    africa-Mozambique(33),
+    africa-Namibia(34),
+    africa-Niger(35),
+    africa-Nigeria(36),
+    africa-Rwanda(37),
+    africa-SaoTome-And-Principe(38),
+    africa-Senegal(39),
+    africa-SierraLeone(40),
+    africa-Somalia(41),
+    africa-SouthAfrica(42),
+    africa-Spain-Mainland(43),
+    africa-Spain-CeutaMelilla(44),
+    africa-Spain-CanaryIslands(45),
+    africa-Sudan(46),
+    africa-Swaziland(47),
+    africa-Tanzania(48),
+    africa-Togo(49),
+    africa-Tunisia(50),
+    africa-Uganda(51),
+    africa-Western-Sahara(52),
+    africa-Zambia(53),
+    africa-Zimbabwe(54),
+    americas-Anguilla(55),
+    americas-Antigua-Barbuda(56),
+    americas-Argentina-EArgentina(57),
+    americas-Argentina-MostLocations(58),
+    americas-Argentina-Jujuy(59),
+    americas-Argentina-Catamarca(60),
+    americas-Argentina-Mendoza(61),
+    americas-Aruba(62),
+    americas-Bahamas(63),
+    americas-Barbados(64),
+    americas-Belize(65),
+    americas-Bolivia(66),
+    americas-Brazil-AtlanticIslands(67),
+    americas-Brazil-AmapaEPara(68),
+    americas-Brazil-NEBrazil(69),
+    americas-Brazil-Pernambuco(70),
+    americas-Brazil-Tocantins(71),
+    americas-Brazil-AlagoasSergipe(72),
+    americas-Brazil-SSEBrazil(73),
+    americas-Brazil-MatoGrossoDoSul(74),
+    americas-Brazil-WParaRondonia(75),
+    americas-Brazil-Roraima(76),
+    americas-Brazil-EAmazonas(77),
+    americas-Brazil-WAmazonas(78),
+    americas-Brazil-Acre(79),
+    americas-Canada-NewfoundlandIsland(80),
+    americas-Canada-AtlanTime-NovaScotia(81),
+    americas-Canada-AtlanTime-ELabrador(82),
+    americas-Canada-EastTime-OntarioMostlocation(83),
+    americas-Canada-EastTime-ThunderBay(84),
+    americas-Canada-EastStdTime-PangnirtungNunavut(85),
+    americas-Canada-EastStdTime-EastNunavut(86),
+    americas-Canada-EastStdTime-CenNunavut(87),
+    americas-Canada-CenTime-ManitobaWestOntario(88),
+    americas-Canada-CenTime-RainyRiver(89),
+    americas-Canada-CenTime-WestNunavut(90),
+    americas-Canada-CenStdTime-SaskatchewanMostlocation(91),
+    americas-Canada-CenStdTime-SaskatchewanMidwest(92),
+    americas-Canada-MountTime-AlbertaEastBritishColumbia(93),
+    americas-Canada-MountTime-CentralNorthwestTerritories(94),
+    americas-Canada-MountTime-WestNorthwestTerritories(95),
+    americas-Canada-MountStdTime-DawsonCrkStJohnBritColumbia(96),
+    americas-Canada-PacificTime-WestBritishColumbia(97),
+    americas-Canada-PacificTime-SouthYukon(98),
+    americas-Canada-PacificTime-NorthYukon(99),
+    americas-CaymanIslands(100),
+    americas-Chile-MostLocation(101),
+    americas-Chile-EasterIsland(102),
+    americas-Colombia(103),
+    americas-CostaRica(104),
+    americas-Cuba(105),
+    americas-Dominica(106),
+    americas-DominicanRepublic (107),
+    americas-Ecuador(108),
+    americas-ElSalvado(109),
+    americas-FrenchGuiana(110),
+    americas-Greenland-MostLocation(111),
+    americas-Greenland-EastCoastNorthScoresbysund(112),
+    americas-Greenland-ScoresbysundIttoqqortoormiit(113),
+    americas-Greenland-ThulePituffik(114),
+    americas-Grenada(115),
+    americas-Guadeloupe(116),
+    americas-Guatemala(117),
+    americas-Guyana(118),
+    americas-Haiti(119),
+    americas-Honduras(120),
+    americas-Jamaica(121),
+    americas-Martinique(122),
+    americas-Mexico-CentTime-Mostlocations(123),
+    americas-Mexico-CentTime-QuintanaRoo(124),
+    americas-Mexico-CentTime-CampecheYucatan(125),
+    americas-Mexico-CentTime-CoahuilaDurNuevoLeonTam(126),
+    americas-Mexico-MountTime-SBajaNayaritSinaloa(127),
+    americas-Mexico-MountTime-Chihuahua(128),
+    americas-Mexico-MountStdTime-Sonora(129),
+    americas-Mexico-PacificTime(130),
+    americas-Montserrat(131),
+    americas-NetherlandsAntilles(132),
+    americas-Nicaragua(133),
+    americas-Panama(134),
+    americas-Paraguay(135),
+    americas-Peru(136),
+    americas-PuertoRico(137),
+    americas-StKittsAndNevis(138),
+    americas-StLucia(139),
+    americas-StPierreAndMiquelon(140),
+    americas-StVincent(141),
+    americas-Suriname(142),
+    americas-TrinidadAndTobago(143),
+    americas-TurksAndCaicosIs(144),
+    americas-USA-EastTime(145),
+    americas-USA-EastTime-MichiganMostLocation(146),
+    americas-USA-EastTime-KentuckyLouisvilleArea(147),
+    americas-USA-EastTime-KentuckyWayneCounty(148),
+    americas-USA-EastStdTime-IndianaMostLocations(149),
+    americas-USA-EastStdTime-IndianaCrawfordCounty(150),
+    americas-USA-EastStdTime-IndianaStarkeCounty(151),
+    americas-USA-EastStdTime-IndianaSwitzerlandCounty(152),
+    americas-USA-CentTime(153),
+    americas-USA-CentTime-MichiganWisconsinborder(154),
+    americas-USA-CentTime-NorthDakotaOliverCounty(155),
+    americas-USA-MountTime(156),
+    americas-USA-MountTime-SouthIdahoAndEastOregon(157),
+    americas-USA-MountTime-Navajo(158),
+    americas-USA-MountStdTime-Arizona(159),
+    americas-USA-PacificTime(160),
+    americas-USA-AlaskaTime(161),
+    americas-USA-AlaskaTime-AlaskaPanhandle(162),
+    americas-USA-AlaskaTime-AlaskaPanhandleNeck(163),
+    americas-USA-AlaskaTime-WestAlaska(164),
+    americas-USA-AleutianIslands(165),
+    americas-USA-Hawaii(166),
+    americas-Uruguay(167),
+    americas-Venezuela(168),
+    americas-VirginIslands-UK(169),
+    americas-VirginIslands-US(170),
+    antarctica-McMurdoStationRossIsland(171),
+    antarctica-Amundsen-ScottStationSouthPole(172),
+    antarctica-PalmerStationAnversIsland(173),
+    antarctica-MawsonStationHolmeBay(174),
+    antarctica-DavisStationVestfoldHills(175),
+    antarctica-CaseyStationBaileyPeninsula(176),
+    antarctica-VostokStationSMagneticPole(177),
+    antarctica-Dumont-dUrvilleBaseTerreAdelie(178),
+    antarctica-SyowaStationEOngulI(179),
+    arcticOcean-Svalbard(180),
+    arcticOcean-JanMayen(181),
+    asia-Afghanistan(182),
+    asia-Armenia(183),
+    asia-Azerbaijan(184),
+    asia-Bahrain(185),
+    asia-Bangladesh(186),
+    asia-Bhutan(187),
+    asia-Brunei(188),
+    asia-Cambodia(189),
+    asia-China-EastChinaBeijingGuangdongShanghai(190),
+    asia-China-Heilongjiang(191),
+    asia-China-CentralChinaGansuGuizhouSichuanYunnan(192),
+    asia-China-TibetmostofXinjiangUyghur(193),
+    asia-China-SouthwestXinjiangUyghur(194),
+    asia-Cyprus(195),
+    asia-EastTimor(196),
+    asia-Georgia(197),
+    asia-HongKong(198),
+    asia-India(199),
+    asia-Indonesia-JavaAndSumatra(200),
+    asia-Indonesia-WestCentralBorneo(201),
+    asia-Indonesia-ESBorneoCelebesBaliNusaTengaWTimor(202),
+    asia-Indonesia-IrianJayaAndMoluccas(203),
+    asia-Iran(204),
+    asia-Iraq(205),
+    asia-Israel(206),
+    asia-Japan(207),
+    asia-Jordan(208),
+    asia-Kazakhstan-MostLocations(209),
+    asia-Kazakhstan-QyzylordaKyzylorda(210),
+    asia-Kazakhstan-Aqtobe(211),
+    asia-Kazakhstan-AtyrauMangghystau(212),
+    asia-Kazakhstan-WestKazakhstan(213),
+    asia-Korea-North(214),
+    asia-Korea-South(215),
+    asia-Kuwait(216),
+    asia-Kyrgyzstan(217),
+    asia-Laos(218),
+    asia-Lebanon(219),
+    asia-Macau(220),
+    asia-Malaysia-PeninsularMalaysia(221),
+    asia-Malaysia-SabahSarawak(222),
+    asia-Mongolia-MostLocations(223),
+    asia-Mongolia-BayanOlgiyGoviAltaiHovdUvsZavkhan(224),
+    asia-Mongolia-DornodSukhbaatar(225),
+    asia-Myanmar(226),
+    asia-Nepal(227),
+    asia-Oman(228),
+    asia-Pakistan(229),
+    asia-Palestine(230),
+    asia-Philippines(231),
+    asia-Qatar(232),
+    asia-Russia-Moscow-01Kaliningrad(233),
+    asia-Russia-Moscow00WestRussia(234),
+    asia-Russia-Moscow01CaspianSea(235),
+    asia-Russia-Moscow02Urals(236),
+    asia-Russia-Moscow03WestSiberia(237),
+    asia-Russia-Moscow03Novosibirsk(238),
+    asia-Russia-Moscow04YeniseiRiver(239),
+    asia-Russia-Moscow05LakeBaikal(240),
+    asia-Russia-Moscow06LenaRiver(241),
+    asia-Russia-Moscow07AmurRiver(242),
+    asia-Russia-Moscow07SakhalinIsland(243),
+    asia-Russia-Moscow08Magadan(244),
+    asia-Russia-Moscow09Kamchatka(245),
+    asia-Russia-Moscow10BeringSea(246),
+    asia-SaudiArabia(247),
+    asia-Singapore(248),
+    asia-SriLanka(249),
+    asia-Syria(250),
+    asia-Taiwan(251),
+    asia-Tajikistan(252),
+    asia-Thailand(253),
+    asia-Turkmenistan(254),
+    asia-UnitedArabEmirates(255),
+    asia-Uzbekistan-WestUzbekistan(256),
+    asia-Uzbekistan-EastUzbekistan(257),
+    asia-Vietnam(258),
+    asia-Yemen(259),
+    atlanticOcean-Bermuda(260),
+    atlanticOcean-CapeVerde(261),
+    atlanticOcean-FaeroeIslands(262),
+    atlanticOcean-FalklandIslands(263),
+    atlanticOcean-Iceland(264),
+    atlanticOcean-Portugal-Mainland(265),
+    atlanticOcean-Portugal-MadeiraIslands(266),
+    atlanticOcean-Portugal-Azores(267),
+    atlanticOcean-SouthGeorgia-SouthSandwichIslands(268),
+    atlanticOcean-Spain-Mainland(269),
+    atlanticOcean-Spain-CeutaMelilla(270),
+    atlanticOcean-Spain-CanaryIslands(271),
+    atlanticOcean-StHelena(272),
+    atlanticOcean-Svalbard-JanMayen(273),
+    australia-LordHoweIsland(274),
+    australia-Tasmania(275),
+    australia-Victoria(276),
+    australia-NewSouthWales-MostLocations(277),
+    australia-NewSouthWales-Yancowinna(278),
+    australia-Queensland-MostLocations(279),
+    australia-Queensland-HolidayIslands(280),
+    australia-SouthAustralia(281),
+    australia-NorthernTerritory(282),
+    australia-WesternAustralia(283),
+    europe-Albania(284),
+    europe-Andorra(285),
+    europe-Austria(286),
+    europe-Belarus(287),
+    europe-Belgium(288),
+    europe-BosniaHerzegovina(289),
+    europe-Britain-UKGreatBritain(290),
+    europe-Britain-UKNorthernIreland(291),
+    europe-Bulgaria(292),
+    europe-Croatia(293),
+    europe-CzechRepublic(294),
+    europe-Denmark(295),
+    europe-Estonia(296),
+    europe-Finland(297),
+    europe-France(298),
+    europe-Germany(299),
+    europe-Gibraltar(300),
+    europe-Greece(301),
+    europe-Hungary(302),
+    europe-Ireland(303),
+    europe-Italy(304),
+    europe-Latvia(305),
+    europe-Liechtenstein(306),
+    europe-Lithuania(307),
+    europe-Luxembourg(308),
+    europe-Macedonia(309),
+    europe-Malta(310),
+    europe-Moldova(311),
+    europe-Monaco(312),
+    europe-Montenegro(421),
+    europe-Netherlands(313),
+    europe-Norway(314),
+    europe-Poland(315),
+    europe-Portugal-Mainland(316),
+    europe-Portugal-MadeiraIslands(317),
+    europe-Portugal-Azores(318),
+    europe-Romania(319),
+    europe-Russia-Moscow-01Kaliningrad(320),
+    europe-Russia-Moscow00WestRussia(321),
+    europe-Russia-Moscow01CaspianSea(322),
+    europe-Russia-Moscow02Urals(323),
+    europe-Russia-Moscow03WestSiberia(324),
+    europe-Russia-Moscow03Novosibirsk(325),
+    europe-Russia-Moscow04YeniseiRiver(326),
+    europe-Russia-Moscow05LakeBaikal(327),
+    europe-Russia-Moscow06LenaRiver(328),
+    europe-Russia-Moscow07AmurRiver(329),
+    europe-Russia-Moscow07SakhalinIsland(330),
+    europe-Russia-Moscow08Magadan(331),
+    europe-Russia-Moscow09Kamchatka(332),
+    europe-Russia-Moscow10BeringSea(333),
+    europe-SanMarino(334),
+    europe-Serbia(348),
+    europe-Slovakia(335),
+    europe-Slovenia(336),
+    europe-Spain-Mainland(337),
+    europe-Spain-CeutaAndMelilla(338),
+    europe-Spain-CanaryIslands(339),
+    europe-Sweden(340),
+    europe-Switzerland(341),
+    europe-Turkey(342),
+    europe-Ukraine-MostLocations(343),
+    europe-Ukraine-Ruthenia(344),
+    europe-Ukraine-Zaporozhye-ELugansk(345),
+    europe-Ukraine-CentralCrimea(346),
+    europe-VaticanCity(347),
+    indianOcean-BritishIndianOceanTerritory(349),
+    indianOcean-ChristmasIsland(350),
+    indianOcean-CocosOrKeelingIslands(351),
+    indianOcean-Comoros(352),
+    indianOcean-FrenchSouthernAndAntarcticLands(353),
+    indianOcean-Madagascar(354),
+    indianOcean-Maldives(355),
+    indianOcean-Mauritius(356),
+    indianOcean-Mayotte(357),
+    indianOcean-Reunion(358),
+    indianOcean-Seychelles(359),
+    pacificOcean-Chile-MostLocations(360),
+    pacificOcean-Chile-EasterIslandSalayGomez(361),
+    pacificOcean-CookIslands(362),
+    pacificOcean-Ecuador(363),
+    pacificOcean-Fiji(364),
+    pacificOcean-FrenchPolynesia-SocietyIslands(365),
+    pacificOcean-FrenchPolynesia-MarquesasIslands(366),
+    pacificOcean-FrenchPolynesia-GambierIslands(367),
+    pacificOcean-Guam(368),
+    pacificOcean-Kiribati-GilbertIslands(369),
+    pacificOcean-Kiribati-PhoenixIslands(370),
+    pacificOcean-Kiribati-LineIslands(371),
+    pacificOcean-MarshallIslands-MostLocations(372),
+    pacificOcean-MarshallIslands-Kwajalein(373),
+    pacificOcean-Micronesia-Yap(374),
+    pacificOcean-Micronesia-TrukOrChuuk(375),
+    pacificOcean-Micronesia-PonapeOrPohnpei(376),
+    pacificOcean-Micronesia-Kosrae(377),
+    pacificOcean-Nauru(378),
+    pacificOcean-NewCaledonia(379),
+    pacificOcean-NewZealand-MostLocations(380),
+    pacificOcean-NewZealand-ChathamIslands(381),
+    pacificOcean-Niue(382),
+    pacificOcean-NorfolkIsland(383),
+    pacificOcean-NorthernMarianaIslands(384),
+    pacificOcean-Palau(385),
+    pacificOcean-PapuaNewGuinea(386),
+    pacificOcean-Pitcairn(387),
+    pacificOcean-SamoaAmerican(388),
+    pacificOcean-SamoaWestern(389),
+    pacificOcean-SolomonIslands(390),
+    pacificOcean-Tokelau(391),
+    pacificOcean-Tonga(392),
+    pacificOcean-Tuvalu(393),
+    pacificOceanUSA-EastTime(394),
+    pacificOceanUSA-EastTime-MichiganMostLocations(395),
+    pacificOceanUSA-EastTime-KentuckyLouisvilleArea(396),
+    pacificOceanUSA-EastTime-KentuckyWayneCounty(397),
+    pacificOceanUSA-EastStdTime-IndianaMostLocations(398),
+    pacificOceanUSA-EastStdTime-IndianaCrawfordCounty(399),
+    pacificOceanUSA-EastStdTime-IndianaStarkeCounty(400),
+    pacificOceanUSA-EastStdTime-IndianaSwitzerlandCounty(401),
+    pacificOceanUSA-CentTime(402),
+    pacificOceanUSA-CentTime-MichiganWisconsinborder(403),
+    pacificOceanUSA-CentTime-NorthDakotaOliverCounty(404),
+    pacificOceanUSA-MountTime(405),
+    pacificOceanUSA-MountTime-SouthIdahoAndEastOregon(406),
+    pacificOceanUSA-MountTime-Navajo(407),
+    pacificOceanUSA-MountStdTime-Arizona(408),
+    pacificOceanUSA-PacificTime(409),
+    pacificOceanUSA-AlaskaTime(410),
+    pacificOceanUSA-AlaskaTime-AlaskaPanhandle(411),
+    pacificOceanUSA-AlaskaTime-AlaskaPanhandleNeck(412),
+    pacificOceanUSA-AlaskaTime-WestAlaska(413),
+    pacificOceanUSA-AleutianIslands(414),
+    pacificOceanUSA-Hawaii(415),
+    pacificOcean-USMinorOutlyingIslands-JohnstonAtoll(416),
+    pacificOcean-USMinorOutlyingIslands-MidwayIslands(417),
+    pacificOcean-USMinorOutlyingIslands-WakeIsland(418),
+    pacificOcean-Vanuatu(419),
+    pacificOceanWallisAndFutuna(420)
+	}
+    MAX-ACCESS read-write
+    STATUS  current
+    DESCRIPTION
+        "The time zone.
+         Note: Locations are alphabetically ordered and
+         the corresponding code is not reflected in CLI."
+    ::= { agSystem 56 }
+
+
+agCurCfgIdleCLITimeout OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Set idle CLI sessions timeout."
+    ::= { agSystem 57 }
+
+agNewCfgIdleCLITimeout OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Set idle CLI sessions timeout."
+    ::= { agSystem 58 }
+
+
+
+-- Auto-Discovery topology table info
+
+agCurCfgHttpsServerAccess OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current HTTPS server access state."
+    ::= { agSystem 62 }
+
+agNewCfgHttpsServerAccess OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable HTTPS server access."
+    ::= { agSystem 63 }
+
+
+agCurHttpAcces OBJECT-TYPE
+   SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current HTTP server access state."
+    ::= { agSystem 66 }
+
+agNewHttpAcces OBJECT-TYPE
+   SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS read-write
+    STATUS  current
+    DESCRIPTION
+        "New HTTP server access state."
+    ::= { agSystem 67 }
+
+
+agCurCfgDhcp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable the use of DHCP, as currently configured in the
+         current configuration block."
+    ::= { agSystem 68 }
+
+agNewCfgDhcp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable the use of DHCP, in the new configuration block."
+    ::= { agSystem 69 }
+
+
+agCurCfgHprompt OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current status of hprompt."
+    ::= { agSystem 72 }
+
+agNewCfgHprompt OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "New status of hprompt."
+    ::= { agSystem 73 }
+
+agCurCfgUserBBI OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current status of user configuration from BBI."
+    ::= { agSystem 74 }
+
+agNewCfgUserBBI OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "New status of user configuration from BBI."
+    ::= { agSystem 75 }
+
+
+
+
+
+agCurCfgSysCustomDstState OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The current status of Custom DST"
+    ::= { agSystem 98 }
+agNewCfgSysCustomDstState OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable Custom DST"
+    ::= { agSystem 99 }
+agCurCfgSysCustomDstStart OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..8))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        " The current Custom DST start rule"
+    ::= { agSystem 100 }
+agNewCfgSysCustomDstStart OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..8))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Set Custom DST start rule"
+    ::= { agSystem 101 }
+agCurCfgSysCustomDstEnd OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..8))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The current Custom DST end rule"
+    ::= { agSystem 102}
+agNewCfgSysCustomDstEnd OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..8))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Set Custom DST end rule"
+    ::= { agSystem 103 }
+
+agHavePanicDump OBJECT-TYPE
+    SYNTAX  INTEGER {
+        havePanic(1),
+        noHavePanic(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The presence of a panic dump in the flash memory."
+    ::= { agSystem 104 }
+
+
+agCurCfgResetControl OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current reset control state."
+    ::= { agSystem 111 }
+
+agNewCfgResetControl OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable reset control after panic."
+    ::= { agSystem 112 }
+
+agCurCfgSysDlight OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current daylight savings time status."
+    ::= { agSystem 113 }
+
+agNewCfgSysDlight OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable daylight savings time."
+    ::= { agSystem 114 }
+
+agCurCfgErrDisableRecovery OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates whether the system will automatically
+         re-enable an error-disabled port after the time interval
+         indicated by agCurCfgErrDisableTimeout has elapsed. A port
+         is in error-disabled state when it has been operationally
+         disabled due to abnormal conditions detected on the port.
+
+         An error-disabled port will only be automatically re-enabled
+         by the system if and only if this object and the port's
+         agPortCurCfgErrDisableRecovery object both have a value of
+         'enable(1)'."
+    DEFVAL      { disable }
+    ::= { agSystem 115 }
+
+agNewCfgErrDisableRecovery OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object specifies whether the system should automatically
+         re-enable an error-disabled port.  Use this object to change
+         the global setting of the error-disable recovery action."
+    DEFVAL      { disable }
+    ::= { agSystem 116 }
+
+agCurCfgErrDisableTimeout OBJECT-TYPE
+    SYNTAX      INTEGER (30 .. 86400)
+    UNITS       "seconds"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the time, in seconds, that the system
+         will wait before it automatically re-enables any port that
+         is in error-disabled state."
+    DEFVAL      { 300 }
+    ::= { agSystem 117 }
+
+agNewCfgErrDisableTimeout OBJECT-TYPE
+    SYNTAX      INTEGER (30 .. 86400)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object specifies the time, in seconds, that the system
+         should wait before it automatically re-enables a port that
+         is in error-disabled state.  Use this object to change the
+         global error-disable timeout value."
+    DEFVAL      { 300 }
+    ::= { agSystem 118 }
+
+agCurCfgTelnetAccess OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current telnet access state."
+    ::= { agSystem 119 }
+
+agNewCfgTelnetAccess OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable telnet access."
+    ::= { agSystem 120 }
+
+agCurCfgDcbx OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current DCBX state."
+    ::= { agSystem 121 }
+
+agNewCfgDcbx OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable DCBX feature."
+    ::= { agSystem 122 }
+
+
+serverPortsCurCfgPorts OBJECT-TYPE
+    SYNTAX  OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The current configured server port list. The ports are presented in bitmap format.
+         in receiving order:
+
+             OCTET 1  OCTET 2  .....
+             xxxxxxxx xxxxxxxx .....
+             ||    || |_ port 8
+             ||    ||
+             ||    ||___ port 7
+             ||    |____ port 6
+             ||      .    .   .
+             ||_________ port 1
+             |__________ reserved
+
+         where x : 1 - The represented port belongs to the server ports list
+                   0 - The represented port does not belong to the server ports list"
+    ::= { agSystem 127 }
+
+serverPortsNewCfgPorts OBJECT-TYPE
+    SYNTAX  OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "New configuration server port list. The ports are presented in bitmap format.
+         in receiving order:
+
+             OCTET 1  OCTET 2  .....
+             xxxxxxxx xxxxxxxx .....
+             ||    || |_ port 8
+             ||    ||
+             ||    ||___ port 7
+             ||    |____ port 6
+             ||      .    .   .
+             ||_________ port 1
+             |__________ reserved
+
+         where x : 1 - The represented port belongs to the server ports list
+                   0 - The represented port does not belong to the server ports list"
+    ::= { agSystem 128 }
+
+serverPortsNewCfgAddPort OBJECT-TYPE
+    SYNTAX  PortNumber
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+        "The port to be added to the server ports list.  A '0' value is
+         returned when read."
+    ::= {agSystem 129 }
+
+serverPortsNewCfgRemovePort OBJECT-TYPE
+    SYNTAX  PortNumber
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+        "The port to be removed from the server ports list.  A '0' value is
+         returned when read."
+    ::= { agSystem 130 }
+
+agCurBootProfile OBJECT-TYPE
+    SYNTAX  INTEGER {
+        default(0)
+        ,acl(7)
+        ,ipmc-opt-acl-none(8)
+        ,ipmc-opt-acl-128(9)
+        ,ipmc-opt-acl-256(10)
+        ,ipmc-opt-acl-384(11)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Profile that will be used by the switch after reset"
+    ::= { agSystem 131 }
+
+agNewBootProfile OBJECT-TYPE
+    SYNTAX  INTEGER {
+        default(0)
+        ,acl(7)
+        ,ipmc-opt-acl-none(8)
+        ,ipmc-opt-acl-128(9)
+        ,ipmc-opt-acl-256(10)
+        ,ipmc-opt-acl-384(11)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Configure the profile that will be used by the switch after reset"
+    ::= { agSystem 132 }
+
+agNetboot OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Ena/dis loading of config over n/w during bootup"
+    ::= { agSystem 133 }
+
+agNetbootTftpAddr OBJECT-TYPE
+    SYNTAX IpAddress
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Tftp server address from where config file needs to be downloaded"
+    ::= { agSystem 134 }
+
+agNetbootCfgFile OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..31))
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION
+        "Config file location on tftp server"
+    ::= { agSystem 135 }
+
+agCurCfgLinkscanMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+        normal(1),
+        fast(2),
+        slow(3)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Set linkscan mode"
+    ::= { agSystem 136 }
+
+agNewCfgLinkscanMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+        normal(1),
+        fast(2),
+        slow(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Set linkscan mode"
+    ::= { agSystem 137 }
+
+agUSBboot OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Ena/dis USB Boot capability"
+    ::= { agSystem 138 }
+
+agCurServiceLED OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Ena/dis Service Required LED"
+    ::= { agSystem 139 }
+
+agNewServiceLED OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(0)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Ena/dis Service Required LED "
+    ::= { agSystem 140 }
+
+agUSBeject OBJECT-TYPE
+    SYNTAX  INTEGER {
+        eject(1),
+        usbready(2),
+        nousb(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Eject USB - eject(1)
+         Get current USB state:
+            usbready(2) - USB mounted
+            nousb(3)    - no USB mounted"
+    ::= { agSystem 141 }
+
+agCurRFC4741NetconfAccess OBJECT-TYPE
+   SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current NETCONF server access state."
+    ::= { agSystem 142 }
+
+agNewRFC4741NetconfAccess  OBJECT-TYPE
+   SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable NETCONF server access state."
+    ::= { agSystem 143 }
+
+agCurRFC4741NetconfSessionTimeout OBJECT-TYPE
+    SYNTAX  INTEGER (60..3600)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Once NETCONF session setup, NETCONF server will allocate resource
+        for this session.
+        agCurRFC4741NetconfSessionTimeout indicates the number of seconds before
+        the resources are freed if there is no operation on this session"
+    ::= { agSystem 144 }
+
+agNewRFC4741NetconfSessionTimeout OBJECT-TYPE
+    SYNTAX  INTEGER (60..3600)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Once NETCONF session setup, NETCONF server will allocate resource
+        for this session.
+        agNewRFC4741NetconfSessionTimeout specifies the number of seconds before
+        the resources are freed if there is no operation on this session"
+    ::= { agSystem 145 }
+
+agCurRFC4741NetconfSshAccess OBJECT-TYPE
+   SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current NETCONF server over SSH access state."
+    ::= { agSystem 146 }
+
+agNewRFC4741NetconfSshAccess OBJECT-TYPE
+   SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+        }
+    MAX-ACCESS read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable/disable NETCONF server over SSH access state."
+    ::= { agSystem 147 }
+
+agCurRFC4741NetconfSshPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the NETCONF server over SSH is listening to
+         in the current configuration block."
+    ::= { agSystem 148 }
+
+agNewRFC4741NetconfSshPort OBJECT-TYPE
+    SYNTAX  INTEGER (1..65535)
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The TCP port number that the NETCONF server over SSH is listening to
+         in the new configuration block."
+    ::= { agSystem 149}
+
+
+
+agCurCfgLFDStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates whether the system will put any port
+         in an error-disabled state due to excessive link flaps.
+
+         A port will be put in an error-disabled state due to 
+         excessive link flaps if this object and the port's
+         agPortCurCfgLFDStatus object both have a value of 'enable'.
+         A port has an excessive number of link flaps if the number
+         of link flaps detected during a time period in seconds
+         indicated by agCurCfgLFDTime exceeds the maximum number of
+         allowed flaps indicated by agCurCfgLFDFlaps."
+    DEFVAL      { disable }
+    ::= { agSystem 158 }
+
+agNewCfgLFDStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object indicates whether the system should put any port
+         in an error-disabled state due to excessive link flaps.
+         Use this object to change the global setting of the Link
+         Flap Dampening error-disable action."
+    DEFVAL      { disable }
+    ::= { agSystem 159 }
+
+agCurCfgLFDFlaps OBJECT-TYPE
+    SYNTAX      INTEGER (1 .. 100)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the maximum number of flaps allowed
+         in a time period set by agCurCfgLFDTime."
+    DEFVAL      { 5 }
+    ::= { agSystem 160 }
+
+agNewCfgLFDFlaps OBJECT-TYPE
+    SYNTAX      INTEGER (1 .. 100)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object specifies the maximum number of flaps that should
+         be allowed in a time period.  Use this object to change the
+         global maximum number of flaps allowed in a time period."
+    DEFVAL      { 5 }
+    ::= { agSystem 161 }
+
+agCurCfgLFDTime OBJECT-TYPE
+    SYNTAX      INTEGER (5 .. 500)
+    UNITS       "seconds"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the length of time period in seconds
+         during which link flaps are counted."
+    DEFVAL      { 30 }
+    ::= { agSystem 162 }
+
+agNewCfgLFDTime OBJECT-TYPE
+    SYNTAX      INTEGER (5 .. 500)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object specifies the length of time period in seconds
+         that should be used to count link flaps."
+    DEFVAL      { 30 }
+    ::= { agSystem 163 }
+
+
+agCurCfgTrapSrcLoopIf OBJECT-TYPE
+    SYNTAX  INTEGER
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The index of the loopback interface that should be used
+         for the source IP of the SNMP trap; 0 means that
+         no loopback interface is used as the source of the SNMP trap."
+    ::= { agSystem 164 }
+
+agNewCfgTrapSrcLoopIf OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The index of the loopback interface that should be used
+         for the source IP of the SNMP trap; 0 means that
+         no loopback interface is used as the source of the SNMP trap."
+    ::= { agSystem 165 }
+
+
+agCfgMtm OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    mtmValue1(1),
+                    mtmValue2(2),
+                    mtmValue3(3),
+                    mtmValue4(4),
+                    mtmValue5(5)
+		   ,mtmValue6(6)
+
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object specifies the new value for MTM.
+         The available MTM values are:
+         1455-48T (1)
+         7309-CF9 (2)
+         7309-CR9 (3)
+         7309-HCE (4)
+         7309-HCD (5)
+	 7120-48T (6)"
+
+    ::= { agSystem 166 }
+
+
+
+agNewSecurityMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+        compatibility(0),
+        strict(1),
+        strictsnmpolduser(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to change switch security mode. There are thtree
+        security modes for IBM switch: strict mode, compatibility mode and strict mode
+        with SNMP not comply.
+
+        Strict mode:
+        Strict mode will have higher security level. Encryption algorithms in strict
+        mode will be compliance with the NIST SP 800-131A. Detailed information please
+        refer NIST SP 800-131A mode Functional Specification. SSH will be enabled by
+        default in strict mode for all platforms. It's strict(1) in this node.
+
+        Compatibility mode:
+        This is the default mode when switch first boot up. MD5/SHA/DES are selected as
+        Hash/Encryption algorithms. It's compatibility(2) in this node.
+
+        Strict mode with SNMP not comply:
+        To provide backward compatibility option, insecure MD5/DES are supported. It's
+        strictsnmpolduser(3) in this node.
+
+        The next time reload security mode is returned when this object ie read."
+    ::= { agSystem 177 }
+
+agCurSecurityMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+        compatibility(0),
+        strict(1),
+        strictsnmpolduser(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to change switch security mode. There are thtree
+        security modes for IBM switch: strict mode, compatibility mode and strict mode
+        with SNMP not comply.
+
+        Strict mode:
+        Strict mode will have higher security level. Encryption algorithms in strict
+        mode will be compliance with the NIST SP 800-131A. Detailed information please
+        refer NIST SP 800-131A mode Functional Specification. SSH will be enabled by
+        default in strict mode for all platforms. It's strict(1) in this node.
+
+        Compatibility mode:
+        This is the default mode when switch first boot up. MD5/SHA/DES are selected as
+        Hash/Encryption algorithms. It's compatibility(2) in this node.
+
+        Strict mode with SNMP not comply:
+        To provide backward compatibility option, insecure MD5/DES are supported. It's
+        strictsnmpolduser(3) in this node.
+
+        The current security mode is returned when this object ie read."
+    ::= { agSystem 180 }
+agNewCfgSslVersionLevel OBJECT-TYPE
+    SYNTAX  INTEGER {
+--        sslv3(0),
+        tls10(1),
+        tls11(2),
+        tls12(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "New status of SSL Server Minimum Acceptable Protocol Version."
+    ::= { agSystem 178 }
+
+
+agCurCfgSslVersionLevel OBJECT-TYPE
+    SYNTAX  INTEGER {
+--        sslv3(0),
+        tls10(1),
+        tls11(2),
+        tls12(3)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Current status of SSL Server Minimum Acceptable Protocol Version."
+    ::= { agSystem 179 }
+
+
+agCurCfgTrapHostTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AgCurCfgTrapHostEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "The table of current trap hosts configure."
+    ::= { agSystem 184 }   
+    
+agCurCfgTrapHostEntry OBJECT-TYPE
+    SYNTAX  AgCurCfgTrapHostEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A trap host configuration on the switch."
+    INDEX   { agCurCfgTrapHostIndex }
+    ::= { agCurCfgTrapHostTable 1 }
+
+AgCurCfgTrapHostEntry ::= SEQUENCE {
+    agCurCfgTrapHostIndex          Integer32,
+    agCurCfgTrapHostAddress        DisplayString ,
+    agCurCfgTrapHostCommStr        DisplayString
+   }
+
+agCurCfgTrapHostIndex OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The trap host index. Valid range is 1-16"
+    ::= { agCurCfgTrapHostEntry 1 }
+
+agCurCfgTrapHostAddress OBJECT-TYPE
+    SYNTAX  DisplayString
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The trap host address."
+    ::= { agCurCfgTrapHostEntry 2 }      
+    
+agCurCfgTrapHostCommStr OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The trap host community string."
+    ::= { agCurCfgTrapHostEntry 3 } 
+
+agNewCfgTrapHostTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AgNewCfgTrapHostEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "The table for trap host definitions in the new configuration block."
+    ::= { agSystem 185 }   
+    
+agNewCfgTrapHostEntry OBJECT-TYPE
+    SYNTAX  AgNewCfgTrapHostEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A row in the trap host definition table"
+    INDEX   { agNewCfgTrapHostIndex }
+    ::= { agNewCfgTrapHostTable 1 }
+
+AgNewCfgTrapHostEntry ::= SEQUENCE {
+    agNewCfgTrapHostIndex          Integer32,
+    agNewCfgTrapHostAddress        DisplayString ,
+    agNewCfgTrapHostCommStr        DisplayString,
+    agNewCfgTrapHostDelete         INTEGER
+   }
+
+agNewCfgTrapHostIndex OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The trap host index. Valid range is 1-16"
+    ::= { agNewCfgTrapHostEntry 1 }
+
+agNewCfgTrapHostAddress OBJECT-TYPE
+    SYNTAX  DisplayString
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+        "The trap host address in the new configuration block. 
+         Setting IPv6 value is not supported in realease 7.9.x."
+    ::= { agNewCfgTrapHostEntry 2 }      
+    
+agNewCfgTrapHostCommStr OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+        "The trap host community string in the new configuration block."
+    ::= { agNewCfgTrapHostEntry 3 }  
+    
+agNewCfgTrapHostDelete OBJECT-TYPE
+    SYNTAX  INTEGER {
+        other(1),
+        delete(2)
+        }
+    MAX-ACCESS  read-create
+    STATUS  current
+    DESCRIPTION
+        "By setting the value to delete(2), the entire row is deleted."
+    ::= { agNewCfgTrapHostEntry 4 }
+
+-- if defined(WEB_UI)  removed this as it is wrongfully tied to BBI and did not allowed
+--                     agent to compile without web folder (BBI)
+-- Syslog Configuration
+agCurCfgSyslogHost OBJECT-TYPE
+    SYNTAX  DisplayString
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The syslog host IP address in the current configuration block."
+    ::= { agSyslog 1 }
+
+agNewCfgSyslogHost OBJECT-TYPE
+    SYNTAX  DisplayString
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The syslog host IP address in the new configuration block."
+    ::= { agSyslog 2 }
+
+agCurCfgSyslog2Host OBJECT-TYPE
+    SYNTAX  DisplayString
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The second syslog host IP address in the current configuration block."
+    ::= { agSyslog 3 }
+
+agNewCfgSyslog2Host OBJECT-TYPE
+    SYNTAX  DisplayString
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The second syslog host IP address in the new configuration block."
+    ::= { agSyslog 4 }
+
+agCurCfgSyslogFac   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+	local0(1),
+	local1(2),
+	local2(3),
+	local3(4),
+	local4(5),
+	local5(6),
+	local6(7),
+	local7(8)
+	}
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The facility level of syslog host in the current configuration block."
+    ::= { agSyslog 5 }
+
+agNewCfgSyslogFac   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+	local0(1),
+	local1(2),
+	local2(3),
+	local3(4),
+	local4(5),
+	local5(6),
+        local6(7),
+	local7(8)
+	}
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The facility level of syslog host in the new configuration block."
+    ::= { agSyslog 6 }
+
+agCurCfgSyslog2Fac   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+	local0(1),
+	local1(2),
+	local2(3),
+	local3(4),
+	local4(5),
+	local5(6),
+	local6(7),
+	local7(8)
+	}
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The facility level of second syslog host in the current
+         configuration block."
+    ::= { agSyslog 7 }
+
+agNewCfgSyslog2Fac   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+	local0(1),
+	local1(2),
+	local2(3),
+	local3(4),
+        local4(5),
+	local5(6),
+        local6(7),
+	local7(8)
+	}
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The facility level of second syslog host in the new
+         configuration block."
+    ::= { agSyslog 8 }
+
+agCurCfgSyslogSev   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+        emerg0(1),
+	alert1(2),
+	crit2(3),
+	err3(4),
+	warning4(5),
+	notice5(6),
+	info6(7),
+	debug7(8)
+	}
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslog host in the current configuration block."
+    ::= { agSyslog 13 }
+
+agNewCfgSyslogSev   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+        emerg0(1),
+	alert1(2),
+	crit2(3),
+	err3(4),
+	warning4(5),
+	notice5(6),
+	info6(7),
+	debug7(8)
+	}
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslog host in the new configuration block."
+    ::= { agSyslog 14 }
+
+agCurCfgSyslog2Sev   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+        emerg0(1),
+	alert1(2),
+	crit2(3),
+	err3(4),
+	warning4(5),
+	notice5(6),
+	info6(7),
+	debug7(8)
+	}
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslog2 host in the current configuration block."
+    ::= { agSyslog 15 }
+
+agNewCfgSyslog2Sev   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+        emerg0(1),
+	alert1(2),
+	crit2(3),
+	err3(4),
+	warning4(5),
+	notice5(6),
+	info6(7),
+	debug7(8)
+	}
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslogs host in the new configuration block."
+    ::= { agSyslog 16 }
+
+agCurCfgSyslogConsoleSev OBJECT-TYPE
+    SYNTAX  INTEGER {
+        emerg0(1),
+        alert1(2),
+        crit2(3),
+        err3(4),
+        warning4(5),
+        notice5(6),
+        info6(7),
+        debug7(8)
+    }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslogs console in the current configuration block."
+    ::= { agSyslog 23 }
+    
+agNewCfgSyslogConsoleSev   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+        emerg0(1),
+        alert1(2),
+        crit2(3),
+        err3(4),
+        warning4(5),
+        notice5(6),
+        info6(7),
+        debug7(8)
+	}
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslogs console in the new configuration block."
+    ::= { agSyslog 24 }
+
+agCurCfgSyslogFlashSev OBJECT-TYPE
+    SYNTAX  INTEGER {
+        emerg0(1),
+        alert1(2),
+        crit2(3),
+        err3(4),
+        warning4(5),
+        notice5(6),
+        info6(7),
+        debug7(8)
+    }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslogs flash in the current configuration block."
+    ::= { agSyslog 25 }
+    
+agNewCfgSyslogFlashSev   OBJECT-TYPE
+    SYNTAX  INTEGER  {
+        emerg0(1),
+        alert1(2),
+        crit2(3),
+        err3(4),
+        warning4(5),
+        notice5(6),
+        info6(7),
+        debug7(8)
+	}
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The severity of syslogs flash in the new configuration block."
+    ::= { agSyslog 26 }
+
+agClrSyslogMsgs OBJECT-TYPE
+    SYNTAX  INTEGER {
+        other(1),
+        reset(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Clears all current Syslog messages."
+    ::= { agSyslog 9 }
+
+agSyslogMsgTableMaxSize OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The maximum number of rows in the syslog message table."
+    ::= { agSyslog 10 }
+
+agCurCfgSyslogHostPort OBJECT-TYPE
+    SYNTAX  INTEGER {
+        data(1),
+        mgt(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Choose the port that the primary Syslog server is connected to."
+    ::= { agSyslog 17 }
+
+agNewCfgSyslogHostPort OBJECT-TYPE
+    SYNTAX  INTEGER {
+        data(1),
+        mgt(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Choose the port that the primary Syslog server is connected to."
+    ::= { agSyslog 18 }
+
+agCurCfgSyslog2HostPort OBJECT-TYPE
+    SYNTAX  INTEGER {
+        data(1),
+        mgt(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Choose the port that the secondary Syslog server is connected to."
+    ::= { agSyslog 19 }
+
+agNewCfgSyslog2HostPort OBJECT-TYPE
+    SYNTAX  INTEGER {
+        data(1),
+        mgt(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Choose the port that the secondary Syslog server is connected to."
+    ::= { agSyslog 20 }
+
+agCurCfgSyslogSrcLoopIf OBJECT-TYPE
+    SYNTAX  INTEGER
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The index of the loopback interface that should be used
+         for the source IP of the syslog message; 0 means that
+         no loopback interface is used as the source of the syslog message."
+    ::= { agSyslog 21 }
+
+agNewCfgSyslogSrcLoopIf OBJECT-TYPE
+    SYNTAX  INTEGER
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The index of the loopback interface that should be used 
+         for the source IP of the syslog message; 0 means that
+         no loopback interface is used as the source of the syslog message."
+    ::= { agSyslog 22 }
+
+agSyslogMsgTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AgSyslogMsgTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "The table of syslog messages."
+    ::= { agSyslog 11 }
+
+agSyslogMsgTableEntry OBJECT-TYPE
+    SYNTAX  AgSyslogMsgTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A syslog message stored on the switch."
+    INDEX   { agSyslogMsgIndex }
+    ::= { agSyslogMsgTable 1 }
+
+AgSyslogMsgTableEntry ::= SEQUENCE {
+    agSyslogMsgIndex          Integer32,
+    agSyslogMessage           DisplayString
+    }
+
+agSyslogMsgIndex OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The syslog message table index."
+    ::= { agSyslogMsgTableEntry 1 }
+
+agSyslogMessage OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The syslog message."
+    ::= { agSyslogMsgTableEntry 2 }
+
+agLog OBJECT IDENTIFIER ::= { agSyslog 12 }
+
+agNewCfgSyslogTrapConsole OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable console syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 1 }
+
+agCurCfgSyslogTrapConsole OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable console syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 2 }
+
+agNewCfgSyslogTrapSystem OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable system level syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 3 }
+
+agCurCfgSyslogTrapSystem OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable system level syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 4 }
+
+agNewCfgSyslogTrapMgmt OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable management(flash, config, login) syslog and SNMP
+         trap in the new configuration block."
+    ::= { agLog 5 }
+
+agCurCfgSyslogTrapMgmt OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable management(flash, config, login) syslog and SNMP
+         trap, as configured in the current configuration block."
+    ::= { agLog 6 }
+
+agNewCfgSyslogTrapCli OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable CLI generated error syslog and SNMP trap in the
+	     new configuration block."
+    ::= { agLog 7 }
+
+agCurCfgSyslogTrapCli OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable CLI generated error syslog and SNMP trap, as
+         configured in the current configuration block."
+    ::= { agLog 8 }
+
+agNewCfgSyslogTrapStg OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable spanning tree syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 9 }
+
+agCurCfgSyslogTrapStg OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable spanning tree syslog and SNMP trap, as
+         configured in the current configuration block."
+    ::= { agLog 10 }
+
+agNewCfgSyslogTrapVlan OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable VLAN syslog and SNMP trap in the new
+         configuration block."
+    ::= { agLog 11 }
+
+agCurCfgSyslogTrapVlan OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable VLAN syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 12 }
+
+
+
+agNewCfgSyslogTrapSsh OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable SSH, RADIUS syslog and SNMP trap in the new
+         configuration block."
+    ::= { agLog 19 }
+
+agCurCfgSyslogTrapSsh OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable SSH, RADIUS syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 20 }
+
+agNewCfgSyslogTrapVrrp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable VRRP syslog and SNMP trap in the new
+         configuration block."
+    ::= { agLog 21 }
+
+agCurCfgSyslogTrapVrrp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable VRRP syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 22 }
+
+agNewCfgSyslogTrapBgp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable BGP syslog and SNMP trap in the new
+         configuration block."
+    ::= { agLog 23 }
+
+agCurCfgSyslogTrapBgp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable BGP syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 24 }
+
+agNewCfgSyslogTrapNtp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable NTP syslog and SNMP trap in the new
+         configuration block."
+    ::= { agLog 25 }
+
+agCurCfgSyslogTrapNtp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable NTP syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 26 }
+
+agNewCfgSyslogTrapIp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable IP related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 31 }
+
+agCurCfgSyslogTrapIp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable IP related syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 32 }
+
+agNewCfgSyslogTrapWeb OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable WEBUI related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 35 }
+
+agCurCfgSyslogTrapWeb OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable WEBUI related syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 36 }
+
+
+
+agNewCfgSyslogTrapOspf OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable OSPF related syslog and SNMP trap
+         in the new configuration block."
+    ::= { agLog 41 }
+
+agCurCfgSyslogTrapOspf OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable OSPF related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 42 }
+
+
+agNewCfgSyslogTrapRmon OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable RMON related syslog and SNMP trap
+         in the new configuration block."
+    ::= { agLog 45 }
+
+agCurCfgSyslogTrapRmon OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable RMON related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 46 }
+
+
+agNewCfgSyslogTrap8021x OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable 802.1x related syslog and SNMP trap
+         in the new configuration block."
+    ::= { agLog 49 }
+
+agCurCfgSyslogTrap8021x OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable 802.1x related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 50 }
+
+-- 802.1x port stats table
+
+dot1xPortStatsTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF Dot1xPortStatsTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "The table of 802.1x port statistics."
+    ::= { portStats 2 }
+
+dot1xPortStatsTableEntry OBJECT-TYPE
+    SYNTAX  Dot1xPortStatsTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A row in the 802.1x  port stats table."
+    INDEX   { dot1xPortStatsIndx }
+    ::= { dot1xPortStatsTable 1 }
+
+Dot1xPortStatsTableEntry ::=
+    SEQUENCE {
+	dot1xPortStatsIndx PortNumber,
+	eapolFramesRx Integer32,
+	eapolFramesTx Integer32,
+	eapolStartFramesRx Integer32,
+	eapolLogoffFramesRx  Integer32,
+	eapolRespIdFramesRx Integer32,
+	eapolRespFramesRx  Integer32,
+	eapolReqIdFramesTx Integer32,
+	eapolReqFramesTx Integer32,
+	invalidEapolFramesRx Integer32,
+	eapLengthErrorFramesRx Integer32,
+	authEntersConnecting Integer32,
+	authEapLogoffsWhileConnecting Integer32,
+	authEntersAuthenticating  Integer32,
+	authSuccessesWhileAuthenticating Integer32,
+	authTimeoutsWhileAuthenticating Integer32,
+	authFailWhileAuthenticating Integer32,
+	authReauthsWhileAuthenticating 	Integer32,
+	authEapStartsWhileAuthenticating Integer32,
+	authEapLogoffWhileAuthenticating Integer32,
+	authReauthsWhileAuthenticated 	Integer32,
+	authEapStartsWhileAuthenticated  Integer32,
+	authEapLogoffWhileAuthenticated  Integer32,
+	backendResponses Integer32,
+	backendAccessChallenges  Integer32,
+	backendOtherRequestsToSupplicant Integer32,
+	backendNonNakResponsesFromSupplicant Integer32,
+	backendAuthSuccesses 	Integer32,
+	backendAuthFails Integer32,
+        lastEapolFrameVersion Integer32,
+        lastEapolFrameSource MacAddress
+    }
+
+dot1xPortStatsIndx OBJECT-TYPE
+    SYNTAX  PortNumber
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The 802.1x port stats index."
+    ::= { dot1xPortStatsTableEntry 1 }
+
+eapolFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 2 }
+
+eapolFramesTx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 3 }
+
+eapolStartFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 4 }
+
+
+eapolLogoffFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 5 }
+
+eapolRespIdFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 6 }
+
+eapolRespFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 7 }
+
+eapolReqIdFramesTx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 8 }
+
+
+eapolReqFramesTx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 9 }
+
+invalidEapolFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= {dot1xPortStatsTableEntry 10  }
+
+eapLengthErrorFramesRx OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 11 }
+
+authEntersConnecting  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 12 }
+
+
+authEapLogoffsWhileConnecting OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 13 }
+
+authEntersAuthenticating  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 14 }
+
+authSuccessesWhileAuthenticating  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 15 }
+
+authTimeoutsWhileAuthenticating OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 16 }
+
+authFailWhileAuthenticating OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 17 }
+
+authReauthsWhileAuthenticating  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 18 }
+
+authEapStartsWhileAuthenticating  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 19 }
+
+authEapLogoffWhileAuthenticating  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 20 }
+
+
+authReauthsWhileAuthenticated  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 21 }
+
+authEapStartsWhileAuthenticated  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 22 }
+
+authEapLogoffWhileAuthenticated  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 23 }
+
+backendResponses  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 24 }
+
+backendAccessChallenges  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 25 }
+
+backendOtherRequestsToSupplicant  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 26 }
+
+backendNonNakResponsesFromSupplicant  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 27 }
+
+backendAuthSuccesses  OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 28 }
+
+backendAuthFails   OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 29 }
+
+lastEapolFrameVersion   OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 30 }
+
+lastEapolFrameSource   OBJECT-TYPE
+    SYNTAX MacAddress
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        ""
+    ::= { dot1xPortStatsTableEntry 31 }
+
+
+
+agNewCfgSyslogTrapCfg OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable CFG related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 53 }
+
+agCurCfgSyslogTrapCfg OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable CFG related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 54 }
+
+agNewCfgSyslogTrapServer OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable Server related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 55 }
+
+agCurCfgSyslogTrapServer OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable Server related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 56 }
+
+agNewCfgSyslogTrapDifftrak OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable Difftrak related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 57 }
+
+agCurCfgSyslogTrapDifftrak OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable Difftrak related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 58 }
+
+
+agNewCfgSyslogTrapHotlinks             OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enabled(1),
+                    disabled(2)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Enable or disable Hot Links related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 61 }
+
+agCurCfgSyslogTrapHotlinks             OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    enabled(1),
+                    disabled(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Enable or disable Hot Links related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 62 }
+
+agNewCfgSyslogTrapLldp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable LLDP related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 63 }
+
+agCurCfgSyslogTrapLldp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable LLDP related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 64 }
+
+agNewCfgSyslogTrapAll OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all syslog and SNMP traps in the
+         new configuration block."
+    ::= { agLog 65 }
+
+agCurCfgSyslogTrapAll OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all syslog and SNMP traps, as configured
+         in the current configuration block."
+    ::= { agLog 66 }
+agNewCfgSyslogTrapIpv6 OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable IPv6 related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 67 }
+
+agCurCfgSyslogTrapIpv6 OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable IPv6 related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 68 }
+
+agNewCfgSyslogTrapFailover OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable failover related syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 73 }
+
+agCurCfgSyslogTrapFailover OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable failover related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 74 }
+
+agNewCfgSyslogTrapLacp  OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable LACP syslog and SNMP trap in the
+         new configuration block."
+    ::= { agLog 77 }
+
+agCurCfgSyslogTrapLacp  OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable LACP syslog and SNMP trap, as configured
+         in the current configuration block."
+    ::= { agLog 78 }
+
+agNewCfgSyslogTrapLink OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all syslog and SNMP traps, in link
+         up/down."
+    ::= { agLog 79 }
+
+agCurCfgSyslogTrapLink OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all syslog and SNMP traps, as currently
+         configured in link up/down."
+    ::= { agLog 80 }
+
+agNewCfgSyslogTrapOspfv3 OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable OSPFv3 related syslog and SNMP trap
+         in the new configuration block."
+    ::= { agLog 81 }
+
+agCurCfgSyslogTrapOspfv3 OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable OSPFv3 related syslog and SNMP trap,
+         as configured in the current configuration block."
+    ::= { agLog 82 }
+
+agNewCfgSyslogTrapDcbx OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all DCBX-related syslog and SNMP traps."
+    ::= { agLog 85 }
+
+agCurCfgSyslogTrapDcbx OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all DCBX-related syslog and SNMP traps."
+    ::= { agLog 86 }
+
+agNewCfgSyslogTrapFcoe OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all FCOE-related syslog and SNMP traps."
+    ::= { agLog 87 }
+
+agCurCfgSyslogTrapFcoe OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all FCOE-related syslog and SNMP traps."
+    ::= { agLog 88 }
+
+agNewCfgSyslogTrapVm OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all VM-related syslog and SNMP traps."
+    ::= { agLog 89 }
+
+agCurCfgSyslogTrapVm OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all VM-related syslog and SNMP traps."
+    ::= { agLog 90 }
+
+agNewCfgSyslogTrapVnic OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all VNIC-related syslog and SNMP traps."
+    ::= { agLog 91 }
+
+agCurCfgSyslogTrapVnic OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all VNIC-related syslog and SNMP traps."
+    ::= { agLog 92 }
+
+agNewCfgSyslogTrapCfgchg OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable configuration change related syslog and SNMP trap
+         in the new configuration block." 
+    ::= { agLog 93 }
+
+agCurCfgSyslogTrapCfgchg OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable configuration change related syslog and SNMP trap, 
+         as configured in the current configuration block." 
+    ::= { agLog 94 }
+
+agNewCfgSyslogTrapVlag OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable Vlag related syslog and SNMP trap." 
+    ::= { agLog 95 }
+
+agCurCfgSyslogTrapVlag OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable Vlag related syslog and SNMP trap." 
+    ::= { agLog 96 }
+
+
+agNewCfgSyslogTrapIgmpGroup OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all IGMP GROUP-related syslog and SNMP traps."
+    ::= { agLog 99 }
+
+agCurCfgSyslogTrapIgmpGroup OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all IGMP GROUP-related syslog and SNMP traps."
+    ::= { agLog 100 }
+
+agNewCfgSyslogTrapIgmpMrouter OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all IGMP MROUTER-related syslog and SNMP traps."
+    ::= { agLog 101 }
+
+agCurCfgSyslogTrapIgmpMrouter OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all IGMP MROUTER-related syslog and SNMP traps."
+    ::= { agLog 102 }
+
+agNewCfgSyslogTrapIgmpQuerier OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all IGMP QUERIER-related syslog and SNMP traps."
+    ::= { agLog 103 }
+
+agCurCfgSyslogTrapIgmpQuerier OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all IGMP QUERIER-related syslog and SNMP traps."
+    ::= { agLog 104 }
+
+agNewCfgSyslogTrapMld OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all MLD-related syslog and SNMP traps."
+    ::= { agLog 105 }
+
+agCurCfgSyslogTrapMld OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all MLD-related syslog and SNMP traps."
+    ::= { agLog 106 }
+
+agNewCfgSyslogTrapPrivateVlan OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all Private VLAN-related syslog and SNMP traps,
+         as configured in the new configuration block."
+    ::= { agLog 107 }
+
+agCurCfgSyslogTrapPrivateVlan OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all Private VLAN-related syslog and SNMP traps,
+         as configured in the current configuration block."
+    ::= { agLog 108 }
+
+agNewCfgSyslogTrapSlp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all SLP-related syslog and SNMP traps,
+         as configured in the new configuration block."
+    ::= { agLog 109 }
+
+agCurCfgSyslogTrapSlp OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enabled(1),
+        disabled(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Enable or disable all SLP-related syslog and SNMP traps,
+         as configured in the current configuration block."
+    ::= { agLog 110 }
+
+
+-- TFTP Config
+agTransferServer OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The FTP/TFTP server IP address or domain name."
+    ::= { agTransfer 1 }
+
+agTransferImage OBJECT-TYPE
+    SYNTAX  INTEGER {
+        image1(2),
+        image2(3),
+        boot(4)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Whether the image file should be loaded in image1 or image2 in flash."
+    ::= { agTransfer 2 }
+
+agTransferImageFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The image file name to be transferred."
+    ::= { agTransfer 3 }
+
+agTransferCfgFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The configuration file name."
+    ::= { agTransfer 4 }
+
+agTransferDumpFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The core dump file name."
+    ::= { agTransfer 5 }
+
+agTransferAction OBJECT-TYPE
+    SYNTAX  INTEGER {
+        other(1),
+        img-get(2),
+        cfg-get(3),
+        cfg-put(4),
+        dump-put(5),
+        img-put(7),
+        tsdump-put(8)
+        ,ca-get(14)
+        ,hostcert-get(15)
+        ,hostkey-get(16)
+        ,pubkey-get(17)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "This is an action object to perform various FTP/TFTP Get or Put functions.
+         The FTP/TFTP sever is specified in agTransferServer object.
+	 img-get(2)    - Download switch image from a specified image
+                         file(agTransferImageFileName) on the FTP/TFTP server to
+	                 the destinated storage(agTransferImage).
+                         The duration of the action will depend on the image 
+                         downloading and writting time on the network element.
+                         Sugguest 150 seconds timeout setting in MIB Browser to get 
+                         the correct response for this action.
+	 cfg-get(3)    - Download switch configuration from a specified
+                         file(agTransferCfgFileName) on the FTP/TFTP server.
+	 cfg-put(4)    - Upload switch configuration to a specified
+                         file(agTransferCfgFileName) on the FTP/TFTP server.
+	 dump-put(5)   - Download switch core dump to a specified
+                         file(agTransferDumpFileName) on the FTP/TFTP server.
+	 bkpdump-put(6)- Download switch backup core dump to a specified
+                         file(agTransferDumpFileName) on the FTP/TFTP server.
+         img-put(7)    - Upload specified switch image to a specified image
+                         file(agTransferImageFileName) on the FTP/TFTP server.
+         tsdump-put(8) - Download switch tech support dump to a specified
+                         file(agTransferTSDumpFileName) on the FTP/TFTP server.
+	 bogon-get(9)  - Download bogon config file from a specified bogon
+                         file(uses agTransferImageFileName) on the FTP/TFTP server.
+    ca-get(14)         - Download CA root certificate from a specified
+                         file(agTransferCaFileName) on the TFTP server. 
+                         This command did not support FTP.
+    hostcert-get(15)   - Download host certificate from a specified
+                         file(agTransferHostCertFileName) on the TFTP server.
+                         This command did not support FTP.
+    hostkey-get(16)    - Download host private key from a specified
+                         file(agTransferHostKeyFileName) on the TFTP server.
+                         This command did not support FTP.
+    pubkey-get(17)     - Download SSH client public key from a specified
+                         file(agTransferPublicKeyFileName) on the TFTP/SFTP server.
+                         This command did not support FTP.
+         other(1) is returned always when read."
+    ::= { agTransfer 6 }
+
+agTransferLastActionStatus OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The recorded status of the previous FTP/TFTP activity."
+    ::= { agTransfer 7 }
+
+agTransferPort OBJECT-TYPE
+    SYNTAX  INTEGER {
+        data(1),
+        mgt(2)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "Specify whether the FTP/TFTP operation should be performed over the
+         data port or the management port."
+    ::= { agTransfer 8 }
+
+agTransferUserName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The username for the FTP server or blank for TFTP server."
+    ::= { agTransfer 9 }
+
+agTransferPassword OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The password for the FTP server. For security reason, an empty string will be returned when the OID is read."
+    ::= { agTransfer 10 }
+
+agTransferTSDumpFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The TS dump file name."
+    ::= { agTransfer 11 }
+
+
+agTransferLastConfigurationActionStatus OBJECT-TYPE
+    SYNTAX INTEGER {
+        successfully(1),
+        failed(2)
+        }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The status of the last configuration action using the file ftp/tftp'd
+         from server."
+    ::= { agTransfer 14 }
+
+agTransferCaFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The CA certificate file name."
+    ::= { agTransfer 15 }
+    
+agTransferHostCertFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The Host certificate file name."
+    ::= { agTransfer 16 }
+    
+agTransferHostKeyFileName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The Host private key file name."
+    ::= { agTransfer 17 }
+
+agTransferProtocol OBJECT-TYPE
+    SYNTAX INTEGER {
+        tftp(1),
+        ftp(2),
+        sftp(3)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The protocol used by this transfer."
+    ::= { agTransfer 18 }
+
+agServerPort OBJECT-TYPE
+    SYNTAX INTEGER {
+        tftp(69),
+        ftp(21),
+        sftp(22)
+        }
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The port is listened on the server."
+    ::= { agTransfer 19 }
+
+
+agTransferPublicKeyUserName  OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..64))
+    MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+	    "The user of the public key file."
+	::= { agTransfer 21 }
+	
+agTransferPublicKeyFileName  OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..128))
+    MAX-ACCESS  read-write
+    STATUS  current
+    DESCRIPTION
+        "The client pulic key file name."
+    ::= { agTransfer 22 }
+
+
+
+-- Agent Port Table
+
+agPortTableMaxEnt OBJECT-TYPE
+    SYNTAX  Integer32
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The maximum number of rows in the port configuration host table."
+    ::= { agPortConfig 1 }
+
+agPortCurCfgTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AgPortCurCfgTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "The table of port configuration in the current configuration block."
+    ::= { agPortConfig 2 }
+
+agPortCurCfgTableEntry OBJECT-TYPE
+    SYNTAX  AgPortCurCfgTableEntry
+    MAX-ACCESS  not-accessible
+    STATUS  current
+    DESCRIPTION
+        "A row in the port table in the current configuration block."
+    INDEX   { agPortCurCfgIndx }
+    ::= { agPortCurCfgTable 1 }
+
+AgPortCurCfgTableEntry ::= SEQUENCE {
+    agPortCurCfgIndx             PortNumber,
+    agPortCurCfgState            INTEGER,
+    agPortCurCfgVlanTag          INTEGER,
+    agPortCurCfgRmon             INTEGER,
+    agPortCurCfgPVID             Integer32,
+    agPortCurCfgGigEthAutoNeg    INTEGER,
+    agPortCurCfgGigEthFctl       INTEGER,
+    agPortCurCfgLinkTrap         INTEGER,
+    agPortCurCfgGigEthSpeed      INTEGER,
+    agPortCurCfgGigEthMode       INTEGER,
+
+    agPortCurCfgDscpRemarking    INTEGER,
+    agPortCurCfgTagPVID          INTEGER,
+    agPortCurCfgMulticastThreshold         INTEGER,
+    agPortCurCfgMulticastThresholdRate     

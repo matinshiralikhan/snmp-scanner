@@ -1,0 +1,1420 @@
+-- *****************************************************************
+-- CISCO-MEDIATRACE-MIB
+-- Definitions of managed objects describing Mediatrace.
+--   
+-- August 2012, Gaurang Mokashi, Arthur Lin
+--   
+-- Copyright (c) 2012 by cisco Systems, Inc.
+-- All rights reserved.
+--   
+-- *****************************************************************
+
+CISCO-MEDIATRACE-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Counter32,
+    Counter64,
+    Gauge32,
+    Integer32,
+    Unsigned32
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION,
+    RowStatus,
+    TimeStamp,
+    TruthValue
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    InetAddress,
+    InetAddressType,
+    InetPortNumber
+        FROM INET-ADDRESS-MIB
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    VlanId
+        FROM Q-BRIDGE-MIB
+    FlowMetricValue
+        FROM CISCO-FLOW-MONITOR-TC-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoMediatraceMIB MODULE-IDENTITY
+    LAST-UPDATED    "201208230000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-mediatrace@cisco.com"
+    DESCRIPTION
+        "Mediatrace helps to isolate and troubleshoot network
+        degradation problems by enabling a network administrator 
+        to discover an Internet Protocol (IP) flow's path, 
+        dynamically enable monitoring capabilities on the nodes 
+        along the path, and collect information on a hop-by-hop basis.  
+        This information includes, among other things, flow 
+        statistics, and utilization information for incoming and 
+        outgoing interfaces, CPUs, and memory, as well as any changes
+        to IP routes.
+
+        This information can be retrieved by configuring Cisco 
+        Mediatrace to start a recurring monitoring session at 
+        a specific time and on specific days.  The session can be 
+        configured to specify which metrics to collect, and how 
+        frequently they are collected.  The hops along the path 
+        are automatically discovered as part of the operation.
+
+        This module defines a MIB for the features of
+        configuring Mediatrace sessions and obtain statistics 
+        data for a particular hop at a specific time.      
+
+        INITIATOR/RESPONDER 
+        ====================
+        At the top level, this MIB module describes the initiator
+        and responder roles for the device.  The scalar objects 
+        corresponding to each role are used to enable and set 
+        parameters like maximum sessions supported, IP address used 
+        for enabling the initiator,etc.  Some of the scalar objects are 
+        used to obtain information about a particular role for the 
+        device.  At a time the device supports a single initiator 
+        and/or single responder.
+
+        The following scalar objects are used for enabling the 
+        initiator,
+
+                  +---------> cMTInitiatorEnable
+                  +---------> cMTInitiatorSourceInterface 
+                  +---------> cMTInitiatorSourceAddressType
+                  +---------> cMTInitiatorSourceAddress
+                  +---------> cMTInitiatorMaxSessions
+
+        In addition to the above objects, the following objects are 
+        used for obtaining information about the initiator role on 
+        the device,
+
+                  +---------> cMTInitiatorSoftwareVersionMajor
+                  +---------> cMTInitiatorSoftwareVersionMinor
+                  +---------> cMTInitiatorProtocolVersionMajor
+                  +---------> cMTInitiatorProtocolVersionMinor
+                  +---------> cMTInitiatorConfiguredSessions
+                  +---------> cMTInitiatorPendingSessions
+                  +---------> cMTInitiatorInactiveSessions
+                  +---------> cMTInitiatorActiveSessions
+
+        The following scalar objects are used for enabling the 
+        responder,
+
+                  +---------> cMTResponderEnable
+                  +---------> cMTResponderMaxSessions
+
+        In addition to the above objects, the following object is used
+        for obtaining information about the responder role on the 
+        device,
+
+                  +---------> cMTResponderActiveSessions
+
+
+        CONTROL TABLES
+        ===============
+        At the next level,  this MIB module describes the entities -
+        path specifier, flow specifier, session params and profile.
+        This section also includes the session and scheduling entities.
+
+        Each row in the cMTSessionTable corresponds to a single
+        session.  The session is a container and hence the path
+        specifier, flow specifier, session params and profile 
+        objects for each session point to the corresponding entities
+        in the cMTPathSpecifierTable, cMTFlowSpecifierTable,
+        cMTSessionParamsTable, cMTMediaMonitorProfileTable and
+        cMTSystemProfileTable tables.
+
+            o cMTPathSpecifierTable - describes path specifiers.
+            o cMTFlowSpecifierTable - describes flow specifiers.
+            o cMTSessionParamsTable - describes session params entities.
+            o cMTMediaMonitorProfileTable - describes media monitor profile.
+            o cMTSystemProfileTable - describes system profiles.
+
+
+        The cMTSessionTable has a sparse dependent relationship with 
+        each of these tables, as there exist situations when data from
+        those tables may not be used for a particular session, 
+        including :
+            1) The session using system profile does not need flow 
+               specifier.
+            2) The session using media monitor profile may not need
+               optional flow specifier.
+            3) The session may only use one of the two profiles, system
+               or media monitor.
+
+
+          o cMTSessionTable - describes sessions.
+          o cMTScheduleTable - describes scheduling entities for
+                                the sessions.
+
+        The cMTScheduleTable has sparse dependent relationship on the 
+        cMTSessionTable, as there exist situations when the a session 
+        is not available for scheduling, including - a session is 
+        created but is not yet scheduled.
+
+                                           +----------------------+
+                                           | cMTPathSpecifierTable|
+                                           |                      |
+                                       +-----------------------------+
+                                       | cMTPathSpecifierName = ps1  |
+                                       +-----------------------------+
+                                           |                      | 
+                                       +-----------------------------+
+                                       | cMTPathSpecifierName = ps2  |
+                                       +-----------------------------+
+                                           :                      :
+                                           :                      :
+                                       +-----------------------------+
+                                       | cMTPathSpecifierName = ps6  |
+                                       +-----------------------------+
+                                           |                      | 
+                                           +----------------------+
+
+
+                                           +----------------------+
+                                           | cMTFlowSpecifierTable|
+                                           |                      | 
+                                       +-----------------------------+
+                                       | cMTFlowSpecifierName = fs1  |
+                                       +-----------------------------+
+                                           |                      | 
+                                       +-----------------------------+
+                                       | cMTFlowSpecifierName = fs2  |
+                                       +-----------------------------+
+                                           :                      :
+                                           :                      :
+                                       +-----------------------------+
+                                       | cMTFlowSpecifierName = fs6  |
+                                       +-----------------------------+
+                                           |                      | 
+                                           +----------------------+
+
+
+        +-------------------------+              +----------------------+
+        |   cMTSessionTable       |              | cMTSessionParamsTable|
+        |                         |              |                      | 
+        +-------------------------------------+  +--------------------------+
+        | cMTSessionNumber = 1                |  |cMTSessionParamsName = sp1|
+        | +---------------------------------+ |  +--------------------------+
+        | |cMTSessionPathSpecifierName = ps1| |    |                      | 
+        | +---------------------------------+ |  +--------------------------+
+        |                                     |  |cMTSessionParamsName = sp2|  
+        | +---------------------------------+ |  +--------------------------+
+        | |cMTSessionParamName = sp1        | |    :                       :
+        | +---------------------------------+ |    :                       :
+        |                                     |  +--------------------------+
+        | +---------------------------------+ |  |cMTSessionParamsName = sp5|
+        | |cMTSessionProfileName = rtp1     | |  +--------------------------+
+        | +---------------------------------+ |    |                       |
+        |                                     |    +-----------------------+
+        | +---------------------------------+ |
+        | |cMTSessionFlowSpecifierName = fs1| |
+        | +---------------------------------+ |
+        |                                     | 
+        | +---------------------------------+ |
+        | |cMTSessionTraceRouteEnabled = T  | |
+        | +---------------------------------+ |
+        |                                     | 
+        +-------------------------------------+
+        |                         |
+        |                         |              
+        +-------------------------------------+
+        | cMTSessionNumber = 2                |   
+        | +---------------------------------+ |  +---------------------------+
+        | |cMTSessionPathSpecifierName = ps2| |  |cMTMediaMonitorProfileTable|
+        | +---------------------------------+ |  |                           |
+        |                                     | +-----------------------------+  
+        | +---------------------------------+ | |cMTMediaMonitorProfileName   | 
+        | |cMTSessionParamName = sp5        | | |                   =rtp1     |
+        | +---------------------------------+ | +-----------------------------+ 
+        |                                     |  |                           | 
+        | +---------------------------------+ | +-----------------------------+
+        | |cMTSessionProfileName = intf1    | | |cMTMediaMonitorProfileName   |
+        | +---------------------------------+ | |                   =rtp1     |
+        |                                     | +-----------------------------+ 
+        | +---------------------------------+ |  :                           :
+        | |cMTSessionTraceRouteEnabled = T  | |  :                           :
+        | +---------------------------------+ | +-----------------------------+  
+        |                                     | |cMTMediaMonitorProfileName   | 
+        +-------------------------------------+ |                   =tcp1     |
+        :                        :              +-----------------------------+
+        :                        :               |                           |
+        +-------------------------------------+  +---------------------------+
+        | cMTSessionNumber = 10               |   
+        | +---------------------------------+ |
+        | |cMTSessionPathSpecifierName = ps1| |
+        | +---------------------------------+ |
+        |                                     |  
+        | +---------------------------------+ |
+        | |cMTSessionParamName = sp1        | |
+        | +---------------------------------+ |
+        |                                     | 
+        | +---------------------------------+ |
+        | |cMTSessionProfileName = tcp1     | |
+        | +---------------------------------+ |
+        |                                     | 
+        | +---------------------------------+ |
+        | |cMTSessionTraceRouteEnabled = T  | |
+        | +---------------------------------+ |
+        |                                     | 
+        +-------------------------------------+
+        |                         |
+        |                         |
+        +-------------------------+  
+                                           +----------------------+
+                                           | cMTSystemProfileTable|
+                                           |                      | 
+                                       +-----------------------------+
+                                       | cMTSystemProfileName = intf1|
+                                       +-----------------------------+
+                                           |                      | 
+                                       +-----------------------------+
+                                       | cMTSystemProfileName = cpu1 |
+                                       +-----------------------------+
+                                           :                      :
+                                           :                      :
+                                       +-----------------------------+
+                                       | cMTSystemProfileName = intf2|
+                                       +-----------------------------+
+                                           |                      | 
+                                           +----------------------+
+
+
+        DEFINITIONS
+        ===============
+
+        Mediatrace Initiator -
+                   This is the entity that supports creation of 
+                   periodic sessions using global session id.  
+                   Initiator can send request, collects the 
+                   responses to those request and processes 
+                   them for reporting.  
+                   Henceforth, it will be referred as initiator.    
+
+        Mediatrace Responder -
+                   This is the entity that queries local database and 
+                   features to obtain information based on the request
+                   sent by the Initiator as part of a session.  
+                   The collected information is sent as response to 
+                   the initiator to match the session.  Henceforth, 
+                   it will be referred as responder.
+
+        Meta-data -
+                   Meta information about the flow not contained 
+                   in the data packet.  Examples of such information 
+                   are global session id, multi party session id, 
+                   type of application that is generating this flow 
+                   e.g., telepresence.  
+
+        Meta-data global session identifier - 
+                   it is one of the meta-data attributes which uniquely
+                   identifies a flow globally and is used to query the
+                   meta-data database for obtaining the corresponding
+                   5-tuple (destination address, destination port, 
+                   source address, source port and IP protocol) for 
+                   path specifier or flow specifier.
+
+        Path -
+                   This specifies the route taken by the Mediatrace
+                   request for a particular session.  This can be 
+                   specified in terms of single or multiple 5-tuple 
+                   parameters - destination address, destination port, 
+                   source address, source port and IP protocol.  
+                   Gateway address and VLAN are required in cases 
+                   where the path starts from network element without 
+                   IP address.  This is specified using path specifier 
+                   entity.
+
+        Path Specifier -                     
+                   The path specifier is generally specified using 
+                   complete or partial 5-tuple (destination address, 
+                   destination port, source address, source port and 
+                   IP protocol) for Layer 3 initiator.  Gateway and
+                   VLAN ID are required for a Layer 2 initiator.  It 
+                   can also use the meta-data Global session Id to
+                   specify the 5-tuple.
+
+                   A single row corresponds to a path specifier which 
+                   is created or destroyed when a path specifier is 
+                   added or removed.  Each path specifier entry is 
+                   uniquely identified by cMTPathSpecifierName.
+
+            Examples of a path specifier are as follows, 
+
+            path-specifier (ps1)+-------> destination address (10.10.10.2)
+                                +-------> destination port (12344)
+                                +-------> source address (10.10.12.2)
+                                +-------> source port (12567)
+                                +-------> IP protocol (UDP)
+                                +-------> gateway (10.10.11.2)
+                                +-------> VLAN ID (601)
+
+            path-specifier (ps2)+-------> meta-data global identifier 
+                                          (345123456)
+
+        Flow -    
+                   A unidirectional stream of packets conforming to
+                   a classifier.  For example, packets having a 
+                   particular source IP address, destination IP
+                   address, protocol type, source port number, 
+                   and destination port number.  This is 
+                   specified using a flow specifier entity.
+
+        Flow Specifier -                     
+                   The flow specifier is generally specified using 
+                   complete or partial 5-tuple (destination address, 
+                   destination port, source address, source port and 
+                   IP protocol).  It can also use the meta-data Global
+                   session Id to specify the 5-tuple.
+
+                   A single row corresponds to a flow specifier which 
+                   is created or destroyed when a flow specifier is 
+                   added or removed.  Each flow specifier entry is 
+                   uniquely identified by cMTFlowSpecifierName.
+
+            Examples of a flow specifier is as follows,
+
+            flow-specifier (fs1)+-------> destination address(10.11.10.2)
+                                +-------> destination port (12344)
+                                +-------> source address (10.11.12.2)
+                                +-------> source port (12567)
+                                +-------> IP protocol (UDP)
+
+            flow-specifier (fs2)+-------> meta-data global identifier 
+                                          (345123456)
+
+        Metric -   
+                   It defines a measurement that reflects the quality 
+                   of a traffic flow or a resource on a hop or along 
+                   the path e.g.  number of packets for a flow, memory 
+                   utilization on a hop, number of dropped packets on 
+                   an interface, etc.  
+
+        Metric-list - 
+                   It defines logical grouping of related metrics e.g.
+                   Metric-list CPU has 1% and 2% CPU utilization 
+                   metric, Metric-list interface has ingress interface 
+                   speed, egress interface speed, etc.
+
+        Profile -
+                   It defines the set of metric-lists to be collected 
+                   from the devices along the path.  It can also 
+                   include additional parameters which are required for 
+                   collecting the metric e.g., sampling interval (also 
+                   referred as monitor interval), etc.  A Profile can 
+                   include a set of related metric-lists along with 
+                   related configuration parameters.  The metrics 
+                   could be the media monitoring (also referred as 
+                   performance monitoring) metrics such as jitter, 
+                   packet loss, bit rate etc., or system resource 
+                   utilization metrics or interface counters.  Two 
+                   profiles, System profile and Media Monitoring 
+                   (Performance Monitoring) Profile are supported.
+
+             The different profiles, metric-lists and metrics are 
+             listed below,
+
+        +-----> Profile +---> Metric-list +--------> one min CPU utilization
+        |       System  |         CPU     |          
+        |               |                 +--------> five min CPU utilization
+        |               |                            
+        |               +---> Metric-list +-----> memory utilization Memory
+        |               |            
+        |               +---> Metric-list +------> octets input at ingress
+        |                      Interface  |        
+        |                                 +------> octets output at egress
+        |                                 |------> packets received  with error
+        |                                 |        at ingress
+        |                                 +------> packets with error at egress
+        |                                 +------> packets discarded at ingress
+        |                                 +------> packets discarded at egress
+        |                                 +------> ingress interface speed
+        |                                 +------> egress interface speed
+        |
+        +--> Profile  +--> Metric-list +--> Common +--> loss of 
+        Media Monitor |     TCP        |      IP   |    measurement confidence
+                      |                |   metrics |    
+                      |                |           +--> media stop event occurred
+                      |                |           +--> IP packet drop count
+                      |                |           +--> IP byte count
+                      |                |           +--> IP byte rate
+                      |                |           +--> IP DSCP
+                      |                |           +--> IP TTL
+                      |                |           +--> IP protocol
+                      |                |           +---> media byte
+                      |                |                   count
+                      |                |           
+                      |                +--> TCP    +--> TCP connect round trip
+                      |                   specific |    delay
+                      |                    metrics |    
+                      |                            +--> TCP lost event count
+                      |                                 
+                      +--> Metric-list +--> Common +--> loss of measurement
+                            RTP        |      IP   |    confidence
+                                       |   metrics |    
+                                       |           +--> media stop event occurred
+                                       |           +--> IP packet drop count
+                                       |           +--> IP byte count
+                                       |           +--> IP byte rate
+                                       |           +--> IP DSCP
+                                       |           +--> IP TTL
+                                       |           +--> IP protocol
+                                       |           +---> media byte count
+                                       |           
+                                       +--> RTP    +--> RTP inter arrival jitter
+                                          specific |    delay 
+                                          metrics  |    
+                                                   +--> RTP packets lost
+                                                   +--> RTP packets expected
+                                                   +--> RTP packets lost event
+                                                   |    count
+                                                   +---> RTP loss percent
+
+             Examples of the profiles are as follows,
+
+             profile system - metric-list interface (sys1)
+
+             profile media-monitor - metric-list rtp (rtp1)
+                                   +-------> monitor interval  
+                                             (60 seconds)
+
+         Session parameter Profile -
+                   These correspond to the various parameters related 
+                   to session such as frequency of data collection,
+                   timeout for request, etc.  These are specified 
+                   using the session params entity.
+
+                   This is the entity that executes via a conceptual 
+                   session/schedule control row and populates a 
+                   conceptual statistics row.
+
+             Example session parameter profile is as follows,
+
+             Session-params (sp1)+-------> response timeout (10 seconds)
+                                 +-------> frequency (60 seconds)
+                                 +-------> history data sets (2)
+                                 +-------> route change reaction time (10 seconds) 
+                                 +-------> inactivity timeout (180 seconds)
+
+         Session -
+                   The session is a grouping of various configurable 
+                   entities such as profiles, session parameters and 
+                   path specifiers.  Flow specifier is optional and
+                   required for media monitor profile only.  Once 
+                   these parameters for a mediatrace session are 
+                   defined through these entities, they are combined
+                   into a mediatrace session.
+
+             Example of sessions are as follows,
+
+             session (1) +--------> path-specifier (ps1)
+                         +--------> session-params (sp1)
+                         +--------> profile system (sys1) metric-list interface
+
+
+             session (2) +--------> path-specifier (ps1)
+                         +--------> session-params (sp2)
+                         +--------> profile media-monitor (rtp1)
+                         |              metric-list rtp
+                         +--------> flow-specifier (fs1)
+
+
+         A session cycles through various states in its lifetime. 
+         The different states are,
+
+             Active state : 
+                   A session is said to be in active state 
+                   when it is requesting and collecting data from
+                   the responders.
+
+             Inactive state : 
+                   A session becomes inactive when it is either stopped 
+                   by unscheduling or life expires. In this state it 
+                   will no longer collect or request data. 
+
+             Pending state: 
+                   A session is in pending state when the session is 
+                   created but not yet scheduled to be active. 
+                   Based on the state and history of a session it can 
+                   be classified as configured or scheduled session.
+
+             Configured session :  
+                   A session which is created and is in pending or 
+                   inactive state is called a configured session. 
+                   It can also be a newly created session which has 
+                   not been scheduled (made active) yet.
+
+             Scheduled session : 
+                   A session which is in active state or pending state 
+                   which is already requesting and collecting data or 
+                   has set a time in future to start requesting or 
+                   collecting data.
+
+             Responder: 
+                   The responder is in active state when it is able to 
+                   process the requests from the initiator, collect the 
+                   data locally and send the Response back to the 
+                   initiator. 
+
+             Reachability Address: 
+                   It is the address of the interface on a responder 
+                   which is used to send the response to the initiator.
+
+         Statistics row -
+                   This conceptual row is indexed based on the session
+                   index, session life index, bucket number and hop 
+                   information (Hop address type and Hop address).
+                   This identifies the statistics for a particular 
+                   session with specific life, at a particular 
+                   time and for a specific hop."
+    REVISION        "201208230000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 800 }
+
+
+
+-- Textual Conventions definition will be defined before this line
+
+CiscoNTPTimeStamp ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT    "4d.4d"
+    STATUS          current
+    DESCRIPTION
+        "CiscoNTP timestamps are represented as a 64-bit
+        unsigned fixed-point number, in seconds relative to
+        00:00 on 1 January 1900.  The integer part is in the
+        first 32 bits and the fraction part is in the last
+        32 bits."
+
+    REFERENCE
+        "D.L. Mills, 'Network Time Protocol (Version 3)',
+        RFC-1305, March 1992, Section 3.1"
+    SYNTAX          OCTET STRING (SIZE (8))
+
+CiscoMediatraceSupportProtocol ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Represents different types of layer 3 protocols supported by
+        by Mediatrace for path and flow specification.  Currently
+        two protocols - TCP and UDP are supported."
+    SYNTAX          INTEGER  {
+                        tcp(6),
+                        udp(17)
+                    }
+
+CiscoMediatraceDiscoveryProtocol ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Represents different types of protocols used by Mediatrace to
+        discover the path based on the path specifier."
+    SYNTAX          INTEGER  {
+                        rsvp(46)
+                    }
+ciscoMediatraceMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoMediatraceMIB 0 }
+
+ciscoMediatraceMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoMediatraceMIB 1 }
+
+ciscoMediatraceMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoMediatraceMIB 2 }
+
+cMTCtrl  OBJECT IDENTIFIER
+    ::= { ciscoMediatraceMIBObjects 1 }
+
+cMTStats  OBJECT IDENTIFIER
+    ::= { ciscoMediatraceMIBObjects 2 }
+
+
+cMTInitiatorEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the whether the Mediatrace initiator
+        is enabled on the network element." 
+    ::= { cMTCtrl 2 }
+
+cMTInitiatorSourceInterface OBJECT-TYPE
+    SYNTAX          InterfaceIndexOrZero
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the interface whose IP or IPv6
+        address will be used as initiator address.  The Initiator 
+        address is used by layer 2 mediatrace responder to unicast 
+        the response message to initiator.  This address is also 
+        reachability address for mediatrace hop 0.  The value of 
+        this object should be set to ifIndex value of the desired 
+        interface from the ifTable." 
+    ::= { cMTCtrl 3 }
+
+cMTInitiatorSourceAddressType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Address type (IP or IPv6) of the initiator address
+        specified in cMTInitiatorSourceAddress object.  The value 
+        should be set to unknown (0) if source interface object 
+        is non zero." 
+    ::= { cMTCtrl 4 }
+
+cMTInitiatorSourceAddress OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the IP address used by the initiator
+        when obtaining the reachability address from a downstream 
+        responder." 
+    ::= { cMTCtrl 5 }
+
+cMTInitiatorMaxSessions OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the maximum number of mediatrace
+        sessions that can be active simultaneously on the initiator." 
+    ::= { cMTCtrl 6 }
+
+cMTInitiatorSoftwareVersionMajor OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the major version number of Mediatrace
+        application." 
+    ::= { cMTCtrl 7 }
+
+cMTInitiatorSoftwareVersionMinor OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the minor version number of Mediatrace
+        application." 
+    ::= { cMTCtrl 8 }
+
+cMTInitiatorProtocolVersionMajor OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the major version number of Mediatrace
+        protocol." 
+    ::= { cMTCtrl 9 }
+
+cMTInitiatorProtocolVersionMinor OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the minor version number of Mediatrace
+        protocol." 
+    ::= { cMTCtrl 10 }
+
+cMTInitiatorConfiguredSessions OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates number of mediatrace sessions configured.
+        The session may or may not be active." 
+    ::= { cMTCtrl 11 }
+
+cMTInitiatorPendingSessions OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the current number of sessions in pending
+        state on the initiator." 
+    ::= { cMTCtrl 12 }
+
+cMTInitiatorInactiveSessions OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the current number of sessions in
+        inactive state on the initiator." 
+    ::= { cMTCtrl 13 }
+
+cMTInitiatorActiveSessions OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the current number of sessions in
+        active state on the initiator." 
+    ::= { cMTCtrl 14 }
+
+cMTResponderEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the whether the Mediatrace responder
+        is enabled.
+
+        If set to 'true' the responder will be enabled.  If set to 
+        false then mediatrace responder process will be stopped and
+        the device will no longer be discovered as mediatrace capable 
+        hop along the flow path." 
+    ::= { cMTCtrl 15 }
+
+cMTResponderMaxSessions OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the maximum number of sessions that
+        a responder can accept from initiator." 
+    ::= { cMTCtrl 16 }
+
+cMTResponderActiveSessions OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "sessions"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the current number of sessions that are
+        in active state on the responder." 
+    ::= { cMTCtrl 17 }
+
+cMTFlowSpecifierTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CMTFlowSpecifierEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the flow specifiers contained by the device."
+    ::= { cMTCtrl 18 }
+
+cMTFlowSpecifierEntry OBJECT-TYPE
+    SYNTAX          CMTFlowSpecifierEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry represents a flow specifier which can be
+        associated with a Mediatrace session contained by the 
+        cMTSessionTable.
+
+        Each entry is uniquely identified by name specified 
+        by cMTFlowSpecifierName object.  A row created in this 
+        table will be shown in 'show running' command and it 
+        will not be saved into non-volatile memory."
+    INDEX           { cMTFlowSpecifierName } 
+    ::= { cMTFlowSpecifierTable 1 }
+
+CMTFlowSpecifierEntry ::= SEQUENCE {
+        cMTFlowSpecifierName             SnmpAdminString,
+        cMTFlowSpecifierRowStatus        RowStatus,
+        cMTFlowSpecifierMetadataGlobalId SnmpAdminString,
+        cMTFlowSpecifierDestAddrType     InetAddressType,
+        cMTFlowSpecifierDestAddr         InetAddress,
+        cMTFlowSpecifierDestPort         InetPortNumber,
+        cMTFlowSpecifierSourceAddrType   InetAddressType,
+        cMTFlowSpecifierSourceAddr       InetAddress,
+        cMTFlowSpecifierSourcePort       InetPortNumber,
+        cMTFlowSpecifierIpProtocol       CiscoMediatraceSupportProtocol
+}
+
+cMTFlowSpecifierName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A unique identifier for the flow specifier." 
+    ::= { cMTFlowSpecifierEntry 1 }
+
+cMTFlowSpecifierRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the status of the flow specifier.
+        Only CreateAndGo and active status is supported.  The 
+        following columns must be valid before activating the 
+        flow specifier: 
+
+        - cMTFlowSpecifierDestAddrType and cMTFlowSpecifierDestAddr OR
+        - cMTFlowSpecifierMetadataGlobalId
+
+        All other objects can assume default values.
+
+        Once the flow specifier is activated no column can be modified.
+
+        Setting this object to 'delete' will destroy the flow specifier.
+        The flow specifier can be deleted only if it is not attached to 
+        any session." 
+    ::= { cMTFlowSpecifierEntry 2 }
+
+cMTFlowSpecifierMetadataGlobalId OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the meta-data Global ID of the
+        flow specifier.  Maximum of 24 characters can be
+        specified for this field." 
+    ::= { cMTFlowSpecifierEntry 3 }
+
+cMTFlowSpecifierDestAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of IP address specified by
+        the corresponding instance of cMTFlowSpecifierDestAddr." 
+    ::= { cMTFlowSpecifierEntry 4 }
+
+cMTFlowSpecifierDestAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Address of the destination of the flow to be monitored." 
+    ::= { cMTFlowSpecifierEntry 5 }
+
+cMTFlowSpecifierDestPort OBJECT-TYPE
+    SYNTAX          InetPortNumber
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the destination port for the flow." 
+    ::= { cMTFlowSpecifierEntry 6 }
+
+cMTFlowSpecifierSourceAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of IP address specified by
+        the corresponding instance of cMTFlowSpecifierSourceAddr." 
+    ::= { cMTFlowSpecifierEntry 7 }
+
+cMTFlowSpecifierSourceAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the source address for the
+        flow to be monitored." 
+    ::= { cMTFlowSpecifierEntry 8 }
+
+cMTFlowSpecifierSourcePort OBJECT-TYPE
+    SYNTAX          InetPortNumber
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the source port for the flow." 
+    ::= { cMTFlowSpecifierEntry 9 }
+
+cMTFlowSpecifierIpProtocol OBJECT-TYPE
+    SYNTAX          CiscoMediatraceSupportProtocol
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This is transport protocol type for the flow.  Flow of this
+        type between specified source and and destination will be 
+        monitored."
+    DEFVAL          { udp } 
+    ::= { cMTFlowSpecifierEntry 10 }
+ 
+
+
+cMTPathSpecifierTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CMTPathSpecifierEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the path specifiers contained by the device."
+    ::= { cMTCtrl 19 }
+
+cMTPathSpecifierEntry OBJECT-TYPE
+    SYNTAX          CMTPathSpecifierEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This entry defines path specifier that can be used in
+        mediatrace session.  
+
+        Each entry is uniquely identified by name specified 
+        by cMTPathSpecifierName object.  A row created in this 
+        table will be shown in 'show running' command and it will 
+        not be saved into non-volatile memory."
+    INDEX           { cMTPathSpecifierName } 
+    ::= { cMTPathSpecifierTable 1 }
+
+CMTPathSpecifierEntry ::= SEQUENCE {
+        cMTPathSpecifierName                 SnmpAdminString,
+        cMTPathSpecifierRowStatus            RowStatus,
+        cMTPathSpecifierMetadataGlobalId     SnmpAdminString,
+        cMTPathSpecifierDestAddrType         InetAddressType,
+        cMTPathSpecifierDestAddr             InetAddress,
+        cMTPathSpecifierDestPort             InetPortNumber,
+        cMTPathSpecifierSourceAddrType       InetAddressType,
+        cMTPathSpecifierSourceAddr           InetAddress,
+        cMTPathSpecifierSourcePort           InetPortNumber,
+        cMTPathSpecifierProtocolForDiscovery CiscoMediatraceDiscoveryProtocol,
+        cMTPathSpecifierGatewayAddrType      InetAddressType,
+        cMTPathSpecifierGatewayAddr          InetAddress,
+        cMTPathSpecifierGatewayVlanId        VlanId,
+        cMTPathSpecifierIpProtocol           CiscoMediatraceSupportProtocol
+}
+
+cMTPathSpecifierName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A unique identifier for the path specifier." 
+    ::= { cMTPathSpecifierEntry 1 }
+
+cMTPathSpecifierRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the status of the path specifier.
+        Only CreateAndGo and active status is supported.  The 
+        following columns must be valid before activating the 
+        path specifier: 
+
+        - cMTPathSpecifierDestAddrType and cMTPathSpecifierDestAddr OR
+        - cMTPathSpecifierMetadataGlobalId
+
+        All other objects can assume default values.
+
+        Once the path specifier is activated no column can be modified.
+
+        Setting this object to 'delete' will destroy the path specifier.
+        The path specifier can be deleted only if it is not attached to 
+        any session." 
+    ::= { cMTPathSpecifierEntry 2 }
+
+cMTPathSpecifierMetadataGlobalId OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Metadata global session id can be used as path specifier.
+        This object should be populated when this is desired.  
+        Mediatrace software will query the Metadata database for 
+        five tuple to be used for establishing the path." 
+    ::= { cMTPathSpecifierEntry 3 }
+
+cMTPathSpecifierDestAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of IP address specified by
+        the corresponding instance of cMTPathSpecifierDestAddr." 
+    ::= { cMTPathSpecifierEntry 4 }
+
+cMTPathSpecifierDestAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the destination address for
+        the path specifier." 
+    ::= { cMTPathSpecifierEntry 5 }
+
+cMTPathSpecifierDestPort OBJECT-TYPE
+    SYNTAX          InetPortNumber
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the destination port for the
+        path specifier." 
+    ::= { cMTPathSpecifierEntry 6 }
+
+cMTPathSpecifierSourceAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of IP address specified by
+        the corresponding instance of cMTFlowSpecifierSourceAddr." 
+    ::= { cMTPathSpecifierEntry 7 }
+
+cMTPathSpecifierSourceAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the source address for the
+        path specifier." 
+    ::= { cMTPathSpecifierEntry 8 }
+
+cMTPathSpecifierSourcePort OBJECT-TYPE
+    SYNTAX          InetPortNumber
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the source port for the path
+        specifier." 
+    ::= { cMTPathSpecifierEntry 9 }
+
+cMTPathSpecifierProtocolForDiscovery OBJECT-TYPE
+    SYNTAX          CiscoMediatraceDiscoveryProtocol
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the protocol used for path discovery
+        on Mediatrace.  Currently, only RSVP is used by default."
+    DEFVAL          { rsvp } 
+    ::= { cMTPathSpecifierEntry 10 }
+
+cMTPathSpecifierGatewayAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of IP address specified by
+        the corresponding instance of cMTPathSpecifierGatewayAddr." 
+    ::= { cMTPathSpecifierEntry 11 }
+
+cMTPathSpecifierGatewayAddr OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "When the mediatrace session is originated on layer-2 switch
+        the address of gateway is required to establish the session.  
+        This object specifies address of this gateway." 
+    ::= { cMTPathSpecifierEntry 12 }
+
+cMTPathSpecifierGatewayVlanId OBJECT-TYPE
+    SYNTAX          VlanId (1..4094)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the Vlan ID associated with the gateway
+        for path specifier." 
+    ::= { cMTPathSpecifierEntry 13 }
+
+cMTPathSpecifierIpProtocol OBJECT-TYPE
+    SYNTAX          CiscoMediatraceSupportProtocol
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies which metrics are monitored for a
+        path specifier.  Currently, only TCP and UDP are
+        supported."
+    DEFVAL          { udp } 
+    ::= { cMTPathSpecifierEntry 14 }
+ 
+
+
+cMTSessionParamsTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CMTSessionParamsEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table is collection of session parameter profiles."
+    ::= { cMTCtrl 20 }
+
+cMTSessionParamsEntry OBJECT-TYPE
+    SYNTAX          CMTSessionParamsEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry represents session parameters that can be associated
+        with a Mediatrace session contained by the cMTSessionTable.
+
+        Each entry is uniquely identified by name specified 
+        by cMTSessionParamsName object.  A row created in this 
+        table will be shown in 'show running' command and it will 
+        not be saved into non-volatile memory."
+    INDEX           { cMTSessionParamsName } 
+    ::= { cMTSessionParamsTable 1 }
+
+CMTSessionParamsEntry ::= SEQUENCE {
+        cMTSessionParamsName                    SnmpAdminString,
+        cMTSessionParamsRowStatus               RowStatus,
+        cMTSessionParamsResponseTimeout         Unsigned32,
+        cMTSessionParamsFrequency               Unsigned32,
+        cMTSessionParamsInactivityTimeout       Unsigned32,
+        cMTSessionParamsHistoryBuckets          Unsigned32,
+        cMTSessionParamsRouteChangeReactiontime Unsigned32
+}
+
+cMTSessionParamsName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the name of this set of session
+        parameters." 
+    ::= { cMTSessionParamsEntry 1 }
+
+cMTSessionParamsRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the status of the session parameters.
+        Only CreateAndGo and active status is supported.  
+
+        In order for this object to become active cMTSessionParamsName 
+        must be defined. The value of cMTSessionParamsInactivityTimeout 
+        needs to be at least 3 times of the value of 
+        cMTSessionParamsFrequency. All other objects assume the default 
+        value.
+
+        Once the session parameters is activated no column can be 
+        modified.
+
+        Setting this object to 'delete' will destroy the session 
+        parameters. The session parameters can be deleted only if 
+        it is not attached to any session." 
+    ::= { cMTSessionParamsEntry 2 }
+
+cMTSessionParamsResponseTimeout OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..65535)
+    UNITS           "seconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the amount of time a session
+        should wait for the responses after sending out a 
+        Mediatrace request.  The initiator will discard any 
+        responses to a particular request after this timeout." 
+    ::= { cMTSessionParamsEntry 3 }
+
+cMTSessionParamsFrequency OBJECT-TYPE
+    SYNTAX          Unsigned32 (10..3600)
+    UNITS           "seconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Duration between two successive data fetch requests."
+    DEFVAL          { 120 } 
+    ::= { cMTSessionParamsEntry 4 }
+
+cMTSessionParamsInactivityTimeout OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..10800)
+    UNITS           "sconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the interval that the responder
+        wait without any requests from the initiator before
+        removing a particular session.  
+
+        The inactivity timeout needs to be at least 3 times of 
+        the session frequency." 
+    ::= { cMTSessionParamsEntry 5 }
+
+cMTSessionParamsHistoryBuckets OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..10)
+    UNITS           "buckets"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the number of buckets of statistics
+        retained.  Each bucket will contain complete set of metrics 
+        collected for all hops in one iteration."
+    DEFVAL          { 3 } 
+    ::= { cMTSessionParamsEntry 6 }
+
+cMTSessionParamsRouteChangeReactiontime OBJECT-TYPE
+    SYNTAX          Unsigned32 (0..60)
+    UNITS           "seconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the amount of time the initiator should
+        wait after receiving the first route change, before reacting to
+        further route change notifications.  Range is from 0 to 60." 
+    ::= { cMTSessionParamsEntry 7 }
+ 
+
+
+cMTMediaMonitorProfileTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CMTMediaMonitorProfileEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the media monitor profiles configured on the
+        device."
+    ::= { cMTCtrl 21 }
+
+cMTMediaMonitorProfileEntry OBJECT-TYPE
+    SYNTAX          CMTMediaMonitorProfileEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry represents a media monitor profile that can be
+        associated with a Mediatrace session contained by the 
+        cMTSessionTable.
+
+        The entry is uniquely identified by cMTMediaMonitorProfileName.
+        A row created in this table will be shown in 'show running' 
+        command and it will not be saved into non-volatile memory."
+    INDEX           { cMTMediaMonitorProfileName } 
+    ::= { cMTMediaMonitorProfileTable 1 }
+
+CMTMediaMonitorProfileEntry ::= SEQUENCE {
+        cMTMediaMonitorProfileName                 SnmpAdminString,
+        cMTMediaMonitorProfileRowStatus            RowStatus,
+        cMTMediaMonitorProfileMetric               INTEGER,
+        cMTMediaMonitorProfileInterval             Unsigned32,
+        cMTMediaMonitorProfileRtpMaxDropout        Unsigned32,
+        cMTMediaMonitorProfileRtpMaxReorder        Unsigned32,
+        cMTMediaMonitorProfileRtpMinimalSequential Unsigned32
+}
+
+cMTMediaMonitorProfileName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the name of the Mediatrace media monitor
+        profile." 
+    ::= { cMTMediaMonitorProfileEntry 1 }
+
+cMTMediaMonitorProfileRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the status of the media monitor profile.
+        Only CreateAndGo and active status is supported.  
+
+        In order for this object to become active cMTMediaMonitorProfileName 
+        must be defined. All other objects assume the default value.
+
+        Once the media monitor profile is activated no column can be 
+        modified.
+
+        Setting this object to 'delete' will destroy the media monitor.
+        The media monitor profile can be deleted only if it is not 
+        attached to any session." 
+    ::= { cMTMediaMonitorProfileEntry 2 }
+
+cMTMediaMonitorProfileMetric OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        rtp(1),
+                        tcp(2)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of metrics group to be
+        collected in addition to basic IP metrics.  Specify value 
+        as RTP if metrics from 'Metric-List RTP' are desired 
+        and 'TCP' if metrics in 'Metric-List TCP' is desired." 
+    ::= { cMTMediaMonitorProfileEntry 3 }
+
+cMTMediaMonitorProfileInterval OBJECT-TYPE
+    SYNTAX          Unsigned32 (10..120)
+    UNITS           "seconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the sampling interval for the media
+        monitor profile." 
+    ::= { cMTMediaMonitorProfileEntry 4 }
+
+cMTMediaMonitorProfileRtpMaxDropout OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..20)
+    UNITS           "packets"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the maximum number of dropouts allowed
+        when sampling RTP monitoring metrics."
+    DEFVAL          { 10 } 
+    ::= { cMTMediaMonitorProfileEntry 5 }
+
+cMTMediaMonitorProfileRtpMaxReorder OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..20)
+    UNITS           "packets"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the maximum number of reorders allowed
+        when sampling RTP monitoring metrics."
+    DEFVAL          { 5 } 
+    ::= { cMTMediaMonitorProfileEntry 6 }
+
+cMTMediaMonitorProfileRtpMinimalSequential OBJECT-TYPE
+    SYNTAX          Unsigned32 (2..10)
+    UNITS           "packets"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the minimum number of sequental packets
+        required to identify a stream as being an RTP flow." 
+    ::= { cMTMediaMonitorProfileEntry 7 }
+ 
+
+
+cMTSystemProfileTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CMTSystemProfileEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the system profiles configured on the
+        device."
+    ::= { cMTCtrl 22 }
+
+cMTSystemProfileEntry OBJECT-TYPE
+    SYNTAX          CMTSystemProfileEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry represents a system profile that can be associated
+        with a Mediatrace session contained by the cMTSessionTable.
+
+        Each entry is uniquely identified by name specified 
+        by cMTSystemProfileName object.  A row created in this 
+        table will be shown in 'show running' command and it will 
+        not be saved into non-volatile memory."
+    INDEX           { cMTSystemProfileName } 
+    ::= { cMTSystemProfileTable 1 }
+
+CMTSystemProfileEntry ::= SEQUENCE {
+        cMTSystemProfileName      SnmpAdminString,
+        cMTSystemProfileRowStatus RowStatus,
+        cMTSystemProfileMetric    INTEGER
+}
+
+cMTSystemProfileName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the name of the Mediatrace system
+        profile." 
+    ::= { cMTSystemProfileEntry 1 }
+
+cMTSystemProfileRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the status of the system profile.
+     

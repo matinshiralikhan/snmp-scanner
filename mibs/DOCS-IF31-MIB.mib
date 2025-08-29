@@ -1,0 +1,1729 @@
+DOCS-IF31-MIB DEFINITIONS ::= BEGIN
+  IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Integer32,
+    Unsigned32,
+    Counter32,
+    Counter64
+             FROM SNMPv2-SMI         -- RFC 2578
+    TEXTUAL-CONVENTION,
+    TruthValue,
+    DateAndTime,
+    TimeStamp
+             FROM SNMPv2-TC          -- RFC 2579
+    OBJECT-GROUP,
+    MODULE-COMPLIANCE
+             FROM SNMPv2-CONF        -- RFC 2580
+    CounterBasedGauge64
+             FROM HCNUM-TC           -- RFC 2856
+    ifIndex
+             FROM IF-MIB             -- RFC 2863
+    TenthdBmV,
+    docsIfUpstreamChannelEntry
+             FROM DOCS-IF-MIB        -- RFC 4546
+    clabProjDocsis
+             FROM CLAB-DEF-MIB
+    docsIf3CmtsCmRegStatusId,
+    docsIf3CmtsCmRegStatusEntry,
+    AttributeMask,
+    RangingState,
+    IfDirection
+             FROM DOCS-IF3-MIB;
+
+docsIf31Mib MODULE-IDENTITY
+     LAST-UPDATED    "201705250000Z" -- May 25, 2017
+     ORGANIZATION    "Cable Television Laboratories, Inc."
+     CONTACT-INFO
+         "
+         Postal: Cable Television Laboratories, Inc.
+         858 Coal Creek Circle
+         Louisville, Colorado 80027-9750
+         U.S.A.
+         Phone: +1 303-661-9100
+         Fax:   +1 303-661-9199
+         E-mail: mibs@cablelabs.com"
+     DESCRIPTION
+        "This MIB module contains the management objects for the
+        management of DOCSIS 3.1 features, primarily OFDM and OFDMA
+        channels.
+        Copyright 2017 Cable Television Laboratories, Inc.
+        All rights reserved."
+     REVISION "201705250000Z" -- May 25, 2017
+     DESCRIPTION
+        "Revised Version includes ECN change for diplexer objects
+        DOCS-IF31-MIB-N-17.1733-1"
+     REVISION "201612150000Z" -- December 15, 2016
+     DESCRIPTION
+        "Revised Version includes ECN
+        DOCS-IF31-MIB-N-16.1621-3."
+     REVISION "201608180000Z" -- August 18, 2016
+     DESCRIPTION
+        "Revised Version includes ECN
+        DOCS-IF31-MIB-N-16.1549-3."
+     REVISION "201605050000Z" -- May 5, 2016
+     DESCRIPTION
+        "Revised Version includes ECN
+        CCAP-OSSIv3.1-N-16.1472-4;
+        supersedes CCAP-OSSIv3.1-N-16.1432-3."
+     REVISION "201511040000Z" -- November 4, 2015
+     DESCRIPTION
+        "Revised per CM-OSSIv3.1-N-15.1385-3,
+         which rolls up changes from the following ECNs:
+         CM-OSSIv3.1-N-15.1375-1 and CCAP-OSSIv3.1-N-15.1376-1,
+         adding additional indices for the
+         docsIf31CmUsOfdmaMinislotCfgStateTable per the OSSI-CM spec."
+     REVISION "201507150000Z" -- July 15, 2015
+     DESCRIPTION
+        "Revised Version includes ECN
+        CCAP-OSSIv3.1-N-15.1324-1"
+     REVISION "201505200000Z" -- May 20, 2015
+     DESCRIPTION
+        "Revised Version includes ECN
+        CCAP-OSSIv3.1-N-15.1308-2
+        Synchronized with
+        CM-SP-CM-OSSIv3.1-I04 and
+        CM-SP-CCAP-OSSIv3.1-I04"
+     REVISION "201504080000Z" -- April 8, 2015
+     DESCRIPTION
+        "Initial version, per CCAP-OSSIv3.1-N-15.1278-4"
+     ::= { clabProjDocsis 28 }
+
+-- Textual Conventions
+
+ClabsDocsisVersion ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Indicates the DOCSIS Radio Frequency specification being
+         referenced.
+         'docsis10' indicates DOCSIS 1.0.
+         'docsis11' indicates DOCSIS 1.1.
+         'docsis20' indicates DOCSIS 2.0.
+         'docsis30' indicates DOCSIS 3.0.
+         'docsis31' indicates DOCSIS 3.1."
+    SYNTAX        INTEGER {
+         other (0),
+         docsis10 (1),
+         docsis11 (2),
+         docsis20 (3),
+         docsis30 (4),
+         docsis31 (5)
+    }
+
+EmIdList ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "2x,"
+     STATUS      current
+     DESCRIPTION
+        "A list of Energy Management Ids displayed as a comma-separated
+        list of 15-bit hexadecimal values. These values are encoded into
+        16-bits but the high-order bit is always 0."
+    SYNTAX      OCTET STRING (SIZE ( 0 | 2 | 4 | 6 ))
+
+SubcarrierSpacingType ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d"
+     STATUS      current
+     DESCRIPTION
+        "This data type defines the subcarrier spacing for the FFT
+        mode in use. For downstream OFDM channels, if the FFT mode
+        is 4K mode, then spacing is 50 kHz; if it is 8K mode, then
+        the spacing is 25 kHz. For upstream OFDMA channels, if the
+        FFT mode is 2K mode, then the spacing is 50kHz; if the mode
+        is 4K mode, then the spacing is 25kHz. In units of kHz."
+     REFERENCE
+         "DOCSIS 3.1 Physical Layer Specification CM-SP-PHYv3.1-I03-140610,
+         Downstream OFDM Parameters and Upstream OFDMA Parameters tables."
+     SYNTAX      Integer32 ( 25 | 50 )
+
+PrimaryDsIndicatorType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to represent the channel indicator
+        type for the downstream channel."
+     SYNTAX      INTEGER {
+                          other(1),
+                          primary(2),
+                          backupPrimary(3),
+                          nonPrimary(4)
+                         }
+
+OfdmProfiles ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+        "This data type enumerates the configured channel profiles on
+        the CM."
+     SYNTAX      BITS {
+                          profile0(0),
+                          profile1(1),
+                          profile2(2),
+                          profile3(3),
+                          profile4(4),
+                          profile5(5),
+                          profile6(6),
+                          profile7(7),
+                          profile8(8),
+                          profile9(9),
+                          profile10(10),
+                          profile11(11),
+                          profile12(12),
+                          profile13(13),
+                          profile14(14),
+                          profile15(15)
+                         }
+
+DsOfdmCyclicPrefix  ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d"
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the five possible values
+        for the length of cyclic prefix.  This represents the number
+        of samples of the 204.8 MHz clock"
+     SYNTAX      Unsigned32 (192 | 256 | 512 | 768 | 1024)
+
+UsOfdmaCyclicPrefix  ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d"
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the eleven possible values
+        for the length of cyclic prefix. The cyclic prefix represents the
+        number of samples of the 204.8 MHz clock."
+     SYNTAX      Unsigned32 (96 | 128 | 160 | 192 | 224 | 256 | 288 | 320 |
+                             384 | 512 | 640)
+
+DsOfdmRollOffPeriod  ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d"
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the five possible values
+        for the windowing roll-off period. This represents the number
+        of samples of the 204.8 MHz clock."
+     SYNTAX      Unsigned32 (0 | 64 | 128 | 192 | 256)
+
+UsOfdmaRollOffPeriod  ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d"
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the eight possible values
+        for the windowing roll-off period. This represents the number
+        of samples of the 204.8 MHz clock"
+     SYNTAX      Unsigned32 (0 | 32 | 64 | 96 | 128 | 160 | 192 | 224)
+
+TimeInterleaverDepth ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d"
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the depth of time
+        interleaving used for this downstream channel in symbols."
+     SYNTAX      Unsigned32 (1..32)
+
+DsOfdmModulationType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the bit loading of
+         subcarriers in an OFDM downstream channel."
+     REFERENCE
+         "DOCSIS 3.1 Physical layer Specification CM-SP-PHYv3.1-I03-140610,
+         Modulation Formats section."
+     SYNTAX      INTEGER {
+                          other(1),
+                          zeroValued(2),
+                          qpsk(3),
+                          qam16(4),
+                          qam64(5),
+                          qam128(6),
+                          qam256(7),
+                          qam512(8),
+                          qam1024(9),
+                          qam2048(10),
+                          qam4096(11),
+                          qam8192(12),
+                          qam16384(13)
+                         }
+
+UsOfdmaModulationType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+        "This data type is defined to indicate the bit loading of
+         subcarriers in an OFDMA upstream channel."
+     REFERENCE
+         "DOCSIS 3.1 Physical layer Specification CM-SP-PHYv3.1-I03-140610,
+         Modulation Formats section."
+     SYNTAX      INTEGER {
+                          other(1),
+                          zeroValued(2),
+                          bpsk(3),
+                          qpsk(4),
+                          qam8(5),
+                          qam16(6),
+                          qam32(7),
+                          qam64(8),
+                          qam128(9),
+                          qam256(10),
+                          qam512(11),
+                          qam1024(12),
+                          qam2048(13),
+                          qam4096(14)
+                         }
+
+PartialChannelType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+        "This data type enumerates each of the possible profiles or channel
+        attributes which can contribute to an OFDM channel being considered
+        a Partial Channel by the MAC layer. As more than one of these error
+        conditions can exist at the same time this data type is based on a
+        BITS data type. The bits from low to high are:
+                Bit 0: fecErrorsDsProfile
+                Bit 1: fecErrorsNcpProfile
+                Bit 2: fecErrorsPlc"
+     REFERENCE
+        "DOCSIS 3.1 MAC and Upper Layer Protocols Interface
+        Specification CM-SP-MULPIv3.1-I03-140610,
+        CM Status Report section."
+     SYNTAX     BITS {
+                      fecErrorsDsProfile(0),
+                      fecErrorsNcpProfile(1),
+                      fecErrorsPlc(2)
+                     }
+
+PartialServiceType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+         "This data type enumerates the type of channel issue which the
+         MAC Layer indicates is causing the CM to be in DOCSIS 3.0 Partial
+         Service mode. The possible values are as follows:
+                other(1)
+                none(2)
+                partialSvcDsOnlyImpaired(3)
+                partialSvcUsOnlyImpaired(4)
+                partialSvcDsAndUsImpaired(5)"
+     REFERENCE
+        "DOCSIS 3.1 MAC and Upper Layer Protocols Interface
+        Specification CM-SP-MULPIv3.1-I03-140610,
+        CM Status Report section."
+     SYNTAX      INTEGER {
+                          other(1),
+                          none(2),
+                          partialSvcDsOnlyImpaired(3),
+                          partialSvcUsOnlyImpaired(4),
+                          partialSvcDsAndUsImpaired(5)
+                         }
+
+PartialChanReasonType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+         "This data type enumerates the CM-STATUS events which
+         a CM can utilize to report a Partial Channel situation."
+     REFERENCE
+        "DOCSIS 3.1 MAC and Upper Layer Protocols Interface
+        Specification CM-SP-MULPIv3.1-I03-140610,
+        CM Status Report section."
+     SYNTAX      INTEGER {
+                          none(0),
+                          dsOfdmProfileFailure(16),
+                          dpdMismatch(18),
+                          ncpProfileFailure(20),
+                          plcFailure(21)
+                         }
+
+PartialSvcReasonType ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+         "This data type enumerates the CM-STATUS events which
+         a CM can utilize to report a Partial Service situation."
+     REFERENCE
+        "DOCSIS 3.1 MAC and Upper Layer Protocols Interface
+        Specification CM-SP-MULPIv3.1-I03-140610,
+        CM Status Report section."
+     SYNTAX      INTEGER {
+                          none(0),
+                          secondaryChanMddTimeout(1),
+                          lostFecLock(2)
+                         }
+
+HundredthdBmV ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d-2"
+     STATUS       current
+     DESCRIPTION
+         "This data type represents power levels that are normally
+          expressed in dBmV.  Units are in hundredths of a dBmV;
+          for example, 5.17 dBmV will be represented as 517."
+     SYNTAX       Integer32
+
+HundredthdB ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d-2"
+     STATUS       current
+     DESCRIPTION
+         "This data type represents power levels that are normally
+          expressed in dB.  Units are in hundredths of a dB;
+          for example, 5.17 dB will be represented as 517."
+     SYNTAX       Integer32
+
+-- Object Definitions
+docsIf31Notifications  OBJECT IDENTIFIER ::= { docsIf31Mib 0 }
+docsIf31MibObjects  OBJECT IDENTIFIER ::= { docsIf31Mib 1 }
+
+--
+-- Notifications
+--
+-- DOCSIS 3.1 events are sent in DOCS-IF3-MIB notification objects.
+-- Specifically docsIf3CmtsEventNotif for CCAP events and
+-- docsIf3CmEventNotif for CM events
+--
+
+-- ***************************************************************
+--
+-- RFC-4546 Objects & Tables
+--
+-- The DOCS-IF-MIB defined in RFC-4546 has a number of tables which
+-- cannot be readily adapted to support OFDM channels. After much
+-- consideration the D3.1 OSSI Working Group decided that it was
+-- preferable to create completely new tables for D3.1 OFDM/OFDMA
+-- channels than to augment or otherwise extend the original tables
+-- where few, if any, columns were applicable to the new modulation
+-- types. To ease the transition to D3.1, rules were developed for
+-- rows to be included in the original tables, but with dummy values.
+--
+-- The tables in this MIB contain meaningful values for OFMD channels
+-- and should be used instead of values in RFC-4546 tables. For
+-- additional information refer to:
+--
+--       DOCSIS 3.1 Cable Modem Operations Support System Interface
+--       Specification CM-SP-CM-OSSIv3.1-I03-15MMDD
+--
+-- Tables from RFC-4546 which are not used for OFDM channels include:
+--       docsIfDownChannelTable
+--       docsIfUpChannelTable
+--       docsIfCmtsModulationTable
+--       docsIfCmtsChannelUtilizationTable
+--       docsIfCmtsDownChannelCtrTable
+--       docsIfCmtsUpChannelCtrTable
+--
+-- The only other table from RFC-4546 which is supported as documented
+-- by a D3.1 CCAP is:
+--       docsIfCmtsMacToCmTable
+--
+-- ***************************************************************
+
+docsIf31DocsisBaseCapability OBJECT-TYPE
+     SYNTAX      ClabsDocsisVersion
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute reports the DOCSIS capability of the device.
+          A CMTS reports its highest supported DOCSIS version while
+          a CM reports its supported DOCSIS version.
+
+          This attribute replaces docsIfDocsisBaseCapability defined
+          in RFC 4546."
+     ::= { docsIf31MibObjects 1 }
+
+-- ***************************************************************
+--
+-- DOCS-IF3-MIB Extensions
+--
+-- ***************************************************************
+
+--
+-- DOCSIS 3.1 docsIf3RxChStatusTable
+--
+docsIf31RxChStatusTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DocsIf31RxChStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+         "The Receive Channel Status object reports the status
+         of the statically-configured and dynamically-created
+         Receive Channels within an RCC."
+     ::= { docsIf31MibObjects 2 }
+
+docsIf31RxChStatusEntry OBJECT-TYPE
+     SYNTAX      DocsIf31RxChStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+         "The conceptual row of docsIf31RxChStatusTable."
+     INDEX {
+            ifIndex
+           }
+     ::= { docsIf31RxChStatusTable 1 }
+
+DocsIf31RxChStatusEntry ::= SEQUENCE {
+     docsIf31RxChStatusPrimaryDsIndicator     PrimaryDsIndicatorType,
+     docsIf31RxChStatusOfdmProfiles           OfdmProfiles
+     }
+
+docsIf31RxChStatusPrimaryDsIndicator OBJECT-TYPE
+     SYNTAX      PrimaryDsIndicatorType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is used to identify the downstream channel
+         as primary, backup primary or non-primary. A value of
+         'primary(2)' indicates that OFDM channel is assigned to be the
+         CM's primary downstream channel. A value of 'backupPrimary(3)'
+         indicates that the OFDM channel is assigned to be the CM's
+         backup primary downstream channel. A value of 'nonPrimary(4)'
+         indicates the OFDM channel is not assigned to be CM's primary
+         or backup primary downstream channel."
+     ::= { docsIf31RxChStatusEntry 1 }
+
+docsIf31RxChStatusOfdmProfiles OBJECT-TYPE
+     SYNTAX      OfdmProfiles
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is used to identify the downstream channel
+         profiles provisioned on the CM.
+
+         Example: A Cable Modem configured with OFDM Profiles 3 and 8
+         returns a query response as follows.
+         EnumBits: 0001000010000000 or 0x1080.
+
+         Default value is 0x0.  The SC-QAM is always reported as
+         the default value."
+     ::= { docsIf31RxChStatusEntry 2 }
+
+--
+-- Extensions to the docsIf3CmtsCmRegStatusTable
+--
+docsIf31CmtsCmRegStatusTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DocsIf31CmtsCmRegStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+         "This object defines attributes that represent the CM's
+         registration status as tracked by the CMTS.
+         Refer to the individual attribute definitions for
+         applicability to 3.0 and 3.1 Cable Modems.
+
+         This extends the DOCS-IF3-MIB's docsIf3CmtsCmRegStatusTable."
+     ::= { docsIf31MibObjects 3 }
+
+docsIf31CmtsCmRegStatusEntry OBJECT-TYPE
+     SYNTAX      DocsIf31CmtsCmRegStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+         "The conceptual row of docsIf31CmtsCmRegStatusTable."
+     AUGMENTS {
+              docsIf3CmtsCmRegStatusEntry
+              }
+     ::= { docsIf31CmtsCmRegStatusTable 1 }
+
+DocsIf31CmtsCmRegStatusEntry ::= SEQUENCE {
+     docsIf31CmtsCmRegStatusAssignedEmIds          EmIdList,
+     docsIf31CmtsCmRegStatusDsProfileIdList        OCTET STRING,
+     docsIf31CmtsCmRegStatusUsProfileIucList       OCTET STRING,
+     docsIf31CmtsCmRegStatusTcsPhigh               Unsigned32,
+     docsIf31CmtsCmRegStatusTcsDrwTop              Unsigned32,
+     docsIf31CmtsCmRegStatusMinUsableDsFreq        Unsigned32,
+     docsIf31CmtsCmRegStatusMaxUsableDsFreq        Unsigned32,
+     docsIf31CmtsCmRegStatusMaxUsableUsFreq        Unsigned32,
+     docsIf31CmtsCmRegStatusPartialSvcState        PartialServiceType,
+     docsIf31CmtsCmRegStatusPartialChanState       PartialChannelType
+     }
+
+docsIf31CmtsCmRegStatusAssignedEmIds OBJECT-TYPE
+     SYNTAX      EmIdList
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute reports the set of CMTS-assigned EM-IDs for
+         this CM. This attribute is encoded as an array 16-bit binary
+         values with up to 3 elements. The broadcast EM-ID is not
+         included in the list.
+         If the EM-ID is unknown the CMTS returns a zero length string.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns a zero length string."
+     ::= { docsIf31CmtsCmRegStatusEntry 1 }
+
+docsIf31CmtsCmRegStatusDsProfileIdList OBJECT-TYPE
+     SYNTAX      OCTET STRING (SIZE (0 | 6..72))
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is a variable length series of hexadecimal
+         octets where each series entry consists of the following fields
+         (encoded in the following order):
+
+         - The ifIndex (4 octets) of the OFDM channel where the
+         downstream Profile IDs are assigned.
+
+         - The number or count of Profile IDs (1 octet with valid values
+         of 1-4) assigned to the CM on that channel.
+
+         - The list of Profile IDs (1 octet each with valid values of
+         0-15) assigned to this CM on that channel. Profile ID 0 is
+         commonly referred to as Profile A.  Likewise, Profile IDs 1,
+         2 and 3 are commonly referred to as Profiles B, C and D.
+
+         The CCAP encodes each OFDM channel in a CM's RCS as a separate
+         n-octet entry in the ProfileIdList.
+
+         Examples: a CM with a single OFDM channel (ifIndex 34) and
+         four assigned profiles (Profile IDs 0, 8, 9 and 10) would
+         have a ProfileIdList value of 0x00000022040008090A. A CM with a
+         2 OFDM channel bonding group each with two assigned profiles
+         (Profile IDs 0 and 15 on channel with ifIndex 34 and Profile IDs
+         0 and 14 on channel with ifIndex 35) would have a ProfileIdList
+         value of 0x0000002202000F0000002302000E).
+
+         Note: the CCAP must not include the transitional profile or
+         test profile in the ProfileIdList.
+
+         Note that octet string lengths greater than 18 are optional.
+
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns a zero length octet string."
+     ::= { docsIf31CmtsCmRegStatusEntry 2 }
+
+docsIf31CmtsCmRegStatusUsProfileIucList OBJECT-TYPE
+     SYNTAX      OCTET STRING (SIZE (0 | 6..72))
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is a variable length series of hexadecimal
+         octets where each series entry consists of the following fields
+         (encoded in the following order):
+
+         - The ifIndex (4 octets) of the OFDMA channel where the
+         Profile IUCs are assigned.
+
+         - The number or count of Data IUCs (1 octet with valid values
+         of 1-2) assigned to this CM on that channel.
+
+         - The list of Data IUCs (1 octet each with valid values of
+         5, 6, 9-13) assigned to this CM on that channel.
+
+         The CCAP encodes each OFDMA channel in a CM's TCS as a separate
+         n-octet entry in the UsProfileIucList.
+
+         Examples: a CM with a single OFDMA channel (ifIndex 36) and two
+         assigned Data IUCs (5 and 6) would have a ProfileIdList value of
+         0x00000024020506. A CM with a 2 OFDMA channel bonding group each
+         with one assigned Data IUC (IUC 5 on channel with ifIndex 34 and
+         IUC 13 on channel with ifIndex 35) would have a UsProfileIucList
+         value of 0x00000022010500000023010D).
+
+         Note: the CCAP MUST NOT include transitional IUCs or test IUCs in
+         the UsProfileIucList.
+
+         Note that octet string lengths greater than 18 are optional.
+
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns a zero length octet string."
+     ::= { docsIf31CmtsCmRegStatusEntry 3 }
+
+docsIf31CmtsCmRegStatusTcsPhigh OBJECT-TYPE
+     SYNTAX      Unsigned32 (0 | 68..320)
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute reports the P1.6hi value for the CM's Transmit
+         Channel Set.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns zero."
+     ::= { docsIf31CmtsCmRegStatusEntry 4 }
+
+docsIf31CmtsCmRegStatusTcsDrwTop OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "dBmV"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute reports the level of the top of the Dynamic Range
+         Window. The value is expressed in dBmV and is the result of a
+         calculation equal to P1.6hi - P1.6load_min_set.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns zero."
+     ::= { docsIf31CmtsCmRegStatusEntry 5 }
+
+docsIf31CmtsCmRegStatusMinUsableDsFreq OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "Hz"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the higher of the CCAP's minimum supported
+         downstream frequency and the CM's minimum supported downstream
+         frequency. It indicates the lowest downstream frequency the
+         CCAP can use to communicate with this CM taking into account
+         the capabilities of both devices.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns zero."
+     ::= { docsIf31CmtsCmRegStatusEntry 6 }
+
+docsIf31CmtsCmRegStatusMaxUsableDsFreq OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "Hz"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the lower of the CCAP's maximum supported
+         downstream frequency and the CM's maximum supported downstream
+         frequency. It indicates the highest downstream frequency the
+         CCAP can use to communicate with this CM taking into account
+         the capabilities of both devices.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns zero."
+     ::= { docsIf31CmtsCmRegStatusEntry 7 }
+
+docsIf31CmtsCmRegStatusMaxUsableUsFreq OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "Hz"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the lower of the CCAP's maximum supported
+         upstream frequency and the CM's maximum supported upstream
+         frequency. It indicates the highest upstream frequency the CCAP
+         can use to receive signals from this CM taking into account the
+         capabilities of both devices.
+
+         Note: there is no minimum usable upstream frequency attribute as
+         this is 5MHz for both CCAP and CM devices.
+
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns zero."
+     ::= { docsIf31CmtsCmRegStatusEntry 8 }
+
+docsIf31CmtsCmRegStatusPartialSvcState OBJECT-TYPE
+     SYNTAX      PartialServiceType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute indicates the type of 'bonding group' issue
+         that this CM is experiencing, based on what the MAC-layer
+         shows. See PartialServiceType for further detail.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns 'other'."
+     ::= { docsIf31CmtsCmRegStatusEntry 9 }
+
+docsIf31CmtsCmRegStatusPartialChanState OBJECT-TYPE
+     SYNTAX      PartialChannelType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is a bit-field which indicates the type of OFDM
+         channel issue that this CM is experiencing, based on what the
+         MAC-layer shows. See PartialChannelType for further detail.
+         This object is applicable to DOCSIS 3.1 modems but not to prior
+         versions of DOCSIS modems. If the CM is a pre-DOCSIS 3.1 modem,
+         the CMTS returns 0x0 (no bits set)."
+     ::= { docsIf31CmtsCmRegStatusEntry 10 }
+
+-- ***************************************************************
+--
+-- DOCSIS 3.1 MIB Objects
+--
+-- ***************************************************************
+
+docsIf31CmtsCmUsOfdmaChannelStatusTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DocsIf31CmtsCmUsOfdmaChannelStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+         "This object defines current status information of the CM
+         on each OFDMA upstream channel, as reported by the CMTS."
+     ::= { docsIf31MibObjects 4 }
+
+docsIf31CmtsCmUsOfdmaChannelStatusEntry OBJECT-TYPE
+     SYNTAX      DocsIf31CmtsCmUsOfdmaChannelStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+         "The conceptual row of docsIf31CmtsCmUsOfdmaChannelStatusTable.
+         A separate entry exists for every OFDMA channel of every CM
+         currently assigned to an OFDMA channel."
+     INDEX {
+              docsIf3CmtsCmRegStatusId,
+              ifIndex
+           }
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusTable 1 }
+
+DocsIf31CmtsCmUsOfdmaChannelStatusEntry ::= SEQUENCE {
+     docsIf31CmtsCmUsOfdmaChannelRxPower                    TenthdBmV,
+     docsIf31CmtsCmUsOfdmaChannelMeanRxMer                  HundredthdB,
+     docsIf31CmtsCmUsOfdmaChannelStdDevRxMer                HundredthdB,
+     docsIf31CmtsCmUsOfdmaChannelRxMerThreshold             Unsigned32,
+     docsIf31CmtsCmUsOfdmaChannelThresholdRxMerValue        HundredthdB,
+     docsIf31CmtsCmUsOfdmaChannelThresholdRxMerHighestFreq  Unsigned32,
+     docsIf31CmtsCmUsOfdmaChannelMicroreflections           Unsigned32,
+     docsIf31CmtsCmUsOfdmaChannelHighResolutionTimingOffset Integer32,
+     docsIf31CmtsCmUsOfdmaChannelIsMuted                    TruthValue,
+     docsIf31CmtsCmUsOfdmaChannelRangingStatus              RangingState,
+     docsIf31CmtsCmUsOfdmaChannelCurPartialSvcReasonCode   PartialSvcReasonType,
+     docsIf31CmtsCmUsOfdmaChannelLastPartialSvcTime        DateAndTime,
+     docsIf31CmtsCmUsOfdmaChannelLastPartialSvcReasonCode  PartialSvcReasonType,
+     docsIf31CmtsCmUsOfdmaChannelNumPartialSvcIncidents    Counter32
+     }
+
+docsIf31CmtsCmUsOfdmaChannelRxPower OBJECT-TYPE
+     SYNTAX      TenthdBmV
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the total received power in a specified
+         OFDMA channel, normalized to power in a 1.6 MHz bandwidth, at
+         the RF input port of the CMTS for a given CM."
+     REFERENCE
+         "DOCSIS 3.1 Physical layer Specification CM-SP-PHYv3.1-I03-140610,
+         Upstream Channel Power section."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 1 }
+
+docsIf31CmtsCmUsOfdmaChannelMeanRxMer OBJECT-TYPE
+     SYNTAX      HundredthdB
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the mean of the dB values of the RxMER
+         measurements of all active subcarriers. The mean is computed
+         directly on the dB values as follows:
+
+         Mean = sum of (RxMER dB values) / number of RxMER values"
+     REFERENCE
+         "DOCSIS 3.1 Physical layer Specification CM-SP-PHYv3.1-I03-140610,
+         Upstream Receive Modulation Error Ratio (RxMER) Per Subcarrier
+         section."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 2 }
+
+docsIf31CmtsCmUsOfdmaChannelStdDevRxMer OBJECT-TYPE
+     SYNTAX      HundredthdB
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the standard deviation of the dB values of
+         the RxMER measurements of all active subcarriers. The standard
+         deviation is computed directly on the dB values as follows:
+
+         StdDev = sqrt(sum of (RxMER dB vals - RxMER_mean)^2 / # RxMER vals)"
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 3 }
+
+docsIf31CmtsCmUsOfdmaChannelRxMerThreshold OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "percentile"
+     MAX-ACCESS  read-write
+     STATUS      current
+     DESCRIPTION
+         "This attribute specifies the percentile (such as 2nd percentile
+         or 5th percentile) of all active subcarriers in an OFDM channel
+         at which the ThresholdRxMerValue occurs. That is, (Percentile) %
+         of the subcarriers have RxMER <= ThresholdRxMerValue."
+     DEFVAL { 2 }
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 4 }
+
+docsIf31CmtsCmUsOfdmaChannelThresholdRxMerValue OBJECT-TYPE
+     SYNTAX      HundredthdB
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the RxMER value corresponding to the specified
+         docsIf31CmtsCmUsOfdmaChannelRxMerThreshold percentile value. The
+         CCAP sorts the subcarriers in ascending order of RxMER, resulting
+         in a post-sorting subcarrier index ranging from 1 to the number of
+         active subcarriers. If the percentile value corresponds to a non-
+         integer post-sorting subcarrier index, the post-sorting index is
+         truncated (floor function is applied); that is, the post-sorting
+         index is selected which is the greatest integer less than or equal
+         to the corresponding percentile value. For example, if there are
+         3677 active subcarriers and the 2nd percentile is specified, the
+         CCAP computes floor(3677*0.02) = 73.  That is, the RxMER value of
+         the 73rd subcarrier in the sorted list is associated with the 2nd
+         percentile.
+         This is displayed in hundredth of a dB, but is only accurate to
+         a quarter dB."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 5 }
+
+docsIf31CmtsCmUsOfdmaChannelThresholdRxMerHighestFreq OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "Hz"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute is the frequency in Hz of the highest-frequency
+         subcarrier having RxMER = ThresholdRxMer value."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 6 }
+
+docsIf31CmtsCmUsOfdmaChannelMicroreflections OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "dBc"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute represents microreflections received on this
+         upstream channel in dBc."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 7 }
+
+docsIf31CmtsCmUsOfdmaChannelHighResolutionTimingOffset OBJECT-TYPE
+     SYNTAX      Integer32
+     UNITS       "time tick/(64*256)"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute represents the current measured round trip
+         time on this CM's upstream channel in units of
+         (6.25 microseconds/(64*256)).
+         This attribute returns zero if the value is unknown."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 8 }
+
+docsIf31CmtsCmUsOfdmaChannelIsMuted OBJECT-TYPE
+     SYNTAX      TruthValue
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute has a value 'true' to indicate that the CM's
+         upstream channel has been muted via CM-CTRL-REQ/CM-CTRL-RSP
+         message exchange."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 9 }
+
+docsIf31CmtsCmUsOfdmaChannelRangingStatus OBJECT-TYPE
+     SYNTAX      RangingState
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute denotes the ranging state of the CM."
+    ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 10 }
+
+docsIf31CmtsCmUsOfdmaChannelCurPartialSvcReasonCode OBJECT-TYPE
+     SYNTAX      PartialSvcReasonType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the current CM-STATUS Event Code which
+         indicates the reason that this CM is experiencing Partial Service
+         with a bonding group utilizing this upstream OFDMA channel. A
+         value of 0 indicates that the CM is not currently experiencing
+         Partial Service involving this OFDMA channel."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 11 }
+
+docsIf31CmtsCmUsOfdmaChannelLastPartialSvcTime OBJECT-TYPE
+     SYNTAX      DateAndTime
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the date and time when the MAC indicated
+         that this CM recovered from its most recent Partial Service
+         incident on this upstream OFDMA channel."
+    ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 12 }
+
+docsIf31CmtsCmUsOfdmaChannelLastPartialSvcReasonCode OBJECT-TYPE
+     SYNTAX      PartialSvcReasonType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the last CM-STATUS Event Code which
+         indicates the reason that this CM was experiencing Partial
+         Service on this upstream OFDMA channel. (Note: if the CM is
+         currently experiencing Partial Service, this is the Event Code
+         from the previous Partial Service event.) A value of 0 indicates
+         that the CM has not experienced Partial Service involving this
+         OFDMA channel during the CCAP's history of this CM."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 13 }
+
+docsIf31CmtsCmUsOfdmaChannelNumPartialSvcIncidents OBJECT-TYPE
+     SYNTAX      Counter32
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the number of Partial Service incidents
+         the MAC layer has reported for this CM on this upstream OFDMA
+         channel."
+     ::= { docsIf31CmtsCmUsOfdmaChannelStatusEntry 14 }
+
+
+docsIf31CmtsCmUsOfdmaProfileStatusTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DocsIf31CmtsCmUsOfdmaProfileStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "This object defines current status information of the CM on
+         each OFDMA upstream channel profile, as reported by the CMTS."
+     ::= { docsIf31MibObjects 5 }
+
+docsIf31CmtsCmUsOfdmaProfileStatusEntry OBJECT-TYPE
+     SYNTAX      DocsIf31CmtsCmUsOfdmaProfileStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "The conceptual row of docsIf31CmtsCmUsOfdmaProfileStatusTable.
+         A separate entry exists for every Data IUC assigned to the CM
+         for every OFDMA channel of every CM currently assigned to an
+         OFDMA channel."
+     INDEX {
+              docsIf3CmtsCmRegStatusId,
+              ifIndex,
+              docsIf31CmtsUsOfdmaDataIucStatsDataIuc
+           }
+     ::= { docsIf31CmtsCmUsOfdmaProfileStatusTable 1 }
+
+DocsIf31CmtsCmUsOfdmaProfileStatusEntry ::= SEQUENCE {
+     docsIf31CmtsCmUsOfdmaProfileTotalCodewords            Counter64,
+     docsIf31CmtsCmUsOfdmaProfileCorrectedCodewords        Counter64,
+     docsIf31CmtsCmUsOfdmaProfileUnreliableCodewords       Counter64
+     }
+
+docsIf31CmtsCmUsOfdmaProfileTotalCodewords OBJECT-TYPE
+     SYNTAX      Counter64
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute represents the count of the total number
+         of FEC codewords received from the CM on this Profile/Data
+         IUC for this upstream OFDMA channel.
+
+         Discontinuities in the value of this counter can occur at
+         re-initialization of the managed system, and at other times
+         as indicated by the value of ifCounterDiscontinuityTime for
+         the associated upstream OFDMA channel"
+     ::= { docsIf31CmtsCmUsOfdmaProfileStatusEntry 1 }
+
+docsIf31CmtsCmUsOfdmaProfileCorrectedCodewords OBJECT-TYPE
+     SYNTAX      Counter64
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute represents the count of codewords received
+         that failed the pre-decoding syndrome check, but passed the
+         post-decoding syndrome check from the CM on this Profile/Data
+         IUC for this upstream OFDMA channel.
+
+         Discontinuities in the value of this counter can occur at
+         re-initialization of the managed system, and at other times
+         as indicated by the value of ifCounterDiscontinuityTime for
+         the associated upstream OFDMA channel."
+     ::= { docsIf31CmtsCmUsOfdmaProfileStatusEntry 2 }
+
+docsIf31CmtsCmUsOfdmaProfileUnreliableCodewords OBJECT-TYPE
+     SYNTAX      Counter64
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute represents the count of codewords that
+         failed the post-decoding syndrome check received from the
+         CM on this Profile/Data IUC for this upstream OFDMA channel.
+
+         Discontinuities in the value of this counter can occur at
+         re-initialization of the managed system, and at other times
+         as indicated by the value of ifCounterDiscontinuityTime for
+         the associated upstream OFDMA channel."
+     ::= { docsIf31CmtsCmUsOfdmaProfileStatusEntry 3 }
+
+
+docsIf31CmtsCmDsOfdmChannelStatusTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DocsIf31CmtsCmDsOfdmChannelStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "This object defines current status information of the CM
+         on each OFDM downstream channel, as reported by the CMTS.
+         A separate entry exists for every OFDM channel of every CM
+         currently assigned to an OFDM channel."
+     ::= { docsIf31MibObjects 6 }
+
+docsIf31CmtsCmDsOfdmChannelStatusEntry OBJECT-TYPE
+     SYNTAX      DocsIf31CmtsCmDsOfdmChannelStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "The conceptual row of docsIf31CmtsCmDsOfdmChannelStatusTable.
+         If the CM has never experienced a partial service or partial
+         channel event with respect to this channel since the last CCAP
+         reinitialization, no entry should exist in this table."
+     INDEX {
+              docsIf3CmtsCmRegStatusId,
+              ifIndex
+           }
+     ::= { docsIf31CmtsCmDsOfdmChannelStatusTable 1 }
+
+DocsIf31CmtsCmDsOfdmChannelStatusEntry ::= SEQUENCE {
+     docsIf31CmtsCmDsOfdmChannelCurPartialSvcReasonCode  PartialSvcReasonType,
+     docsIf31CmtsCmDsOfdmChannelLastPartialSvcTime       DateAndTime,
+     docsIf31CmtsCmDsOfdmChannelLastPartialSvcReasonCode PartialSvcReasonType,
+     docsIf31CmtsCmDsOfdmChannelNumPartialSvcIncidents   Counter32,
+     docsIf31CmtsCmDsOfdmChannelNumPartialChanIncidents  Counter32
+     }
+
+docsIf31CmtsCmDsOfdmChannelCurPartialSvcReasonCode OBJECT-TYPE
+     SYNTAX      PartialSvcReasonType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the current CM-STATUS Event Code
+         which indicates the reason that this CM is experiencing
+         Partial Service with a bonding group utilizing this downstream
+         OFDM channel. A value of 0 indicates that the CM is not
+         currently experiencing Partial Service involving this OFDM channel."
+     ::= { docsIf31CmtsCmDsOfdmChannelStatusEntry 1 }
+
+docsIf31CmtsCmDsOfdmChannelLastPartialSvcTime OBJECT-TYPE
+     SYNTAX      DateAndTime
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the date and time when the MAC
+         indicated that this CM recovered from its most recent
+         Partial Service incident on this downstream OFDM channel."
+     ::= { docsIf31CmtsCmDsOfdmChannelStatusEntry 2 }
+
+docsIf31CmtsCmDsOfdmChannelLastPartialSvcReasonCode OBJECT-TYPE
+     SYNTAX      PartialSvcReasonType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the last CM-STATUS Event Code which
+         indicates the reason that this CM was experiencing Partial
+         Service on this downstream OFDM channel. (Note: if the CM is
+         currently experiencing Partial Service, this is the Event Code
+         from the previous Partial Service event.)
+
+         A value of 0 indicates that the CM has not experienced Partial
+         Service involving this OFDM channel during the CCAP's history
+         of this CM."
+     ::= { docsIf31CmtsCmDsOfdmChannelStatusEntry 3 }
+
+docsIf31CmtsCmDsOfdmChannelNumPartialSvcIncidents OBJECT-TYPE
+     SYNTAX      Counter32
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the number of Partial Service incidents
+         the MAC layer has reported for this CM on this downstream OFDM
+         channel"
+     ::= { docsIf31CmtsCmDsOfdmChannelStatusEntry 4 }
+
+docsIf31CmtsCmDsOfdmChannelNumPartialChanIncidents OBJECT-TYPE
+     SYNTAX      Counter32
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the number of Partial Channel incidents
+         the MAC layer has reported for this CM on this downstream OFDM
+         channel"
+     ::= { docsIf31CmtsCmDsOfdmChannelStatusEntry 5 }
+
+docsIf31CmtsCmDsOfdmProfileStatusTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DocsIf31CmtsCmDsOfdmProfileStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "This object defines current status information of the CM on
+         each OFDM downstream channel profile, as reported by the CMTS."
+     ::= { docsIf31MibObjects 7 }
+
+docsIf31CmtsCmDsOfdmProfileStatusEntry OBJECT-TYPE
+     SYNTAX      DocsIf31CmtsCmDsOfdmProfileStatusEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "The conceptual row of docsIf31CmtsCmDsOfdmProfileStatusTable.
+         A separate entry exists for every Profile assigned to the CM
+         for every OFDM channel of every CM currently assigned to an
+         OFDM channel.
+         If the CM has never experienced a partial channel event with
+         respect to this profile since the last CCAP reinitialization,
+         no entry should exist in the table."
+     INDEX {
+              docsIf3CmtsCmRegStatusId,
+              ifIndex,
+              docsIf31CmtsDsOfdmProfileStatsProfileId
+           }
+     ::= { docsIf31CmtsCmDsOfdmProfileStatusTable 1 }
+
+DocsIf31CmtsCmDsOfdmProfileStatusEntry ::= SEQUENCE {
+     docsIf31CmtsCmDsOfdmProfilePartialChanReasonCode     PartialChanReasonType,
+     docsIf31CmtsCmDsOfdmProfileLastPartialChanTime       DateAndTime,
+     docsIf31CmtsCmDsOfdmProfileLastPartialChanReasonCode PartialChanReasonType
+     }
+
+docsIf31CmtsCmDsOfdmProfilePartialChanReasonCode OBJECT-TYPE
+     SYNTAX      PartialChanReasonType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the current CM-STATUS Event Code
+         which indicates the reason that this CM is in a Partial
+         Channel state utilizing this Profile on this downstream
+         OFDM channel. A value of 0 indicates that the CM is not
+         currently experiencing Partial Channel involving this
+         Profile on this OFDM channel."
+     ::= { docsIf31CmtsCmDsOfdmProfileStatusEntry 1 }
+
+docsIf31CmtsCmDsOfdmProfileLastPartialChanTime OBJECT-TYPE
+     SYNTAX      DateAndTime
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the date and time when the MAC
+         indicated that this CM recovered from its most recent
+         Partial Channel incident for this Profile on this downstream
+         OFDM channel."
+     ::= { docsIf31CmtsCmDsOfdmProfileStatusEntry 2 }
+
+docsIf31CmtsCmDsOfdmProfileLastPartialChanReasonCode OBJECT-TYPE
+     SYNTAX      PartialChanReasonType
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute returns the last CM-STATUS Event Code
+         which indicates the reason that this CM was experiencing
+         a Partial Channel event for this Profile on this downstream
+         OFDM channel. A value of 0 indicates that the CM has not
+         experienced a Partial Channel incident involving this Profile
+         on this OFDM channel during the CCAP's history of this CM."
+     ::= { docsIf31CmtsCmDsOfdmProfileStatusEntry 3 }
+
+docsIf31CmtsCmEmStatsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF DocsIf31CmtsCmEmStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table defines Energy Management mode statistics for the
+         CM as reported by the CMTS.  For example, such metrics can
+         provide insight into configuration of appropriate EM 1x1 Mode
+         Activity Detection thresholds on the CM and/or to get feedback
+         on how/if the current thresholds are working well or are
+         causing user experience issues."
+    ::= { docsIf31MibObjects 8 }
+
+docsIf31CmtsCmEmStatsEntry OBJECT-TYPE
+    SYNTAX      DocsIf31CmtsCmEmStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The conceptual row of docsIf31CmtsCmEmStatsTable.
+
+        A row exists in this table for every CM capable of
+        Energy Management (either 1x1 or DLS)."
+    INDEX { docsIf3CmtsCmRegStatusId }
+    ::= { docsIf31CmtsCmEmStatsTable 1 }
+
+DocsIf31CmtsCmEmStatsEntry ::=
+    SEQUENCE    {
+                docsIf31CmtsCmEmStatsEm1x1ModeTotalDuration    Unsigned32,
+                docsIf31CmtsCmEmStatsDlsModeTotalDuration      Unsigned32,
+                docsIf31CmtsCmEmStatsLastDlsTime               DateAndTime,
+                docsIf31CmtsCmEmStatsDlsWakeupEvents           Counter32
+                }
+
+docsIf31CmtsCmEmStatsEm1x1ModeTotalDuration OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "seconds"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute indicates the total time duration, in seconds
+          since registration, the CM identified by
+          docsIf3CmtsCmRegStatusId has been in Energy Management 1x1
+          mode, as controlled by the DBC-REQ Energy Management 1x1
+          Mode Indicator TLV."
+     ::= { docsIf31CmtsCmEmStatsEntry 1 }
+
+docsIf31CmtsCmEmStatsDlsModeTotalDuration OBJECT-TYPE
+     SYNTAX      Unsigned32
+     UNITS       "seconds"
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute indicates the total time duration, in seconds
+          since registration, the CM identified by
+          docsIf3CmtsCmRegStatusId has been in DLS mode."
+     ::= { docsIf31CmtsCmEmStatsEntry 2 }
+
+docsIf31CmtsCmEmStatsLastDlsTime OBJECT-TYPE
+     SYNTAX      DateAndTime
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute indicates the time of the last DLS wakeup
+         event for this CM. If this CM is currently in DLS mode, then
+         this attribute returns 0."
+     ::= { docsIf31CmtsCmEmStatsEntry 3 }
+
+docsIf31CmtsCmEmStatsDlsWakeupEvents OBJECT-TYPE
+     SYNTAX      Counter32
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "This attribute indicates the total number of wakeup events
+         that this CM has experienced over the CCAP's history for this CM."
+     ::= { docsIf31CmtsCmEmStatsEntry 4 }
+
+docsIf31CmDsOfdmChanTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF DocsIf31CmDsOfdmChanEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table describes the CM's downstream OFDM channels."
+    ::= { docsIf31MibObjects 9 }
+
+docsIf31CmDsOfdmChanEntry OBJECT-TYPE
+    SYNTAX      DocsIf31CmDsOfdmChanEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The conceptual row of docsIf31CmDsOfdmChanTable.
+
+         An entry exists in this table for each ifEntry with an
+         ifType value of docsOfdmDownstream(277)."
+    INDEX {
+             ifIndex
+          }
+    ::= { docsIf31CmDsOfdmChanTable 1 }
+
+DocsIf31CmDsOfdmChanEntry ::=
+    SEQUENCE    {
+        docsIf31CmDsOfdmChanChannelId                  Integer32,
+        docsIf31CmDsOfdmChanChanIndicator              PrimaryDsIndicatorType,
+        docsIf31CmDsOfdmChanSubcarrierZeroFreq         Unsigned32,
+        docsIf31CmDsOfdmChanFirstActiveSubcarrierNum   Unsigned32,
+        docsIf31CmDsOfdmChanLastActiveSubcarrierNum    Unsigned32,
+        docsIf31CmDsOfdmChanNumActiveSubcarriers       Unsigned32,
+        docsIf31CmDsOfdmChanSubcarrierSpacing          SubcarrierSpacingType,
+        docsIf31CmDsOfdmChanCyclicPrefix               DsOfdmCyclicPrefix,
+        docsIf31CmDsOfdmChanRollOffPeriod              DsOfdmRollOffPeriod,
+        docsIf31CmDsOfdmChanPlcFreq                    Unsigned32,
+        docsIf31CmDsOfdmChanNumPilots                  Unsigned32,
+        docsIf31CmDsOfdmChanTimeInterleaverDepth       TimeInterleaverDepth,
+        docsIf31CmDsOfdmChanPlcTotalCodewords          Counter64,
+        docsIf31CmDsOfdmChanPlcUnreliableCodewords     Counter64,
+        docsIf31CmDsOfdmChanNcpTotalFields             Counter64,
+        docsIf31CmDsOfdmChanNcpFieldCrcFailures        Counter64
+       }
+
+docsIf31CmDsOfdmChanChannelId OBJECT-TYPE
+     SYNTAX      Integer32 (0..255)
+     MAX-ACCESS  read-only
+     STATUS      current
+     DESCRIPTION
+         "The Cable Modem identification of the OFDM downstream channel
+         within this particular MAC interface. If the interface is down,
+         the object returns the most current value.  If the downstream
+         channel ID is unknown, this object returns a value of 0."
+     ::= { docsIf31CmDsOfdmChanEntry 1 }
+
+docsIf31CmDsOfdmChanChanIndicator OBJECT-TYPE
+    SYNTAX      PrimaryDsIndicatorType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+         "This attribute is used to identify the OFDM downstream channel
+          as primary, backup primary or non-primary. A value of
+          'primary(2)' indicates that OFDM channel is assigned to be the
+          CM's primary downstream channel. A value of 'backupPrimary(3)'
+          indicates that the OFDM channel is assigned to be the CM's
+          backup primary downstream channel. A value of 'nonPrimary(4)'
+          indicates the OFDM channel is not assigned to be CM's primary
+          or backup primary downstream channel."
+    ::= { docsIf31CmDsOfdmChanEntry 2 }
+
+docsIf31CmDsOfdmChanSubcarrierZeroFreq OBJECT-TYPE
+    SYNTAX      Unsigned32
+    UNITS       "Hz"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+         "This attribute specifies the center frequency of the
+          subcarrier 0 of the OFDM transmission. Note that since
+          subcarrier 0 is always excluded, it will actually be below the
+          allowed downstream spectrum band. This is the frequency of
+          subcarrier X(0) in the definition of the DFT."
+    ::= { docsIf31CmDsOfdmChanEntry 3 }
+
+docsIf31CmDsOfdmChanFirstActiveSubcarrierNum OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+         "This attribute corresponds to the number of the first
+          non-excluded subcarrier. The valid range is 148 to 7895"
+    ::= { docsIf31CmDsOfdmChanEntry 4 }
+
+docsIf31CmDsOfdmChanLastActiveSubcarrierNum OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+         "This attribute corresponds to the number of the last
+          non-excluded subcarrier. The valid range is 148 to 7895"
+    ::= { docsIf31CmDsOfdmChanEntry 5 }
+
+docsIf31CmDsOfdmChanNumActiveSubcarriers OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute represents the number of active data
+        subcarriers within the OFDM downstream channel (i.e. this
+        exclude subcarriers for continuous pilots and the PLC).
+        For 4K FFT mode, the maximum number of subcarriers including
+        continuous pilots and the PLC cannot exceed 3800, and for
+        8K FFT mode, the maximum number of active subcarriers including
+        continuous pilots and the PLC cannot be greater than 7600.
+
+        However, there are a minimum of 56 continuous pilots in a 192MHz
+        channel that has no exclusions, and the size of the PLC is
+        8 subcarriers for 4K FFT mode and 16 subcarriers for 8K FFT mode.
+        Therefore the maximum value of NumActiveSubcarriers is 3736
+        (or 3800 - 56 - 8) for 4K FFT mode and 7528 (or 7600 - 56 - 16)
+        for 8K FFT mode."
+    ::= { docsIf31CmDsOfdmChanEntry 6 }
+
+docsIf31CmDsOfdmChanSubcarrierSpacing OBJECT-TYPE
+    SYNTAX      SubcarrierSpacingType
+    UNITS       "kHz"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute defines the subcarrier spacing associated with
+         a particular FFT mode configured on the OFDM downstream
+         channel. If it is 4K mode, then the subcarrier spacing is
+         50kHz. If it is 8K mode, then the subcarrier spacing is
+         25kHz."
+    ::= { docsIf31CmDsOfdmChanEntry 7 }
+
+docsIf31CmDsOfdmChanCyclicPrefix OBJECT-TYPE
+    SYNTAX      DsOfdmCyclicPrefix
+    UNITS       "number of samples"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Cyclic prefix enables the receiver to overcome the effects of
+         inter-symbol-interference and intercarrier-interference caused
+         by micro-reflections in the channel. There are five possible
+         values for the length of the CP and the choice depends on the
+         delay spread of the channel - a longer delay spread requires a
+         longer cyclic prefix. The cyclic prefix (in usec) are converted
+         into samples using the sample rate of 204.8 Msamples/s and is
+         an integer multiple of: 1/64 * 20 us."
+    ::= { docsIf31CmDsOfdmChanEntry 8 }
+
+docsIf31CmDsOfdmChanRollOffPeriod OBJECT-TYPE
+    SYNTAX      DsOfdmRollOffPeriod
+    UNITS       "number of samples"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Roll off period maximizes channel capacity by sharpening the
+         edges of the spectrum of the OFDM signal. For windowing
+         purposes another segment at the start of the IDFT output is
+         appended to the end of the IDFT output - the roll-off postfix
+         (RP). There are five possible values for the (RP), and the
+         choice depends on the bandwidth of the channel and the number
+         of exclusion bands within the channel. A larger RP provides
+         sharper edges in the spectrum of the OFDM signal; however,
+         there is a time vs. frequency trade-off. Larger RP values
+         reduce the efficiency of transmission in the time domain,
+         but because the spectral edges are sharper, more useful
+         subcarriers appear in the frequency domain. There is an
+         optimum value for the RP that maximizes capacity for a given
+         bandwidth and/or exclusion band scenario."
+    ::= { docsIf31CmDsOfdmChanEntry 9 }
+
+docsIf31CmDsOfdmChanPlcFreq OBJECT-TYPE
+    SYNTAX      Unsigned32
+    UNITS       "Hz"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This is the PHY Link Channel (PLC) frequency. It is the center
+         frequency of the lowest frequency subcarrier of the PLC. The
+         aim of the PLC is for the CMTS to convey to the CM the
+         physical properties of the OFDM channel."
+    ::= { docsIf31CmDsOfdmChanEntry 10 }
+
+docsIf31CmDsOfdmChanNumPilots OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute indicates the number of continuous pilots configured
+         for the OFDM downstream channel as received in the OCD message."
+    ::= { docsIf31CmDsOfdmChanEntry 11 }
+
+docsIf31CmDsOfdmChanTimeInterleaverDepth OBJECT-TYPE
+    SYNTAX      TimeInterleaverDepth
+    UNITS       "symbols"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The time interleaving used for this downstream channel as
+      received in the OCD message."
+    ::= { docsIf31CmDsOfdmChanEntry 12 }
+
+docsIf31CmDsOfdmChanPlcTotalCodewords OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute represents the total number of PLC codewords
+        received by the CM."
+    ::= { docsIf31CmDsOfdmChanEntry 13 }
+
+docsIf31CmDsOfdmChanPlcUnreliableCodewords OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute represents the total number of PLC codewords
+        which failed post-decoding LDPC syndrome check."
+    ::= { docsIf31CmDsOfdmChanEntry 14 }
+
+docsIf31CmDsOfdmChanNcpTotalFields OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute represents the total number of NCP fields
+        received by the CM."
+    ::= { docsIf31CmDsOfdmChanEntry 15 }
+
+docsIf31CmDsOfdmChanNcpFieldCrcFailures OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute represents the total number of NCP fields
+        received by the CM which failed the CRC check."
+    ::= { docsIf31CmDsOfdmChanEntry 16 }
+
+
+docsIf31CmDsOfdmProfileStatsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF DocsIf31CmDsOfdmProfileStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This CM table specifies the attributes of the Downstream
+         profile assigned to an OFDM downstream channel.
+         This table is not applicable to NCP profiles."
+    ::= { docsIf31MibObjects 10 }
+
+docsIf31CmDsOfdmProfileStatsEntry OBJECT-TYPE
+    SYNTAX      DocsIf31CmDsOfdmProfileStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The conceptual row of docsIf31CmDsOfdmProfileStatsTable.
+
+         An entry exists in this table for each DS Profile assigned to
+         this CM on channels with an ifType value of
+         docsOfdmDownstream(277).
+         A row entry is created when a profile is assigned. The row
+         entry is deleted when a profile id becomes unassigned."
+    INDEX {
+             ifIndex,
+             docsIf31CmDsOfdmProfileStatsProfileId
+          }
+    ::= { docsIf31CmDsOfdmProfileStatsTable 1 }
+
+DocsIf31CmDsOfdmProfileStatsEntry ::=
+    SEQUENCE    {
+        docsIf31CmDsOfdmProfileStatsProfileId                 Unsigned32,
+        docsIf31CmDsOfdmProfileStatsConfigChangeCt            Unsigned32,
+        docsIf31CmDsOfdmProfileStatsTotalCodewords            Counter64,
+        docsIf31CmDsOfdmProfileStatsCorrectedCodewords        Counter64,
+        docsIf31CmDsOfdmProfileStatsUncorrectableCodewords    Counter64,
+        docsIf31CmDsOfdmProfileStatsInOctets                  Counter64,
+        docsIf31CmDsOfdmProfileStatsInUnicastOctets           Counter64,
+        docsIf31CmDsOfdmProfileStatsInMulticastOctets         Counter64,
+        docsIf31CmDsOfdmProfileStatsInFrames                  Counter64,
+        docsIf31CmDsOfdmProfileStatsInUnicastFrames           Counter64,
+        docsIf31CmDsOfdmProfileStatsInMulticastFrames         Counter64,
+        docsIf31CmDsOfdmProfileStatsInFrameCrcFailures        Counter64,
+        docsIf31CmDsOfdmProfileStatsCtrDiscontinuityTime      TimeStamp
+       }
+
+docsIf31CmDsOfdmProfileStatsProfileId OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..255)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the unique identifier of the downstream
+         profile associated with the OFDM downstream channel. Profile ID
+         with a value of 255 corresponds to NCP profile."
+    REFERENCE
+         "DOCSIS 3.1 MAC and Upper Layer Protocols Interface Specification
+         CM-SP-MULPIv3.1-I03-140610, Downstream Profile Descriptor."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 1 }
+
+docsIf31CmDsOfdmProfileStatsConfigChangeCt OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..255)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute contains the value of the Configuration Change
+        Count field in the Downstream Profile Descriptor (DPD) MAC
+        Management Message corresponding to this profile."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 2 }
+
+docsIf31CmDsOfdmProfileStatsTotalCodewords OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute defines the total number of codewords
+         (including full-length and shortened) measured on this profile."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 3 }
+
+docsIf31CmDsOfdmProfileStatsCorrectedCodewords OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute defines the number of codewords measured on this
+        profile that failed pre-decoding LDPC syndrome check and passed
+        BCH decoding."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 4 }
+
+docsIf31CmDsOfdmProfileStatsUncorrectableCodewords OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute defines the number of codewords measured on this
+        profile that failed BCH decoding."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 5 }
+
+docsIf31CmDsOfdmProfileStatsInOctets OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the count of MAC-layer octets received
+        by the CM on this Profile. This value is the size of all
+        unicast, multicast or broadcast frames (including all MAC-
+        layer framing) delivered from the Phy to the MAC; this
+        includes user data, DOCSIS MAC Management Messages, etc.
+
+        Discontinuities in the value of this counter can occur at
+        reinitialization of the managed system, and at other times as
+        indicated by the value of docsIf31CmDsOfdmProfileStats-
+        CtrDiscontinuityTime."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 6 }
+
+docsIf31CmDsOfdmProfileStatsInUnicastOctets OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the count of MAC-layer unicast octets received
+        by the CM on this profile. This value is the size of all unicast
+        frames (including all MAC-layer framing) delivered from the Phy
+        to the MAC; this includes user data, DOCSIS MAC Management
+        Messages, etc.
+
+        Discontinuities in the value of this counter can occur at
+        reinitialization of the managed system, and at other times as
+        indicated by the value of docsIf31CmDsOfdmProfileStats-
+        CtrDiscontinuityTime."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 7 }
+
+docsIf31CmDsOfdmProfileStatsInMulticastOctets OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the count of MAC-layer multicast and broadcast
+        octets received by the CM on this profile. This value is the size
+        of all frames (including all MAC-layer framing) delivered from the
+        Phy to the MAC and addressed to a multicast MAC address;
+        this includes user data, DOCSIS MAC Management Messages, etc.
+
+        Discontinuities in the value of this counter can occur at
+        reinitialization of the managed system, and at other times as
+        indicated by the value of docsIf31CmDsOfdmProfileStats-
+        CtrDiscontinuityTime."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 8 }
+
+docsIf31CmDsOfdmProfileStatsInFrames OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the count of frames received by the CM
+        on this profile. This value is the count of all unicast,
+        multicast or broadcast frames delivered from the Phy to the MAC;
+        this includes user data, DOCSIS MAC Management Messages, etc.
+
+        Discontinuities in the value of this counter can occur at
+        reinitialization of the managed system, and at other times as
+        indicated by the value of docsIf31CmDsOfdmProfileStats-
+        CtrDiscontinuityTime."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 9 }
+
+docsIf31CmDsOfdmProfileStatsInUnicastFrames OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the count of frames received by the CM
+        on this profile. This value is the count of all unicast,
+        multicast or broadcast frames delivered from the Phy to the MAC;
+        this includes user data, DOCSIS MAC Management Messages, etc.
+
+        Discontinuities in the value of this counter can occur at
+        reinitialization of the managed system, and at other times as
+        indicated by the value of docsIf31CmDsOfdmProfileStats-
+        CtrDiscontinuityTime."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 10 }
+
+docsIf31CmDsOfdmProfileStatsInMulticastFrames OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the count of multicast frames received
+        by the CM on this profile. This value is the count of all
+        frames delivered from the Phy to the MAC and addressed to a
+        multicast MAC address; this includes user data, DOCSIS MAC
+        Management Messages, etc., but excludes frames sent to a
+        broadcast address.
+
+        Discontinuities in the value of this counter can occur at
+        reinitialization of the managed system, and at other times as
+        indicated by the value of docsIf31CmDsOfdmProfileStats-
+        CtrDiscontinuityTime."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 11 }
+
+docsIf31CmDsOfdmProfileStatsInFrameCrcFailures OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute defines the number of MAC frames measured on
+        this profile that failed the MAC frame CRC check."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 12 }
+
+docsIf31CmDsOfdmProfileStatsCtrDiscontinuityTime OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This attribute is the value of sysUpTime on the most recent
+        occasion at which any one or more of this entry's counters
+        suffered a discontinuity. If no such discontinuities have
+        occurred since the last re-initialization of the local
+        management subsystem, then this attribute contains a zero value."
+    ::= { docsIf31CmDsOfdmProfileStatsEntry 13 }
+
+docsIf31CmDsOfdmChannelPowerTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF DocsIf31CmDsOfdmChannelPowerEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This CM object provides measurements of the channel power
+        in 6 MHz wide bands at the F connector input of the CM."
+    ::= { docsIf31MibObjects 11 }
+
+docsIf31CmDsOfdmChannelPowerEntry OBJECT-TYPE
+    SYNTAX      DocsIf31CmDsOfdmChannelPowerEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current

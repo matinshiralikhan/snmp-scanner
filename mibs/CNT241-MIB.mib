@@ -1,0 +1,423 @@
+--
+--
+--          Computer Network Technology, Corp.
+--              6000 Nathan Lane North 
+--              Plymouth, Minnesota  55442   
+--
+--                phone:  (763) 268-6000
+--                  fax:  (763) 268-6800
+--              support:  1-800-NET-TECH
+--                email:  cnt.com
+--
+--      MIB Version:     1.8
+--      Product Family:  CNT Zeus(2) Subagent(4) Service Monitor(1)
+--
+-- +------------+ if you change this mib, you increment the version number.
+-- | Attention! | Also, this MIB is supported by service monitory subagent,
+-- +------------+ and that agent must also be compiled with this mib version.
+--
+-- Version 1.5: Change syntax to make compilable with Adventnet. 11/14/2000 qvh
+-- Version 1.6: Change read-write(1) to read_read(1) because some compiler do 
+--              not understand it.
+-- Version 1.7: Change SmMessageIndex to be after SmMessageText because it created in-compatibility problem in CMF vs Advanenet.
+-- Version 1.8: Change read_write read_only to read-write-access and read-only-access because Mosy compiler doesn't
+--              support Underscore. 10/2001
+
+CNT241-MIB DEFINITIONS ::= BEGIN
+
+	IMPORTS
+	TRAP-TYPE FROM RFC-1215
+		enterprises, Counter
+			FROM RFC1065-SMI
+		OBJECT-TYPE
+			FROM RFC-1212
+			DisplayString FROM RFC1213-MIB
+		cnt2Subagent
+			FROM CNT2-MIB;
+
+---     cnt             OBJECT IDENTIFIER ::= { enterprises 333 }
+---     cnt2            OBJECT IDENTIFIER ::= { cnt 2 }
+---     cnt2Subagent    OBJECT IDENTIFIER ::= { cnt2 4 }
+
+
+	-- the CNT Service Monitor
+	cnt2Sm		OBJECT IDENTIFIER ::= { cnt2Subagent 1 }
+
+	-- the CNT Service Monitor groups
+	cnt2SmHw	OBJECT IDENTIFIER ::= { cnt2Sm 1 } -- Hardware
+	cnt2SmSw	OBJECT IDENTIFIER ::= { cnt2Sm 2 } -- Software
+        -- cnt2SmMsg has been deprecated and replaced by cnt2SmMessage
+	cnt2SmMsg	OBJECT IDENTIFIER ::= { cnt2Sm 3 } -- Messages
+	cnt2SmMessage	OBJECT IDENTIFIER ::= { cnt2Sm 4 } -- Messages
+
+
+	-- Service Monitor Hardware
+	-- cnt2SmHw	OBJECT IDENTIFIER ::= { cnt2Subagent 1 }
+
+	-- Service Monitor Hardware Probe
+
+	cnt2SmHwTemperatureF OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The temperature in Farenheit of the node in 
+			the range (0..255).
+			If/when the temperature transitions from below
+			113 degrees to above 113 degrees, a advisory trap
+			will be sent.
+			If/when the temperature transitions from below
+			131 degrees to above 131 degrees, a repair trap
+			will be sent."
+		::= { cnt2SmHw 1 }
+
+	cnt2SmHwTapeDriveState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				not-present(1),
+				ok(2),
+				failed(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the DAT tape drive."
+		::= { cnt2SmHw 2 }
+
+	cnt2SmHwCdRomDriveState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				not-present(1),
+				ok(2),
+				failed(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the CD drive."
+		::= { cnt2SmHw 3 }
+
+	cnt2SmHwTapeMounted OBJECT-TYPE
+		SYNTAX  INTEGER {
+				not-applicable(1),
+				empty(2),
+				mounted(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"Indicates whether the DAT tape drive contains a
+			tape."
+		::= { cnt2SmHw 4 }
+
+	cnt2SmHwCdRomMounted OBJECT-TYPE
+		SYNTAX  INTEGER {
+				not-applicable(1),
+				empty(2),
+				mounted(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"Indicates whether the CD drive contains a CD."
+		::= { cnt2SmHw 5 }
+
+	cnt2SmHwServiceLed OBJECT-TYPE
+		SYNTAX  INTEGER {
+				off(1),
+				on(2)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the service LED."
+		::= { cnt2SmHw 6 }
+
+	cnt2SmHwIplSwitch OBJECT-TYPE
+		SYNTAX  INTEGER {
+				off(1),
+				on(2)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the IPL switch."
+		::= { cnt2SmHw 7 }
+
+
+	cnt2SmHwAdapterTable OBJECT-TYPE
+		SYNTAX  SEQUENCE OF Cnt2SmHwAdapterEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"List of adapters in the node." 
+		::= { cnt2SmHw 8 }
+
+	cnt2SmHwAdapterEntry OBJECT-TYPE
+		SYNTAX  Cnt2SmHwAdapterEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"A adapter entry."
+		INDEX   { cnt2SmHwAdapterIndex }
+		::= { cnt2SmHwAdapterTable 1 }
+
+	Cnt2SmHwAdapterEntry ::= SEQUENCE {
+		cnt2SmHwAdapterIndex
+			INTEGER,
+		cnt2SmHwAdapterOperState
+			INTEGER,
+		cnt2SmHwAdapterAdminState
+			INTEGER
+	}
+
+	cnt2SmHwAdapterIndex OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The relative index of this adapter entry 
+			within the node."
+		::= { cnt2SmHwAdapterEntry 1 }
+
+	cnt2SmHwAdapterOperState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				ok(1),
+				not-ok(2)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the adapter in this slot."
+		::= { cnt2SmHwAdapterEntry 2 }
+
+	cnt2SmHwAdapterAdminState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				enabled(1),
+				disabled(2),
+				reset(3)
+			}
+		ACCESS  read-write
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the adapter in this slot."
+		::= { cnt2SmHwAdapterEntry 3 }
+
+
+	cnt2SmHwCardTable OBJECT-TYPE
+		SYNTAX  SEQUENCE OF Cnt2SmHwCardEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"List of adapters in the node." 
+		::= { cnt2SmHw 9 }
+
+	cnt2SmHwCardEntry OBJECT-TYPE
+		SYNTAX  Cnt2SmHwCardEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"A adapter entry."
+		INDEX   { cnt2SmCardAdapterIndex, cnt2SmHwCardIndex }
+		::= { cnt2SmHwCardTable 1 }
+
+	Cnt2SmHwCardEntry ::= SEQUENCE {
+		cnt2SmCardAdapterIndex
+			INTEGER,
+		cnt2SmHwCardIndex
+			INTEGER,
+		cnt2SmHwCardOperState
+			INTEGER,
+		cnt2SmHwCardAdminState
+			INTEGER
+	}
+
+	cnt2SmCardAdapterIndex OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The relative index of this adapter entry 
+			within the node."
+		::= { cnt2SmHwCardEntry 1 }
+
+	cnt2SmHwCardIndex OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The relative index of this adapter entry 
+			within the node."
+		::= { cnt2SmHwCardEntry 2 }
+
+	cnt2SmHwCardOperState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				ok(1),
+				not-ok(2)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the adapter in this slot."
+		::= { cnt2SmHwCardEntry 3 }
+
+	cnt2SmHwCardAdminState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				enabled(1),
+				disabled(2),
+				reset(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of the adapter in this slot."
+		::= { cnt2SmHwCardEntry 4 }
+
+
+	cnt2SmHwPowerSupplyTable OBJECT-TYPE
+		SYNTAX  SEQUENCE OF Cnt2SmHwPowerSupplyEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"List of power supplies in the node." 
+		::= { cnt2SmHw 10 }
+
+	cnt2SmHwPowerSupplyEntry OBJECT-TYPE
+		SYNTAX  Cnt2SmHwPowerSupplyEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"A power supply entry."
+		INDEX   { cnt2SmHwPowerSupplyIndex }
+		::= { cnt2SmHwPowerSupplyTable 1 }
+
+	Cnt2SmHwPowerSupplyEntry ::= SEQUENCE {
+		cnt2SmHwPowerSupplyIndex
+			INTEGER,
+		cnt2SmHwPowerSupplyACState
+			INTEGER,
+		cnt2SmHwPowerSupplyDCState
+			INTEGER
+	}
+
+	cnt2SmHwPowerSupplyIndex OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The relative index of this power supply entry 
+			within the node."
+		::= { cnt2SmHwPowerSupplyEntry 1 }
+
+	cnt2SmHwPowerSupplyACState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				ok(1),
+				not-ok(2),
+				absent(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The AC state of this power supply."
+		::= { cnt2SmHwPowerSupplyEntry 2 }
+
+	cnt2SmHwPowerSupplyDCState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				ok(1),
+				not-ok(2),
+				absent(3)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The DC state of this power supply."
+		::= { cnt2SmHwPowerSupplyEntry 3 }
+
+
+	cnt2SmHwFanTable OBJECT-TYPE
+		SYNTAX  SEQUENCE OF Cnt2SmHwFanEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"List of power supplies in the node." 
+		::= { cnt2SmHw 11 }
+
+	cnt2SmHwFanEntry OBJECT-TYPE
+		SYNTAX  Cnt2SmHwFanEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"A fan entry."
+		INDEX   { cnt2SmHwFanIndex }
+		::= { cnt2SmHwFanTable 1 }
+
+	Cnt2SmHwFanEntry ::= SEQUENCE {
+		cnt2SmHwFanIndex
+			INTEGER,
+		cnt2SmHwFanState
+			INTEGER
+	}
+
+	cnt2SmHwFanIndex OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The relative index of this fan entry 
+			within the node."
+		::= { cnt2SmHwFanEntry 1 }
+
+	cnt2SmHwFanState OBJECT-TYPE
+		SYNTAX  INTEGER {
+				ok(1),
+				not-ok(2)
+			}
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The state of this fan."
+		::= { cnt2SmHwFanEntry 2 }
+
+
+	-- Service Monitor Software
+	-- cnt2SmSw	OBJECT IDENTIFIER ::= { cnt2Subagent 2 }
+
+	cnt2SmNumModules OBJECT-TYPE
+		SYNTAX  INTEGER
+		ACCESS  read-only
+		STATUS  mandatory
+		DESCRIPTION
+			"The number of software modules making up the set
+			referred to as the Service Monitor."
+		::= { cnt2SmSw 1 }
+		
+	cnt2SmSwTable OBJECT-TYPE
+		SYNTAX  SEQUENCE OF Cnt2SmSwEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"List of entries in the service monitor software 
+			module table."
+		::= { cnt2SmSw 2 }
+
+	cnt2SmSwEntry OBJECT-TYPE
+		SYNTAX  Cnt2SmSwEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"A service monitor software module entry."
+		INDEX   { cnt2SmSwIndex }
+		::= { cnt2SmSwTable 1 }
+
+	Cnt2SmSwEntry ::= SEQUENCE {
+		cnt2SmSwIndex
+			INTEGER,
+		cnt2SmSwName
+			DisplayString,
+		cnt2SmSwFunction
+			INTEGER,
+		cnt2SmSwMajorVersion
+			INTEGER,
+		cnt2SmSwMinorVersion
+			INTEGER
+	}
+
+	cnt

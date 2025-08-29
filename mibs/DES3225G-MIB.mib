@@ -1,0 +1,243 @@
+-- DES3225G Switch MIB Ver 0.01                           1999/06/16
+-- History
+-- Version 0.01
+-- Date 09/08/1999
+--     1. New add swDevCtrlTableLockState ,swPortCtrlLockState ,swPortCtrlBroadcastRisingThr
+--     and swPortCtrlBroadcastFallingThr objects.
+--     2. Change swDevCtrlAddrLookupModes object to swDevCtrlAddrLookupModesAndHitRate object.
+--     3. New add swDevCtrlUploadImageFileName and swDevCtrlUploadImage objects . For image 
+--     file download function.
+-- Date 09/30/1999
+--     1. Modify swPortCtrlBroadcastRisingThr and swPortCtrlBroadcastFallingThr object's range.
+--     2. Modify swPortCtrlBroadcastRisingThr and swPortCtrlBroadcastFallingThr object's 
+--        setting.
+-- Date 11/11/1999
+--     1. Modify swDevCtrlTableLockState and swPortCtrlLockState objects. When swVlanInfoStatus
+--        is in MAC-Base VLAN mode, these objects are always disabled.
+
+DES3225G-MIB
+
+DEFINITIONS ::= BEGIN
+    IMPORTS
+        enterprises, TimeTicks, Counter FROM RFC1155-SMI
+        OBJECT-TYPE                     FROM RFC-1212
+        DisplayString                   FROM RFC1213-MIB
+        TRAP-TYPE                       FROM RFC-1215;
+    
+    MacAddress ::= OCTET STRING(SIZE(6))
+
+    dlink                   OBJECT IDENTIFIER ::= { enterprises 171 }
+
+    dlink-products          OBJECT IDENTIFIER ::= { dlink 10 }
+    dlink-Des3225gProd      OBJECT IDENTIFIER ::= { dlink-products 24 }
+    swProperty              OBJECT IDENTIFIER ::= { dlink-Des3225gProd 1 }
+    swModule                OBJECT IDENTIFIER ::= { swProperty 1 }
+
+    dlink-mgmt              OBJECT IDENTIFIER ::= { dlink 11 }
+    des3225gSeries          OBJECT IDENTIFIER ::= { dlink-mgmt 24 }
+    swDevPackage            OBJECT IDENTIFIER ::= { des3225gSeries 1 }
+    swModulePackage         OBJECT IDENTIFIER ::= { des3225gSeries 2 }
+    swPortPackage           OBJECT IDENTIFIER ::= { des3225gSeries 3 }
+    swFdbPackage            OBJECT IDENTIFIER ::= { des3225gSeries 4 }
+  
+-- ********************************************************************
+--  swDevPackage            OBJECT IDENTIFIER ::= { des3225gSeries 1 }
+-- ********************************************************************
+    swDevInfo               OBJECT IDENTIFIER ::= { swDevPackage 1 }
+
+    swDevInfoSystemUpTime OBJECT-TYPE
+        SYNTAX TimeTicks
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "The value of sysUpTime at the time the switch entered its 
+            current operational state. If the current state was entered 
+            prior to the last re-initialization, then this object contains
+            a zero value. This value is in units of seconds."
+        ::= { swDevInfo 1 }
+
+    swDevInfoMaxNumOfModule OBJECT-TYPE
+        SYNTAX INTEGER
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "The maximum number of modules in this device."
+        ::= { swDevInfo 2 }
+
+    swDevInfoTotalNumOfModule OBJECT-TYPE
+        SYNTAX INTEGER
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "The current actual number of modules in this device.The values range is 
+            1..swDevInfoMaxNumOfModule."
+        ::= { swDevInfo 3 }
+
+    swDevInfoTotalNumOfPort OBJECT-TYPE
+        SYNTAX INTEGER
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "The number of ports within this switch. This value is the sum
+             of the ports within this switch."
+        ::= { swDevInfo 4 }
+
+    swDevInfoNumOfPortInUse OBJECT-TYPE
+        SYNTAX INTEGER
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "The number of ports in this switch connected to the segment or
+             the end stations."
+        ::= { swDevInfo 5 }
+
+    swDevInfoConsoleInUse   OBJECT-TYPE
+        SYNTAX INTEGER {
+               other(1),
+               in-use(2),
+               not-in-use(3)
+               }
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "This usage indication of console system."
+        ::= { swDevInfo 6 }
+
+    swDevInfoSystemLedStatus OBJECT-TYPE
+        SYNTAX OCTET STRING (SIZE (0..127))
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "This object is a set of system LED indications. The first four octets is 
+             defined as system LED. The first LED is power LED. The second LED
+             is console LED. The third LED is GIGA module existing LED. The fourth LED
+             is GIGA module link LED. The other octets following the fourth octets
+             are the port LED. Every two bytes are presented to a port. The first
+             byte is presentd to the Link/Activity LED. The second byte is presented
+             to the Speed LED.
+             
+             There is one byte per LED.
+
+             The most significant bit is used for blink/solid:
+                Off = The LED is lit permanently.
+                On = The LED blinks.
+
+             The three least significant bits are used for color:
+                1 = not lit,
+                2 = green,
+                3 = yellow,(orange)
+                4 = blue,
+                5 = red,
+                0+6+7 not used
+
+             The four remaining bits are currently unused and must be 0.
+
+             The lastest two octects are defined as slot module type. The first octect
+             is slot 1 module type. The second octect is slot 2 module type, and so on.
+             
+             The module type representation for each byte is listed below:
+                 1 = no slot module,
+                 2 = 1 port BNC,
+                 3 = 2 port Fiber MTRJ,
+                 4 = 2 port TX UTP,
+                 5 = 1 port Fiber SC,
+                 6 = Gigabit
+                 other not used"
+        ::= { swDevInfo 7 }
+
+    swDevInfoSaveCfg OBJECT-TYPE
+        SYNTAX INTEGER {
+               other(1),
+               proceeding(2),
+               completed(3),
+               changed-not-save(4),
+               failed(5)
+               }
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+            "This object indicates the status of the device configuration.
+            
+            other(1) - this entry is currently in use but the conditions 
+                     under which it will remain so are different from each 
+                     of the following values.
+            proceeding(2) - the device configuration is saving into the NV-RAM.
+            completed(3) ¡V all of the device configuration parameters have been
+                     saved into NV-RAM.
+            changed-not-save ¡V some of the device configuration parameters have
+                     been changed but not saved into NV-RAM.
+            failed(5) - The processing of saving device configuration is failed."
+        ::= { swDevInfo 8 }
+
+    -- ***************************************************
+    swDevCtrl               OBJECT IDENTIFIER ::= { swDevPackage 2 }
+
+    swDevCtrlStpState OBJECT-TYPE
+        SYNTAX INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        ACCESS read-write
+        STATUS mandatory
+        DESCRIPTION
+            "This object can be enabled or disabled spanning tree algorithm
+             during runtime of the system. When the device is in 802.1Q Vlan
+             mode, this object will be enabled and cannot be disabled."
+        ::= { swDevCtrl 1 }
+
+    swDevIGMPCaptureState OBJECT-TYPE
+        SYNTAX INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        ACCESS read-write
+        STATUS mandatory
+        DESCRIPTION
+            "This object indicates Internet Group Management Protocol (IGMP) capture
+             function is enabled or disabled."
+        ::= { swDevCtrl 2 }
+
+    swDevCtrlPartitionModeState OBJECT-TYPE
+        SYNTAX INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        ACCESS read-write
+        STATUS mandatory
+        DESCRIPTION
+            "This object used to enable or disable port auto partition. When the
+             object apply for all ports of the device"
+        ::= { swDevCtrl 3 }
+
+    swDevCtrlTableLockState OBJECT-TYPE
+       SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+       ACCESS  read-write
+       STATUS  mandatory
+       DESCRIPTION
+           "This object indicates whether the address table is locked.
+           In other words, the address table doesn't learn any more new address.
+           The aging timer is suspended when the address table is locked. As long
+           as the table is locked, all of the frames are dropped if the destination
+           can not be found in the address.When swVlanInfoStatus is in MAC-Base
+           VLAN mode, this object is always disabled."
+       ::= { swDevCtrl 4 }
+
+    swDevCtrlSaveCfg OBJECT-TYPE
+        SYNTAX INTEGER
+        ACCESS write-only
+        STATUS mandatory
+        DESCRIPTION
+            "As the object is set, the current device configuration is save 
+             into to NV-RAM."
+        ::= { swDevCtrl 5 }
+
+    swDevCtrlHOLState OBJECT-TYPE
+        SYNTAX INTEGER {
+               other(1

@@ -1,0 +1,862 @@
+   EFM-CU-MIB DEFINITIONS ::= BEGIN
+
+     IMPORTS
+       MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, Integer32,
+       Unsigned32, Counter32, TimeTicks, mib-2
+         FROM SNMPv2-SMI         -- [RFC2578]
+       TEXTUAL-CONVENTION, TruthValue, RowStatus, PhysAddress, DisplayString
+         FROM SNMPv2-TC          -- [RFC2579]
+       MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+         FROM SNMPv2-CONF        -- [RFC2580]
+       SnmpAdminString
+         FROM SNMP-FRAMEWORK-MIB -- [RFC3411]
+       ietfDrafts                        
+         FROM Zhone
+       ifIndex, ifSpeed, InterfaceIndex
+         FROM IF-MIB             -- [RFC2863]
+       ;
+
+
+
+
+
+
+
+-- the code was generate using the following pahrser command
+-- /vob/zhonetools/bin/pahrser.pl rfc2856.mib rfc2571.mib efmCu.mib
+
+
+
+     efmCuMIB MODULE-IDENTITY
+       LAST-UPDATED "200504040000Z"  -- April 04, 2005
+       ORGANIZATION "IETF Ethernet Interfaces and Hub MIB Working Group"
+       CONTACT-INFO
+         "WG charter:
+           http://www.ietf.org/html.charters/hubmib-charter.html
+
+         Mailing Lists:
+           General Discussion: hubmib@ietf.org
+           To Subscribe: hubmib-request@ietf.org
+           In Body: subscribe your_email_address
+
+         Chair:  Dan Romascanu
+         Postal: Avaya
+                 Atidim Technology Park, Bldg. 3
+                 Tel Aviv 61131
+                 Israel
+            Tel: +972 3 645 8414
+         E-mail: dromasca@avaya.com
+
+         Editor: Edward Beili
+         Postal: Actelis Networks Inc.
+                 25 Bazel St., P.O.B. 10173
+                 Petach-Tikva 10173
+                 Israel
+                 Tel: +972-3-924-3491
+         E-mail: edward.beili@actelis.com"
+
+       DESCRIPTION
+         "The objects in this MIB module are used to manage
+         the Ethernet in the First Mile (EFM) Copper (EFMCu) Interfaces
+         2BASE-TL and 10PASS-TS, defined in IEEE Draft P802.3ah/D3.3.
+
+         The following reference is used throughout this MIB module:
+
+         [802.3ah] refers to:
+           IEEE Std 802.3ah-2004: 'IEEE Standard for Information
+           technology - Telecommunications and information exchange
+           between systems - Local and metropolitan area networks -
+           Specific requirements -
+           Part 3: Carrier Sense Multiple Access with Collision
+           Detection (CSMA/CD) Access Method and Physical Layer
+           Specifications -
+
+           Amendment: Media Access Control Parameters, Physical
+           Layers and Management Parameters for Subscriber Access
+           Networks', 07 September 2004.
+
+         Of particular interest are Clause 61, 'Physical Coding
+         Sublayer (PCS) and common specifications, type 10PASS-TS and
+         type 2BASE-TL', Clause 30, 'Management', Clause 45,
+         'Management Data Input/Output (MDIO) Interface', Annex 62A,
+         'PMD profiles for 10PASS-TS' and Annex 63A, 'PMD profiles for
+         2BASE-TL'.
+
+         Naming Conventions:
+           Atn   - Attenuation
+           CO    - Central Office
+           CPE   - Customer Premises Equipment
+           EFM   - Ethernet in the First Mile
+           EFMCu - EFM Copper
+           MDIO  - Management Data Input/Output
+           Mgn   - Margin
+           PAF   - PME Aggregation Function
+           PCS   - Physical Coding Sublayer
+           PMD   - Physical Medium Dependent
+           PME   - Physical Medium Entity
+           PSD   - Power Spectral Density
+           SNR   - Signal to Noise Ratio
+           TCPAM - Trellis Coded Pulse Amplitude Modulation
+
+         Copyright (C) The Internet Society (2004).  This version
+         of this MIB module is part of RFC XXXX;  see the RFC
+         itself for full legal notices."
+
+         -- EdNote: Replace XXXX with the actual RFC number &
+         -- remove this note
+
+       REVISION "201206290000Z"	-- June 29, 2012 at 00:00 GMT
+       DESCRIPTION "Added SHDSL Regenerator Statistics."
+       REVISION    "200504040000Z"  -- April 04, 2005
+       DESCRIPTION "Initial version, published as RFC XXXX."
+
+       ::= { ietfDrafts 7 }
+
+         -- EdNote: Replace YYY with a real OID once it is
+         -- allocated & remove this note.
+
+      -- Sections of the module
+
+      efmCuObjects     OBJECT IDENTIFIER ::= { efmCuMIB 1 }
+
+      efmCuConformance OBJECT IDENTIFIER ::= { efmCuMIB 2 }
+
+      -- Groups in the module
+
+      efmCuPort        OBJECT IDENTIFIER ::= { efmCuObjects 1 }
+
+      efmCuPme         OBJECT IDENTIFIER ::= { efmCuObjects 2 }
+
+      -- Textual Conventions
+
+      ProfileIndex ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "d"
+        STATUS       current
+        DESCRIPTION
+          "A unique value, greater than zero, for each PME configuration
+          profile in the managed EFMCu port. It is recommended that
+          values are assigned contiguously starting from 1. The value
+          for each profile must remain constant at least from one
+          re-initialization of the entity's network management system
+          to the next re-initialization."
+        SYNTAX       Unsigned32 (1..255)
+
+      ProfileIndexOrZero ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "d"
+        STATUS       current
+        DESCRIPTION
+          "This textual convention is an extension of the ProfileIndex
+          convention. The latter defines a greater than zero value used
+          to identify a PME profile in the managed EFMCu port. This
+          extension permits the additional value of zero. The value of
+          zero is object-specific and must therefore be defined as part
+          of the description of any object which uses this syntax.
+          Examples of the usage of zero value migh include situations
+          where current operational profile is unknown."
+        SYNTAX       Unsigned32 (0..255)
+
+      ProfileIndexList ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "1d:"
+        STATUS       current
+        DESCRIPTION
+          "Represents a list of up to 6 ProfileIndex's.
+          The ProfileIndex textual convention defines a greater than
+          zero value used to identify a PME profile in the managed EFMCu
+          port. The value of this object is a concatenation of one or
+          more (up to 6) octets, where each octet contains an 8-bit
+          ProfileIndex value.
+          The ProfileIndexList specifies a list of alternative
+          profiles, any of which can be chosen for configuration of an
+          PME."
+        SYNTAX       OCTET STRING (SIZE(1..6))
+
+      TruthValueOrUnknown ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION
+          "This textual convention is an extension of the TruthValue
+          convention. The latter defines a boolean value with
+          possible values of true(1) and false(2). This
+          extension permits the additional value of unknown(0), which
+          can be returned as a result of GET operation, when an exact
+          true or false value of the object cannot be determined."
+        SYNTAX       INTEGER { unknown(0), true(1), false(2) }
+
+     -- Port Notifications Group
+
+      efmCuPortNotifications OBJECT IDENTIFIER ::= { efmCuPort 0 }
+
+      efmCuLowBandwidth NOTIFICATION-TYPE
+        OBJECTS {
+          -- ifIndex is not needed here since we are under specific PCS
+          ifSpeed,
+          efmCuThreshLowBandwidth
+        }
+        STATUS      current
+        DESCRIPTION
+          "This notification indicates that EFMCu port's data rate
+          reached or dropped below a Low Bandwidth Threshold
+          (i.e. bandwidth degradation happening in case of PAF when one
+          or more PMEs drop)."
+           -- EdNote: add throttling limitations here
+        ::= { efmCuPortNotifications 1 }
+
+      -- PCS Port group
+
+      efmCuPortConfTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF EfmCuPortConfEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Table for Configuration of EFMCu 2BASE-TL/10PASS-TS (PCS)
+          Ports. Entries in this table MUST be maintained in a
+          persistent manner"
+        ::= { efmCuPort 1 }
+
+      efmCuPortConfEntry OBJECT-TYPE
+        SYNTAX      EfmCuPortConfEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "An entry in the EFMCu Port Configuration table.
+          Each entry represents an EFMCu port indexed by the ifIndex.
+          Note that an EFMCu PCS port runs on top of a single
+          or multiple PME port(s), which are also indexed by ifIndex."
+        INDEX  { ifIndex }
+        ::= { efmCuPortConfTable 1 }
+
+      EfmCuPortConfEntry ::=
+        SEQUENCE {
+          efmCuPAFAdminState                 INTEGER,
+          efmCuPAFDiscoveryCode              PhysAddress,
+          efmCuAdminProfile                  ProfileIndexList,
+          efmCuTargetDataRate                Unsigned32,
+          efmCuTargetWorstCaseSnrMgn         Integer32,
+          efmCuThreshLowBandwidth            Unsigned32,
+          efmCuLowBandwidthEnable            TruthValue,
+          efmCuTargetCurrentConditionMode    TruthValue,
+          efmCuTargetCurrentConditionSnrMgn  Integer32,
+          efmCuTargetWorstCaseMode           TruthValue,
+          efmCuPAFAutoDiscovery              INTEGER,
+          efmCuPmeErrorClearStats            INTEGER,
+          efmCuPmeSnrClearStats              INTEGER
+        }
+
+--
+
+      efmCuPAFAdminState  OBJECT-TYPE
+        SYNTAX      INTEGER {
+          enabled(1),
+          disabled(2)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Administrative (desired) state of the PAF of the EFMCu port
+          (PCS).
+          When 'disabled', PME Aggregation will not be performed by the
+          PCS. No more than a single PME can be assigned to this PCS in
+          this case.
+          When 'enabled', PAF will be performed by the PCS when the link
+          is Up, even on a single attached PME, if PAF is supported.
+
+          PCS ports incapable of supporting PAF SHALL return a value of
+          'disabled'. Attempts to 'enable' such ports SHALL be ignored.
+
+          PAF 'enabled' port with multiple PMEs assigned cannot be
+          'disabled'. Attempts to 'disable' such port SHALL be rejected,
+          until at most one PME is left assigned.
+
+          Changing PAFAdminState is a traffic disruptive operation and
+          as such SHALL be done when the link is Down. Attempts to
+          change this object SHALL be ignored if the link is Up or
+          Initializing.
+
+          This object maps to the Clause 30 attribute aPAFAdminState.
+
+          If a Clause 45 MDIO Interface to the PCS is present, then this
+          object maps to the PAF enable bit in the 10P/2B PCS control
+          register.
+
+          This object MUST be maintained in a persistent manner."
+        REFERENCE
+          "[802.3ah] 61.2.2, 45.2.3.18.3"
+        DEFVAL { enabled }
+        ::= { efmCuPortConfEntry 1 }
+
+--
+
+      efmCuPAFDiscoveryCode  OBJECT-TYPE
+        SYNTAX      PhysAddress
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "PAF Discovery Code of the EFMCu port (PCS).
+          A unique 6 Byte long code used by the Discovery function, when
+          PAF is supported.
+          PCS ports incapable of supporting PAF SHALL return a value of
+          all zeroes. Attempts to change this object SHALL be ignored in
+          this case.
+          This object MUST be instantiated for the -O subtype PCS before
+          writing operations on the efmCuPAFRemoteDiscoveryCode
+          (Set_if_Clear and Clear_if_Same) are performed by PMEs
+          associated with the PCS.
+          The value of this object is read-only for -R port subtypes.
+          The initial value of this object for -R ports after reset
+          is 0. This value may be changed as a result of writing
+          operation on efmCuPAFRemoteDiscoveryCode variable of remote
+          PME of -O subtype, connected to one of the local PMEs
+          associated with the PCS.
+
+          Discovery MUST be performed when the link is Down.
+          Attempts to change this object MUST be rejected with the error
+          inconsistentValue if the link is Up or Initializing.
+
+          The PAF Discovery code maps to the local Discovery code
+          variable in PAF (note that it does not have a corresponding
+          Clause 45 register)"
+        REFERENCE
+          "[802.3ah] 61.2.2.8.3, 61.2.2.8.4, 45.2.6.6.1"
+        DEFVAL { '000000000000'h }
+        ::= { efmCuPortConfEntry 2 }
+
+--
+
+      efmCuAdminProfile  OBJECT-TYPE
+        SYNTAX      ProfileIndexList
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Desired configuration Profile(s), common for all PMEs in the
+          EFMCu port. This object is a list of pointers to entries in
+          either efmCuPme2BProfileTable or
+          efmCuPme10PProfileTable, depending on the current
+          operating SubType of the EFMCu port as indicated by
+          efmCuPortSide.
+          The value of this object is a list of up to 6 indices of
+          Profiles. If this list consists of a single Profile index,
+          then all PMEs assigned to this EFMCu port SHALL be configured
+          according to the Profile referenced by that index, unless it
+          is overwritten by corresponding non-zero efmCuPmeAdminProfile,
+          which takes precedence over efmCuAdminProfile.
+          The list, consisting of more than one index, allows each PME
+          in the port to be configured according to any Profile
+          specified in the list.
+          By default this object has a single profile index 1,
+          referencing 1st entry in efmCuPme2BProfileTable/
+          efmCuPme2BProfileTable.
+
+          This object is writable and readable for the -O subtype
+          (2BaseTL-O or 10PassTS-O) EFMCu ports. It is unavailable for
+          the -R  subtype (2BaseTL-R or 10PassTS-R) ports.
+
+          Note that current operational Profile value is available via
+          efmCuPmeOperProfile object.
+
+          Modification of this object must be performed when the link is
+          Down. Attempts to change this object MUST be rejected, if the
+          link is Up or Initializing.
+          Attempts to set this object to a list with a member
+          value, that is not the value of the index for an active entry
+          in the corresponding profile table, MUST be rejected.
+
+          This object MUST be maintained in a persistent manner."
+        REFERENCE
+          "[802.3ah] 30.11.2.1.6"
+        DEFVAL { '01'H }
+        ::= { efmCuPortConfEntry 3 }
+
+--
+
+      efmCuTargetDataRate  OBJECT-TYPE
+        SYNTAX      Unsigned32(1..100000|999999)
+        UNITS       "Kbps"
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Desired EFMCu port 'net' (as seen across MII) Data Rate in
+          Kbps, to be achieved during initialization, under spectral
+          restrictions placed on each PME via efmCuAdminProfile or
+          efmCuPmeAdminProfile, with the desired SNR Margin specified by
+          efmCuTargetWorstCaseSnrMgn and efmCuTargetCurrentConditionSnrMgn
+	  depending on the values of efmCuTargetWorstCaseMode and
+	  efmCuTargetCurrentConditionMode.
+
+          In case of PAF, this object represents a sum of individual PME
+          data rates, modified to compensate for fragmentation and
+          64/65B framing overhead (e.g. target data rate of 10Mbps
+          shall allow lossless transmission of full-duplex 10Mbps
+          Ethernet frame stream with minimal inter-frame gap).
+
+          The value is limited above by 100Mbps as this is the max
+          burst rate across MII for EFMCu ports.
+
+          The value between 1 and 100000 indicates that the total data
+          rate (ifSpeed) of the EFMCu port after initialization should
+          be equal to the target data rate or less, if the target data
+          rate cannot be achieved under spectral restrictions specified
+          by efmCuAdminProfile/efmCuPmeAdminProfile and with desired SNR
+          margin. In case the copper environment allows to achieve
+          higher total data rate than specified by the target, the
+          excess capability SHALL be converted to additional SNR margin
+          and spread evenly across all active PMEs assigned to the (PCS)
+          port.
+
+          The value of 999999 means that the target data rate is not
+          fixed and should be set to the maximum attainable rate during
+          initialization (Best Effort), under specified spectral
+          restrictions and with desired SNR Margin.
+
+          This object is read-write for the -O subtype EFMCu ports
+          (2BaseTL-O/10PassTS-O) and not available for the -R subtypes.
+
+          Changing of the Target Data Rate MUST be performed when the
+          link is Down. Attempts to change this object MUST be rejected
+          with the error inconsistentValue, if the link is Up or
+          Initializing.
+
+          Note that current Data Rate of the EFMCu port is represented
+          by ifSpeed object of IF-MIB.
+
+          This object MUST be maintained in a persistent manner."
+        DEFVAL { 50000 }
+        ::= { efmCuPortConfEntry 4 }
+
+--
+
+      efmCuTargetWorstCaseSnrMgn  OBJECT-TYPE
+        SYNTAX      Integer32(-10..21)
+        UNITS       "dB"
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Desired EFMCu port SNR Margin to be achieved on all PMEs
+          assigned to the port, during initializiation if 
+	  efmCuTargetWorstCaseMode is TRUE. (The SNR margin
+          is the difference between the desired SNR and the actual SNR).
+
+          Note that 802.3ah recommends using default Target SNR Margin
+          of 5dB for 2BASE-TL ports and 6dB for 10PASS-TS ports in order
+          to achieve mean Bit Error Rate (BER) of 10^-7 at the PMA
+          service interface.
+
+          This object is read-write for the -O subtype EFMCu ports
+          (2BaseTL-O/10PassTS-O) and not available for the -R subtypes.
+
+          Changing of the Target SNR Margin MUST be performed when the
+          link is Down. Attempts to change this object MUST be rejected
+          with the error inconsistentValue, if the link is Up or
+          Initializing.
+
+          Note that current SNR Margin of the PMEs comprising the EFMCu
+          port is represented by efmCuPmeSnrMgn.
+
+          This object MUST be maintained in a persistent manner."
+        REFERENCE
+          "[802.3ah] 61.1.2"
+        DEFVAL { 0 }
+        ::= { efmCuPortConfEntry 5 }
+
+--
+
+      efmCuThreshLowBandwidth  OBJECT-TYPE
+        SYNTAX      Unsigned32(0..100000)
+        UNITS       "Kbps"
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "This object configures the EFMCu port Low Bandwidth alarm
+          threshold. When the current value of ifSpeed for this port
+          reaches or drops below this threshold, an
+          efmCuLowBandwidth notification MAY be generated if enabled by
+          efmCuLowBandwidthEnable.
+
+          The value of 0 means no efmCuLowBandwidth notifications
+          SHALL ever be generated.
+
+          This object is read-write for the -O subtype EFMCu ports
+          (2BaseTL-O/10PassTS-O) and not available for the -R subtypes.
+
+          This object MUST be maintained in a persistent manner."
+        DEFVAL { 0 }
+        ::= { efmCuPortConfEntry 6 }
+
+--
+
+      efmCuLowBandwidthEnable  OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Indicates whether efmCuLowBandwidth notifications should be
+          generated for this interface.
+
+          Value of true(1) indicates that efmCuLowBandwidth
+          notification is enabled. Value of false(2) indicates that
+          the notification is disabled.
+
+          This object MUST be maintained in a persistent manner."
+        DEFVAL { false }
+        ::= { efmCuPortConfEntry 7 }
+
+--
+
+      efmCuTargetCurrentConditionMode  OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "
+
+          Note that 802.3ah recommends using default Target SNR Margin
+          of 5dB for 2BASE-TL ports and 6dB for 10PASS-TS ports in order
+          to achieve mean Bit Error Rate (BER) of 10^-7 at the PMA
+          service interface.
+
+          This object is read-write for the -O subtype EFMCu ports
+          (2BaseTL-O/10PassTS-O) and not available for the -R subtypes.
+
+          Changing of the Target SNR Margin MUST be performed when the
+          link is Down. Attempts to change this object MUST be rejected
+          with the error inconsistentValue, if the link is Up or
+          Initializing.
+
+          Note that current SNR Margin of the PMEs comprising the EFMCu
+          port is represented by efmCuPmeSnrMgn.
+
+          This object MUST be maintained in a persistent manner."
+        REFERENCE
+          "[802.3ah] 61.1.2"
+        DEFVAL { false }
+        ::= { efmCuPortConfEntry 8 }
+
+--
+
+      efmCuTargetCurrentConditionSnrMgn  OBJECT-TYPE
+        SYNTAX      Integer32(-10..21)
+        UNITS       "dB"
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Desired EFMCu port SNR Margin to be achieved on all PMEs
+          assigned to the port, during initializiation if 
+	  efmCuTargetCurrentConditionMode is TRUE. (The SNR margin
+          is the difference between the desired SNR and the actual SNR).
+
+          Note that 802.3ah recommends using default Target SNR Margin
+          of 5dB for 2BASE-TL ports and 6dB for 10PASS-TS ports in order
+          to achieve mean Bit Error Rate (BER) of 10^-7 at the PMA
+          service interface.
+
+          This object is read-write for the -O subtype EFMCu ports
+          (2BaseTL-O/10PassTS-O) and not available for the -R subtypes.
+
+          Changing of the Target SNR Margin MUST be performed when the
+          link is Down. Attempts to change this object MUST be rejected
+          with the error inconsistentValue, if the link is Up or
+          Initializing.
+
+          Note that current SNR Margin of the PMEs comprising the EFMCu
+          port is represented by efmCuPmeSnrMgn.
+
+          This object MUST be maintained in a persistent manner."
+        REFERENCE
+          "[802.3ah] 61.1.2"
+        DEFVAL { 6 }
+        ::= { efmCuPortConfEntry 9 }
+
+
+--
+
+      efmCuTargetWorstCaseMode  OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "
+
+          Note that 802.3ah recommends using default Target SNR Margin
+          of 5dB for 2BASE-TL ports and 6dB for 10PASS-TS ports in order
+          to achieve mean Bit Error Rate (BER) of 10^-7 at the PMA
+          service interface.
+
+          This object is read-write for the -O subtype EFMCu ports
+          (2BaseTL-O/10PassTS-O) and not available for the -R subtypes.
+
+          Changing of the Target SNR Margin MUST be performed when the
+          link is Down. Attempts to change this object MUST be rejected
+          with the error inconsistentValue, if the link is Up or
+          Initializing.
+
+          Note that current SNR Margin of the PMEs comprising the EFMCu
+          port is represented by efmCuPmeSnrMgn.
+
+          This object MUST be maintained in a persistent manner."
+        REFERENCE
+          "[802.3ah] 61.1.2"
+        DEFVAL { true }
+        ::= { efmCuPortConfEntry 10 }
+
+
+
+--
+
+      efmCuPAFAutoDiscovery  OBJECT-TYPE
+        SYNTAX      INTEGER {
+          disabled(1),
+          optional(2),
+          required(3)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+          "Setting this value to disabled causes the CO and CPE to 
+           cease EFM Discovery communications. Bond groups and
+           members must by created manually.
+           
+           Setting this value to optional has the following results 
+           depending on the current setup. If no EFM Bond group 
+           exists and the CO and CPE have multiple connections 
+           connecting them and both support EFM Discovery, then an 
+           EFM Bond group will be dynamically created and members 
+           will be added to the group. If an EFM bond group exists 
+           and it was created dynamically, the CO and CPE will start 
+           EFM Discovery.  If the EFM Bond group was created 
+           manually or by ZMS, EFM Discovery will not be started.
+
+           When setting this value to required, both the CO and CPE 
+           must be capable of supporting EFM Discovery. If two or 
+           more connections exist between the CO and CPE, an EFM
+           Bond group will be dynamically created and members will 
+           be added to the group.
+
+           This object MUST be maintained in a persistent manner."
+
+        DEFVAL { disabled }
+        ::= { efmCuPortConfEntry 11 }
+
+      efmCuPmeErrorClearStats OBJECT-TYPE
+        SYNTAX INTEGER
+        {
+          normalStats(1),
+          clearStats(2)
+        }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+          "This leaf is used to clear Error Monitor statistics.
+          When the value is set to clearStats (2) the stats 
+          are cleared for this port. Once the stats have 
+          been cleared a read of this entry will return the 
+          value for normalStats (1). Only valid user settable 
+          value is clearStats (2)."
+        DEFVAL { normalStats }
+        ::= { efmCuPortConfEntry 12 }
+
+      efmCuPmeSnrClearStats OBJECT-TYPE
+        SYNTAX INTEGER
+        {
+          normalStats(1),
+          clearStats(2)
+        }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+          "This leaf is used to clear Snr Monitor statistics.
+          When the value is set to clearStats (2) the stats 
+          are cleared for this port. Once the stats have 
+          been cleared a read of this entry will return the 
+          value for normalStats (1). Only valid user settable 
+          value is clearStats (2)."
+        DEFVAL { normalStats }
+        ::= { efmCuPortConfEntry 13 }
+
+
+      efmCuPortCapabilityTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF EfmCuPortCapabilityEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "Table for Capabilities of EFMCu 2BASE-TL/10PASS-TS (PCS)
+          Ports. Entries in this table MUST be maintained in a
+          persistent manner"
+        ::= { efmCuPort 2 }
+
+      efmCuPortCapabilityEntry OBJECT-TYPE
+        SYNTAX      EfmCuPortCapabilityEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "An entry in the EFMCu Port Capability table.
+          Each entry represents an EFMCu port indexed by the ifIndex.
+          Note that an EFMCu PCS port runs on top of a single
+          or multiple PME port(s), which are also indexed by ifIndex."
+        INDEX  { ifIndex }
+        ::= { efmCuPortCapabilityTable 1 }
+
+      EfmCuPortCapabilityEntry ::=
+        SEQUENCE {
+          efmCuPAFSupported                TruthValue,
+          efmCuPeerPAFSupported            TruthValueOrUnknown,
+          efmCuPAFCapacity                 Unsigned32,
+          efmCuPeerPAFCapacity             Unsigned32
+        }
+
+--
+
+      efmCuPAFSupported  OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "PME Aggregation Function (PAF) Capability of the EFMCu port
+          (PCS).
+          This object has a value of true(1) when the PCS can perform
+          PME aggregation on the available PMEs.
+          Ports incapable of PAF SHALL return a value of false(2).
+
+          This object maps to the Clause 30 attribute aPAFSupported.
+
+          If a Clause 45 MDIO Interface to the PCS is present,
+          then this object maps to the PAF available bit in the
+          10P/2B capability register."
+        REFERENCE
+          "[802.3ah] 61.2.2, 30.11.1.1.4, 45.2.3.17.1"
+        ::= { efmCuPortCapabilityEntry 1 }
+
+--
+
+      efmCuPeerPAFSupported  OBJECT-TYPE
+        SYNTAX      TruthValueOrUnknown
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "PME Aggregation Function (PAF) Capability of the EFMCu port
+          (PCS) link partner.
+          This object has a value of true(1) when the remote PCS can
+          perform PME aggregation on its available PMEs.
+          Ports whose peers are incapable of PAF, SHALL return a value
+          of false(2).
+          Ports whose peers cannot be reached because of the link
+          state, SHALL return a value if unknown(0).
+
+          This object maps to the Clause 30 attribute
+          aRemotePAFSupported.
+
+          If a Clause 45 MDIO Interface to the PCS is present, then
+          this object maps to the Remote PAF supported bit in the
+          10P/2B capability register."
+        REFERENCE
+          "[802.3ah] 61.2.2, 30.11.1.1.9, 45.2.3.17.2"
+        ::= { efmCuPortCapabilityEntry 2 }
+
+--
+
+      efmCuPAFCapacity  OBJECT-TYPE
+        SYNTAX      Unsigned32 (1..32)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Number of PMEs that can be aggregated by the local PAF.
+          The number of PMEs currently assigned to a particular
+          EFMCu port (efmCuNumPMEs) is never greater than
+          efmCuPAFCapacity.
+
+          This object maps to the Clause 30 attribute
+          aLocalPAFCapacity."
+        REFERENCE
+          "[802.3ah] 61.2.2, 30.11.1.1.6"
+        ::= { efmCuPortCapabilityEntry 3 }
+
+--
+
+      efmCuPeerPAFCapacity  OBJECT-TYPE
+        SYNTAX      Unsigned32 (0|1..32)
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "Number of PMEs that can be aggregated by the PAF of the peer
+          Phy (PCS port).
+          Value of 0 is returned when peer PAF Capacity is unknown
+          (peer cannot be reached).
+
+          This object maps to the Clause 30 attribute
+          aRemotePAFCapacity."
+        REFERENCE
+          "[802.3ah] 61.2.2, 30.11.1.1.10"
+        ::= { efmCuPortCapabilityEntry 4 }
+
+
+      efmCuPortStatusTable OBJECT-TYPE
+        SYNTAX      SEQUENCE OF EfmCuPortStatusEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "This table provides overall status information of EFMCu
+          2BASE-TL/10PASS-TS ports. This table contains live data from
+          the equipment. As such, it is NOT persistent."
+        ::= { efmCuPort 3 }
+
+      efmCuPortStatusEntry OBJECT-TYPE
+        SYNTAX      EfmCuPortStatusEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+          "An entry in the EFMCu Port Status table.
+          Each entry represents an EFMCu port indexed by the ifIndex.
+          Note that an EFMCu PCS port runs on top of a single
+          or multiple PME port(s), which are also indexed by ifIndex."
+        INDEX  { ifIndex }
+        ::= { efmCuPortStatusTable 1 }
+
+      EfmCuPortStatusEntry ::=
+        SEQUENCE {
+          efmCuFltStatus                   BITS,
+          efmCuPortSide                    INTEGER,
+          efmCuNumPMEs                     Unsigned32,
+          efmCuPAFInErrors                 Counter32,
+          efmCuPAFInSmallFragments         Counter32,
+          efmCuPAFInLargeFragments         Counter32,
+          efmCuPAFInBadFragments           Counter32,
+          efmCuPAFInLostFragments          Counter32,
+          efmCuPAFInLostStarts             Counter32,
+          efmCuPAFInLostEnds               Counter32,
+          efmCuPAFInOverflows              Counter32
+        }
+
+--
+
+      efmCuFltStatus  OBJECT-TYPE
+        SYNTAX      BITS {
+          noPeer(0),
+          pmeSubTypeMismatch(1),
+          lowBandwidth(2)
+        }
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+          "EFMCu (PCS) port Fault Status. This is a bitmap of possible
+          conditions. The various bit positions are:
+            noPeer              - peer PHY cannot be reached (e.g.
+                                  no PMEs attached, all PMEs are Down
+                                  etc.) More info is available in
+                                  efmCuPmeFltStatus.
+            pmeSubTypeMismatch  - local PMEs in the aggregation group
+                                  are not of the same sub-type, e.g.
+                                  some PMEs in the local device are -O
+                                  while others are -R subtype.
+            lowBandwidth        - ifSpeed of the port reached or droped
+                                  below efmCuThreshLowBandwidth
+
+          This object is intended to supplement ifOperStatus object
+          in IF-MIB.
+          Additional information is available via efmCuPmeFltStatus
+          object for each PME in the aggregation group (single PME if
+          PAF is disabled)."
+        REFERENCE
+          "ifOperStatus in IF-MIB; efmCuPmeFltStatus"
+        ::= { efmCuPortStatusEntry 1 }
+
+--
+
+      efmCuPortSide  OBJECT-TYPE
+        SYNTAX      INT

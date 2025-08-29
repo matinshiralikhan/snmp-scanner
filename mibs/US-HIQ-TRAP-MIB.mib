@@ -1,0 +1,1979 @@
+-- ==================================================================
+--  Copyright © 1999 - 2008 Siemens Enterprise Communications
+--
+--  All Rights Reserved.
+--
+--  Reproduction of this document is authorized on condition that
+--  this copyright notice is included.
+--
+--  This MIB document embodies proprietary intellectual property. 
+--  of Siemens Network Convergence LLC, which retains all title and
+--  ownership in this MIB, including any revisions.
+--
+--  This module will be extended, as required.
+--
+--  Siemens Network Convergence LLC reserves the right to make 
+--  changes in specification and other information contained in this 
+--  document without prior notice. The reader should consult 
+--  Siemens Network Convergence LLC to determine whether any such
+--  changes have been made.
+--
+--  Copyright © 1999 - 2008 Siemens Enterprise Communications
+-- ==================================================================
+
+-- ==================================================================
+-- Revision History
+--  01/28/05      Dana Brooks           initial definition for hiq traps
+--  02/17/05      Dana Brooks           added new traps based on
+--                                      existing alarms
+--  03/16/05      Dana Brooks           Modified description for TCA
+--                                      clear trap
+--  04/19/05      Dana Brooks           Removed 2 USC traps
+--                                      Added registration failure and
+--                                      success traps for CSTA
+--                                      Removed 3 PRM traps
+--                                      Combined MGCP traps into one
+--                                      MGCP section
+--                                      General formatting changes to
+--                                      make trap definitions consistent
+--                                      Removed exited and shutting down
+--                                      traps
+--                                      Removed CSTA CAP link failure
+--                                      Added new SNM node status change
+--                                      trap
+--                                      Renamed hiqOmapStartingTrap to
+--                                      hiqOmap
+--                                      Removed some ISUP traps
+--  05/03/05      Dana Brooks           Added 2 new SNM traps
+--                                      Removed usage collection client
+--                                      terminated and authentication
+--                                      client terminated traps
+--                                      Removed severity and alarm type
+--                                      comments for all traps
+--  05/18/05      Dana Brooks           Removed hiQAucUscServerTerminationTrap
+--  06/07/05      Dana Brooks           Removed hiQNmProcessRestartFailedTrap
+--  07/01/05      Dana Brooks           Added hiQSnmSubsysFailedTrap and
+--                                      removed soap server process started
+--                                      and ended traps. Removed
+--                                      hiQRtmSharedMemoryTrap,
+--                                      hiQRtmDynamicMemoryTrap,
+--                                      hiQRtmCallProcessingTrap traps.
+--                                      Removed hiQPrmInitTrap and
+--                                      hiQPrmMonitorFailedTrap.
+--  09/27/05      Dana Brooks           Changed names of some traps,
+--                                      removed repair text and modified
+--                                      descriptions of some traps.
+--  10/14/05      Dana Brooks           Added new traps for FRN0384.
+--                                      Traps were added in the following
+--                                      areas: Global, SMDI, USC,
+--                                      Overload Manager and Subscriber
+--                                      Management (SOAP).
+--  04/07/06      Dana Brooks           Added four new traps to the Global
+--                                      traps section (217) for queue
+--                                      threshold exceeded. Three alarm
+--                                      traps and one clear trap.
+--  04/21/06      Dana Brooks           Add new trap definition for
+--                                      Survival Authority feature. This
+--                                      trap is not an alarm - it is
+--                                      used for communications with the
+--                                      NMC.
+--  05/25/06      Dana Brooks           Mark unused traps as obsolete.
+--  06/02/06      Dana Brooks           Add new alarm for operating in
+--                                      survival mode.
+--  06/20/06      Dana Brooks           Mark Oracle-related traps as
+--                                      obsolete (merge).
+--  06/29/06      Dana Brooks           Add new SS7 traps. These traps
+--                                      are based on events generated by
+--                                      RTP SS7 processing.
+--  12/13/06      Dana Brooks           Added new alarms (and clears)
+--                                      for the Solid database system.
+--  01/26/07      Dana Brooks           Add two new RTP ticket alarms.
+--  01/30/07      Dana Brooks           Added new alarms (and clears)
+--                                      for Sigtran RTP SS7 processing.
+--                                      Changed status of SunCluster
+--                                      alarms to obsolete.
+--  03/23/07      Jess Henson           Add new RTP ticket alarm (111-7).
+--  04/09/07      Jesse Henson          Add new Solid DB alarm (141-1103).
+--  04/11/07      Jesse Henson          Dynamic licensing alarms/clears (FRN1940)
+--  04/12/07      Jesse Henson          Add trunking session alarms/clears (FRN2099)
+--  05/04/07      Jesse Henson          Add new OMM alarm set for BGCF (FRN2438)
+--  05/04/07      Dana Brooks           Mark remaining three current H323
+--                                      traps as obsolete.
+--  04/10/08      C. Chatzidimitriou    FRN3208. Cleanup of MIBS 
+-- ==================================================================
+
+US-HIQ-TRAP-MIB    DEFINITIONS ::= BEGIN
+
+IMPORTS
+   MODULE-IDENTITY, OBJECT-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, IpAddress
+        FROM SNMPv2-SMI
+   surpassRtp
+	FROM SURPASS-RTP-MIB
+   hiq8000Admin
+        FROM SURPASS-RTP-ADMIN-MIB
+   rtpEvtSequenceNumberIndex,
+   rtpEvtCurrId, rtpEvtSet, rtpEvtNum,
+   rtpEvtSeverity, rtpEvtEventTime,
+   rtpEvtReportingObject, rtpEvtFaultyObject,
+   rtpEvtEndkey, rtpEvtFormatText,
+   rtpEvtParameters,  rtpEvtAlarmType, rtpEvtShortText,
+   rtpEvtFilterLastTransId 
+    	FROM FSC-RTP-MIB-EVENT-MGMT;
+          
+-- =================================================================
+--      rtpEvtSeverity:  level 1-7, 1 is critical, 
+--                                  2 major
+--                                  3 minor
+--                                  4 warning
+--                                  5 informational
+--                                  6 cleared
+--                                  7 unknown
+--      rtpEvtAlarmType: types 0-99, 0 is undeterminate,
+--                                   1 is communication alarm
+--                                   2 is service alarm
+--                                   3 is processing alarm
+--                                   4 is equipement alarm
+--                                   5 is environment alarm
+--                                   6 is db alarm
+--                                   7 is mib alarm
+--                                   8 is the first user defineable alarm
+--
+-- ==================================================================
+
+hiqTraps   MODULE-IDENTITY
+           LAST-UPDATED "200806111500Z"
+           ORGANIZATION "Siemens Enterprise Communications"
+           CONTACT-INFO " " 
+           DESCRIPTION
+           "This MIB describes the Siemens Network Convergence LLC RTP trap
+           information.  The definition of the event is taken from
+           RtpAdmEventMgmt.mib. For the description
+           of these objects:  rtpEvtSequenceNumberIndex,
+                              rtpEvtCurrId,
+                              rtpEvtSet,
+                              rtpEvtNum,
+                              rtpEvtSeverity,
+                              rtpEvtEventTime,
+                              rtpEvtReportingObject,
+                              rtpEvtFaultyObject,
+                              rtpEvtEndkey,
+                              rtpEvtFormatText,
+                              rtpEvtParameters,
+                              rtpEvtAlarmType,
+                              rtpEvtShortText,
+                              rtpEvtFilterLastTransId" 
+                              
+           REVISION "200806111500Z"    
+           DESCRIPTION
+           "Updated the MIB to be fully compatible with SNMPv2"
+
+        ::= { hiq8000Admin 47 }
+
+hiQSs7FaultMgt OBJECT-IDENTITY
+                STATUS obsolete
+                DESCRIPTION
+                "Events from Rtp event set 69."
+                ::= { hiqTraps 69 }
+		
+hiQEvtFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from Rtp event set RTP_NLS_EVT (100)."
+                ::= { hiqTraps 100 }		
+
+hiQAudFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from Rtp event set RTP_NLS_AUD (102)."
+                ::= { hiqTraps 102 }
+
+hiQNmFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from Rtp event set RTP_NLS_NM (107)."
+                ::= { hiqTraps 107 }
+
+hiQTicFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from Rtp event set 111."
+                ::= { hiqTraps 111 }
+
+hiQSnmFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from Rtp event set RTP_NLS_SNM (119)."
+                ::= { hiqTraps 119 }
+
+hiQLogOracleFaultMgt OBJECT-IDENTITY
+                STATUS obsolete
+                DESCRIPTION
+                "Events from Rtp event set RTP_NLS_ORA (140)."
+                ::= { hiqTraps 140 }
+
+hiQLogSolidFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from Rtp event set RTP_NLS_SOLID (141)."
+                ::= { hiqTraps 141 }
+
+hiQMgcpFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The MGCP Fault Management MOs."
+        	::= { hiqTraps 178 }
+
+hiQAucAuthFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The AUC, Authentication (AUTH) Fault Management MOs."
+        	::= { hiqTraps 181 }
+
+hiQAucUscFaultMgmt OBJECT-IDENTITY
+        	STATUS current
+        	DESCRIPTION
+            	"The AUC, User Collection(USC) Fault Management MOs."
+        	::= { hiqTraps 182 }
+
+hiQH323FaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The H323 Fault Management MOs."
+        	::= { hiqTraps 180 }
+
+hiQUceFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The UCE Fault Management MOs."
+        	::= { hiqTraps 176 }
+
+hiQOvlFaultMgmt OBJECT-IDENTITY
+        	STATUS current
+        	DESCRIPTION
+            	"The Overload Fault Management MOs."
+        	::= { hiqTraps 190 }
+
+hiQPrmFaultMgmt OBJECT-IDENTITY
+        	STATUS current
+        	DESCRIPTION
+            	"The PRM Fault Management MOs."
+        	::= { hiqTraps 189 }
+
+hiQRtmFaultMgmt OBJECT-IDENTITY
+        	STATUS current
+        	DESCRIPTION
+            	"The ISDN Fault Management MOs."
+        	::= { hiqTraps 199 }
+
+hiQIsupFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The ISUP Fault Management MOs."
+        	::= { hiqTraps 177 }
+
+hiQLnpFaultMgmt OBJECT-IDENTITY
+        	STATUS current
+        	DESCRIPTION
+            	"The LNP Fault Management MOs."
+        	::= { hiqTraps 193 }
+
+hiQTcapFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The TCAP Fault Management MOs."
+        	::= { hiqTraps 192 }
+
+hiQCdmFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+		DESCRIPTION
+            	"The CDM Fault Management MOs."
+        	::= { hiqTraps 188 }
+
+hiQXdmFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The XDM Fault Management MOs."
+        	::= { hiqTraps 183 }
+
+hiQOmapFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The OMAP Fault Management MOs."
+        	::= { hiqTraps 187 }
+
+hiQDbFaultMgmt OBJECT-IDENTITY
+        	STATUS obsolete
+        	DESCRIPTION
+            	"The DB Fault Management MOs."
+        	::= { hiqTraps 191 }
+
+hiQOmapDispFaultMgmt OBJECT-IDENTITY
+                STATUS obsolete
+                DESCRIPTION
+                "The Omap Fault Management MOs."
+                ::= { hiqTraps 194 }
+
+hiQSipFaultMgmt OBJECT-IDENTITY
+                STATUS obsolete
+                DESCRIPTION
+                "The SIP Fault Management MOs."
+                ::= { hiqTraps 198 }
+
+hiQSoapServerFaultMgmt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "The SOAP Server Fault Management Messages."
+                ::= { hiqTraps 207 }
+
+hiQCstaFaultMgmt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "The CSTA Fault Management Messages."
+                ::= { hiqTraps 210 }
+
+hiQSmdiFaultMgmt OBJECT-IDENTITY
+                STATUS obsolete
+                DESCRIPTION
+                "The SMDI Fault Management Messages."
+                ::= { hiqTraps 208 }
+
+hiQHardwareFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from hardware event set HARDWARE_EVT_SET_ID (219)."
+                ::= { hiqTraps 219 }
+
+hiQSecurityFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from security event set SECURITY_EVT_SET_ID (218)."
+                ::= { hiqTraps 218 }
+
+hiQLicensingFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from software licensing event set LICENSING_EVT_SET_ID (220)."
+                ::= { hiqTraps 220 }
+
+hiQGlobalFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from global event set GLOBAL_EVT_SET_ID (217)."
+                ::= { hiqTraps 217 }
+
+hiQAccountMgmtFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from account management event set ACCOUNT_EVT_SET_ID (221)."
+                ::= { hiqTraps 221 }
+
+hiQOmmMgmtFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from operational maintenance measurement event set OMM_EVT_SET_ID (230)."
+                ::= { hiqTraps 230 }
+
+
+hiQTcaFaultMgt OBJECT-IDENTITY
+                STATUS current
+                DESCRIPTION
+                "Events from TCA event set TCA_EVT_SET_ID (216)."
+                ::= { hiqTraps 216 }
+
+-- *******************************
+-- SS7 Traps
+-- *******************************
+
+hiQSS7SCTPAssociationCreated NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 60
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete
+            DESCRIPTION "The specified SCTP association has been created."
+            ::= { hiQSs7FaultMgt 60 }
+
+hiQSS7SCTPAssociationDeleted NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 61
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete 
+            DESCRIPTION "The specified SCTP association has been deleted."
+            ::= { hiQSs7FaultMgt 61 }
+
+hiQSS7IPSignalingLinkActivated NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 62
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete
+            DESCRIPTION "The specified IP signaling link has been activated."
+            ::= { hiQSs7FaultMgt 62 }
+
+hiQSS7IPSignalingLinkDeactivated NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 63
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete
+            DESCRIPTION "The specified IP signaling link has been deactivated."
+            ::= { hiQSs7FaultMgt 63 }
+
+hiQSS7M3UARoutingKeyActivated NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 64
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete
+            DESCRIPTION "The specified M3UA routing key has been activated."
+            ::= { hiQSs7FaultMgt 64 }
+
+hiQSS7M3UARoutingKeyDeactivated NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 65
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete
+            DESCRIPTION "The specified M3UA routing key has been deactivated."
+            ::= { hiQSs7FaultMgt 65 }
+
+hiQSS7SCTPNetStatusChange NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 69
+                      rtpEvtNum,                    -- 66
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS obsolete
+            DESCRIPTION "The network status of the specified SCTP association
+                         has changed."
+            ::= { hiQSs7FaultMgt 66 }
+
+-- *******************************
+-- RTP Evt Traps
+-- *******************************
+
+hiQProcessExitedTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 100
+                      rtpEvtNum,                    -- 2
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Process with given pid exits with given RTP error." 
+            ::= { hiQEvtFaultMgt 2 }
+
+
+
+-- *******************************
+-- RTP Audit Traps
+-- *******************************
+
+hiQAuditStartingTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 1
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The Audit Manager process is starting." 
+            ::= { hiQAudFaultMgt 1 }
+
+hiQAudNamedDetectorStartingTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 80
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named detector is starting or restarting." 
+            ::= { hiQAudFaultMgt 80 }
+
+hiQAudDetectorWithinLimitTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 89
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named detector previously took longer than its configured maximum
+                        run interval. It is now running within this limit again."
+            ::= { hiQAudFaultMgt 89 }
+
+hiQAudAvailDiskSpBelowCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 201
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The available space in the file system is below the configured critical
+                         threshold."
+            ::= { hiQAudFaultMgt 201 }
+
+hiQAudAvailDiskSpBelowMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 202
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The available space in the file system is below the configured major
+                         threshold."
+            ::= { hiQAudFaultMgt 202 }
+
+hiQAudAvailDiskSpBelowMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 203
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The available space in the file system is below the configured minor
+                        threshold level."
+            ::= { hiQAudFaultMgt 203 }
+
+hiQAudFreeSpaceOkTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 210
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "There had been a problem determining the free space on the
+                        given file system. The problem no longer exists."
+            ::= { hiQAudFaultMgt 210 }
+
+hiQAudFileSystemBelowMin1Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 211
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Available File system  space has changed but it is still below
+                        one of the configured thresholds."
+            ::= { hiQAudFaultMgt 211 }
+
+hiQAudFileSystemBelowMin2Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 212
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Available File system  space has echanged but it is still below
+                        one of the configured thresholds."
+            ::= { hiQAudFaultMgt 212 }
+
+hiQAudFileSystemBelowMin3Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 213
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Available File system  space has changed but it is still below
+                        one of the configured thresholds."
+            ::= { hiQAudFaultMgt 213 }
+
+hiQAudFileSystemBelowMin4Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 214
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Available File system  space has changed but it is still below
+                        one of the configured thresholds."
+            ::= { hiQAudFaultMgt 214 }
+
+hiQAudFileSystemAboveMinTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 215
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Available File system space has increased above the configured minimum
+                        threshold level."
+            ::= { hiQAudFaultMgt 215 }
+
+hiQAudFileGrpAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 301
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group is monitored by the audit process
+                        and has exceeded the configured critical threshold."
+            ::= { hiQAudFaultMgt 301 }
+
+hiQAudFileGrpAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 302
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group is monitored by the audit process
+                        and has exceeded the configured major threshold."
+            ::= { hiQAudFaultMgt 302 }
+
+hiQAudFileGrpAboveMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 303
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group is monitored by the audit process
+                        and has exceeded the configured minor threshold."
+            ::= { hiQAudFaultMgt 303 }
+
+hiQAudFileGroupSizeChanged1Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 311
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group has changed but
+                        is still too high."
+            ::= { hiQAudFaultMgt 311 }
+
+hiQAudFileGroupSizeChanged2Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 312
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group has changed but
+                        is still too high."
+            ::= { hiQAudFaultMgt 312 }
+
+hiQAudFileGroupSizeChanged3Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 313
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group has changed but
+                        is still too high."
+            ::= { hiQAudFaultMgt 313 }
+
+hiQAudFileGroupSizeChanged4Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 314
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group has changed but
+                        is still too high."
+            ::= { hiQAudFaultMgt 314 }
+
+hiQAudFileGrpBelowThreshTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 315
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The size of the given file group has previously been reported as
+                        too high. The size of this file group has now decreased below
+                        all configured thresholds."
+            ::= { hiQAudFaultMgt 315 }
+
+hiQAudProcHeapAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 401
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap of the named process is above the configured critical
+                        threshold."
+            ::= { hiQAudFaultMgt 401 }
+
+hiQAudProcHeapAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 402
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap of the named process is above the configured major
+                        threshold."
+            ::= { hiQAudFaultMgt 402 }
+
+hiQAudProcHeapAboveMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 403
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap of the named process is above the configured minor
+                        threshold."
+            ::= { hiQAudFaultMgt 403 }
+
+hiQAudProcHeapSizeChanged1Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 411
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap size of the named process has changed, but it is
+                        still above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 411 }
+
+hiQAudProcHeapSizeChanged2Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 412
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap size of the named process has changed, but it is
+                        still above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 412 }
+
+hiQAudProcHeapSizeChanged3Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 413
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap size of the named process has changed, but it is
+                        still above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 413 }
+
+hiQAudProcHeapSizeChanged4Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 414
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap size of the named process has changed, but it is
+                        still above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 414 }
+
+hiQAudProcHeapSizeOkTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 415
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The heap size of the process is now below all of the configured thresholds."
+            ::= { hiQAudFaultMgt 415 }
+
+hiQAudProcStackAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 421
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The program stack size  of the named process is above the
+                        configured critical threshold."
+            ::= { hiQAudFaultMgt 421 }
+
+hiQAudProcStackAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 422
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The program stack size  of the named process is above the
+                        configured major threshold."
+            ::= { hiQAudFaultMgt 422 }
+
+hiQAudProcStackAboveMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 423
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The program stack size  of the named process is above the
+                        configured minor threshold."
+            ::= { hiQAudFaultMgt 423 }
+
+hiQAudProcStackSizeChanged1Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 431
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The stack size of the named process has changed but is still
+                        above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 431 }
+
+hiQAudProcStackSizeChanged2Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 432
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The stack size of the named process has changed but is still
+                        above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 432 }
+
+hiQAudProcStackSizeChanged3Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 433
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The stack size of the named process has changed but is still
+                        above one of the configured thresholds."
+            ::= { hiQAudFaultMgt 433 }
+
+hiQAudProcStackSizeChanged4Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 434
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The stack size of the named process has changed but is still
+                        above one of the configured threshold."
+            ::= { hiQAudFaultMgt 434 }
+
+hiQAudProcStackSizeOkTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 435
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The stack size of the process is now below all of the 
+                        configured thresholds."
+            ::= { hiQAudFaultMgt 435 }
+
+hiQAudProcessInfoAvailTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 448
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The process information for the given process can
+                        now be retrieved again." 
+            ::= { hiQAudFaultMgt 448 }
+
+hiQAudOSProcNotRunningTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 481
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named OS process is currently not running. The RTP_NORUN_SEVERITY
+                        of this process has been configured as major."
+            ::= { hiQAudFaultMgt 481 }
+
+hiQAudOSProcInstanceNotRunningTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 482
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named OS process is currently not running. The RTP_NORUN_SEVERITY
+                        of this process has been configured as major."
+            ::= { hiQAudFaultMgt 482 }
+
+hiQAudProcNotRunningCriticalTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 491
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named process is currently not running. The RTP_NORUN_SEVERITY of
+                        this process has been configured as critical."
+            ::= { hiQAudFaultMgt 491 }
+
+hiQAudProcessNotRunningMajorTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 492
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named process is currently not running. The RTP_NORUN_SEVERITY of
+                        this process has been configured as major."
+            ::= { hiQAudFaultMgt 492 }
+
+hiQAudProcessNotRunningMinorTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 493
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named process is currently not running. The RTP_NORUN_SEVERITY of
+                        this process has been configured as minor."
+            ::= { hiQAudFaultMgt 493 }
+
+hiQAudProcessRunningTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 496
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The named process is now running."
+            ::= { hiQAudFaultMgt 496 }
+
+hiQAudOmniRegisterError1Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 503
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The RTP Audit has to register at the OMNI platform for checking
+                        OMNI processes. An error occurred when the audit tried to
+                        register."
+            ::= { hiQAudFaultMgt 503 }
+
+hiQAudSubsystemRunningTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 508
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The given subsystem is now running."
+            ::= { hiQAudFaultMgt 508 }
+
+hiQAudOmniRegisterError2Trap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 509
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The RTP Audit has to register at the OMNI platform for checking
+                        OMNI processes. An error occurred when the audit tried to
+                        register."
+            ::= { hiQAudFaultMgt 509 }
+
+hiQAudOmniRegisterOkTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 522
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Audit can now register at OMNI and thus check
+                        OMNI processes." 
+            ::= { hiQAudFaultMgt 522 }
+
+hiQAudCpuUtilAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 620
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current CPU utilization is above the configured critical threshold.
+                        CPU utilization checks are done periodically by audit and if
+                        this is a temporary situation which no longer exists during the
+                        next check cycle, a clearing event will then be issue."
+            ::= { hiQAudFaultMgt 620 }
+
+hiQAudCpuUtilAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 621
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current CPU utilization is above the configured major threshold.
+                        CPU utilization checks are done periodically by audit and if
+                        this is a temporary situation which no longer exists during the
+                        next check cycle, a clearing event will then be issue."
+            ::= { hiQAudFaultMgt 621 }
+
+hiQAudCpuUtilAboveMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 622
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current CPU utilization is above the configured minor threshold.
+                        CPU utilization checks are done periodically by audit and if
+                        this is a temporary situation which no longer exists during the
+                        next check cycle, a clearing event will then be issue."
+            ::= { hiQAudFaultMgt 622 }
+
+hiQAudCpuUtilTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 628
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Information about the current CPU utilization."
+            ::= { hiQAudFaultMgt 628 }
+
+hiQAudCpuUtilBelowThreshTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 629
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current CPU utilization is now below all configured thresholds."
+            ::= { hiQAudFaultMgt 629 }
+
+hiQAudCpuUtilChangedTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 630
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current CPU utilization has changed but is still  above
+                        one of the configured threshold."
+            ::= { hiQAudFaultMgt 630 }
+
+hiQAudSwapSpaceAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 640
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The swap space utilization is above the configured critical threshold.
+                        Swap space checks are done periodically by the RTP audit and
+                        if this is a temporary situation which no longer exists during
+                        the next check cycle, a clearing event will be issued."
+            ::= { hiQAudFaultMgt 640 }
+
+hiQAudSwapSpaceAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 641
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The swap space utilization is above the configured major threshold.
+                        Swap space checks are done periodically by the RTP audit and
+                        if this is a temporary situation which no longer exists during
+                        the next check cycle, a clearing event will be issued."
+            ::= { hiQAudFaultMgt 641 }
+
+hiQAudSwapSpaceAboveMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 642
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The swap space utilization is above the configured minor threshold.
+                        Swap space checks are done periodically by the RTP audit and
+                        if this is a temporary situation which no longer exists during
+                        the next check cycle, a clearing event will be issued."
+            ::= { hiQAudFaultMgt 642 }
+
+hiQAudSwapUtilTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 648
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Information about the current swap space utilization."
+                        
+            ::= { hiQAudFaultMgt 648 }
+
+hiQAudSwapUtilBelowThreshTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 649
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Current swap space utilization is now below all configured thresholds."
+            ::= { hiQAudFaultMgt 649 }
+
+hiQAudSwapUtilChangedTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 650
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The swap space utilization has changed, but it is still above
+                        one of the configured thresholds."
+            ::= { hiQAudFaultMgt 650 }
+
+hiQAudMemUtilAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 660
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current memory utilization is above the configured critical
+                        threshold.  Memory utilization checks are done periodically by
+                        the RTP audit and if this is a temporary situation which no
+                        longer exists during the next check cycle, a clearing event will
+                        be issued."
+            ::= { hiQAudFaultMgt 660 }
+
+hiQAudMemUtilAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 661
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current memory utilization is above the configured major
+                        threshold.  Memory utilization checks are done periodically by
+                        the RTP audit and if this is a temporary situation which no
+                        longer exists during the next check cycle, a clearing event will
+                        be issued."
+            ::= { hiQAudFaultMgt 661 }
+
+hiQAudMemUtilAboveMinorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 662
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current memory utilization is above the configured minor
+                        threshold.  Memory utilization checks are done periodically by
+                        the RTP audit and if this is a temporary situation which no
+                        longer exists during the next check cycle, a clearing event will
+                        be issued."
+            ::= { hiQAudFaultMgt 662 }
+
+hiQAudMemUtilTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 668
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "Information about the current memory utilization." 
+            ::= { hiQAudFaultMgt 668 }
+
+hiQAudMemUtilBelowThreshTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 669
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current memory utilization is now below all configured thresholds."
+            ::= { hiQAudFaultMgt 669 }
+
+hiQAudMemUtilChangedTrap NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 670
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The current memory utilization has changed but is still above
+                        one of the configured thresholds."
+            ::= { hiQAudFaultMgt 670 }
+
+hiQAudShMemUtilTooAboveCritThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 680
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The number of currently used shared memory ids is above the
+                        configured critical threshold. Shared memory ids checks are
+                        done periodically by audit and if this is a temporary situation which
+                        no longer exists during the next check cycle, a clearing event
+                        will be issued."
+            ::= { hiQAudFaultMgt 680 }
+
+hiQAudShMemUtilTooAboveMajorThld NOTIFICATION-TYPE
+            OBJECTS { rtpEvtSequenceNumberIndex,
+                      rtpEvtCurrId,
+                      rtpEvtSet,                    -- 102
+                      rtpEvtNum,                    -- 681
+                      rtpEvtSeverity,
+                      rtpEvtEventTime,
+                      rtpEvtReportingObject,
+                      rtpEvtFaultyObject,
+                      rtpEvtEndkey,
+                      rtpEvtFormatText,
+                      rtpEvtParameters,
+                      rtpEvtAlarmType,
+                      rtpEvtShortText,
+                      rtpEvtFilterLastTransId
+            }
+            STATUS current
+            DESCRIPTION "The number of currently used shared memory ids is above the
+                        configured major threshold. Shar

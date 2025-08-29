@@ -1,0 +1,900 @@
+--  =================================================================
+-- Copyright (C) 2011 by  HUAWEI TECHNOLOGIES. All rights reserved.
+-- Description: HUAWEI VPLS management MIB for access network device.
+-- Reference:
+-- Version: V1.01
+-- =================================================================
+    HUAWEI-DSLAM-VPLS-MIB DEFINITIONS ::= BEGIN
+
+        IMPORTS
+            hwMpls
+                FROM HUAWEI-MIB
+            ifIndex, InterfaceIndex
+                FROM IF-MIB
+            InetAddressType
+                FROM INET-ADDRESS-MIB
+            IpAddress, Integer32, Unsigned32, Counter32, Counter64,
+            OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE
+                FROM SNMPv2-SMI
+            TruthValue, TimeStamp, RowStatus, TEXTUAL-CONVENTION
+                FROM SNMPv2-TC
+            OBJECT-GROUP, NOTIFICATION-GROUP
+                FROM SNMPv2-CONF
+            huaweiMgmt          
+                FROM HUAWEI-MIB                    
+            PwVcType
+                FROM HUAWEI-PW-TC-MIB
+            pwIndex, pwType, pwID, pwPeerAddrType, pwPeerAddr     -- [RFC5601]
+                        FROM PW-STD-MIB;
+
+        hwDslamVplsMib MODULE-IDENTITY
+
+            LAST-UPDATED "201111300900Z"
+            ORGANIZATION "Huawei Technologies Co.,Ltd."
+            CONTACT-INFO
+                "Huawei Industrial Base
+                 Bantian, Longgang
+                 Shenzhen 518129
+                 People's Republic of China
+                 Website: http://www.huawei.com
+                 Email: support@huawei.com
+                "
+            DESCRIPTION
+                "HUAWEI VPLS management MIB for access network device.
+                "
+
+                --  Revision history
+
+                REVISION    "201111300900Z"
+                DESCRIPTION "V1.01, initial revision."
+            ::= { huaweiMgmt 115 }
+
+--           
+-- The VPLS Attribute Group
+-- 
+        hwVplsObjects OBJECT IDENTIFIER ::= { hwDslamVplsMib 1 }
+
+--
+-- The VPLS Table
+--
+        hwVplsTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF HwVplsEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VSI.
+                 The index of this table is hwVplsVsiName.
+                "
+            ::= { hwVplsObjects 1 }
+
+
+        hwVplsEntry OBJECT-TYPE
+            SYNTAX HwVplsEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VSI.
+                 The index of this entry is hwVplsVsiName.
+                "
+            INDEX { hwVplsVsiName }
+            ::= { hwVplsTable 1 }
+
+
+        HwVplsEntry ::=
+            SEQUENCE {
+                hwVplsVsiName
+                    OCTET STRING,
+                hwVplsPwSignal
+                    INTEGER,
+                hwVplsVsiID
+                    Unsigned32,
+                hwVplsVsiEncapType
+                    INTEGER,
+                hwVplsAdminStatus
+                    INTEGER,
+                hwVplsVsiState
+                    INTEGER,
+                hwVplsDescription
+                    OCTET STRING,
+                hwVplsMtu
+                    Unsigned32,
+                hwVplsAcIsolateFlag
+                    INTEGER,
+                hwVplsIgnoreAcState
+                    INTEGER,
+                hwVplsFlowLabel
+                    BITS,
+                hwVplsFlowLabelCapabilities
+                    BITS,
+                hwVplsControlWord
+                    TruthValue,
+                hwVplsMacLimitAction
+                    INTEGER,
+                hwVplsMacLimitAlarm
+                    INTEGER,
+                hwVplsMaxMacCount
+                    Unsigned32,
+                hwVplsTrafficSuppressUnicastUp
+                    Unsigned32,
+                hwVplsTrafficSuppressUnicastDown
+                    Unsigned32,
+                hwVplsTrafficSuppressMulticastUp
+                    Unsigned32,
+                hwVplsTrafficSuppressMulticastDown
+                    Unsigned32,
+                hwVplsTrafficSuppressBroadcastUp
+                    Unsigned32,
+                hwVplsTrafficSuppressBroadcastDown
+                    Unsigned32,
+                hwVplsPriMappingProfileName
+                    OCTET STRING,
+                hwVplsStatisticReset
+                    INTEGER,
+                hwVplsRowStatus
+                    RowStatus,
+                hwVplsTnlPolicy
+                    OCTET STRING
+             }
+
+        hwVplsVsiName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (1..15))
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This object indicates the VSI's name.
+                 VSI name is a string of 1-15 characters.                       
+ 	         There are all together 63 valid characters for the name.
+ 	         These characters include the following:
+ 	         uppercase and lowercase English letters (52 characters), numerals (0-9), and underline symbol.
+         	 "
+            ::= { hwVplsEntry 1 }
+
+
+        hwVplsPwSignal OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                    unknown(0),
+                    ldp(1)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the signal type.
+                If the signal type is LDP, VSI-ID must be designated.
+                After the signal type is configured, the configuration cannot be modified.
+		Options: 
+		1. unknown(0) -indicates signal type is not configured
+		2. ldp(1)     -indicates signal type is LDP
+		Default: unknown(0)                
+                "
+            ::= { hwVplsEntry 2 }
+
+
+        hwVplsVsiID OBJECT-TYPE
+            SYNTAX Unsigned32 (0..4294967294)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the VSI ID.
+                The default value is 0, it means VSI ID is not configured.
+                After the VSI ID is configured, the configuration cannot be modified.
+                "
+            ::= { hwVplsEntry 3 }
+
+
+        hwVplsVsiEncapType OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                    tagged(4),
+                    raw(5)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the VSI's encapsulation type.     
+		Options: 		
+		1. tagged(4) -indicates VSI's encapsulation type is tagged
+		2. raw(5)    -indicates VSI's encapsulation type is raw		                     
+                "
+            DEFVAL { tagged }
+            ::= { hwVplsEntry 4 }
+
+        hwVplsAdminStatus OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                    up(1),
+                    down(2)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "VSI's admin status.
+                 Options: 
+                 1. up(1)   -indicates VSI's status up
+                 2. down(2) -indicates VSI's status down
+                "
+            DEFVAL { up }
+            ::= { hwVplsEntry 5 }
+
+        hwVplsVsiState OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                    up(1),
+                    down(2),
+                    admindown(3)
+                }
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object indicates the VSI's run state.
+		 Options: 		
+		 1. up(1)        -indicates VSI's state is up
+		 2. down(2)      -indicates VSI's state is down
+		 3. admindown(3) -indicates VSI is shut down		
+                "
+            ::= { hwVplsEntry 6 }
+
+        hwVplsDescription OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (0..64))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the description information.                
+                "            
+            ::= { hwVplsEntry 7 }
+
+        hwVplsMtu OBJECT-TYPE
+            SYNTAX Unsigned32 (328..65535)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the VPLS's MTU."
+            DEFVAL { 1500 }
+            ::= { hwVplsEntry 8 }
+
+        hwVplsAcIsolateFlag OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                	enable(1),
+                	disable(2)
+            	}
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates whether the AC and Spoke-PW in the VSI is isolated
+                 Options: 
+                 1. enable(1)  -indicates the AC and Spoke-PW in the VSI is isolated 
+                 2. disable(2) -indicates the AC and Spoke-PW in the VSI is not isolated
+                "
+            DEFVAL { disable }
+            ::= { hwVplsEntry 9 }
+
+        hwVplsIgnoreAcState OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                	enable(1),
+                	disable(2)
+            	}
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the enable sign of the ignorer of AC state.
+                 Options: 
+                 1. enable(1)  -indicates that the ignore AC state function is enabled
+                 2. disable(2) -indicates that the ignore AC state function is disabled
+                "
+            DEFVAL { disable }
+            ::= { hwVplsEntry 10 }
+
+        hwVplsFlowLabel OBJECT-TYPE
+            SYNTAX BITS
+                {
+                    sip(0),
+                    dip(1),
+                    smac(2),
+                    dmac(3)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the stream label classification rule in the transmit direction.
+                 Options: 
+                 1. sip(0)  -Sets the stream label classification rule based on the source IP address
+                 2. dip(1)  -Sets the stream label classification rule based on the destination IP address
+                 3. smac(2) -Sets the stream label classification rule based on the source MAC address
+                 4. dmac(3) -Sets the stream label classification rule based on the destination MAC address"
+            ::= { hwVplsEntry 11 }
+
+
+        hwVplsFlowLabelCapabilities OBJECT-TYPE
+            SYNTAX BITS
+                {
+                    receive(0),
+                    transmit(1)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the VSI's flow label capability.
+                 Options: 
+                 1. receive(0)  -indicates the flow label capability in the receive direction is enabled
+                 2. transmit(1) -indicates the flow label capability in the transmit direction is enabled"
+            ::= { hwVplsEntry 12 }
+
+
+        hwVplsControlWord OBJECT-TYPE
+            SYNTAX TruthValue
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Defines if the control word will be sent with each packet
+                by the local node.  Some PW types mandate the use of a
+                control word, and in such cases, the value configured for
+                this object has no effect on the existence of the control
+                word."
+            DEFVAL { false }
+            ::= { hwVplsEntry 13 }
+
+
+        hwVplsMacLimitAction OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                	discard(1),
+                	forward(2)
+            	}
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the processing mode when the MAC learning table is full.
+                 Options:                  
+                 1. discard(1) -indicates that the MAC limit action is discard
+                 2. forward(2) -indicates that the MAC limit action is forward
+                "
+            DEFVAL { discard }
+            ::= { hwVplsEntry 14 }
+
+
+        hwVplsMacLimitAlarm OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                	enable(1),
+                	disable(2)
+            	}
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates whether send trap when the MAC learning table is full.
+                 Options:                  
+                 1. enable(1)  -indicates that the mac limit alarm function is enabled
+                 2. disable(2) -indicates that the mac limit alarm function is disabled
+                "
+             DEFVAL { disable }
+            ::= { hwVplsEntry 15 }
+
+
+        hwVplsMaxMacCount OBJECT-TYPE
+            SYNTAX Unsigned32 (0..32768)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates how many MAC address can be learned in the VSI.
+                0 indicates disable MAC learning."
+            DEFVAL { 1024 }
+            ::= { hwVplsEntry 16 }
+
+
+        hwVplsTrafficSuppressUnicastUp OBJECT-TYPE
+            SYNTAX Unsigned32 (0..13)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the upstream unknown unicast traffic suppression of VSI.
+                 13 indicates full-suppression of traffic, and 0 indicates no traffic suppression.
+                 The suppression levels and corresponding bandwidth ranges are listed as follows:
+                 ---------------------------------------------------------------
+                 NO. Min bandwidth(kbps) Max bandwidth(kbps) Package number(pps)
+                 ---------------------------------------------------------------
+                   0      Not suppressed      Not suppressed      Not suppressed
+                   1                   6                 145                  12
+                   2                  12                 291                  24
+                   3                  24                 582                  48
+                   4                  48                1153                  95
+                   5                  97                2319                 191
+                   6                 195                4639                 382
+                   7                 390                9265                 763
+                   8                 781               18531                1526
+                   9                1562               37063                3052
+                  10                3125               74126                6104
+                  11                6249              148241               12207
+                  12               12499              296483               24414
+                  13                   0                   0                   0
+                 ---------------------------------------------------------------
+                "
+            DEFVAL { 0 }
+            ::= { hwVplsEntry 17 }
+
+
+        hwVplsTrafficSuppressUnicastDown OBJECT-TYPE
+            SYNTAX Unsigned32 (0..13)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the downstream unknown unicast traffic suppression of VSI.
+                 13 indicates full-suppression of traffic, and 0 indicates no traffic suppression.
+                 The suppression levels and corresponding bandwidth ranges are listed as follows:
+                 ---------------------------------------------------------------
+                 NO. Min bandwidth(kbps) Max bandwidth(kbps) Package number(pps)
+                 ---------------------------------------------------------------
+                   0      Not suppressed      Not suppressed      Not suppressed
+                   1                   6                 145                  12
+                   2                  12                 291                  24
+                   3                  24                 582                  48
+                   4                  48                1153                  95
+                   5                  97                2319                 191
+                   6                 195                4639                 382
+                   7                 390                9265                 763
+                   8                 781               18531                1526
+                   9                1562               37063                3052
+                  10                3125               74126                6104
+                  11                6249              148241               12207
+                  12               12499              296483               24414
+                  13                   0                   0                   0
+                 ---------------------------------------------------------------
+                "
+            DEFVAL { 0 }
+            ::= { hwVplsEntry 18 }
+
+
+        hwVplsTrafficSuppressMulticastUp OBJECT-TYPE
+            SYNTAX Unsigned32 (0..13)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the upstream unknown multicast traffic suppression of VSI.
+                 13 indicates full-suppression of traffic, and 0 indicates no traffic suppression.
+                 The suppression levels and corresponding bandwidth ranges are listed as follows:
+                 ---------------------------------------------------------------
+                 NO. Min bandwidth(kbps) Max bandwidth(kbps) Package number(pps)
+                 ---------------------------------------------------------------
+                   0      Not suppressed      Not suppressed      Not suppressed
+                   1                   6                 145                  12
+                   2                  12                 291                  24
+                   3                  24                 582                  48
+                   4                  48                1153                  95
+                   5                  97                2319                 191
+                   6                 195                4639                 382
+                   7                 390                9265                 763
+                   8                 781               18531                1526
+                   9                1562               37063                3052
+                  10                3125               74126                6104
+                  11                6249              148241               12207
+                  12               12499              296483               24414
+                  13                   0                   0                   0
+                 ---------------------------------------------------------------
+                "
+            DEFVAL { 0 }
+            ::= { hwVplsEntry 19 }
+
+
+        hwVplsTrafficSuppressMulticastDown OBJECT-TYPE
+            SYNTAX Unsigned32 (0..13)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the downstream unknown multicast traffic suppression of VSI.
+                 13 indicates full-suppression of traffic, and 0 indicates no traffic suppression.
+                 The suppression levels and corresponding bandwidth ranges are listed as follows:
+                 ---------------------------------------------------------------
+                 NO. Min bandwidth(kbps) Max bandwidth(kbps) Package number(pps)
+                 ---------------------------------------------------------------
+                   0      Not suppressed      Not suppressed      Not suppressed
+                   1                   6                 145                  12
+                   2                  12                 291                  24
+                   3                  24                 582                  48
+                   4                  48                1153                  95
+                   5                  97                2319                 191
+                   6                 195                4639                 382
+                   7                 390                9265                 763
+                   8                 781               18531                1526
+                   9                1562               37063                3052
+                  10                3125               74126                6104
+                  11                6249              148241               12207
+                  12               12499              296483               24414
+                  13                   0                   0                   0
+                 ---------------------------------------------------------------
+                "
+            DEFVAL { 0 }
+            ::= { hwVplsEntry 20 }
+
+
+        hwVplsTrafficSuppressBroadcastUp OBJECT-TYPE
+            SYNTAX Unsigned32 (0..13)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the upstream broadcast traffic suppression of VSI.
+                 13 indicates full-suppression of traffic, and 0 indicates no traffic suppression.
+                 The suppression levels and corresponding bandwidth ranges are listed as follows:
+                 ---------------------------------------------------------------
+                 NO. Min bandwidth(kbps) Max bandwidth(kbps) Package number(pps)
+                 ---------------------------------------------------------------
+                   0      Not suppressed      Not suppressed      Not suppressed
+                   1                   6                 145                  12
+                   2                  12                 291                  24
+                   3                  24                 582                  48
+                   4                  48                1153                  95
+                   5                  97                2319                 191
+                   6                 195                4639                 382
+                   7                 390                9265                 763
+                   8                 781               18531                1526
+                   9                1562               37063                3052
+                  10                3125               74126                6104
+                  11                6249              148241               12207
+                  12               12499              296483               24414
+                  13                   0                   0                   0
+                 ---------------------------------------------------------------
+                "
+            DEFVAL { 0 }
+            ::= { hwVplsEntry 21 }
+
+
+        hwVplsTrafficSuppressBroadcastDown OBJECT-TYPE
+            SYNTAX Unsigned32 (0..13)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Indicates the downstream broadcast traffic suppression of VSI.
+                 13 indicates full-suppression of traffic, and 0 indicates no traffic suppression.
+                 The suppression levels and corresponding bandwidth ranges are listed as follows:
+                 ---------------------------------------------------------------
+                 NO. Min bandwidth(kbps) Max bandwidth(kbps) Package number(pps)
+                 ---------------------------------------------------------------
+                   0      Not suppressed      Not suppressed      Not suppressed
+                   1                   6                 145                  12
+                   2                  12                 291                  24
+                   3                  24                 582                  48
+                   4                  48                1153                  95
+                   5                  97                2319                 191
+                   6                 195                4639                 382
+                   7                 390                9265                 763
+                   8                 781               18531                1526
+                   9                1562               37063                3052
+                  10                3125               74126                6104
+                  11                6249              148241               12207
+                  12               12499              296483               24414
+                  13                   0                   0                   0
+                 ---------------------------------------------------------------
+                "
+            DEFVAL { 0 }
+            ::= { hwVplsEntry 22 }
+
+
+        hwVplsPriMappingProfileName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (1..32))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "QoS priority mapping profile name for VSI, a string of 1-32 characters.
+ 	             There are all together 92 valid characters for the name.
+ 	             These characters include the following:
+ 	             uppercase and lowercase English letters (52 characters), numerals (0-9),
+ 	             and 30 symbols: ! # $ % & ' ( ) * + , - . / : ; < = > @ [ \ ] ^ _ `  |  ~~.
+         	    "
+            DEFVAL { default-profile-0 }
+            ::= { hwVplsEntry 23 }
+
+        hwVplsStatisticReset OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                reset(1)
+            }
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Clear the traffic statistics of all PW and AC for this VSI.
+              	 Options:
+              	 1. reset(1) -clear the traffic statistics of all PW and AC for this VSI
+             	"
+            ::= { hwVplsEntry 24 }
+
+
+        hwVplsRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "For creating and modifying this row. None of the 
+                 read-create objects in the conceptual rows may be changed  
+                 when this object is in the active(1) state.
+                 Options:
+                 1. active(1)      -indicates query operation
+                 2. createAndGo(4) -indicates creating a VSI
+                 3. destroy(6)     -indicates deleting a VSI
+                "
+            ::= { hwVplsEntry 25 }
+
+        hwVplsTnlPolicy OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (0..39))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "
+                Used to configure the tunnel policy used by the VSI.
+         	      "
+            ::= { hwVplsEntry 26 }
+
+--
+-- The VPLS PW Table
+--
+        hwVplsPwTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF HwVplsPwEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VPLS PW.
+                 The index of this table is pwIndex.
+                "
+            ::= { hwVplsObjects 2 }
+
+
+        hwVplsPwEntry OBJECT-TYPE
+            SYNTAX HwVplsPwEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VPLS PW.
+                 The index of this entry is pwIndex.
+                "
+            INDEX { pwIndex }
+            ::= { hwVplsPwTable 1 }
+
+
+        HwVplsPwEntry ::=
+            SEQUENCE {
+                hwVplsPwMaxMacCount
+                    Unsigned32,
+                hwVplsPwBindType
+                    INTEGER,
+                hwVplsPwProtectGroupName
+                    OCTET STRING,
+                hwVplsPwProtectPreference
+                    INTEGER,
+                hwVplsPwProtectActiveState
+                    INTEGER
+            }
+
+        hwVplsPwMaxMacCount OBJECT-TYPE
+            SYNTAX Unsigned32 (0..32768)
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "This object indicates how many MAC address can be learned in the PW.
+                0 indicates disable MAC learning."
+            DEFVAL { 1024 }
+            ::= { hwVplsPwEntry 1 }
+
+        hwVplsPwBindType OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                    mesh(1),
+                    spoken(2)
+            	}
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "This object indicates the type of PW.
+                 Options:
+                 1. mesh(1)   -indicates the bind type of the PW is mesh
+                 2. spoken(2) -indicates the bind type of the PW is spoken                
+                "
+            DEFVAL { mesh }
+            ::= { hwVplsPwEntry 2 }
+
+        hwVplsPwProtectGroupName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (0..15))
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object indicates the VPLS protect group name.
+                 VPLS protect group name is a string of 1-15 characters.
+ 	             There are all together 63 valid characters for the name.
+ 	             These characters include the following:
+ 	             uppercase and lowercase English letters (52 characters), numerals (0-9), and underline symbol.
+ 	            "
+ 	            ::= { hwVplsPwEntry 3 }
+
+        hwVplsPwProtectPreference OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                    primary(1),
+               	    secondary(2)
+            	}
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object indicates the preference of PW in a VPLS PW protect group.
+                 Options:
+                 1. primary(1)   -indicates the primary member of the PW protect group
+                 2. secondary(2) -indicates the secondary member of the PW protect group
+                "
+            ::= { hwVplsPwEntry 4 }
+
+        hwVplsPwProtectActiveState OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+            	    down(1),
+                    active(2),
+                    standby(3)
+            	}
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object indicates the active state of PW in a VPLS PW protect group.
+                 Options:
+                 1. down(1)    -indicates that the member of the PW protect group is down
+                 2. active(2)  -indicates that the member of the PW protect group is up and active
+                 3. standby(3) -indicates that the member of the PW protect group is up and standby
+                "
+            ::= { hwVplsPwEntry 5 }
+
+
+--
+-- The VPLS PW binding Table
+--
+        hwVplsPwBindTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF HwVplsPwBindEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VPLS PW binding.
+                 The indexes of this table are hwVplsVsiName and pwIndex.
+                "
+            ::= { hwVplsObjects 3 }
+
+
+        hwVplsPwBindEntry OBJECT-TYPE
+            SYNTAX HwVplsPwBindEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VPLS PW binding.
+                 The indexes of this entry are hwVplsVsiName and pwIndex.
+                "
+            INDEX { hwVplsVsiName, pwIndex }
+            ::= { hwVplsPwBindTable 1 }
+
+
+        HwVplsPwBindEntry ::=
+            SEQUENCE {
+                hwVplsPwBindRowStatus
+                    RowStatus
+            }
+
+
+        hwVplsPwBindRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "For creating and modifying this row. None of the 
+                 read-create objects in the conceptual rows may be changed  
+                 when this object is in the active(1) state.
+                 Options:
+                 1. active(1)      -indicates query operation
+                 2. createAndGo(4) -indicates creating a PW binding to VSI
+                 3. destroy(6)     -indicates deleting a PW binding from VSI
+                "
+            ::= { hwVplsPwBindEntry 1 }
+
+
+--
+-- The VPLS AC Table
+--
+        hwVplsAcTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF HwVplsAcEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VPLS AC.
+                 The indexes of this table are hwVplsVsiName and hwVplsAcIndex.
+                "
+            ::= { hwVplsObjects 4 }
+
+
+        hwVplsAcEntry OBJECT-TYPE
+            SYNTAX HwVplsAcEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "This table specifies the information for VPLS AC.
+                 The indexes of this entry are hwVplsVsiName and hwVplsAcIndex.
+                "
+            INDEX { hwVplsVsiName, hwVplsAcIndex }
+            ::= { hwVplsAcTable 1 }
+
+
+        HwVplsAcEntry ::=
+            SEQUENCE {
+                hwVplsAcIndex
+                    Unsigned32,
+                hwVplsAcState
+                    INTEGER,
+                hwVplsAcMaxMacCount
+                    Unsigned32,
+                hwVplsAcStatisticSwitch
+                    INTEGER,
+                hwVplsAcRowStatus
+                    RowStatus
+            }
+
+        hwVplsAcIndex OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "AC index of VPLS AC.
+                For VLAN type AC, VLAN ID range is 2-4093.
+                "
+            ::= { hwVplsAcEntry 1 }
+
+        hwVplsAcState OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                    up(1),
+                    down(2)
+                }
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object indicates state of the AC.
+		Options: 		
+		1. up(1)    -indicates switch AC's state is up
+		2. down(2)  -indicates switch AC's state is down		
+                "
+            ::= { hwVplsAcEntry 2 }
+
+        hwVplsAcMaxMacCount OBJECT-TYPE
+            SYNTAX Unsigned32 (0..32768)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates how many MAC address can be learned in the AC.
+                0 indicates disable MAC learning."
+            DEFVAL { 1024 }
+            ::= { hwVplsAcEntry 3 }
+
+        hwVplsAcStatisticSwitch OBJECT-TYPE
+            SYNTAX INTEGER
+            	{
+                	enable(1),
+                	disable(2)
+            	}
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Used to enable or disable the traffic statistic function of AC.
+			 	 Options:
+			 	 1. enable(1)  -indicates that the traffic statistic function is enabled
+			 	 2. disable(2) -indicates that the traffic statistic function is disabled
+                "
+            DEFVAL { disable }
+            ::= { hwVplsAcEntry 4 }
+
+        hwVplsAcRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "For creating and modifying this row. None of the 
+                 read-create objects in the conceptual rows may be changed  
+                 when this object is in the active(1) state.
+                 Options:
+                 1. active(1)      -indicates query operation
+                 2. createAndGo(4) -indicates creating an AC binding to VSI
+                 3. destroy(6)     -indicates deleting an AC binding from VSI
+                "
+            ::= { hwVplsAcEntry 5 }
+
+
+--
+-- The VPLS protect group Ta

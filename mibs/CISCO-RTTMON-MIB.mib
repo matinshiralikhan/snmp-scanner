@@ -1,0 +1,2121 @@
+-- $Id: CISCO-RTTMON-MIB.my,v 3.1.4.4 1996/09/04 17:34:50 lmetzger Exp $
+-- $Source: /release/112/cvs/Xsys/MIBS/CISCO-RTTMON-MIB.my,v $
+-- *****************************************************************
+-- Response Time Monitor Mib.
+--   
+-- March 1996, Larry Metzger
+--   
+-- Copyright (c) 1995-2012, 2014-2016 by Cisco Systems, Inc.
+-- All rights reserved.
+-- *****************************************************************
+-- $Log: CISCO-RTTMON-MIB.my,v $
+-- %DNP% Revision 3.1.4.4  1996/09/04  17:34:50  lmetzger
+-- %DNP% CSCdi68018:  Second Update to Description in RTTMON mib
+-- %DNP% Branch: California_branch
+-- %DNP%
+-- %DNP% Revision 3.1.4.3  1996/08/16  18:38:07  lmetzger
+-- %DNP% CSCdi66311:  Update Descriptions in RTTMON mib
+-- %DNP% Branch: California_branch
+-- %DNP%
+-- %DNP% Revision 3.1.4.2  1996/06/11  19:38:37  snyder
+-- %DNP% CSCdi60118:  MIB doc spellink errors
+-- %DNP% Branch: California_branch
+-- %DNP%
+-- %DNP% Revision 3.1.4.1  1996/05/17  10:38:45  ppearce
+-- %DNP% Merge IbuMod into Calif
+-- %DNP%
+-- %DNP% Revision 3.1.2.1  1996/03/22  19:10:10  lmetzger
+-- %DNP% Initial Version of Response Time Reporter
+-- %DNP%
+-- %DNP% Revision 3.1  1996/03/20  01:05:49  lmetzger
+-- %DNP% Placeholder for IbuMod_Calif_branch
+-- %DNP%
+-- *****************************************************************
+-- $Endlog$
+--   
+
+-- %DNP%  FYI:  Lines containing a comment starting with the "Do Not
+-- %DNP%  Publish" prefix "%DNP%" (such as these) are automagicially
+-- %DNP%  stripped from MIBS prior to publishing on ftp and cio, and
+-- %DNP%  should be used for comments intended for cisco engineering
+-- %DNP%  eyes only, or for new product identifiers that are not yet
+-- %DNP%  announce
+
+CISCO-RTTMON-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    Integer32,
+    Unsigned32,
+    Counter32,
+    Gauge32,
+    TimeTicks
+        FROM SNMPv2-SMI
+    NOTIFICATION-GROUP,
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    StorageType,
+    DisplayString,
+    TruthValue,
+    RowStatus,
+    TimeInterval,
+    TimeStamp,
+    MacAddress
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    InetAddress,
+    InetAddressType
+        FROM INET-ADDRESS-MIB
+    VlanId
+        FROM Q-BRIDGE-MIB
+    Dscp
+        FROM DIFFSERV-DSCP-TC
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    QosLayer2Cos
+        FROM CISCO-QOS-PIB-MIB
+    CfmMepid
+        FROM CISCO-ETHER-CFM-MIB
+    RttReset,
+    RttMonOperation,
+    RttResponseSense,
+    RttMonRttType,
+    RttMplsVpnMonRttType,
+    RttMplsVpnMonLpdFailureSense,
+    RttMplsVpnMonLpdGrpStatus,
+    RttMonProtocol,
+    RttMonCodecType,
+    RttMonLSPPingReplyMode,
+    RttMonTargetAddress,
+    RttMonReactVar,
+    RttMonScheduleStartType
+        FROM CISCO-RTTMON-TC-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoRttMonMIB MODULE-IDENTITY
+    LAST-UPDATED    "201604140000Z"
+    ORGANIZATION    "Cisco IOS"
+    CONTACT-INFO
+            "Cisco Systems, Inc.
+            Customer Service 
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA 95134
+
+            Tel: +1 800 553 NETS
+
+            cs-ipsla@cisco.com"
+    DESCRIPTION
+        "This module defines a MIB for Round Trip Time
+        (RTT) monitoring of a list of targets, using a 
+        variety of protocols.
+
+        The table structure overview is a follows (t: 
+         indicates a table, at:  indicates an augmented 
+         table, and it:  indicates table with the same 
+         indices/control as parent table):
+
+        RTTMON MIB
+        |--- Application Group
+        |    |--- Application Identity
+        |    |--- Application Capabilities
+        |    |--- Application Reset
+        |    |t-- Supported RTT Types
+        |         |--- Truth Value
+        |    |t-- Supported Protocols
+        |         |--- Truth Value
+        |    |t-- Application Preconfigured
+        |         |--- Script Names
+        |         |--- File Paths
+        |    |--- Responder control
+        |    |t-- Control Protocol Authentication
+        |
+        |--- Overall Control Group
+        |    |t-- Master Definitions Table
+        |    |    |--- Global Configuration Definitions
+        |    |         |--- Config for a single RTT Life
+        |    |    |it- Echo Specific Configuration
+        |    |    |it- Echo Path Hop Address Configuration
+        |    |    |it- File I/O Specific Configuration
+        |    |    |it- Script Specific Configuration
+        |    |    |at- Schedule Configuration
+        |    |    |at- Reaction Specific Config
+        |    |    |at- Statistics Capture Configuration
+        |    |    |at- History Collection Configuration
+        |    |    |at- Monitoring Operational State
+        |    |    |at- Last RTT operation
+        |    |
+        |    |t-- Reaction Trigger Table
+        |         |at- Reaction Trigger Operational State
+        |
+        |--- Statistics Collection Group
+        |    |t-- Statistics Capture Table
+        |         |--- Captured Statistics
+        |              |--- Path Information
+        |              |--- Distribution Capture 
+        |              |--- Mean and Deviation Capture
+        |         |it- Statistics Collection Table
+        |    |it- Statistics Totals Table
+        |    |t-- HTTP Stats Table
+        |    |t-- Jitter Stats Table
+        |
+        |--- History Collection Group
+        |    |t-- History Collection Table
+        |         |-- Path Information
+        |         |-- Completion Information per operation
+        |
+        |--- Latest Operation Group
+        |    |t-- Latest HTTP Oper Table
+        |    |t-- Latest Jitter Oper Table
+
+        DEFINITIONS:
+          conceptual RTT control row - 
+                  This is a row in the 'Overall Control 
+                  Group'.  This row is indexed via the 
+                  rttMonCtrlAdminIndex object.  This row 
+                  is spread across multiple real tables 
+                  in the 'Overall Control Group'.
+          probe -
+                  This is the entity that executes via a 
+                  conceptual RTT control row and populates
+                  a conceptual statistics row and a 
+                  conceptual history row.
+          Rtt operation -
+                  This is a single operation performed by
+                  a probe.  This operation can be a single
+                  Rtt attempt/completion or a group of Rtt
+                  attempts/completions that produce one
+                  operation table entry.
+
+        ARR Protocol Definition:
+
+        The format of the RTT Asymmetric Request/Responses 
+         (ARR) protocol is as follows:
+
+          The ARR Header (total of 12 octets): 
+
+          4 octet -> eyecatcher: 'WxYz'
+          1 octet -> version   : 0x01 - protocol version
+          1 octet -> command   : 0x01 - logoff request
+                                 0x02 - echo request
+                                 0x03 - echo response
+                                 0x04 - software version request
+                                 0x05 - software version response
+          2 octet -> sequence number (Network Byte Order)
+          4 octet -> response data size (Network Byte Order)
+
+          The ARR Data:
+
+          n octets -> request/response data
+                                : 'AB..ZAB..ZAB..' 
+
+          For software version request/response the 
+           protocol version octet will contain the version
+           number of the responder.  Thus the sequence 
+           number, etc will not be included.
+
+          For snaLU0EchoAppl and snaLU2EchoAppl all character 
+           fields will be in EBCDIC.
+
+          The response data should be appended to the 
+           origin request data.  This allows data  
+           verification to check the data that flows in 
+           both directions.  If the response data size is
+           smaller than the request data size the original
+           request data will be truncated.  
+
+          An example would be:
+            Request:        /       Response:
+            'WxYz'          /       'WxYz'
+            0x01            /       0x01
+            0x02            /       0x03
+            0x0001          /       0x0001
+            0x00000008      /       0x00000008
+            'ABCDEF'        /       'ABCDEFGH'
+
+          NOTE: We requested 8 bytes in the response and 
+                the response had 8 bytes.  The size of the
+                request data has no correlation to the
+                size of the response data.
+
+        NOTE:  For native RTT request/response (i.e. 
+               ipIcmpecho) operations both the 'Header' 
+               and 'Data' will be included.  Only the 
+               'sequence number' in the Header will be 
+               valid.
+
+        NOTE:  For non-connection oriented protocol the 
+               initial RTT request/response operation will
+               be preceded with an RTT request/response 
+               operation to the target address to force 
+               path exploration and to prove 
+               connectivity.  The History collection table
+               will contain these responses, but the 
+               Statistics capture table will omit them to
+               prevent skewed results."
+    REVISION        "201604140000Z"
+    DESCRIPTION
+        "Refined rttMonCtrlAdminFrequency range in the new compliance
+        statement from Integer32 (0..604800) to (1..604800). This
+        change was advertised in revision 200405180000Z but was not
+        implemented.
+        Refined range for the following port objects to exclude value 0
+            rttMonEchoAdminTargetPort,
+            rttMonEchoAdminSourcePort,
+            rttMonEchoAdminEmulateSourcePort,
+            rttMonEchoAdminEmulateTargetPort
+        Added following objects to support random start-time feature
+        for scheduling group and sla probes. 
+            rttMonScheduleAdminStartType,
+            rttMonScheduleAdminStartDelay,
+            rttMonGrpScheduleAdminStartType,
+            rttMonGrpScheduleAdminStartDelay
+        Added following objects to report over threshold statistics
+        for jitter probes
+            rttMonLatestJitterOperNumOverThresh,
+            rttMonJitterStatsNumOverThresh
+        Deprecated rttMonCtrlAdminTag and replaced with
+        rttMonCtrlAdminLongTag
+        Added new compliance
+            ciscoRttMonMibComplianceRev23."
+    REVISION        "201404100000Z"
+    DESCRIPTION
+        "Added following objects for Fabric Path Echo
+        probe
+            rttMonEchoAdminTargetSwitchId,
+            rttMonEchoAdminProfileId,
+            rttMonEchoAdminOutputInterface
+        Added new compliance
+            ciscoRttMonMibComplianceRev22."
+    REVISION        "201208160000Z"
+    DESCRIPTION
+        "Added following objects to support Y1731 Synthetic Loss
+        Measurement
+            rttMonEchoAdminEnableBurst,
+            rttMonEchoAdminAggBurstCycles,
+            rttMonEchoAdminLossRatioNumFrames,
+            rttMonEchoAdminAvailNumFrames
+        Added following object to support improving accuracy for jitter
+        probes measurement. 
+            rttMonEchoAdminTstampOptimization        
+        Deprecated rttMonScheduleAdminConceptRowAgeout and replace
+        with  rttMonScheduleAdminConceptRowAgeoutV2.
+        Deprecated rttMonControlEnableErrors, rttMonStatsRetrieveErrors
+        and replace with rttMonStatsCollectCtrlEnErrors,
+        rttMonStatsCollectRetrieveErrors.
+        Modified the descriptions for 
+            rttMonLatestJitterOperMOS
+            rttMonLatestJitterOperICPIF,
+            rttMonJitterStatsMinOfMOS
+            rttMonJitterStatsMinOfICPIF,
+            rttMonJitterStatsMaxOfMOS
+            rttMonJitterStatsMaxOfICPIF
+        Added new compliance
+            ciscoRttMonMibComplianceRev21."
+    REVISION        "201109150000Z"
+    DESCRIPTION
+        "Added following objects to rttMonEchoAdmin to support
+        Y1731 extensions.
+        - rttMonEchoAdminTargetMacAddress,
+        - rttMonEchoAdminSourceMacAddress and 
+        - rttMonEchoAdminSourceMPID"
+    REVISION        "201102210000Z"
+    DESCRIPTION
+        "Added four new objects rttMonEchoAdminEmulateSourceAddress,
+        rttMonEchoAdminEmulateSourcePort,
+        rttMonEchoAdminEmulateTargetAddress,
+        rttMonEchoAdminEmulateTargetPort to RttMonEchoAdminEntry."
+    REVISION        "201010180000Z"
+    DESCRIPTION
+        "Added three new objects rttMonEchoAdminDscp,
+        rttMonEchoAdminReserveDsp, rttMonEchoAdminInputInterface"
+    REVISION        "201006040000Z"
+    DESCRIPTION
+        "Changes added for video operation:
+        -Added new MIB object rttMonEchoAdminVideoTrafficProfile
+        -Changed the maximum range of rttMonEchoAdminCallDuration to 600
+        -Changed the minimum range of rttMonEchoAdminCallDuration to 1
+        from 10"
+    REVISION        "200904070000Z"
+    DESCRIPTION
+        "- Added rttMonEchoAdminTargetMEPPort object in
+        rttMonEchoAdminEntry."
+    REVISION        "200803240000Z"
+    DESCRIPTION
+        "- Added nine new objects rttMonLatestJitterOperRTTSumHigh,
+        rttMonLatestJitterOperRTTSum2High,
+        rttMonLatestJitterOperOWSumSDHigh,
+        rttMonLatestJitterOperOWSum2SDHigh,
+        rttMonLatestJitterOperOWSumDSHigh,
+        rttMonLatestJitterOperOWSum2DSHigh,
+        rttMonJitterStatsRTTSumHigh, rttMonJitterStatsOWSumSDHigh,
+        rttMonJitterStatsOWSumDSHigh.
+        - Modified the unit and the description of
+        rttMonLatestRttOperCompletionTime,
+        rttMonJitterStatsRTTSum, rttMonJitterStatsOWSumSD,
+        rttMonJitterStatsOWSumDS, rttMonLatestJitterOperRTTSum, 
+        rttMonLatestJitterOperRTTSum2, rttMonLatestJitterOperOWSumSD,
+        rttMonLatestJitterOperOWSumDS, rttMonLatestJitterOperOWSum2SD,
+        rttMonLatestJitterOperOWSum2DS."
+    REVISION        "200801060000Z"
+    DESCRIPTION
+        "Added a new object rttMonEchoAdminTargetEVC."
+    REVISION        "200612080000Z"
+    DESCRIPTION
+        "Added a new object rttMonCtrlAdminGroupName to support the
+        auto measure project. Group Name will be shown for auto 
+        generated operations."
+    REVISION        "200606080000Z"
+    DESCRIPTION
+        "Added a new rttMonRttType named as lspPingPseudowire.
+        Added an object rttMonEchoAdminLSPVccvID to support 
+        lspPingPseudowire.
+        Change the default value of rttMplsVpnMonTypeLpdScanPeriod
+        from 1 to 240."
+    REVISION        "200603020000Z"
+    DESCRIPTION
+        "Added two new rttMonRttType's ethernetPing and ethernetJitter.
+        Added four objects rttMonEchoAdminTargetMPID, 
+        rttMonEchoAdminTargetVLAN, rttMonEchoAdminTargetDomainName
+        and rttMonEchoAdminEthernetCOS in rttMonEchoAdminEntry to 
+        support ethernetPing and ethernetJitter.
+        Change the default value of rttMplsVpnMonTypeLpdScanPeriod
+        from 0 to 1.
+        Modified the range of rttMonApplProbeCapacity and 
+        rttMonApplNumCtrlAdminEntry to 1 .. 2147483647. 
+        Modified the range of rttMonLatestJitterOperMOS, 
+        rttMonJitterStatsMinOfMOS and rttMonJitterStatsMaxOfMOS to 
+        (0|100 .. 500).
+        Modified the SYNTAX of rttMonCtrlAdminOwner to OCTET STRING 
+        because OwnerString is deprecated."
+    REVISION        "200508110000Z"
+    DESCRIPTION
+        "- TEXTUAL Conventions previously defined in the MIB are defined
+        in CISCO-RTTMON-TC-MIB."
+    REVISION        "200504210000Z"
+    DESCRIPTION
+        "- Added new objects given in ciscoCtrlGroupRev4 to
+        rttMonGrpScheduleAdminTable.
+        - Changed description of object rttMonHTTPStatsRTTMax."
+    REVISION        "200501040000Z"
+    DESCRIPTION
+        "Added two new rttMonRttType's rtp and lspGroup. Added a new
+        object rttMonApplLpdGrpStatsReset to reset the LPD Group Stats.
+        Added rttMonLpdGrpStatsTable for supporting LSP Path Discovery.
+        Added two new notifications rttMonLpdDiscoveryNotification
+        and rttMonLpdGrpStatusNotification.
+        Added and modified descriptions of some objects in
+        rttMplsVpnMonCtrlTable, rttMplsVpnMonTypeTable and
+        rttMplsVpnMonReactTable for LSP Path Discovery.
+        Added 6 options in the rttMonReactVar.
+        Added rttMonEchoAdminSourceVoicePort and
+        rttMonEchoAdminCallDuration in rttMonEchoAdminTable."
+    REVISION        "200408260000Z"
+    DESCRIPTION
+        "Added a table rttMonReactTable, which defines the
+        the reaction configurations for the probes.
+        Deprecated the old reaction table rttMonReactAdminTable.
+        This is replaced by the new table (rttMonReactTable).
+        Depreacted the notification types
+          rttMonConnectionChangeNotification
+          rttMonTimeoutNotification
+          rttMonThresholdNotification
+          rttMonVerifyErrorNotification
+        Added new notification type rttMonNotification.
+        Added two objects, rttMonGrpScheduleAdminFreqMax 
+        and rttMonGrpScheduleAdminFreqMin to table 
+        rttMonGrpScheduleAdminTable."
+    REVISION        "200405180000Z"
+    DESCRIPTION
+        "- Add the following fields for VoIP GK registration delay:
+        RttMonEchoAdminEntry:
+         rttMonEchoAdminGKRegistration
+        - Add the following fields for VoIP Post dial delay:
+        RttMonOperation:
+         voipDTAlertRinging(6),
+         voipDTConnectOK(7)
+        RttMonRttType:
+         voip(13)
+        RttMonProtocol:
+         voipAppl(31)
+        RttMonEchoAdminEntry:
+         rttMonEchoAdminCalledNumber
+         rttMonEchoAdminDetectPoint
+        - Add HTTP code 301, 302 as non-error scenario.
+        - Modify description for rttMonEchoAdminNameServer:
+         it is applicable for DNS and HTTP probe.
+        - Modify rttMonCtrlAdminFrequency range 
+         from Integer32 (0..604800) to (1..604800)
+        - Added following new objects for jitter probe precision
+        and other improvements:
+        rttMonEchoAdminPrecision, rttMonEchoAdminProbePakPriority, 
+        rttMonJitterStatsIAJOut, rttMonJitterStatsIAJIn, 
+        rttMonJitterStatsAvgJitter, rttMonJitterStatsAvgJitterSD, 
+        rttMonJitterStatsAvgJitterDS, rttMonJitterStatsUnSyncRTs,
+        rttMonLatestJitterOperIAJIn, rttMonLatestJitterOperAvgJitter,
+        rttMonLatestJitterOperAvgSDJ, rttMonLatestJitterOperAvgDSJ,
+        rttMonLatestJitterOperOWAvgSD, rttMonLatestJitterOperOWAvgDS,
+        rttMonLatestJitterOperIAJOut, rttMonLatestJitterOperNTPState, 
+        rttMonEchoAdminOWNTPSyncTolAbs,
+        rttMonEchoAdminOWNTPSyncTolPct,
+        rttMonEchoAdminOWNTPSyncTolType,
+        rttMonLatestJitterOperUNSyncRTs"
+    REVISION        "200401200000Z"
+    DESCRIPTION
+        "Created new tables for Auto SAA L3 MPLS VPN.
+        rttMplsVpnMonCtrlTable
+        rttMplsVpnMonTypeTable
+        rttMplsVpnMonScheduleTable
+        rttMplsVpnMonReactTable.
+        Modified MIB for creation of echo and pathecho operations based
+        on MPLS LSP Ping."
+    REVISION        "200308110000Z"
+    DESCRIPTION
+        "Added 1 object rttMonScheduleAdminRttRecurring to the
+        rttMonScheduleAdminTable. Added a new table 
+        rttMonGrpScheduleAdminTable for group scheduling. This table
+        contains the following objects
+        rttMonGrpScheduleAdminIndex
+        rttMonGrpScheduleAdminProbes
+        rttMonGrpScheduleAdminPeriod
+        rttMonGrpScheduleAdminFrequency
+        rttMonGrpScheduleAdminLife
+        rttMonGrpScheduleAdminAgeout
+        rttMonGrpScheduleAdminStatus.
+        Modified the default value of rttMonReactTriggerAdminStatus
+        from createAndGo to no default value. Corrected the Revision
+        clause specified for the existing and all the earlier
+        submissions."
+    REVISION        "200305210000Z"
+    DESCRIPTION
+        "Range for rttMonLatestJitterOperMOS, rttMonJitterStatsMinOfMOS
+        and rttMonJitterStatsMaxOfMOS to be changed to 100..500
+        instead of 1..5. Modifying the range of rttMonApplProbeCapacity 
+        and rttMonApplNumCtrlAdminEntry to 1..10000.Added value other(0)
+        for RttResponseSense and changed the range of objects
+        rttMonLatestRttOperApplSpecificSense and
+        rttMonHistoryCollectionApplSpecificSense to 0..2147483647.
+        Added range for rttMonApplAuthIndex."
+    REVISION        "200304150000Z"
+    DESCRIPTION
+        "Removed default values from
+        rttMonEchoAdminCodecInterval
+        rttMonEchoAdminCodecPayload
+        rttMonEchoAdminCodecNumPackets.
+        Corrected some typos in the earliar revision."
+    REVISION        "200303120000Z"
+    DESCRIPTION
+        "Added 5 objects in the rttMonEchoAdminTable to support
+        codec configuration.
+        Added few objects in rttMonLatestJitterOperTable and
+        rttMonJitterStatsTable for ICPIF (Calculated Planning
+        Impairment Factor) and MOS (Mean Opinion Score) scores."
+    REVISION        "200011030000Z"
+    DESCRIPTION
+        "deprecated 4 objects in the rttMonJitterStatsTable
+        and added the same objects with a SYNTAX of Gauge32.
+        Also added the capability to specify a VrfName."
+    REVISION        "9906150000Z"
+    DESCRIPTION
+        "created rttMonAuthTable."
+    ::= { ciscoMgmt 42 }
+
+
+-- Round Trip Time (RTT) Monitor MIB Objects
+
+ciscoRttMonObjects  OBJECT IDENTIFIER
+    ::= { ciscoRttMonMIB 1 }
+
+-- Round Trip Time Monitoring Object Groups
+
+rttMonAppl  OBJECT IDENTIFIER
+    ::= { ciscoRttMonObjects 1 }
+
+rttMonCtrl  OBJECT IDENTIFIER
+    ::= { ciscoRttMonObjects 2 }
+
+rttMonStats  OBJECT IDENTIFIER
+    ::= { ciscoRttMonObjects 3 }
+
+rttMonHistory  OBJECT IDENTIFIER
+    ::= { ciscoRttMonObjects 4 }
+
+rttMonLatestOper  OBJECT IDENTIFIER
+    ::= { ciscoRttMonObjects 5 }
+
+
+-- GLOBAL RTT MONITORING VARIABLES
+
+rttMonApplVersion OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Round Trip Time monitoring application version
+        string.
+
+        The format will be:
+
+        'Version.Release.Patch-Level: Textual-Description'
+
+        For example:  '1.0.0: Initial RTT Application'" 
+    ::= { rttMonAppl 1 }
+
+rttMonApplMaxPacketDataSize OBJECT-TYPE
+    SYNTAX          Integer32 (0..16384)
+    UNITS           "octets"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum size of the data portion an echo
+        packet supported by this RTT application.  This is
+        the maximum value that can be specified by
+        (rttMonEchoAdminPktDataRequestSize + ARR Header)
+        or 
+        (rttMonEchoAdminPktDataResponseSize + ARR Header)
+        in the rttMonCtrlAdminTable.
+
+        This object is undefined for conceptual RTT 
+        control rows when the RttMonRttType object is set
+        to 'fileIO' or 'script'." 
+    ::= { rttMonAppl 2 }
+
+rttMonApplTimeOfLastSet OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The last time at which a set operation occurred
+        on any of the objects in this MIB.  The managing 
+        application can inspect this value in order to 
+        determine whether changes have been made without 
+        retrieving the entire Administration portion of
+        this MIB.
+
+        This object applies to all settable objects in this
+        MIB, including the 'Reset' objects that could clear
+        saved history/statistics." 
+    ::= { rttMonAppl 3 }
+
+rttMonApplNumCtrlAdminEntry OBJECT-TYPE
+    SYNTAX          Integer32 (1..2147483647)
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object defines the maximum number of entries
+        that can be added to the rttMonCtrlAdminTable. It
+        is calculated at the system init time. The value
+        is impacted when rttMonApplFreeMemLowWaterMark is changed." 
+    ::= { rttMonAppl 4 }
+
+rttMonApplReset OBJECT-TYPE
+    SYNTAX          RttReset
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "When set to 'reset' the entire RTT application
+        goes through a reset sequence, making a best 
+        effort to revert to its startup condition.  Any 
+        and all rows in the Overall Control Group will be
+        immediately deleted, together with any associated
+        rows in the Statistics Collection Group, and 
+        History Collection Group.  All open connections 
+        will also be closed.  Finally the 
+        rttMonApplPreConfigedTable will reset (see 
+        rttMonApplPreConfigedReset)." 
+    ::= { rttMonAppl 5 }
+
+rttMonApplPreConfigedReset OBJECT-TYPE
+    SYNTAX          RttReset
+    MAX-ACCESS      read-write
+    STATUS          obsolete
+    DESCRIPTION
+        "When set to 'reset' the RTT application will
+        reset the Application Preconfigured MIB section.
+
+        This will force the RTT application to delete all
+        entries in the rttMonApplPreConfigedTable and then
+        to repopulate the table with the current configuration.
+
+        This provides a mechanism to load and unload user
+        scripts and file paths." 
+    ::= { rttMonAppl 6 }
+-- Supported RTT Types.
+
+rttMonApplSupportedRttTypesTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF RttMonApplSupportedRttTypesEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table of which contains the supported Rtt
+        Monitor Types.
+
+        See the RttMonRttType textual convention for
+        the definition of each type."
+    ::= { rttMonAppl 7 }
+
+rttMonApplSupportedRttTypesEntry OBJECT-TYPE
+    SYNTAX          RttMonApplSupportedRttTypesEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A list that presents the valid Rtt Monitor
+        Types."
+    INDEX           { rttMonApplSupportedRttTypes } 
+    ::= { rttMonApplSupportedRttTypesTable 1 }
+
+RttMonApplSupportedRttTypesEntry ::= SEQUENCE {
+        rttMonApplSupportedRttTypes      RttMonRttType,
+        rttMonApplSupportedRttTypesValid TruthValue
+}
+
+rttMonApplSupportedRttTypes OBJECT-TYPE
+    SYNTAX          RttMonRttType
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object indexes the supported
+        'RttMonRttType' types." 
+    ::= { rttMonApplSupportedRttTypesEntry 1 }
+
+rttMonApplSupportedRttTypesValid OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object defines the supported
+        'RttMonRttType' types." 
+    ::= { rttMonApplSupportedRttTypesEntry 2 }
+ 
+
+-- Supported Protocols.
+
+rttMonApplSupportedProtocolsTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF RttMonApplSupportedProtocolsEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table of which contains the supported Rtt
+        Monitor Protocols.
+
+        See the RttMonProtocol textual convention 
+        for the definition of each protocol."
+    ::= { rttMonAppl 8 }
+
+rttMonApplSupportedProtocolsEntry OBJECT-TYPE
+    SYNTAX          RttMonApplSupportedProtocolsEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A list that presents the valid Rtt Monitor
+        Protocols."
+    INDEX           { rttMonApplSupportedProtocols } 
+    ::= { rttMonApplSupportedProtocolsTable 1 }
+
+RttMonApplSupportedProtocolsEntry ::= SEQUENCE {
+        rttMonApplSupportedProtocols      RttMonProtocol,
+        rttMonApplSupportedProtocolsValid TruthValue
+}
+
+rttMonApplSupportedProtocols OBJECT-TYPE
+    SYNTAX          RttMonProtocol
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object indexes the supported
+        'RttMonProtocol' protocols." 
+    ::= { rttMonApplSupportedProtocolsEntry 1 }
+
+rttMonApplSupportedProtocolsValid OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object defines the supported
+        'RttMonProtocol' protocols." 
+    ::= { rttMonApplSupportedProtocolsEntry 2 }
+ 
+
+-- Preconfigured Script Names and File IO targets.
+
+rttMonApplPreConfigedTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF RttMonApplPreConfigedEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          obsolete
+    DESCRIPTION
+        "A table of which contains the previously
+        configured Script Names and File IO targets.
+
+        These Script Names and File IO targets are installed
+        via a different mechanism than this application, and
+        are specific to each platform."
+    ::= { rttMonAppl 9 }
+
+rttMonApplPreConfigedEntry OBJECT-TYPE
+    SYNTAX          RttMonApplPreConfigedEntry
+    MAX-ACCESS      not-accessible
+    STATUS          obsolete
+    DESCRIPTION
+        "A list of objects that describe the previously
+        configured Script Names and File IO targets."
+    INDEX           {
+                        rttMonApplPreConfigedType,
+                        rttMonApplPreConfigedName
+                    } 
+    ::= { rttMonApplPreConfigedTable 1 }
+
+RttMonApplPreConfigedEntry ::= SEQUENCE {
+        rttMonApplPreConfigedType  INTEGER,
+        rttMonApplPreConfigedName  DisplayString,
+        rttMonApplPreConfigedValid TruthValue
+}
+
+rttMonApplPreConfigedType OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        filePath(1),
+                        scriptName(2)
+                    }
+    MAX-ACCESS      not-accessible
+    STATUS          obsolete
+    DESCRIPTION
+        "This is the type of value being stored in the
+        rttMonApplPreConfigedName object." 
+    ::= { rttMonApplPreConfigedEntry 2 }
+
+rttMonApplPreConfigedName OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      not-accessible
+    STATUS          obsolete
+    DESCRIPTION
+        "This is either one of the following depending on the
+        value of the rttMonApplPreConfigedType object:
+
+         - The file path to a server.  One of these file paths 
+           must be used when defining an entry in the 
+           rttMonFileIOAdminTable table with 'fileIO' as the 
+           value of the rttMonCtrlAdminRttType object.
+
+         - The script name to be used when generating RTT 
+           operations.  One of these script names must be used 
+           when defining an entry in the rttMonScriptAdminTable 
+           table with 'script' as the value of the 
+           rttMonCtrlAdminRttType object.
+
+        NOTE:  For script names, command line parameters 
+               can follow these names in the 
+               rttMonScriptAdminTable table." 
+    ::= { rttMonApplPreConfigedEntry 3 }
+
+rttMonApplPreConfigedValid OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          obsolete
+    DESCRIPTION
+        "When this row exists, this value will be 'true'.
+        This object exists only to create a valid row in this 
+        table." 
+    ::= { rttMonApplPreConfigedEntry 4 }
+ 
+
+
+rttMonApplProbeCapacity OBJECT-TYPE
+    SYNTAX          Integer32 (1..2147483647)
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object defines the number of new probes that can be
+        configured on a router. The number depends on the value 
+        of rttMonApplFreeMemLowWaterMark, free bytes
+        available on the router and the system configured
+        rttMonCtrlAdminEntry number.
+        Equation:
+        rttMonApplProbeCapacity = 
+        MIN(((Free_Bytes_on_the_Router - rttMonApplFreeMemLowWaterMark)/
+        Memory_required_by_each_probe),
+        rttMonApplNumCtrlAdminEntry - 
+        Num_of_Probes_already_configured))" 
+    ::= { rttMonAppl 10 }
+
+rttMonApplFreeMemLowWaterMark OBJECT-TYPE
+    SYNTAX          Integer32 (0..2147483647)
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object defines the amount of free memory a router must
+        have in order to configure RTR. If RTR found out that the
+        memory is falling below this mark, it will not allow new
+        probes to be configured.
+
+        This value should not be set higher (or very close to) than 
+        the free bytes available on the router." 
+    ::= { rttMonAppl 11 }
+
+rttMonApplLatestSetError OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "An error description for the last error message caused
+        by set.
+
+        Currently, it includes set error caused due to setting
+        rttMonApplFreeMemLowWaterMark greater than the available
+        free memory on the router or not enough memory left to
+        create new probes." 
+    ::= { rttMonAppl 12 }
+
+rttMonApplResponder OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Enable or disable RTR responder on the router." 
+    ::= { rttMonAppl 13 }
+-- MD5 Authentication for RTR Control Protocol
+
+rttMonApplAuthTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF RttMonApplAuthEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table which contains the definitions for key-strings
+        that will be used in authenticating RTR Control Protocol."
+    ::= { rttMonAppl 14 }
+
+rttMonApplAuthEntry OBJECT-TYPE
+    SYNTAX          RttMonApplAuthEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A list that presents the valid parameters for Authenticating
+        RTR Control Protocol."
+    INDEX           { rttMonApplAuthIndex } 
+    ::= { rttMonApplAuthTable 1 }
+
+RttMonApplAuthEntry ::= SEQUENCE {
+        rttMonApplAuthIndex      Integer32,
+        rttMonApplAuthKeyChain   DisplayString,
+        rttMonApplAuthKeyString1 DisplayString,
+        rttMonApplAuthKeyString2 DisplayString,
+        rttMonApplAuthKeyString3 DisplayString,
+        rttMonApplAuthKeyString4 DisplayString,
+        rttMonApplAuthKeyString5 DisplayString,
+        rttMonApplAuthStatus     RowStatus
+}
+
+rttMonApplAuthIndex OBJECT-TYPE
+    SYNTAX          Integer32 (0..2147483647)
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Uniquely identifies a row in the rttMonApplAuthTable.
+        This is a pseudo-random number selected by the management
+        station when creating a row via the rttMonApplAuthStatus 
+        object. If the pseudo-random number is already in use, an 
+        'inconsistentValue' is returned. Currently, only one row 
+        can be created." 
+    ::= { rttMonApplAuthEntry 1 }
+
+rttMonApplAuthKeyChain OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (1..48))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents the key-chain name. If multiple
+        key-strings are specified, then the authenticator will 
+        alternate between the specified strings." 
+    ::= { rttMonApplAuthEntry 2 }
+
+rttMonApplAuthKeyString1 OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (1..48))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents a key-string name whose id is 1." 
+    ::= { rttMonApplAuthEntry 3 }
+
+rttMonApplAuthKeyString2 OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (1..48))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents a key-string name whose id is 2." 
+    ::= { rttMonApplAuthEntry 4 }
+
+rttMonApplAuthKeyString3 OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (1..48))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents a key-string name whose id is 3." 
+    ::= { rttMonApplAuthEntry 5 }
+
+rttMonApplAuthKeyString4 OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (1..48))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents a key-string name whose id is 4." 
+    ::= { rttMonApplAuthEntry 6 }
+
+rttMonApplAuthKeyString5 OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (1..48))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents a key-string name whose id is 5." 
+    ::= { rttMonApplAuthEntry 7 }
+
+rttMonApplAuthStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The status of the Authentication row." 
+    ::= { rttMonApplAuthEntry 8 }
+ 
+
+
+rttMonApplLpdGrpStatsReset OBJECT-TYPE
+    SYNTAX          Integer32 (1..2147483647)
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object is used to reset certain objects within the
+        rttMonLpdGrpStatsTable.  When the object is set to value of
+        an active LPD Group identifier the associated objects will be
+        reset. The reset objects will be set to a value as specified
+        in the object's description.
+
+        The following objects will not be reset.
+        - rttMonLpdGrpStatsTargetPE
+        - rttMonLpdGrpStatsGroupProbeIndex
+        - rttMonLpdGrpStatsGroupIndex
+        - rttMonLpdGrpStatsStartTimeIndex." 
+    ::= { rttMonAppl 15 }
+-- RTT Configuration Definitions
+
+rttMonCtrlAdminTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF RttMonCtrlAdminEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table of Round Trip Time (RTT) monitoring definitions.
+
+        The RTT administration control is in multiple tables.  
+        This first table, is used to create a conceptual RTT 
+        control row.  The following tables contain objects which 
+        configure scheduling, information gathering, and 
+        notification/trigger generation.  All of these tables 
+        will create the same conceptual RTT control row as this 
+        table using this tables' index as their own index. 
+
+        This table is limited in size by the agent 
+        implementation.  The object rttMonApplNumCtrlAdminEntry
+        will reflect this tables maximum number of entries."
+    ::= { rttMonCtrl 1 }
+
+rttMonCtrlAdminEntry OBJECT-TYPE
+    SYNTAX          RttMonCtrlAdminEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A base list of objects that define a conceptual RTT
+        control row."
+    INDEX           { rttMonCtrlAdminIndex } 
+    ::= { rttMonCtrlAdminTable 1 }
+
+RttMonCtrlAdminEntry ::= SEQUENCE {
+        rttMonCtrlAdminIndex      Integer32,
+        rttMonCtrlAdminOwner      OCTET STRING,
+        rttMonCtrlAdminTag        DisplayString,
+        rttMonCtrlAdminRttType    RttMonRttType,
+        rttMonCtrlAdminThreshold  Integer32,
+        rttMonCtrlAdminFrequency  Integer32,
+        rttMonCtrlAdminTimeout    Integer32,
+        rttMonCtrlAdminVerifyData TruthValue,
+        rttMonCtrlAdminStatus     RowStatus,
+        rttMonCtrlAdminNvgen      TruthValue,
+        rttMonCtrlAdminGroupName  SnmpAdminString,
+        rttMonCtrlAdminLongTag    SnmpAdminString
+}
+
+rttMonCtrlAdminIndex OBJECT-TYPE
+    SYNTAX          Integer32 (1..2147483647)
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Uniquely identifies a row in the rttMonCtrlAdminTable.
+        This is a pseudo-random number, selected by the management 
+        station or auto-generated based on  operation started by the 
+        management station,when creating a row via
+         the rttMonCtrlAdminStatus object.  If the pseudo-random 
+         number is already in use an 'inconsistentValue' return code 
+         will be returned when
+        set operation is attempted." 
+    ::= { rttMonCtrlAdminEntry 1 }
+
+rttMonCtrlAdminOwner OBJECT-TYPE
+    SYNTAX          OCTET STRING (SIZE  (0..255))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Identifies the entity that created this table row."
+    DEFVAL          { "" } 
+    ::= { rttMonCtrlAdminEntry 2 }
+
+rttMonCtrlAdminTag OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (0..16))
+    MAX-ACCESS      read-create
+    STATUS          deprecated
+    DESCRIPTION
+        "A string which is used by a managing application to
+        identify the RTT target. This string is inserted into trap
+        notifications, but has no other significance to the 
+        agent.
+
+        rttMonCtrlAdminTag object is superseded by
+        rttMonCtrlAdminLongTag."
+    DEFVAL          { "" } 
+    ::= { rttMonCtrlAdminEntry 3 }
+
+rttMonCtrlAdminRttType OBJECT-TYPE
+    SYNTAX          RttMonRttType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The type of RTT operation to be performed.  This value
+        must be set in the same PDU or before setting any type
+        specific configuration.
+
+        Note: The RTT operation 'lspGroup' cannot be created via this
+        control row. It will be created automatically by Auto SAA L3
+        MPLS VPN when rttMplsVpnMonCtrlLpd is 'true'."
+    DEFVAL          { echo } 
+    ::= { rttMonCtrlAdminEntry 4 }
+
+rttMonCtrlAdminThreshold OBJECT-TYPE
+    SYNTAX          Integer32 (0..2147483647)
+    UNITS           "milliseconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object defines an administrative threshold limit.
+        If the RTT operation time exceeds this limit and if the 
+        conditions specified in rttMonReactAdminThresholdType or 
+        rttMonHistoryAdminFilter are satisfied, a
+        threshold is generated."
+    DEFVAL          { 5000 } 
+    ::= { rttMonCtrlAdminEntry 5 }
+
+rttMonCtrlAdminFrequency OBJECT-TYPE
+    SYNTAX          Integer32 (0..604800)
+    UNITS           "seconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Specifies the duration between initiating each RTT
+        operation. 
+
+        This object cannot be set to a value which would be a 
+        shorter duration than rttMonCtrlAdminTimeout.
+
+        When the RttMonRttType specifies an operation that is
+        synchronous in nature, it may happen that the next RTT 
+        operation is blocked by a RTT operation which has not
+        yet completed.  In this case, the value of a counter
+        (rttMonStatsCollectBusies) in rttMonStatsCaptureTable is
+        incremented in lieu of initiating a RTT operation, and 
+        the next attempt will occur at the next
+        rttMonCtrlAdminFrequency expiration. 
+
+        NOTE:  When the rttMonCtrlAdminRttType object is defined 
+               to be 'pathEcho', setting this value to a small
+               value for your network size may cause an operation
+               attempt (or multiple attempts) to be started 
+               before the previous operation has finished.  In 
+               this situation the rttMonStatsCollectBusies object
+               will be incremented in lieu of initiating a new 
+               RTT operation, and the next attempt will occur at
+               the next rttMonCtrlAdminFrequency expiration.
+
+        When the rttMonCtrlAdminRttType object is defined
+        to be 'pathEcho', the suggested value for this object 
+        is greater than rttMonCtrlAdminTimeout times the 
+        maximum number of expected hops to the target.
+
+        NOTE:  When the rttMonCtrlAdminRttType object is defined 
+               to be 'dhcp', the minimum allowed value for this
+               object is 10 seconds.  This restriction is due to
+               protocol limitations described in RFC 2131."
+    DEFVAL          { 60 } 
+    ::= { rttMonCtrlAdminEntry 6 }
+
+rttMonCtrlAdminTimeout OBJECT-TYPE
+    SYNTAX          Integer32 (0..604800000)
+    UNITS           "milliseconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Specifies the duration to wait for a RTT operation
+        completion.  The value of this object cannot be set to 
+        a value which would specify a duration exceeding 
+        rttMonCtrlAdminFrequency.
+
+        For connection oriented protocols, this may cause the
+        connection to be closed by the probe.  Once closed, it
+        will be assumed that the connection reestablishment
+        will be performed.  To prevent unwanted closure of
+        connections, be sure to set this value to a realistic
+        connection timeout."
+    DEFVAL          { 5000 } 
+    ::= { rttMonCtrlAdminEntry 7 }
+
+rttMonCtrlAdminVerifyData OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "When set to true, the resulting data in each RTT
+        operation is compared with the expected data.  This
+        includes checking header information (if possible) and
+        exact packet size.  Any mismatch will be recorded in the
+        rttMonStatsCollectVerifyErrors object.
+
+        Some RttMonRttTypes may not support this option.  When
+        a type does not support this option, the agent will 
+        transition this object to false.  It is the management
+        applications responsibility to check for this 
+        transition."
+    DEFVAL          { false } 
+    ::= { rttMonCtrlAdminEntry 8 }
+
+rttMonCtrlAdminStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The status of the conceptual RTT control row.
+
+        In order for this object to become active, the following 
+        row objects must be defined:  
+         - rttMonCtrlAdminRttType
+        Additionally:
+         - for echo, pathEcho based on 'ipIcmpEcho' and dlsw probes
+            rttMonEchoAdminProtocol and 
+            rttMonEchoAdminTargetAddress;
+         - for echo, pathEcho based on 'mplsLspPingAppl'
+            rttMonEchoAdminProtocol, rttMonEchoAdminTargetAddress 
+            and rttMonEchoAdminLSPFECType
+         - for udpEcho, tcpConnect and jitter probes
+            rttMonEchoAdminTargetAddress and
+            rttMonEchoAdminTargetPort
+         - for http and ftp probe
+            rttMonEchoAdminURL 
+         - for dns probe
+            rttMonEchoAdminTargetAddressString 
+            rttMonEchoAdminNameServer 
+         - dhcp probe doesn't require any additional objects
+
+        All other objects can assume default values. The 
+        conceptual Rtt control row will be placed into a 
+        'pending' state (via the rttMonCtrlOperState object)
+        if rttMonScheduleAdminRttStartTime is not specified.
+
+        Most conceptual Rtt control row objects cannot be 
+        modified once this conceptual Rtt control row has been 
+        created.  The objects that can change are the following:
+
+         - Objects in the rttMonReactAdminTable can be modified
+           as needed without setting this object to 
+           'notInService'.
+         - Objects in the rttMonScheduleAdminTable can be 
+           modified only when this object has the value of
+           'notInService'.
+         - The rttMonCtrlOperState can be modified to control
+           the state of the probe.
+
+        Once this object is in 'active' status, it cannot be 
+        set to 'notInService' while the rttMonCtrlOperState
+        is in 'active' state.  Thus the rttMonCtrlOperState 
+        object must be transitioned first. 
+
+        This object can be set to 'destroy' from any value
+        at any time." 
+    ::= { rttMonCtrlAdminEntry 9 }
+
+rttMonCtrlAdminNvgen OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "When set to true, this entry will be shown in
+        'show running' command and can be saved into
+        Non-volatile memory."
+    DEFVAL          { false } 
+    ::= { rttMonCtrlAdminEntry 10 }
+
+rttMonCtrlAdminGroupName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..64))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "If the operation is created through auto measure group
+        creation, then this string will specify the group name
+        to which this operation is associated."
+    DEFVAL          { "" } 
+    ::= { rttMonCtrlAdminEntry 11 }
+
+rttMonCtrlAdminLongTag OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..128))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object provides additional information about the Probe
+        and is inserted into trap notifications, but has no other
+        significance to the agent.
+
+        Setting this object will overwrite any description already set
+        by rttMonCtrlAdminTag and vice-versa."
+    DEFVAL          { "" } 
+    ::= { rttMonCtrlAdminEntry 12 }
+ 
+
+-- Echo Administration Table
+
+rttMonEchoAdminTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF RttMonEchoAdminEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A table that contains Round Trip Time (RTT) specific
+        definitions.
+
+        This table is controlled via the 
+        rttMonCtrlAdminTable.  Entries in this table are
+        created via the rttMonCtrlAdminStatus object."
+    ::= { rttMonCtrl 2 }
+
+rttMonEchoAdminEntry OBJECT-TYPE
+    SYNTAX          RttMonEchoAdminEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "A list of objects that define specific configuration for
+        RttMonRttType conceptual Rtt control rows."
+    INDEX           { rttMonCtrlAdminIndex } 
+    ::= { rttMonEchoAdminTable 1 }
+
+RttMonEchoAdminEntry ::= SEQUENCE {
+        rttMonEchoAdminProtocol             RttMonProtocol,
+        rttMonEchoAdminTargetAddress        RttMonTargetAddress,
+        rttMonEchoAdminPktDataRequestSize   Integer32,
+        rttMonEchoAdminPktDataResponseSize  Integer32,
+        rttMonEchoAdminTargetPort           Integer32,
+        rttMonEchoAdminSourceAddress        RttMonTargetAddress,
+        rttMonEchoAdminSourcePort           Integer32,
+        rttMonEchoAdminControlEnable        TruthValue,
+        rttMonEchoAdminTOS                  Integer32,
+        rttMonEchoAdminLSREnable            TruthValue,
+        rttMonEchoAdminTargetAddressString  DisplayString,
+        rttMonEchoAdminNameServer           RttMonTargetAddress,
+        rttMonEchoAdminOperation            RttMonOperation,
+        rttMonEchoAdminHTTPVersion          DisplayString,
+        rttMonEchoAdminURL                  DisplayString,
+        rttMonEchoAdminCache                TruthValue,
+        rttMonEchoAdminInterval             Integer32,
+        rttMonEchoAdminNumPackets           Integer32,
+        rttMonEchoAdminProxy                DisplayString,
+        rttMonEchoAdminString1              DisplayString,
+        rttMonEchoAdminString2              DisplayString,
+        rttMonEchoAdminString3              DisplayString,
+        rttMonEchoAdminString4              DisplayString,
+        rttMonEchoAdminString5              DisplayString,
+        rttMonEchoAdminMode                 RttMonOperation,
+        rttMonEchoAdminVrfName              OCTET STRING,
+        rttMonEchoAdminCodecType            RttMonCodecType,
+        rttMonEchoAdminCodecInterval        Integer32,
+        rttMonEchoAdminCodecPayload         Integer32,
+        rttMonEchoAdminCodecNumPackets      Integer32,
+        rttMonEchoAdminICPIFAdvFactor       Integer32,
+        rttMonEchoAdminLSPFECType           INTEGER,
+        rttMonEchoAdminLSPSelector          RttMonTargetAddress,
+        rttMonEchoAdminLSPReplyMode         RttMonLSPPingReplyMode,
+        rttMonEchoAdminLSPTTL               Integer32,
+        rttMonEchoAdminLSPExp               Integer32,
+        rttMonEchoAdminPrecision            INTEGER,
+        rttMonEchoAdminProbePakPriority     INTEGER,
+        rttMonEchoAdminOWNTPSyncTolAbs      Integer32,
+        rttMonEchoAdminOWNTPSyncTolPct      Integer32,
+        rttMonEchoAdminOWNTPSyncTolType     INTEGER,
+        rttMonEchoAdminCalledNumber         SnmpAdminString,
+        rttMonEchoAdminDetectPoint          RttMonOperation,
+        rttMonEchoAdminGKRegistration       TruthValue,
+        rttMonEchoAdminSourceVoicePort      DisplayString,
+        rttMonEchoAdminCallDuration         Integer32,
+        rttMonEchoAdminLSPReplyDscp         Integer32,
+        rttMonEchoAdminLSPNullShim          TruthValue,
+        rttMonEchoAdminTargetMPID           CfmMepid,
+        rttMonEchoAdminTargetDomainName     SnmpAdminString,
+        rttMonEchoAdminTargetVLAN           VlanId,
+        rttMonEchoAdminEthernetCOS          QosLayer2Cos,
+        rttMonEchoAdminLSPVccvID            Integer32,
+        rttMonEchoAdminTargetEVC            SnmpAdminString,
+        rttMonEchoAdminTargetMEPPort        TruthValue,
+        rttMonEchoAdminVideoTrafficProfile  SnmpAdminString,
+        rttMonEchoAdminDscp                 Dscp,
+        rttMonEchoAdminReserveDsp           INTEGER,
+        rttMonEchoAdminInputInterface       InterfaceIndexOrZero,
+        rttMonEchoAdminEmulateSourceAddress RttMonTargetAddress,
+        rttMonEchoAdminEmulateSourcePort    Integer32,
+        rttMonEchoAdminEmulateTargetAddress RttMonTargetAddress,
+        rttMonEchoAdminEmulateTargetPort    Integer32,
+        rttMonEchoAdminTargetMacAddress     MacAddress,
+        rttMonEchoAdminSourceMacAddress     MacAddress,
+        rttMonEchoAdminSourceMPID           CfmMepid,
+        rttMonEchoAdminEndPointListName     SnmpAdminString,
+        rttMonEchoAdminSSM                  TruthValue,
+        rttMonEchoAdminControlRetry         Unsigned32,
+        rttMonEchoAdminControlTimeout       Unsigned32,
+        rttMonEchoAdminIgmpTreeInit         Unsigned32,
+        rttMonEchoAdminEnableBurst          TruthValue,
+        rttMonEchoAdminAggBurstCycles       Integer32,
+        rttMonEchoAdminLossRatioNumFrames   Integer32,
+        rttMonEchoAdminAvailNumFrames       Integer32,
+        rttMonEchoAdminTstampOptimization   TruthValue,
+        rttMonEchoAdminTargetSwitchId       Unsigned32,
+        rttMonEchoAdminProfileId            Unsigned32,
+        rttMonEchoAdminOutputInterface      InterfaceIndexOrZero
+}
+
+rttMonEchoAdminProtocol OBJECT-TYPE
+    SYNTAX          RttMonProtocol
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Specifies the protocol to be used to perform the RTT
+        operation. The following list defines what protocol 
+        should be used for each probe type:
+
+        echo, pathEcho   - ipIcmpEcho / mplsLspPingAppl
+        udpEcho          - ipUdpEchoAppl
+        tcpConnect       - ipTcpConn
+        http             - httpAppl
+        jitter           - jitterAppl
+        dlsw             - dlswAppl
+        dhcp             - dhcpAppl
+        ftp              - ftpAppl
+        mplsLspPing      - mplsLspPingAppl
+        voip             - voipAppl
+        video            - videoAppl
+        fabricPathEcho   - fabricPathEchoAppl
+
+        When this protocol does not support the type, a 'badValue'
+        error will be returned."
+    DEFVAL          { notApplicable } 
+    ::= { rttMonEchoAdminEntry 1 }
+
+rttMonEchoAdminTargetAddress OBJECT-TYPE
+    SYNTAX          RttMonTargetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies the address of the target."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 2 }
+
+rttMonEchoAdminPktDataRequestSize OBJECT-TYPE
+    SYNTAX          Integer32 (0..16384)
+    UNITS           "octets"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the number of octets to be
+        placed into the ARR Data portion of the request 
+        message, when using SNA protocols.
+
+        For non-ARR protocols' RTT request/responses, 
+        this value represents the native payload size.
+
+        REMEMBER:  The ARR Header overhead is not included 
+                   in this value.
+
+        For echo probes the total packet size = (IP header(20) + 
+        ICMP header(8) + 8 (internal timestamps) + request size).
+
+        For echo and pathEcho default request size is 28.
+        For udp probe, default request size is 16 and for jitter 
+        probe it is 32. For dlsw probes default request size is 0.
+
+        The minimum request size for echo and pathEcho is 28 bytes,
+        for udp it is 4 and for jitter it is 16.
+        For udp and jitter probes the maximum request size is 1500.
+
+        For ethernetPing the default request size is 66.
+        For ethernetJitter the default request size is 51."
+    DEFVAL          { 1 } 
+    ::= { rttMonEchoAdminEntry 3 }
+
+rttMonEchoAdminPktDataResponseSize OBJECT-TYPE
+    SYNTAX          Integer32 (0..16384)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the number of octets to be
+        placed into the ARR Data portion of the response message.
+        This value is passed to the RTT Echo Server via a
+        field in the ARR Header.
+
+        For non-ARR RTT request/response (i.e. ipIcmpecho)
+        this value will be set by the agent to match the
+        size of rttMonEchoAdminPktDataRequestSize, when
+        native payloads are supported.
+
+        REMEMBER:  The ARR Header overhead is not included 
+                   in this value.
+
+        This object is only supported by SNA protocols."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 4 }
+
+rttMonEchoAdminTargetPort OBJECT-TYPE
+    SYNTAX          Integer32 (0..65536)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the target's port number. This
+        object is applicable to udpEcho, tcpConnect and jitter probes."
+    DEFVAL          { 1 } 
+    ::= { rttMonEchoAdminEntry 5 }
+
+rttMonEchoAdminSourceAddress OBJECT-TYPE
+    SYNTAX          RttMonTargetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies the IP address of the source.
+        This object is applicable to all probes except dns, dlsw 
+        and sna."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 6 }
+
+rttMonEchoAdminSourcePort OBJECT-TYPE
+    SYNTAX          Integer32 (0..65536)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the source's port number. If this
+        object is not specified, the application will get a 
+        port allocated by the system. This object is applicable 
+        to all probes except dns, dlsw and sna."
+    DEFVAL          { 1 } 
+    ::= { rttMonEchoAdminEntry 7 }
+
+rttMonEchoAdminControlEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "If this object is enabled, then the RTR application
+        will send control messages to a responder, residing on the 
+        target router to respond to the data request packets being 
+        sent by the source router. This object is not applicable to 
+        echo, pathEcho, dns and http probes."
+    DEFVAL          { true } 
+    ::= { rttMonEchoAdminEntry 8 }
+
+rttMonEchoAdminTOS OBJECT-TYPE
+    SYNTAX          Integer32 (0..255)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the type of service octet in an
+        IP header. This object is not applicable to dhcp, dns, 
+        ethernetPing and ethernetJitter."
+    REFERENCE
+        "Refer to the following documents for TOS definition.
+               RFC791/1349  for IPv4, IPv6, 
+               draft-ietf-diffserv-header-02.txt"
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 9 }
+
+rttMonEchoAdminLSREnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "If this object is enabled then it means that the application
+        calculates response time for a specific path, defined in
+        rttMonEchoPathAdminEntry. This object is applicable to echo 
+        probe only."
+    DEFVAL          { false } 
+    ::= { rttMonEchoAdminEntry 10 }
+
+rttMonEchoAdminTargetAddressString OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies the address of the target. This string
+        can be in IP address format or a hostname. This object
+        is applicable to dns probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 11 }
+
+rttMonEchoAdminNameServer OBJECT-TYPE
+    SYNTAX          RttMonTargetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies the ip address of the name-server.
+        This object is applicable to dns probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 12 }
+
+rttMonEchoAdminOperation OBJECT-TYPE
+    SYNTAX          RttMonOperation
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A code that represents the specific type of RTT operation.
+        This object is applicable to http and ftp probe only." 
+    ::= { rttMonEchoAdminEntry 13 }
+
+rttMonEchoAdminHTTPVersion OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE  (3..10))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies the version number of the HTTP
+        Server.  The syntax for the version string is 
+        <major number>.<minor number> An example would be 1.0, 
+        1.1 etc.,.  This object is applicable to http probe only."
+    DEFVAL          { "1.0" } 
+    ::= { rttMonEchoAdminEntry 14 }
+
+rttMonEchoAdminURL OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which represents the URL to which a HTTP probe should
+        communicate with. This object is applicable to http probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 15 }
+
+rttMonEchoAdminCache OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "If this object is false then it means that HTTP request should
+        not download cached pages. This means that the request should 
+        be forwarded to the origin server. This object is applicable
+        to http probe only."
+    DEFVAL          { true } 
+    ::= { rttMonEchoAdminEntry 16 }
+
+rttMonEchoAdminInterval OBJECT-TYPE
+    SYNTAX          Integer32 (0..60000)
+    UNITS           "milliseconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This value represents the inter-packet delay between packets
+        and is in milliseconds. This value is currently used for 
+        Jitter probe. This object is applicable to jitter probe only."
+    DEFVAL          { 20 } 
+    ::= { rttMonEchoAdminEntry 17 }
+
+rttMonEchoAdminNumPackets OBJECT-TYPE
+    SYNTAX          Integer32
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This value represents the number of packets that need to be
+        transmitted. This value is currently used for Jitter probe. 
+        This object is applicable to jitter probe only."
+    DEFVAL          { 10 } 
+    ::= { rttMonEchoAdminEntry 18 }
+
+rttMonEchoAdminProxy OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string represents the proxy server information.
+        This object is applicable to http probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 19 }
+
+rttMonEchoAdminString1 OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string stores the content of HTTP raw request.
+        If the request cannot fit into String1 then it should 
+        be split and put in Strings 1 through 5.
+
+        This string stores the content of the DHCP raw option
+        data.  The raw DHCP option data must be in HEX.
+        If an odd number of characters are specified, a 0
+        will be appended to the end of the string.  Only
+        DHCP option 82 (decimal) is allowed.
+        Here is an example of a valid string:
+        5208010610005A6F1234
+        Only rttMonEchoAdminString1 is used for dhcp, Strings
+        1 through 5 are not used.
+
+        This object is applicable to http and dhcp probe 
+        types only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 20 }
+
+rttMonEchoAdminString2 OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string stores the content of HTTP raw request.
+        rttMonEchoAdminString1-5 are concatenated to 
+        form the HTTP raw request used in the RTT operation.
+        This object is applicable to http probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 21 }
+
+rttMonEchoAdminString3 OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string stores the content of HTTP raw request.
+        rttMonEchoAdminString1-5 are concatenated to 
+        form the HTTP raw request used in the RTT operation.
+        This object is applicable to http probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 22 }
+
+rttMonEchoAdminString4 OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string stores the content of HTTP raw request.
+        rttMonEchoAdminString1-5 are concatenated to 
+        form the HTTP raw request used in the RTT operation.
+        This object is applicable to http probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 23 }
+
+rttMonEchoAdminString5 OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string stores the content of HTTP raw request.
+        rttMonEchoAdminString1-5 are concatenated to 
+        form the HTTP raw request used in the RTT operation.
+        This object is applicable to http probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 24 }
+
+rttMonEchoAdminMode OBJECT-TYPE
+    SYNTAX          RttMonOperation
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A code that represents the specific type of RTT operation.
+        This object is applicable to ftp probe only."
+    DEFVAL          { ftpPassive } 
+    ::= { rttMonEchoAdminEntry 25 }
+
+rttMonEchoAdminVrfName OBJECT-TYPE
+    SYNTAX          OCTET STRING (SIZE  (0..32))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This field is used to specify the VPN name in
+        which the RTT operation will be used. For regular RTT
+        operation this field should not be configured. The agent 
+        will use this field to identify the VPN routing Table for
+        this operation."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 26 }
+
+rttMonEchoAdminCodecType OBJECT-TYPE
+    SYNTAX          RttMonCodecType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Specifies the codec type to be used with jitter probe. This is
+        applicable only for the jitter probe.
+
+        If codec-type is configured the following parameters cannot be 
+        configured.
+        rttMonEchoAdminPktDataRequestSize
+        rttMonEchoAdminInterval
+        rttMonEchoAdminNumPackets" 
+    ::= { rttMonEchoAdminEntry 27 }
+
+rttMonEchoAdminCodecInterval OBJECT-TYPE
+    SYNTAX          Integer32 (0..60000)
+    UNITS           "milliseconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This field represents the inter-packet delay between
+        packets and is in milliseconds. This object is applicable
+        only to jitter probe which uses codec type." 
+    ::= { rttMonEchoAdminEntry 28 }
+
+rttMonEchoAdminCodecPayload OBJECT-TYPE
+    SYNTAX          Integer32 (0..16384)
+    UNITS           "octets"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the number of octets that needs to be
+        placed into the Data portion of the message. This value is
+        used only for jitter probe which uses codec type." 
+    ::= { rttMonEchoAdminEntry 29 }
+
+rttMonEchoAdminCodecNumPackets OBJECT-TYPE
+    SYNTAX          Integer32 (0..60000)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This value represents the number of packets that need to be
+        transmitted. This value is used only for jitter probe which
+        uses codec type." 
+    ::= { rttMonEchoAdminEntry 30 }
+
+rttMonEchoAdminICPIFAdvFactor OBJECT-TYPE
+    SYNTAX          Integer32 (0..20)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The advantage factor is dependant on the type of access and
+        how the service is to be used.
+        Conventional Wire-line     0
+        Mobility within Building    5
+        Mobility within geographic area  10
+        Access to hard-to-reach location   20
+
+        This will be used while calculating the ICPIF values
+        This valid only for Jitter while calculating the ICPIF value"
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 31 }
+
+rttMonEchoAdminLSPFECType OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        ldpIpv4Prefix(1)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The type of the target FEC for the RTT 'echo' and 'pathEcho'
+        operations based on 'mplsLspPingAppl' RttMonProtocol.
+
+        ldpIpv4Prefix   - LDP IPv4 prefix." 
+    ::= { rttMonEchoAdminEntry 32 }
+
+rttMonEchoAdminLSPSelector OBJECT-TYPE
+    SYNTAX          RttMonTargetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies a valid 127/8 address. This address
+        is of the form 127.x.y.z.
+        This address is not used to route the MPLS echo packet to the
+        destination but is used for load balancing in cases where the
+        IP payload's destination address is used for load balancing."
+    DEFVAL          { "7F 00 00 01" } 
+    ::= { rttMonEchoAdminEntry 33 }
+
+rttMonEchoAdminLSPReplyMode OBJECT-TYPE
+    SYNTAX          RttMonLSPPingReplyMode
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the reply mode for the LSP Echo
+        requests."
+    DEFVAL          { replyIpv4Udp } 
+    ::= { rttMonEchoAdminEntry 34 }
+
+rttMonEchoAdminLSPTTL OBJECT-TYPE
+    SYNTAX          Integer32 (0..255)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the TTL setting for MPLS echo request
+        packets. For ping operation this represents the TTL value to
+        be set in the echo request packet. For trace operation it
+        represent the maximum ttl value that can be set in the echo
+        request packets starting with TTL=1.
+
+        For 'echo' based on mplsLspPingAppl the default TTL will be
+        set to 255, and for 'pathEcho' based on mplsLspPingAppl the
+        default will be set to 30.
+
+        Note: This object cannot be set to the value of 0. The
+        default value of 0 signifies the default TTL values to be
+        used for 'echo' and 'pathEcho' based on 'mplsLspPingAppl'."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 35 }
+
+rttMonEchoAdminLSPExp OBJECT-TYPE
+    SYNTAX          Integer32 (0..7)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object represents the EXP value that needs to be
+        put as precedence bit in the MPLS echo request IP header."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 36 }
+
+rttMonEchoAdminPrecision OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        milliseconds(1),
+                        microseconds(2)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the accuracy of statistics that
+        needs to be calculated
+        milliseconds - The accuracy of stats will be of milliseconds
+        microseconds - The accuracy of stats will be in microseconds.
+        This value can be set only for jitter operation"
+    DEFVAL          { milliseconds } 
+    ::= { rttMonEchoAdminEntry 37 }
+
+rttMonEchoAdminProbePakPriority OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        normal(1),
+                        high(2)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the priority that will be assigned
+        to probe packet.  This value can be set only for jitter 
+        operation"
+    DEFVAL          { normal } 
+    ::= { rttMonEchoAdminEntry 38 }
+
+rttMonEchoAdminOWNTPSyncTolAbs OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "microseconds"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the total clock synchronization error
+        on source and responder that is considered acceptable for 
+        oneway measurement when NTP is used as clock synchronization 
+        mechanism.  The total clock synchronization error is sum of
+        NTP offsets on source and responder. The value specified is 
+        microseconds. This value can be set only for jitter operation 
+        with precision of microsecond."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 39 }
+
+rttMonEchoAdminOWNTPSyncTolPct OBJECT-TYPE
+    SYNTAX          Integer32 (0..100)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the total clock synchronization error
+        on source and responder that is considered acceptable for 
+        oneway measurement when NTP is used as clock synchronization 
+        mechanism.  The total clock synchronization error is sum of 
+        NTP offsets on source and responder. The value is expressed 
+        as the percentage of actual oneway latency that is measured. 
+        This value can be set only for jitter operation with precision 
+        of microsecond."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 40 }
+
+rttMonEchoAdminOWNTPSyncTolType OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        percent(1),
+                        absolute(2)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies whether the value in specified for oneway
+        NTP sync tolerance is absolute value or percent value"
+    DEFVAL          { percent } 
+    ::= { rttMonEchoAdminEntry 41 }
+
+rttMonEchoAdminCalledNumber OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..24))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This string stores the called number of post dial delay.
+        This object is applicable to voip post dial delay probe only.
+        The number will be like the one actualy the user could dial.
+        It has the number required by the local country dial plan, plus
+        E.164 number. The maximum length is 24 digits. Only digit (0-9)
+        is allowed."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 42 }
+
+rttMonEchoAdminDetectPoint OBJECT-TYPE
+    SYNTAX          RttMonOperation
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A code that represents the detect point of post dial delay.
+        This object is applicable to SAA post dial delay probe only."
+    DEFVAL          { voipDTAlertRinging } 
+    ::= { rttMonEchoAdminEntry 43 }
+
+rttMonEchoAdminGKRegistration OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A boolean that represents VoIP GK registration delay.
+        This object is applicable to SAA GK registration delay 
+        probe only."
+    DEFVAL          { false } 
+    ::= { rttMonEchoAdminEntry 44 }
+
+rttMonEchoAdminSourceVoicePort OBJECT-TYPE
+    SYNTAX          DisplayString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "A string which specifies the voice-port on the source gateway.
+        This object is applicable to RTP probe only."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 45 }
+
+rttMonEchoAdminCallDuration OBJECT-TYPE
+    SYNTAX          Integer32 (1..600)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Duration of RTP/Video Probe session.
+        This object is applicable to RTP and Video probe."
+    DEFVAL          { 60 } 
+    ::= { rttMonEchoAdminEntry 46 }
+
+rttMonEchoAdminLSPReplyDscp OBJECT-TYPE
+    SYNTAX          Integer32 (0..63 | 255)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the DSCP value to be set in the IP header
+        of the LSP echo reply packet.
+        The value of this object will be in range of DiffServ codepoint
+        values between 0 to 63.
+
+        Note: This object cannot be set to value of 255. This default
+        value specifies that DSCP is not set for this row."
+    DEFVAL          { 255 } 
+    ::= { rttMonEchoAdminEntry 47 }
+
+rttMonEchoAdminLSPNullShim OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies if the explicit-null label is to be added
+        to LSP echo requests which are sent while performing RTT
+        operation."
+    DEFVAL          { false } 
+    ::= { rttMonEchoAdminEntry 48 }
+
+rttMonEchoAdminTargetMPID OBJECT-TYPE
+    SYNTAX          CfmMepid
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the destination maintenance point ID.
+        It is only applicable to ethernetPing and ethernetJitter 
+        operation. It will be set to 0 for other types of 
+        operations." 
+    ::= { rttMonEchoAdminEntry 49 }
+
+rttMonEchoAdminTargetDomainName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the name of the domain in which the
+        destination maintenance point lies. It is only applicable to 
+        ethernetPing and ethernetJitter operation."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 50 }
+
+rttMonEchoAdminTargetVLAN OBJECT-TYPE
+    SYNTAX          VlanId
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the ID of the VLAN in which the
+        destination maintenance point lies. It is only applicable to 
+        ethernetPing and ethernetJitter operation. 
+        It will be set to 0 for other types of operations." 
+    ::= { rttMonEchoAdminEntry 51 }
+
+rttMonEchoAdminEthernetCOS OBJECT-TYPE
+    SYNTAX          QosLayer2Cos (0..7)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the class of service in an Ethernet
+        packet header. It is only applicable to ethernetPing and 
+        ethernetJitter operation."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 52 }
+
+rttMonEchoAdminLSPVccvID OBJECT-TYPE
+    SYNTAX          Integer32 (0..2147483647)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies MPLS LSP pseudowire VCCV ID
+        values between 1 to 2147483647.
+
+        Note: This object cannot be set to value of 0. This default
+        value specifies that VCCV is not set for this row."
+    DEFVAL          { 0 } 
+    ::= { rttMonEchoAdminEntry 53 }
+
+rttMonEchoAdminTargetEVC OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..100))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the Ethernet Virtual Connection in
+        which the destination maintenance point lies. It is only 
+        applicable to ethernetPing and ethernetJitter operation. 
+        It will be set to NULL for other types of operations."
+    DEFVAL          { "" } 
+    ::= { rttMonEchoAdminEntry 54 }
+
+rttMonEchoAdminTargetMEPPort OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies that Port Level CFM testing towards an
+        Outward/Down MEP will be used. It is only applicable to 
+        ethernetPing and ethernetJitter operation. 
+        It will be set to NULL for other types of operations."
+    DEFVAL          { false } 
+    ::= { rttMonEchoAdminEntry 55 }
+
+rttMonEchoAdminVideoTrafficProfile OBJECT-TYPE
+    SYNTAX          Sn

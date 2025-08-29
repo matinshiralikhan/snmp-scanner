@@ -1,0 +1,796 @@
+ACC-L2TP DEFINITIONS ::= BEGIN
+
+    IMPORTS
+	 OBJECT-TYPE, IpAddress, TimeTicks, Gauge, Counter FROM RFC1155-SMI
+	 TRAP-TYPE FROM RFC-1215
+                accTrapLogSeqNum FROM ACC-SYSTEM
+		accBRG, DisplayString, RowStatus, IfIndex, SmdsAddress
+             FROM ACC-MIB;
+
+-- L2TP Group
+    -- ACC L2TP branch
+    accL2tp 			OBJECT IDENTIFIER ::= { accBRG 71 }
+    accL2tpGeneral		OBJECT IDENTIFIER ::= { accL2tp 1 }
+    accL2tpGeneralScalars	OBJECT IDENTIFIER ::= { accL2tpGeneral 1 }
+    accL2tpTransport		OBJECT IDENTIFIER ::= { accL2tp 2 }
+    -- L2tp Transport branch
+    accL2tpTransportUdp		OBJECT IDENTIFIER ::= { accL2tpTransport 1 }
+    accL2tpTransportUdpScalars	OBJECT IDENTIFIER ::= { accL2tpTransportUdp 1 }
+    --
+    --  ACC general L2TP objects
+    --
+    accL2tpVendorName	OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS          read-only
+        STATUS          mandatory
+        DESCRIPTION
+	     "Vendor Name"
+	::= { accL2tpGeneralScalars 1 }
+    accL2tpFirmwareRev	OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS          read-only
+        STATUS          mandatory
+        DESCRIPTION
+	     "Firmware Revision"
+	::= { accL2tpGeneralScalars 2 }
+    accL2pAdminState OBJECT-TYPE
+        SYNTAX  INTEGER {
+                    enabled(1),
+                    disabled(2)
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "L2TP Adminstrative state."
+        DEFVAL { disabled }
+	::= { accL2tpGeneralScalars 3 }
+    accL2tpProtocolVersion      OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "L2TP Protocol Version"
+	::= { accL2tpGeneralScalars 4 }
+    accL2tpControlRWS	OBJECT-TYPE
+        SYNTAX  INTEGER (1..16)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Default Control Window Size adopted by Dynamically created L2TP Tunnels"
+	DEFVAL { 4 }
+	::= { accL2tpGeneralScalars 5 }
+    accL2tpPayloadSeq	OBJECT-TYPE
+        SYNTAX  INTEGER {
+			on(1),
+			off(2)
+			}
+        ACCESS          read-write
+        STATUS          mandatory
+	DESCRIPTION
+	     "If set to ON, the remote peer will wait for an acknowledgement after sending 
+	      Payload RWS messages"
+	DEFVAL { off }
+	::= { accL2tpGeneralScalars 6 }
+    accL2tpPayloadRWS	OBJECT-TYPE
+	SYNTAX  INTEGER (1..32)
+	ACCESS  	read-write
+	STATUS		mandatory
+        DESCRIPTION
+	     "When Payload Sequencing is set to YES, the remote peer will
+	     wait for an acknowledgement after sending this many messages"
+	DEFVAL { 8 }
+	::= { accL2tpGeneralScalars 7 }
+    accL2tpKeepAlive	OBJECT-TYPE
+        SYNTAX	INTEGER	(0..3600)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Default Hello control message interval"
+	DEFVAL	{ 60 }
+	::= { accL2tpGeneralScalars 8 }
+    accL2tpMaxAckTimeout	OBJECT-TYPE
+        SYNTAX	INTEGER	(5..120)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Timeout interval for both Control and Payload acknowledgements"
+	DEFVAL { 30 }
+	::= { accL2tpGeneralScalars 9 }
+    accL2tpMaxRetrans	OBJECT-TYPE
+        SYNTAX	INTEGER (0..64)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Maximum number of Retransmissions before assuming a peer is not responding."
+	DEFVAL { 16 }
+	::= { accL2tpGeneralScalars 10 }
+    accL2tpIdleDisconnect	OBJECT-TYPE
+        SYNTAX	INTEGER (0..3600)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Interval in which to wait after the last payload session within 
+	     the tunnel disconnects before tearing down the tunnel itself"
+	DEFVAL 	{ 30 }
+	::= { accL2tpGeneralScalars 11 }
+    accL2tpTunnelAuthentication	OBJECT-TYPE
+        SYNTAX	INTEGER	{
+			none(1),
+			endpointauth(2)
+			}
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Default sevurity method for dynamically created L2TP Tunnels"
+	DEFVAL { none }
+	::= { accL2tpGeneralScalars 12 }
+    accL2tpKeyDistribution	OBJECT-TYPE
+        SYNTAX	INTEGER {
+			static(1),
+			radius(2)
+			}
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+	     "Method to obtain it's secrets for the specified security method"
+	DEFVAL { static }
+	::= { accL2tpGeneralScalars 13 }
+    accL2tpProxyAuthentication 	OBJECT-TYPE
+	SYNTAX	INTEGER	{
+			ignore(1),
+			accept(2)
+			}
+	ACCESS	read-write
+	STATUS 	mandatory
+	DESCRIPTION
+	     "Causes the L2TP protocol to ignore the proxy authentication
+	     information obtained by the L2TP access concentrator (LAC) 
+	     if the proxy authentication method is CHAP. When L2TP ignores 
+	     the proxy authentication, the PPP protocol is forced to 
+	     challenge the remote client again."
+	DEFVAL { accept }
+	::= { accL2tpGeneralScalars 14 }
+    accL2tpServerState		OBJECT-TYPE
+	SYNTAX	INTEGER {
+			enabled(1),
+			disabled(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Enables or disables L2TP UDP Transport Server."
+	DEFVAL	{ enabled }						
+	::= { accL2tpGeneralScalars 15 }
+    accL2tpMessageLevel	OBJECT-TYPE
+	SYNTAX	INTEGER	(1..7)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "L2TP Message Level"
+	DEFVAL	{ 1 }
+	::= { accL2tpGeneralScalars 16 }
+    accL2tpDebugMask	OBJECT-TYPE
+	SYNTAX	INTEGER	(0..255)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Set in conjunction with L2TP Message Level to filter out messages"
+	DEFVAL	{ 255 }
+	::=  { accL2tpGeneralScalars 17 }
+    accL2tpPayLoadLength	OBJECT-TYPE
+	SYNTAX	INTEGER	{
+			included(1),
+			excluded(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Used to configure the L2TP default action regarding payload lengths"
+	DEFVAL	{ included }
+	::=  { accL2tpGeneralScalars 18 }
+    accL2tpAttributeHiding	OBJECT-TYPE
+	SYNTAX	INTEGER {
+			enabled(1),
+			disabled(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Configures the way that L2TP handles attribute value pairs (AVPs).
+	     Enabling this option causes L2TP to 'hide' AVPs typically considered
+	     sensitive."
+	DEFVAL	{ enabled }
+	::=  { accL2tpGeneralScalars 19 }
+    accL2tpCallConfirm	OBJECT-TYPE
+	SYNTAX	INTEGER {
+			enabled(1),
+			disabled(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Configures the Call Confirm operation on L2TP LAC.  When enabled it
+	     causes the LAC to verify that the LNS will proceed with a particular 
+	     call."
+	DEFVAL	{ disabled }
+	::=  { accL2tpGeneralScalars 20 }
+    --
+    --          The L2TP Tunnel Configuration Table
+    --
+    accL2tpTunnelConfigTable OBJECT-TYPE
+        SYNTAX  SEQUENCE OF AccL2tpTunnelConfigEntry
+        ACCESS          not-accessible
+        STATUS          mandatory
+        DESCRIPTION
+             "Displays all L2TP Tunnel entries configured on the system"
+        ::= { accL2tpGeneral 2 }
+    accL2tpTunnelConfigEntry OBJECT-TYPE
+        SYNTAX  AccL2tpTunnelConfigEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+	DESCRIPTION
+	     ""
+        INDEX   { accL2tpTunnelConfigTunnelIfIndex }
+        ::= { accL2tpTunnelConfigTable 1 }
+    AccL2tpTunnelConfigEntry ::= SEQUENCE {
+        accL2tpTunnelConfigTunnelIfIndex	INTEGER,
+        accL2tpTunnelConfigControlRWS		INTEGER,
+        accL2tpTunnelConfigPayloadSeq		INTEGER,
+        accL2tpTunnelConfigPayloadRWS		INTEGER,
+        accL2tpTunnelConfigKeepAlive		INTEGER,
+        accL2tpTunnelConfigMaxAckTimeout	INTEGER,
+        accL2tpTunnelConfigMaxRetrans		INTEGER,
+        accL2tpTunnelConfigIdleDisconnect	INTEGER,
+        accL2tpTunnelConfigTransportMech	INTEGER,
+        accL2tpTunnelConfigTunnelAuthentication	INTEGER,
+        accL2tpTunnelConfigProxyAuthentication	INTEGER,
+	accL2tpTunnelConfigMessageLevel		INTEGER,
+	accL2tpTunnelConfigDebugMask		INTEGER,
+	accL2tpTunnelConfigPayLoadLength	INTEGER,
+	accL2tpTunnelConfigAttributeHiding	INTEGER,
+	accL2tpTunnelConfigCallConfirm		INTEGER,
+	accL2tpTunnelConfigEvents		INTEGER,
+	accL2tpTunnelConfigCreate		RowStatus,
+	accL2tpTunnelConfigStatus		RowStatus
+        }
+    accL2tpTunnelConfigTunnelIfIndex OBJECT-TYPE
+        SYNTAX  INTEGER (0..4294967295)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Interface index for a tunnel port"
+	::= { accL2tpTunnelConfigEntry 1 }
+    accL2tpTunnelConfigControlRWS   OBJECT-TYPE
+        SYNTAX  INTEGER (1..16)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "Default Control Window Size adopted by Dynamically created L2TP Tunnels"
+        DEFVAL { 4 }
+	::= { accL2tpTunnelConfigEntry 2 }
+    accL2tpTunnelConfigPayloadSeq   OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        on(1),
+                        off(2)
+                        }
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "If set to ON, the remote peer will wait for an acknowledgement after sending
+              Payload RWS messages"
+        DEFVAL { off }
+	::= { accL2tpTunnelConfigEntry 3 }
+    accL2tpTunnelConfigPayloadRWS   OBJECT-TYPE
+        SYNTAX  INTEGER (1..32)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "When Payload Sequencing is set to YES, the remote peer 
+              will wait for an acknowledgement after sending this many 
+              messages"
+        DEFVAL { 8 }
+	::= { accL2tpTunnelConfigEntry 4 }
+    accL2tpTunnelConfigKeepAlive    OBJECT-TYPE
+        SYNTAX  INTEGER (0..3600)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "Default Hello control message interval"
+	DEFVAL	{ 60 }
+	::= { accL2tpTunnelConfigEntry 5 }
+    accL2tpTunnelConfigMaxAckTimeout        OBJECT-TYPE
+        SYNTAX  INTEGER (5..120)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "Timeout interval for both Control and Payload acknowledgements"
+        DEFVAL { 30 }
+	::= { accL2tpTunnelConfigEntry 6 }
+    accL2tpTunnelConfigMaxRetrans   OBJECT-TYPE
+        SYNTAX  INTEGER (0..64)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "Maximum number of Retransmissions before assuming a peer is not 
+	     responding."
+        DEFVAL { 16 }
+	::= { accL2tpTunnelConfigEntry 7 }
+    accL2tpTunnelConfigIdleDisconnect       OBJECT-TYPE
+        SYNTAX  INTEGER (0..3600)
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "Interval in which to wait after the last payload session within the 
+	     tunnel disconnects before tearing down the tunnel itself"
+        DEFVAL  { 30 }
+	::= { accL2tpTunnelConfigEntry 8 }
+    accL2tpTunnelConfigTransportMech	OBJECT-TYPE
+	SYNTAX	INTEGER	{
+			udp(1),
+			framerelay(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Type of Transport layer protocol that L2TP should use for this tunnel"
+	DEFVAL	{ udp }
+	::= { accL2tpTunnelConfigEntry 9 }
+    accL2tpTunnelConfigTunnelAuthentication       OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        enable(1),
+                        disabled(2)
+                        }
+        ACCESS          read-write
+        STATUS          mandatory
+        DESCRIPTION
+             "Configures the tunnel peer authentication method used for
+	     dynamically created L2TP tunnels."
+        DEFVAL { disabled }
+	::= { accL2tpTunnelConfigEntry 10 }
+    accL2tpTunnelConfigProxyAuthentication      OBJECT-TYPE
+        SYNTAX  INTEGER {
+                        ignore(1),
+                        accept(2)
+                        }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "Causes the L2TP protocol to ignore the proxy authentication information
+	     obtained by the access concentrator if the proxy authentication method
+	     is CHAP."
+        DEFVAL { accept }
+	::= { accL2tpTunnelConfigEntry 11 }
+    accL2tpTunnelConfigMessageLevel OBJECT-TYPE
+        SYNTAX  INTEGER (1..7)
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "L2TP Message Level"
+        DEFVAL  { 1 }
+	::= { accL2tpTunnelConfigEntry 12 }
+    accL2tpTunnelConfigDebugMask    OBJECT-TYPE
+        SYNTAX  INTEGER (0..255)
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "Set in conjunction with L2TP Message Level to filter out messages"
+        DEFVAL  { 255 }
+	::= { accL2tpTunnelConfigEntry 13 }
+    accL2tpTunnelConfigPayLoadLength    OBJECT-TYPE
+        SYNTAX  INTEGER {
+			included(1),
+			excluded(2)
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "Used to configure the L2TP default action regarding payload
+	     lengths. Including the payload length in the L2TP payload 
+	     L2TP header enables some vendors to avoid recalculating the 
+	     payload length. Disabling this option informs L2TP not to
+	     include the payload length in the L2TP packet header, reducing
+	     the overall L2TP packet size by two bytes. Entering this 
+	     command without specifying a setting causes the L2TP tunnel 
+	     payload length to return to its default setting."
+        DEFVAL  { excluded }
+	::=  { accL2tpTunnelConfigEntry 14 }
+    accL2tpTunnelConfigAttributeHiding    OBJECT-TYPE
+        SYNTAX  INTEGER {
+			enabled(1),
+			disabled(2)
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "Configures the way that L2TP handles attribute value pairs 
+	     (AVP's). Disabling this parameter causes all AVPs to be sent
+	     without encryption; this might be necessary when tunneling 
+	     to a peer that does not support attribute hiding. If this 
+	     command is entered without specifying a setting, attribute 
+	     hiding returns to its default setting."
+        DEFVAL  { enabled }
+	::= { accL2tpTunnelConfigEntry 15 }
+    accL2tpTunnelConfigCallConfirm    OBJECT-TYPE
+        SYNTAX  INTEGER {
+			enabled(1),
+			disabled(2)
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+	     "Configures the Call Confirm operation on L2TP LAC.  When 
+	     enabled it causes the LAC to verify that the LNS will 
+	     proceed with a particular call.  If the LNS is not able to 
+	     proceed with the call because of missing information in the 
+	     call setup message or resource limitations, the LNS rejects 
+	     the call.  This, in turn, causes the LAC to disconnect the 
+	     remote user. If the LAC is configured to perform called number 
+	     tunneling, or the called number authorization mode is 'VPSM,' 
+	     the incoming call will not be answered until the LAC has 
+	     confirmed the call with the LNS. Enabling this option can 
+	     lessen needless call charges. The LAC confirms the call with 
+	     the LNS when the LAC sends an initial session setup message, 
+	     including called and calling number information, to the LNS."
+        DEFVAL  { disabled }
+	::= { accL2tpTunnelConfigEntry 16 }
+    accL2tpTunnelConfigEvents    OBJECT-TYPE
+        SYNTAX  INTEGER {
+			open(1),
+			close(2)
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "This object is used to generate events into the tunnel
+	     state machine. For example a 'open' will cause the
+	     tunnel to be forced open if it is idle. A 'close' will
+	     cause a disconnect of a established tunnel"
+        DEFVAL { open }
+	::= { accL2tpTunnelConfigEntry 17 }
+    accL2tpTunnelConfigCreate    OBJECT-TYPE
+        SYNTAX  RowStatus
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "The current status of this entry. It can be used to
+	     create and delete tunnel entries."
+	::= { accL2tpTunnelConfigEntry 18 }
+    accL2tpTunnelConfigStatus    OBJECT-TYPE
+        SYNTAX  RowStatus
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "The current status of this entry."
+	::=  { accL2tpTunnelConfigEntry 19 }
+    --
+    --          The L2TP Tunnel Status Table
+    --
+    accL2tpTunnelStatusTable OBJECT-TYPE
+        SYNTAX  SEQUENCE OF AccL2tpTunnelStatusEntry
+        ACCESS          not-accessible
+        STATUS          mandatory
+        DESCRIPTION
+             "Displays status of all L2TP Tunnel entries Configured on the system"
+	::= { accL2tpGeneral 3 }
+    accL2tpTunnelStatusEntry OBJECT-TYPE
+        SYNTAX  AccL2tpTunnelStatusEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+	DESCRIPTION
+	     ""
+        INDEX   { accL2tpTunnelStatusTunnelIfIndex }
+	::= { accL2tpTunnelStatusTable 1 }
+    AccL2tpTunnelStatusEntry ::= SEQUENCE {
+        accL2tpTunnelStatusTunnelIfIndex        	INTEGER,
+        accL2tpTunnelStatusLocalTunnelId		INTEGER,
+        accL2tpTunnelStatusRemTunnelId			INTEGER,
+        accL2tpTunnelStatusRemFraming    		INTEGER,
+        accL2tpTunnelStatusRemBearerCap			INTEGER,
+        accL2tpTunnelStatusRemControlRWS		INTEGER,
+        accL2tpTunnelStatusRemKeepAlive			INTEGER,
+        accL2tpTunnelStatusRemVendorName		DisplayString,
+        accL2tpTunnelStatusRemFirmRev        		DisplayString,
+	accL2tpTunnelStatusRemHostName			DisplayString,
+	accL2tpTunnelStatusRemProtocolVer		DisplayString,
+        accL2tpTunnelStatusTunnelState       		INTEGER,
+        accL2tpTunnelStatusKeepAlive            	INTEGER,
+        accL2tpTunnelStatusCalcRemRWS           	Gauge,
+        accL2tpTunnelStatusCalcRemRetransTimeout        Gauge,
+        accL2tpTunnelStatusQueueLength            	Gauge,
+        accL2tpTunnelStatusTxOctets            		Counter,
+        accL2tpTunnelStatusTxPackets            	Counter,
+        accL2tpTunnelStatusRxOctets           		Counter,
+        accL2tpTunnelStatusRxPackets            	Counter,
+        accL2tpTunnelStatusTotalSessions          	Counter,
+        accL2tpTunnelStatusActiveSessions          	Gauge,
+        accL2tpTunnelStatusAttemptFails         	Counter,
+	accL2tpTunnelStatusRetransTimeouts         	Counter,
+        accL2tpTunnelStatusBackwardTransitions          Counter,
+        accL2tpTunnelStatusLastTransitions            	TimeTicks,
+        accL2tpTunnelStatusLastCause            	DisplayString,
+        accL2tpTunnelStatusNextSendSeq            	INTEGER,
+        accL2tpTunnelStatusNextSendSeqAck            	INTEGER,
+        accL2tpTunnelStatusRecvSeq 	           	INTEGER,
+        accL2tpTunnelStatusRecvSeqAck            	INTEGER,
+        accL2tpTunnelStatusOutOfSeqs            	Counter,
+        accL2tpTunnelStatusOutOfSeqQLen            	Gauge,
+        accL2tpTunnelStatusOutOfWindows            	Counter,
+        accL2tpTunnelStatusInDiscards            	Counter,
+        accL2tpTunnelStatusOutDiscards            	Counter
+        }
+    accL2tpTunnelStatusTunnelIfIndex	OBJECT-TYPE
+	SYNTAX	INTEGER	(0..4294967295)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Interface index for a tunnel port"
+	::= { accL2tpTunnelStatusEntry 1 }
+    accL2tpTunnelStatusLocalTunnelId	OBJECT-TYPE
+	SYNTAX	INTEGER	(0..65535)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Local Tunnel port Id"
+	::= { accL2tpTunnelStatusEntry 2 }
+    accL2tpTunnelStatusRemTunnelId	OBJECT-TYPE
+	SYNTAX	INTEGER (0..65535)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Remote Tunnel port Id"
+	::= { accL2tpTunnelStatusEntry 3 }
+    accL2tpTunnelStatusRemFraming	OBJECT-TYPE
+	SYNTAX	INTEGER	{
+			sync(1),
+			async(2),
+			syncasync(3)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Remote Framing"
+	::= { accL2tpTunnelStatusEntry 4 }
+    accL2tpTunnelStatusRemBearerCap	OBJECT-TYPE
+	SYNTAX	INTEGER	{
+			digital(1),
+			analog(2),
+			digitalanalog(3)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Remote Bearer Capabilities"
+	::= { accL2tpTunnelStatusEntry 5 }
+    accL2tpTunnelStatusRemControlRWS	OBJECT-TYPE
+	SYNTAX	INTEGER	(1..16)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Control Window Size adopted by Remote end of L2TP Tunnels"
+	::= { accL2tpTunnelStatusEntry 6 }
+    accL2tpTunnelStatusRemKeepAlive	OBJECT-TYPE
+	SYNTAX	INTEGER (0..3600)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Remote Hello control message interval"
+	::= { accL2tpTunnelStatusEntry 7 }
+    accL2tpTunnelStatusRemVendorName	OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Remote Vendor Name"
+	::= { accL2tpTunnelStatusEntry 8 }
+    accL2tpTunnelStatusRemFirmRev	OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Remote Firmware Revision"
+	::= { accL2tpTunnelStatusEntry 9 }
+    accL2tpTunnelStatusRemHostName   OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Remote Host Name"
+	::= { accL2tpTunnelStatusEntry 10 }
+    accL2tpTunnelStatusRemProtocolVer   OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Remote Protocol Version"
+	::= { accL2tpTunnelStatusEntry 11 }
+     accL2tpTunnelStatusTunnelState	OBJECT-TYPE
+     	SYNTAX	INTEGER	{
+     			idle(1),
+     			waitreply(2),
+     			waitconn(3),
+     			established(4),
+     			waitstop(5)
+     			}
+     	ACCESS	read-only
+     	STATUS	mandatory
+     	DESCRIPTION
+     	     "Indicates the current state of the L2TP Tunnel"
+	::= { accL2tpTunnelStatusEntry 12 }
+    accL2tpTunnelStatusKeepAlive	OBJECT-TYPE
+	SYNTAX	INTEGER	(0..3600)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	     "Default Hello control message interval"
+	DEFVAL	{ 60  }
+	::= { accL2tpTunnelStatusEntry 13 }
+    accL2tpTunnelStatusCalcRemRWS	OBJECT-TYPE
+	SYNTAX	Gauge	--(1..255)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Calculated Remote RWS"
+	::= { accL2tpTunnelStatusEntry 14 }
+    accL2tpTunnelStatusCalcRemRetransTimeout	OBJECT-TYPE
+	SYNTAX	Gauge	--(1..65535)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Calculated Remote Retransmit Timeout"
+	::= { accL2tpTunnelStatusEntry 15 }
+    accL2tpTunnelStatusQueueLength	OBJECT-TYPE
+	SYNTAX	Gauge  	--(1..65535)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Queue Length"
+	::= { accL2tpTunnelStatusEntry 16 }
+    accL2tpTunnelStatusTxOctets	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Octets Transmitted"
+	::= { accL2tpTunnelStatusEntry 17 }
+    accL2tpTunnelStatusTxPackets	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Packets Transmitted"
+	::= { accL2tpTunnelStatusEntry 18 }
+    accL2tpTunnelStatusRxOctets	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Octets Received"
+	::= { accL2tpTunnelStatusEntry 19 }
+    accL2tpTunnelStatusRxPackets	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Packets Received"
+	::= { accL2tpTunnelStatusEntry 20 }
+    accL2tpTunnelStatusTotalSessions	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Total Sessions"
+	::= { accL2tpTunnelStatusEntry 21 }
+    accL2tpTunnelStatusActiveSessions	OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Active Sessions"
+	::= { accL2tpTunnelStatusEntry 22 }
+    accL2tpTunnelStatusAttemptFails	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Failed Attempts"
+	::= { accL2tpTunnelStatusEntry 23 }
+    accL2tpTunnelStatusRetransTimeouts	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Retransmit timeouts"
+	::= { accL2tpTunnelStatusEntry 24 }
+    accL2tpTunnelStatusBackwardTransitions	OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Number of Backward transmissions"
+	::= { accL2tpTunnelStatusEntry 25 }
+    accL2tpTunnelStatusLastTransitions	OBJECT-TYPE
+	SYNTAX	TimeTicks 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Time since Last Transition"
+	::= { accL2tpTunnelStatusEntry 26 }
+    accL2tpTunnelStatusLastCause	OBJECT-TYPE
+	SYNTAX	DisplayString 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Cause for Last Transition"
+	::= { accL2tpTunnelStatusEntry 27 }
+    accL2tpTunnelStatusNextSendSeq	OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Shows the next sequence number to be sent in the 
+	     next control packet."
+	::= { accL2tpTunnelStatusEntry 28 }
+    accL2tpTunnelStatusNextSendSeqAck	OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Shows the sequence number acknowledged by the terminal
+	     peer."
+	::= { accL2tpTunnelStatusEntry 29 }
+    accL2tpTunnelStatusRecvSeq	OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Shows the last sequence number received in a control 
+	     packet."
+	::= { accL2tpTunnelStatusEntry 30 }
+    accL2tpTunnelStatusRecvSeqAck	OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Shows the last sequence number this L2TP entity has 
+	     acknowledged to the remote peer as received."
+	::= { accL2tpTunnelStatusEntry 31 }
+    accL2tpTunnelStatusOutOfSeqs	OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Indicates the number of control packets that were 
+	     received out of sequence."
+	::= { accL2tpTunnelStatusEntry 32 }
+    accL2tpTunnelStatusOutOfSeqQLen	OBJECT-TYPE
+	SYNTAX	Gauge 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "Indicates the number of control packets that were
+             received out of sequence. These control packets wait
+	     for a specified time in the out of sequence queue
+	     for the packet with the missing sequence number."
+	::= { accL2tpTunnelStatusEntry 33 }
+    accL2tpTunnelStatusOutOfWindows	OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "The number of control packets that were received
+   	     outside of the offered sequence window size."
+	::= { accL2tpTunnelStatusEntry 34 }
+    accL2tpTunnelStatusInDiscards	OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "The number of packets that are discarded coming in."
+	::= { accL2tpTunnelStatusEntry 35 }
+    accL2tpTunnelStatusOutDiscards	OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	     "The number of packets that are discarded going out."
+	::= { accL2tpTunnelStatusEntry 36 }

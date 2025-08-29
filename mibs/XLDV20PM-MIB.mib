@@ -1,0 +1,1755 @@
+     -- ***************************************************************
+     --  *************************************************************
+     --   ***********************************************************
+     --    *********************************************************
+     --    **                                                     **
+     --    **  The ICN WN BA E12 SNMP-Team proudly presents:      **
+     --    **                                                     **
+     --    **                  The XLD MIB                        **
+     --    **           for Performance Management                **
+     --    **              on physical layer                      **
+     --    **          on drop area interfaces with               **
+     --    **                      ADSL                           **
+     --    **        and on feeder area interfaces for            **
+     --    **              STM-1, STS3c, DS3, E3                  **
+     --    **              LU-IMA                                 **
+     --    **                                                     **
+     --    **                                                     **
+     --    **           for Performance Management                **
+     --    **              on ATM layer                           **
+     --    **          at VPC or VPC segments or                  **
+     --    **          at VCC or VCC segments or                  **
+     --    **                                                     **
+     --    **                                                     **
+     --    **                                                     **
+     --    *********************************************************
+     --   ***********************************************************
+     --  *************************************************************
+     -- ***************************************************************
+
+
+
+     XLDV20PM-MIB      DEFINITIONS ::= BEGIN
+
+
+     IMPORTS
+         OBJECT-TYPE
+               FROM RFC-1212
+         TRAP-TYPE
+               FROM RFC-1215
+         Counter,TimeTicks,Gauge
+               FROM RFC1155-SMI
+         onu
+               FROM AN-MIB
+
+
+     -- --------------------------------------------------------------
+     --            I m p o r t s  from  X L D V 2 0 - M I B
+     -- --------------------------------------------------------------
+
+        Xldv20ControlStatus,
+        Xldv20AdminState,
+        Xldv20FlowDirection,
+        Unsigned16,
+        xldv20IfIndex,
+        xldv20TvTimeAndDate,
+        xldv20Traps
+                FROM XLDV20-MIB
+			Unsigned32 FROM SNMPv2-SMI;
+
+
+     --  LAST-UPDATED "99-10-11, Version 2.0"
+     --  ORGANIZATION "Siemens AG, ICN WN BA E"
+     --  CONTACT-INFO
+     --  "      Angelika Svoboda
+     --         ICN WN BA E 12
+     --         Tel.: +49 89 722 48063
+     --
+     --         Thomas Vetter
+     --         ICN WN BA E 12
+     --         Tel.: +49 89 722 44323
+     --
+
+     -- **************************************************************
+     --                      Versions and Revisions
+     -- **************************************************************
+     --
+     -- --------------------------------------------------------------
+     -- 00-09-04    ADD:  HPOV comment tags for HPVO - tools ....../tv
+     -- --------------------------------------------------------------
+     -- 00-02-08    MR2441: extension description of       V2.0  asvo
+     --             xxxElapsedTime attributes
+     -- --------------------------------------------------------------
+     -- 00-02-08    MR2410: change type of                 V2.0  asvo
+     --             xldv20pmTvIntervalType  
+     -- --------------------------------------------------------------
+     -- 00-18-04    change types of threshold limits to    V2.0  asvo
+     --             Unsigned32
+     -- --------------------------------------------------------------
+     -- 00-22-03    change OID-sequnce from onu 6 to onu 5 V2.0  tv  
+     -- --------------------------------------------------------------
+     -- 00-29-02    First Issue of XLDV20PM-MIB            V2.0  asvo
+     -- --------------------------------------------------------------
+     -- --------------------------------------------------------------
+     -- **************************************************************
+     --         PLEASE CHANGE THE DATE OF LAST-UPDATE ABOVE !!!
+     -- **************************************************************
+
+     -- **************************************************************
+     --             Information Block for Version Control
+     --             of MIB nodes and attributes (template)
+     -- **************************************************************
+     --
+     -- info-TRAPTYPE:  alarm/event            ==>> for traps only
+     -- info-VALUE:     minValue..maxValue; attrValue[(V1.0->)]
+     -- info-TRAPID:    trap-ID
+     -- info-ROU:       GET  SET [db,gf,up,tm,hm,ut,so,sn,cp]
+     -- info-FAILEDSRC: hwm, tlm, callp       ==>> for alarm traps only
+     -- info-FAILEDOBJ: [hwm] LU155,LUDSX3,LUPON,CMU,SUAD,SUVD,LTAD,
+     -- info-FAILEDOBJ: [hwm] LIETH,LI25,NTAD,NTVD,
+     -- info-FAILEDOBJ: [tlm] S1n(= STM-1 NePPTP),S1f,S3n,E3n,D3n,S3f,
+     -- info-FAILEDOBJ: [tlm] D3f,E3f,Pon,Adc(= Adc-PPTP),Adr,Vdc,Vdr,
+     -- info-FAILEDOBJ: [tlm] Ibm(= Ibm-PPTP),Eth,Tca  
+     -- info-FAILEDOBJ: [callp] VpcTP, VccTP  
+     -- info-IMPL:      [V2.0,V2.x]:[rw,ro,*]
+     -- info-IMPL:      e.g.: V2.0-> (= all vers. begin. with V1.1U)
+     -- info-IMPL:      e.g.: V2.0:*->V2.1  V2.0:rw->2.1   V2.1:* 
+     -- info-VERCTRL:   [GET,SET [db,asw,agent,blocked] or "-" 
+     --                             (blocked == blocked by SNMP agent)
+     --                             ("-"     == no special handling)
+     -- **************************************************************
+
+
+     xldv20Pm        OBJECT IDENTIFIER ::= { onu 5 }
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+
+     -- ==============================================================
+     --       TEXTUAL-CONVENTIONs for  X L D V 2 0 P M - M I B
+     -- ==============================================================
+
+     -- --------------------------------------------------------------
+     --                         T y p e s                
+     -- --------------------------------------------------------------
+
+     -- An Interval type identifier to select between the 15 minute
+     -- counters and the day counter.
+     --
+     Xldv20pmIntervalType ::=
+         INTEGER { min15(1),
+                   day(2) }
+
+     -- The PM Control request commands from the TMN-OS
+     --
+     Xldv20pmControlReq ::=
+         INTEGER { noRequest                       (1),
+                   resetIndividCurrent             (2),
+                   setNrHistEntriesSize            (3),
+                   paramFaulty                     (4),
+                   nrHistEntriesSizeNotAcceptable  (5),
+                   dataDaseMemoryNotAvailable      (6),
+                   create                          (7),  -- PMo on Atm
+                   delete                          (8),  -- PMo on Atm
+                   addEndpoint                     (9),  -- PMo on Atm
+                   removeEndpoint                  (10), -- PMo on Atm
+                   indexLimitExceeded              (11), -- PMo on Atm
+                   atmPmObjectActive               (12), -- PMo on Atm
+                   atmPmObjectNotExists            (13), -- PMo on Atm
+                   endpointExistsAlready           (14), -- PMo on Atm
+
+                   requestBusy                     (15),-- user command handling
+                   setDataFailed                   (16),-- user command handling
+                   aswTimeout                      (17),-- user command handling
+                   commandFailed                   (18),-- user command handling
+                   commandSucceeded                (19) -- user command handling
+                  }
+
+                    
+     -- A type identifier to select the overall PM event counter
+     -- These counters define a threshold limit profile.
+     --
+     Xldv20pmCounterName ::=
+         INTEGER { 
+            noPmCounter(0),
+            neBackgroundBlockErrors(1),          -- s1n, adc, e3n
+            neCodeViolations(2),                 -- s3n
+            neCodeViolationsCP(3),               -- d3n
+            neCodeViolationsP(4),                -- d3n
+            neCodeViolationsPLCP(5),             -- d3n
+            neErroredSeconds(6),                 -- s1n, s3n, adc, e3n
+            neErroredSecondsCP(7),               -- d3n
+            neErroredSecondsPLCP(8),             -- d3n
+            neSas(9),                            -- d3n
+            neSeverelyErroredFrameSeconds(10),   -- s3n
+            neSeverelyErroredSeconds(11),        -- s1n, s3n, adc, e3n
+            neSeverelyErroredSecondsCP(12),      -- d3n
+            neSeverelyErroredSecondsPLCP(13),    -- d3n
+            neUnavailableSeconds(14),            -- s1n, s3n, adc, e3n
+            neUnavailableSecondsPLCP(15),        -- s3n
+            neAisSeconds(16),                    -- s1n
+            neOfsSeconds(17),                    -- s1n
+            neLosSeconds(18),                    -- s1n
+            feBackgroundBlockErrors(19),         -- s1f, adr, e3f
+            feCodeViolations(20),                -- s3f
+            feCodeViolationsCP(21),              -- d3f
+            feCodeViolationsPLCP(22),            -- d3f
+            feErroredSeconds(23),                -- s1f, s3f, adr, e3f
+            feErroredSecondsCP(24),              -- d3f
+            feErroredSecondsPLCP(25),            -- d3f
+            feSas(26),                           -- d3f
+            feSeverelyErroredSeconds(27),        -- s1f, s3f, adr, e3f
+            feSeverelyErroredSecondsCP(28),      -- d3f
+            feSeverelyErroredSecondsPLCP(29),    -- d3f
+            feUnavailableSeconds(30),            -- s1f, s3f, adr, e3f
+            feUnavailableSecondsPLCP(31),        -- s3f
+            discardedCells(32),                  -- tca
+            imaGroupUnavailSecs(33),             -- IMA Group
+            imaGroupNeNumFailures(34),           -- IMA Group
+            imaLinkImaViolations(35),            -- IMA Link
+            imaLinkOifAnomalies(36),             -- IMA Link
+            imaLinkNeSevErroredSecs(37),         -- IMA Link
+            imaLinkFeSevErroredSecs(38),         -- IMA Link
+            imaLinkNeUnavailSecs(39),            -- IMA Link
+            imaLinkFeUnavailSecs(40),            -- IMA Link
+            imaLinkNeTxUnusableSecs(41),         -- IMA link
+            imaLinkNeRxUnusableSecs(42),         -- IMA link
+            imaLinkFeTxUnusableSecs(43),         -- IMA link
+            imaLinkFeRxUnusableSecs(44),         -- IMA link
+            imaLinkNeTxNumFailures(45),          -- IMA link
+            imaLinkNeRxNumFailures(46),          -- IMA link
+            maxPmCounter(47)
+                 }     
+
+     -- A type identifier to select valid combination of TLM interfaces and OAM
+     -- levels. To be used witin trap xldv20pmTrThresholdCrossingAlert.
+     --
+     Xldv20pmType ::=
+         INTEGER { 
+            pmTypeUnknown(0),
+            s1F1PMo(1),              -- for Performance Monitoring
+            s1F2PMo(2),
+            s1F3PMo(3),
+            s3F1PMo(4),
+            s3F2PMo(5),
+            s3F3PMo(6),
+            d3F2PMo(7),
+            d3F3PMo(8),
+            e3F3PMo(9),
+            adcF3PMo(10),
+            s1PrM(11),               -- for Protocol Monitoring
+            s3PrM(12),
+            e3PrM(13),
+            d3PrM(14),
+            adcPrM(15),
+            e1ImaPrM(16),            -- for PrM on E1/Ds1
+            d1ImaPrM(17),
+            e1ImaPMo(18),            -- for PMo on E1/Ds1
+            d1ImaPMo(19),
+            atmImaPMo(20),
+            maxPmType(21)
+                 }     
+
+     -- --------------------------------------------------------------
+     --                         T y p e s  for PM on ATM layer
+     -- --------------------------------------------------------------
+
+     -- An flow type identifier to select between the segement or
+     -- endToEnd flow on F4 (VPC) or F5 (VCC) level
+     --
+     Xldv20pmFlowType ::=
+         INTEGER {
+            undefined(0),
+            f4Segment(1),
+            f4EndToEnd(2),
+            f5Segment(3),
+            f5EndToEnd(4)
+                    }
+
+     -- A type identifier to estimate the validity of a PM event
+     -- counter
+     --
+     Xldv20pmSuspectType ::=
+         INTEGER { undefined(0),
+                   reliable(1),
+                   suspect(2) }
+
+     -- A type which selects the type and termination point
+     -- of cross connection index
+     --
+     Xldv20pmConnectionIndexType ::=
+         INTEGER { 
+                   undefined(0),
+                   vplUni(1),
+                   vplNni(2),
+                   vclUni(3),
+                   vclNni(4)
+                   }
+     
+     -- A type which selects the role of endpoint
+     --
+     Xldv20pmRoleType ::=
+          INTEGER { undefined(0),
+                    analyseWithBackwardReporting(1),
+                    analyseWithoutBackwardReporting(2),
+                    generateWithCollect(3),
+                    generateWithoutCollect(4)}
+
+     -- A type which selects the type of endpoint
+     --
+    Xldv20pmEndpointType ::=
+          INTEGER { source(1),
+                    sink(2) }
+
+     -- A type which selects the block size
+     -- A number of user cells after which a Pmo cell is inserted.
+     --
+     Xldv20pmBlockSizeType ::=
+          INTEGER { undefined(0),
+                    blockSize128(128),
+                    blockSize256(256),
+                    blockSize512(512),
+                    blockSize1024(1024) }
+
+     Xldv20pmAtmCounterType ::=
+         INTEGER { 
+            transmittedUserCells(1),
+            lostUserCells(2), 
+            misinsertedUserCells(3) }
+
+
+     -- ==============================================================
+     --      M a i n  g r o u p s  of the  X L D V 1 1 P M - M I B
+     -- ==============================================================
+
+     xldv20pmPerformanceManagementControl   OBJECT IDENTIFIER ::= { xldv20Pm 1 }
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+
+     xldv20pmPerformanceMonitoring          OBJECT IDENTIFIER ::= { xldv20Pm 2 }
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+
+     xldv20pmProtocolMonitoring             OBJECT IDENTIFIER ::= { xldv20Pm 3 }
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+
+     xldv20pmThresholding                 OBJECT IDENTIFIER ::= { xldv20Pm 4 }
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+
+     xldv20pmTraps                        OBJECT IDENTIFIER ::= { xldv20Pm 5 }
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+
+
+     -- ==============================================================
+     --        P e r f o r m a n c e   M a n a g e m e n t  (PM)
+     --                  C o n t r o l  g r o u p
+     -- ==============================================================
+
+
+     xldv20pmControl OBJECT IDENTIFIER
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        ::= { xldv20pmPerformanceManagementControl 1 }
+
+     -- This managed entity manages the user commands for
+     -- of Performance Mangement.
+     --
+     -- An instance of this managed entity shall be automatically
+     -- created by the ATM NE immediately following ATM NE
+     -- initialization.
+
+
+    xldv20pmCoIfIndex OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Unsigned16
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute provides the interface index of
+               the PM object for which PM parameters are
+               configured . "
+        --DEFAULT test-function-async     fsnPmCoTest
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT set-function-async      fsnPmCoSet
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 1 }
+
+    xldv20pmCoNrHistEntriesSize OBJECT-TYPE
+     -- info-VALUE:     1..96
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..96)
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is used to set the number of 15 minutes
+               history entries which should be stored for history
+               collection.
+               Default value is 1. "
+        --DEFAULT test-function-async     fsnPmCoTest
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT set-function-async      fsnPmCoSet
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 2 }
+
+    xldv20pmCoIntervalType OBJECT-TYPE
+     -- info-VALUE:     min15(1), day(2)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmIntervalType
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies whether a 15 minutes interval
+               or a day interval is selected in case of a
+               resetIndividCurrent command. "
+        --DEFAULT test-function-async     fsnPmCoTest
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT set-function-async      fsnPmCoSet
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 3 }
+
+     xldv20pmCoControlReq OBJECT-TYPE
+     -- info-VALUE:     noRequest(1), resetIndividCurrent(2),
+     -- info-VALUE:     setNrHistEntriesSize(3), paramFaulty(4),
+     -- info-VALUE:     nrHistEntriesSizeNotAcceptable(5),
+     -- info-VALUE:     dataDaseMemoryNotAvailable(6)
+     -- info-VALUE:     requestBusy(15), setDataFailed(16), aswTimeout(17)
+     -- info-ROU:       GET db  SET pm
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmControlReq
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies a control command given by the
+               SNMP agent.
+               A reset for any individual PM object is possible via
+               command resetIndividCurrent.
+               The command setNrHistEntriesSize is used to set the
+               number of 15 minutes history entries for history
+               collection at a particular interface. "
+        --DEFAULT test-function-async     fsnPmCoTest
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT set-function-async      fsnPmCoSet
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 4 }
+
+    xldv20pmCoControlStatus OBJECT-TYPE
+     -- info-VALUE:     requestIdle(1)..requestBusy(2),
+     -- info-VALUE:     requestPassed(3)..requestFailed(4)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20ControlStatus
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " The status of a control request. "
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 5 }
+
+    xldv20pmCoRemainingHistoryEntriesSize OBJECT-TYPE
+     -- info-VALUE:     0..2000
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (0..2000)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute indicates the number of remaining history
+               entries which are available for the 15 minutes history
+               collection wthin the ONU. 
+               PM on physical and ATM layer use the same history memory
+               which is limited in total to 2000 entries.
+               The manager can read this attribute after the execution
+               of the setNrHistEntriesSize command . "
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 6 }
+    
+    xldv20pmCoOAMLevel OBJECT-TYPE
+     -- info-VALUE:     1..3
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..3)
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute selects the OAM level
+             f1 (1), f2 (2), f3 (3) . "
+        --DEFAULT test-function-async     fsnPmCoTest
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT set-function-async      fsnPmCoSet
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 7 }
+
+    xldv20pmCoControlReqResult OBJECT-TYPE
+     -- info-VALUE:     see Xldv20pmControlReq
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmControlReq
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " The result of the last user command. "
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 8 }
+
+     xldv20pmCoControlTimeStamp OBJECT-TYPE
+     -- info-VALUE:   0..2Giga
+     -- info-ROU:     GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL: -
+        SYNTAX        TimeTicks
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+           " The time stamp of the last command (end of command). "
+        --DEFAULT next-function-async     fsnPmCoNext
+        --DEFAULT get-function-async      fsnPmCoGet
+        ::= { xldv20pmControl 9 }
+
+
+     -- --------------------------------------------------------------
+     --        PMo  on  ATM Layer                          
+     --             C o n t r o l O b j e c t
+     -- --------------------------------------------------------------
+
+     xldv20pmAtmControl OBJECT IDENTIFIER
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        ::= { xldv20pmPerformanceManagementControl 2 }
+
+     -- This managed entity manages the user commands for
+     -- of Performance Mangement.
+     --
+     -- An instance of this managed entity shall be automatically
+     -- created by the ATM NE immediately following ATM NE
+     -- initialization.
+
+    xldv20pmAcoIndex OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Unsigned16
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute provides the index of the AtmPm object
+             for which PM parameters shall be configured . "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 1 }
+
+    xldv20pmAcoNrHistEntriesSize OBJECT-TYPE
+     -- info-VALUE:     1..96 (default 1)
+     -- info-VALUE:     day counter : 1, min15 counter : 1..96
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..96)
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is used to set the number of 15 minutes
+               history entries which should be stored for history
+               collection. 
+               The set HistEntrySize value is found in the 
+               xldv20pmAcHistEntrySize. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 2 }
+
+    xldv20pmAcoIntervalType OBJECT-TYPE
+     -- info-VALUE:     min15(1), day(2)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmIntervalType
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies whether a 15 minutes interval
+               or a day interval is selected in case of a
+               resetIndividCurrent command. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 3 }
+
+     xldv20pmAcoControlReq OBJECT-TYPE
+     -- info-VALUE:     noRequest(1), resetIndividCurrent(2),
+     -- info-VALUE:     setNrHistEntriesSize(3), paramFaulty(4),
+     -- info-VALUE:     nrHistEntriesSizeNotAcceptable(5),
+     -- info-VALUE:     dataDaseMemoryNotAvailable(6)
+     -- info-VALUE:     create(7), delete(8), addEndpoint(9),
+     -- info-VALUE:     removeEndpoint(10),indexLimitExceeded(11)
+     -- info-VALUE:     atmPmObjectActive(12), atmPmObjectNotExists(13),
+     -- info-VALUE:     atmPmObjectExistsAlready(14), endpointExistsAlready(15) 
+     -- info-VALUE:     requestBusy(15), setDataFailed(16), aswTimeout(17)
+     -- info-ROU:       GET db  SET pm
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmControlReq
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies a control command given by the
+               SNMP agent.
+               A reset for any individual PM object is possible via
+               command resetIndividCurrent.
+               The command setNrHistEntriesSize is used to set the
+               number of 15 minutes history entries for history
+               collection at a particular interface.
+               The commands create/delete are used to create/delete
+               AtmPm monitoring objectes (entry in table
+               xldv20pmAtmObjectsTable).
+               The commands addEndpoint/deleteEndpoint are used to
+               add or delete AtmPm endpoints to/from an PMo monitoring
+               object. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 4 }
+
+    xldv20pmAcoControlStatus OBJECT-TYPE
+     -- info-VALUE:     requestIdle(1)..requestBusy(2),
+     -- info-VALUE:     requestPassed(3)..requestFailed(4)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20ControlStatus
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " The status of a control request. "
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 5 }
+
+    xldv20pmAcoRemainingHistoryEntriesSize OBJECT-TYPE
+     -- info-VALUE:     0..2000
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (0..2000)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute indicates the number of remaining history
+               entries which are available for the 15 minutes history
+               collection within the ONU.
+               PM on physical and ATM layer use the same history memory
+               which is limited in total to 2000 entries.
+               Commonly used by PM on physical and ATM layer
+               The manager can read this attribute after the execution
+               of the setNrHistEntriesSize command . "
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 6 }
+    
+    xldv20pmAcoFlowType OBJECT-TYPE
+     -- info-VALUE:     f4Segment(1), f4EndToEnd(2)
+     -- info-VALUE:     f5Segment(3), f5EndToEnd(4)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmFlowType
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies the flow type :
+               F4 (VP) or F5 (VC) segment or endToEnd flow. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 7 }
+
+    xldv20pmAcoFlowDirection OBJECT-TYPE
+     -- info-VALUE:     inwards(2), outwards(3)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20FlowDirection
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " The flow direction of OAM cells.
+               'inwards' means flow direction from outside (external interface)
+               to cross connection.
+               'outwards' means flow direction from inside to external interface. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 8 }
+
+    xldv20pmAcoConnectionIndex OBJECT-TYPE
+     -- info-VALUE:     1..2048
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..2048)
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies the index of a
+             Vpl or Vcl cross connection. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 9 }
+
+    xldv20pmAcoConnectionIndexType OBJECT-TYPE
+     -- info-VALUE:     vplUni(1),vplNni(2),vclUni(3),vclNni(4)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmConnectionIndexType
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute identifies the type of connection index
+             and the termination point. It is in case of 
+             vplUni/vplNni : index of Vpl CC (xldv20AccVpiNniIndex)
+             vclUni/vplNni : index of Vcl CC (xldv20VcxIndex). "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 10 }
+    
+    xldv20pmAcoRole OBJECT-TYPE
+     -- info-VALUE:     analyseWithBackwardReporting(1),
+     -- info-VALUE:     analyseWithoutBackwardReporting(2),
+     -- info-VALUE:     generateWithCollect(3), generateWithoutCollect(4)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmRoleType
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " The role of endpoint.
+             'analyseWithBackwardReporting' (sink) means extracting
+             forward monitoring (FM) OAM cells, sending back 
+             backward reporting OAM cells and no data collection
+             for current and history table.  
+             'analyseWithoutBackwardReporting' (sink) means extracting
+             FM cells without any other OAM handling
+             and also collecting data.  
+             'generateWithCollect' (source) means inserting FM cells,
+             extracting backward reporting cells if they arrive 
+             and collect data for current and history table.  
+             'generateWithoutCollect' (source) means inserting FM cells
+             but without collecting data.
+             The CMU, the Ethernet part of the Twin NT s capable of 
+	     operating as inserting or extracting point. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 12 }
+
+    xldv20pmAcoEndpointType OBJECT-TYPE
+     -- info-VALUE:     source(1), sink(2)
+     -- info-ROU:       GET db  SET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmEndpointType
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " Identifies the type of endpoint. "
+        --DEFAULT test-function-async     fsnPmAcoTest
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT set-function-async      fsnPmAcoSet
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 13 }
+
+    xldv20pmAcoControlReqResult OBJECT-TYPE
+     -- info-VALUE:     see Xldv20pmControlReq
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmControlReq
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " The result of the last user command. "
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 14 }
+
+     xldv20pmAcoControlTimeStamp OBJECT-TYPE
+     -- info-VALUE:   0..2Giga
+     -- info-ROU:     GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL: -
+        SYNTAX        TimeTicks
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+           " The time stamp of the last command (end of command). "
+        --DEFAULT next-function-async     fsnPmAcoNext
+        --DEFAULT get-function-async      fsnPmAcoGet
+        ::= { xldv20pmAtmControl 15 }
+
+     -- ==============================================================
+     --       P e r f o r m a n c e   M o n i t o r i n g  (PMo)
+     --                         g r o u p
+     -- ==============================================================
+
+     -- ------------------------------------------------------------------
+     --  PMo o n  p h y s i c a l  l a y e r
+     -- ------------------------------------------------------------------
+     --
+     -- Description of the PMo Events of the PM common group.
+     -- To the common group belong those type of TLM interfaces
+     -- which have the same performance monitoring counters.
+     -- These are the interface types : adc, adr, vdc, vdr, e3n, e3f.
+     --
+     -- Errored Seconds (ES)
+     -- An Errored Second is a  one second interval containing one or
+     -- more crc-i or crc-ni anomalies, or one or more loss of signal
+     -- or severely errored frame (SEF) defects applicable to adc/adr
+     -- interfaces
+     --
+     -- Severely Errored Seconds (SEF)
+     -- A one second period in which at least 30% of the blocks are in
+     -- error or as a one second period which contains a Severely
+     -- Disturbed Period . SDP is usually estimated as the occurrence
+     -- of a network defect, such as loss of signal, loss of frame,
+     -- or other alarm indicators
+     --
+     -- Background Block Error (BBE)
+     -- A Background Block Error is an errored-block not occurring as
+     -- part of an SES
+     --
+     -- Unavailable Seconds (UAS)
+     -- A period of unavailable time begins at the onset of 10 consecu-
+     -- tive SES events. These ten seconds are considered to be part of
+     -- unavailable time. A new period of available time begins at the
+     -- onset of ten consecutive non-SES events. These 10 seconds are
+     -- considered to be part of available time.
+     -- Note: during Unavailable Seconds (UAS), performance parameters
+     --       are not counted, exception is the UAS themselves, they
+     --       are counted further.
+
+
+
+     -- --------------------------------------------------------------
+     --               PMo Common Current Data Table
+     -- --------------------------------------------------------------
+
+     xldv20pmCommonCurrentTable OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        SEQUENCE OF Xldv20pmCommonCurrentEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " This table contains the entries for the current 15 minute interval
+               or the current day of PMo objects of the common group.
+               (adc, adr, e3n and e3f) . "
+        --DEFAULT test-function-async     fsnPmCcEntryTest
+        --DEFAULT next-function-async     fsnPmCcEntryNext
+        --DEFAULT set-function-async      fsnPmCcEntrySet
+        --DEFAULT get-function-async      fsnPmCcEntryGet
+        ::= { xldv20pmPerformanceMonitoring 2 }
+
+     xldv20pmCommonCurrentEntry OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmCommonCurrentEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " An entry describing the Common Current Data Table . "
+        INDEX { xldv20IfIndex,
+                xldv20pmCcIntervalType,
+                xldv20pmCcOAMLevel }
+        ::= { xldv20pmCommonCurrentTable 1 }
+
+     Xldv20pmCommonCurrentEntry ::=
+        SEQUENCE { xldv20pmCcIntervalType         Xldv20pmIntervalType,
+                   xldv20pmCcOAMLevel                    INTEGER,
+                   xldv20pmCcAdminState           Xldv20AdminState,
+                   xldv20pmCcSuspectFlag          Xldv20pmSuspectType,
+                   xldv20pmCcHistEntrySize               INTEGER,
+                   xldv20pmCcNrHistEntriesAvailable      INTEGER,
+                   xldv20pmCcElapsedTime                 INTEGER,
+                   xldv20pmCcThresholdLimitIndex         INTEGER,
+                   xldv20pmCcNeErroredSeconds            Counter,
+                   xldv20pmCcFeErroredSeconds            Counter,
+                   xldv20pmCcNeSeverelyErroredSeconds    Counter,
+                   xldv20pmCcFeSeverelyErroredSeconds    Counter,
+                   xldv20pmCcNeBackgroundBlockErrors     Counter,
+                   xldv20pmCcFeBackgroundBlockErrors     Counter,
+                   xldv20pmCcNeUnavailableSeconds        Counter,
+                   xldv20pmCcFeUnavailableSeconds        Counter }
+
+     xldv20pmCcIntervalType OBJECT-TYPE
+     -- info-VALUE:     min15(1), day(2)
+     -- info-ROU:       GET  db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmIntervalType
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is used to select between the
+               15 min  or the day accumulation types. "
+        ::= { xldv20pmCommonCurrentEntry 1 }
+
+     xldv20pmCcOAMLevel OBJECT-TYPE
+     -- info-VALUE:     1..3
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..3)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is used to select between the
+               3 OAM levels f1 (1), f2 (2) and f3 (3) . "
+        ::= { xldv20pmCommonCurrentEntry 2 }
+
+     xldv20pmCcAdminState OBJECT-TYPE
+     -- info-VALUE:     unlocked(1), locked(2)
+     -- info-ROU:       GET db  SET pm
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20AdminState
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-write attribute is used to activate (unlock)
+               and deactivate (lock) the functions (incl. collection)
+               performed by this managed entity.
+               Note: the 15min  collection object must be activated,
+                     before day collection can operate. "
+        ::= { xldv20pmCommonCurrentEntry 3 }
+
+     xldv20pmCcSuspectFlag OBJECT-TYPE
+     -- info-VALUE:     reliable(1), suspect(2)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmSuspectType
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute will be set to indicate that
+               troubles arose during an interval and that the counter
+               values are suspect and incomplete. "
+        ::= { xldv20pmCommonCurrentEntry 4 }
+
+     xldv20pmCcHistEntrySize OBJECT-TYPE
+     -- info-VALUE:     1..96
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..96)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " The number of 15min history entries configured at the particular interface. This
+               attribute is used for history data collection.
+               The default value is 1 and means at least one history entry
+               is desired . "
+        ::= { xldv20pmCommonCurrentEntry 5 }
+
+     xldv20pmCcNrHistEntriesAvailable OBJECT-TYPE
+     -- info-VALUE:     0..96
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (0..96)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute indicates how many HistEntries
+               are already available.
+               The range of values is between 0 and xldv20pmCcHistEntrySize,
+               thereby 0 means that this entry is not valid . "
+        ::= { xldv20pmCommonCurrentEntry 6 }
+
+     xldv20pmCcElapsedTime OBJECT-TYPE
+     -- info-VALUE:     0..900 (sec) for min15,
+     -- info-VALUE:     0..1440 (min) for day
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER(0..1440)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents the difference
+               between the current time and the start of the present
+               summary interval. 
+	       Units are seconds when 15 minute interval is selected 
+	       or minutes for day interval.
+               (Note: accurate to the sample time interval). "
+        ::= { xldv20pmCommonCurrentEntry 7 }
+
+     xldv20pmCcThresholdLimitIndex OBJECT-TYPE
+     -- info-VALUE:     1..30
+     -- info-ROU:       GET db  SET pm
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..30)
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-write attribute provides an index to the
+               ThresholdLimitTable managed entity that contains the
+               threshold limits for the performance parameters reported
+               by this managed entity.
+               When the value of this attribute is set to 1, default
+               threshold limits shall be used . "
+        ::= { xldv20pmCommonCurrentEntry 8 }
+
+     xldv20pmCcNeErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " A near end counter of Errored Seconds (ES)
+	     over a 15 min/day interval.
+             Counter appearence depends on interface type and OAM
+             level :
+                - adc, e3n: valid for F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 9 }
+
+     xldv20pmCcFeErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " A far end counter of 
+             Errored Seconds (ES) over a 15 min /day interval. 
+             Counter appearence depends on interface type and OAM level :
+                - adr, e3f: valid for F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 10 }
+
+     xldv20pmCcNeSeverelyErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " Represents a near end counter of
+               Severely Errored Seconds (SES) over a 15 min /day
+               interval.
+               Counter appearence depends on interface type and OAM level :
+                - adc, e3n: valid for F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 11 }
+
+     xldv20pmCcFeSeverelyErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter of
+               Severely Errored Seconds (SES) over a 15 min /day
+               interval.
+               Counter appearence depends on interface type and OAM level :
+                - adr, e3f: valid for F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 12 }
+
+     xldv20pmCcNeBackgroundBlockErrors OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a near end counter for
+               Background Block Errors (BBE) over a 15 min /day
+               interval.
+               Counter appearence depends on interface type and OAM
+               level :
+                - adc, e3n: valid for F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 13 }
+
+     xldv20pmCcFeBackgroundBlockErrors OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter for
+               Background Block Errors (BBE) over a 15 min /day
+               interval.
+               Counter appearence depends on interface type and OAM
+               level :
+                - adr, e3f: valid for F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 14 }
+
+     xldv20pmCcNeUnavailableSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Unavailable Seconds (UAS) within the current 15 minute interval
+               or current day.
+               Counter applicable for : adc, e3n and f3 level . "
+        ::= { xldv20pmCommonCurrentEntry 15 }
+
+     xldv20pmCcFeUnavailableSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter of
+               Unavailable Seconds (UAS) within the current 15 minute interval
+               or current day.
+               Counter applicable for : adr, e3f and F3 level . "
+        ::= { xldv20pmCommonCurrentEntry 16 }
+
+
+     -- --------------------------------------------------------------
+     --        PMo  C o m m o n  H i s t o r y  D a t a  Table
+     -- --------------------------------------------------------------
+
+     xldv20pmCommonHistoryTable OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        SEQUENCE OF Xldv20pmCommonHistoryEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " This table contains the entries for the PMo objects of
+               the 15 min /one day-history data collection results at
+               the respective adc, adr drop area
+               interfaces . "
+        --DEFAULT get-function-async      fsnPmChEntryGet
+        --DEFAULT next-function-async     fsnPmChEntryNext
+        ::= { xldv20pmPerformanceMonitoring 3 }
+
+     xldv20pmCommonHistoryEntry OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmCommonHistoryEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " An entry describing the Common History Data Table . "
+        INDEX { xldv20IfIndex,
+                xldv20pmChIntervalType,
+                xldv20pmChOAMLevel,
+                xldv20pmChHistEntryNr }
+        ::= { xldv20pmCommonHistoryTable 1 }
+
+     Xldv20pmCommonHistoryEntry ::=
+        SEQUENCE { xldv20pmChIntervalType        Xldv20pmIntervalType,
+                   xldv20pmChOAMLevel                 INTEGER,
+                   xldv20pmChHistEntryNr              INTEGER,
+                   xldv20pmChSuspectFlag         Xldv20pmSuspectType,
+                   xldv20pmChPeriodEndTime            INTEGER,
+                   xldv20pmChNeErroredSeconds           Counter,
+                   xldv20pmChFeErroredSeconds           Counter,
+                   xldv20pmChNeSeverelyErroredSeconds   Counter,
+                   xldv20pmChFeSeverelyErroredSeconds   Counter,
+                   xldv20pmChNeBackgroundBlockErrors    Counter,
+                   xldv20pmChFeBackgroundBlockErrors    Counter,
+                   xldv20pmChNeUnavailableSeconds       Counter,
+                   xldv20pmChFeUnavailableSeconds       Counter }
+
+     xldv20pmChIntervalType OBJECT-TYPE
+     -- info-VALUE:     min 5(1), day(2)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmIntervalType
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This type attribute is used to select between the
+               15 min  or the day accumulation types. "
+        ::= { xldv20pmCommonHistoryEntry 1 }
+
+     xldv20pmChOAMLevel OBJECT-TYPE
+     -- info-VALUE:     1..3
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..3)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is used to select between the
+               3 OAM levels f1 (1), f2 (2) and f3 (3) . "
+        ::= { xldv20pmCommonHistoryEntry 2 }
+
+     xldv20pmChHistEntryNr OBJECT-TYPE
+     -- info-VALUE:     1..96
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..96)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is an index used to address the PM history entry.
+             Entry 1 is the most recent, entry 96 is 24 hours ago.
+             The range of values is between 1 and xldv20pmCcHistEntrySize . " 
+        ::= { xldv20pmCommonHistoryEntry 3 }
+
+     xldv20pmChSuspectFlag OBJECT-TYPE
+     -- info-VALUE:     reliable(1), suspect(2)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmSuspectType
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " Will be set to indicate that
+               troubles arose during an interval and that the counter
+               values are suspect and incomplete. "
+        ::= { xldv20pmCommonHistoryEntry 4 }
+
+     xldv20pmChPeriodEndTime OBJECT-TYPE
+     -- info-VALUE:     0..2147483647
+     -- info-ROU:       GET  db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (0..2147483647)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " Date/time at the end of the selected interval. "
+        ::= { xldv20pmCommonHistoryEntry 5 }
+
+     xldv20pmChNeErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a near end counter of Errored
+               Seconds (ES) over a 15 min /day interval.
+               Counter applicable for : adc, e3n and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 6 }
+
+     xldv20pmChFeErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter of Errored
+               Seconds (ES) within the current 15 minute interval or current day.
+               Counter applicable for : adr, e3f and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 7 }
+
+     xldv20pmChNeSeverelyErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a near end counter of
+               Severely Errored Seconds (SES) within the current 15 minute
+               interval or current day.
+               Counter applicable for : adc, e3n and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 8 }
+
+     xldv20pmChFeSeverelyErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter of
+               Severely Errored Seconds (SES) within the current 15 minute
+               interval or current day.
+               Counter applicable for : adr, e3f and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 9 }
+
+     xldv20pmChNeBackgroundBlockErrors OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a near end counter for
+               Background Block Errors (BBE) over a 15 min /day
+               interval.
+               Counter applicable for : adc, e3n and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 10 }
+
+     xldv20pmChFeBackgroundBlockErrors OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter for
+               Background Block Errors (BBE) over a 15 min /day
+               interval.
+               Counter applicable for : adr, e3n and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 11 }
+
+     xldv20pmChNeUnavailableSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a near end counter of
+               Unavailable Seconds (UAS) for a 15 min /day interval.
+               Counter applicable for : adc, e3n and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 12 }
+
+     xldv20pmChFeUnavailableSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a far end counter of
+               Unavailable Seconds (UAS) for a 15 min /day interval.
+               Counter applicable for : adr, e3f and F3 level . "
+        ::= { xldv20pmCommonHistoryEntry 13 }
+
+
+     -- --------------------------------------------------------------
+     --          Pmo  S T S 3  C u r r e n t  D a t a  Table
+     -- --------------------------------------------------------------
+
+     xldv20pmS3CurrentTable OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+        SYNTAX        SEQUENCE OF Xldv20pmS3CurrentEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " This table contains the entries for the current 15 minute interval
+               or the current day for STS3c near-end and far-end PPTPs. "
+        --DEFAULT test-function-async     fsnPmS3cEntryTest
+        --DEFAULT next-function-async     fsnPmS3cEntryNext
+        --DEFAULT set-function-async      fsnPmS3cEntrySet
+        --DEFAULT get-function-async      fsnPmS3cEntryGet
+        ::= { xldv20pmPerformanceMonitoring 4 }
+
+     xldv20pmS3CurrentEntry OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmS3CurrentEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " An entry describing the STS3 near-end and far-end
+               Current Data Table . "
+        INDEX { xldv20IfIndex,
+                xldv20pmS3cIntervalType,
+                xldv20pmS3cOAMLevel }
+        ::= { xldv20pmS3CurrentTable 1 }
+
+     Xldv20pmS3CurrentEntry ::=
+        SEQUENCE { xldv20pmS3cIntervalType            Xldv20pmIntervalType,
+                   xldv20pmS3cOAMLevel                       INTEGER,
+                   xldv20pmS3cAdminState              Xldv20AdminState,
+                   xldv20pmS3cSuspectFlag             Xldv20pmSuspectType,
+                   xldv20pmS3cHistEntrySize                  INTEGER,
+                   xldv20pmS3cNrHistEntriesAvailable         INTEGER,
+                   xldv20pmS3cElapsedTime                    INTEGER,
+                   xldv20pmS3cThresholdLimitIndex            INTEGER,
+                   xldv20pmS3cNeErroredSeconds               Counter,
+                   xldv20pmS3cFeErroredSeconds               Counter,
+                   xldv20pmS3cNeSeverelyErroredSeconds       Counter,
+                   xldv20pmS3cFeSeverelyErroredSeconds       Counter,
+                   xldv20pmS3cNeCodeViolations               Counter,
+                   xldv20pmS3cFeCodeViolations               Counter,
+                   xldv20pmS3cNeUnavailableSeconds           Counter,
+                   xldv20pmS3cFeUnavailableSeconds           Counter,
+                   xldv20pmS3cNeSeverelyErroredFrameSeconds  Counter }
+
+     xldv20pmS3cIntervalType OBJECT-TYPE
+     -- info-VALUE:     min15(1), day(2)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmIntervalType
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This type attribute is used to select between the
+               15 min  or the day accumulation types. "
+        ::= { xldv20pmS3CurrentEntry 1 }
+
+     xldv20pmS3cOAMLevel OBJECT-TYPE
+     -- info-VALUE:     1..3
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..3)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This attribute is used to select between the
+               3 OAM levels f1 (1), f2 (2) and f3 (3) . "
+        ::= { xldv20pmS3CurrentEntry 2 }
+
+     xldv20pmS3cAdminState OBJECT-TYPE
+     -- info-VALUE:     unlocked(1), locked(2)
+     -- info-ROU:       GET  db SET pm
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20AdminState
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-write attribute is used to activate (unlock)
+               and deactivate (lock) the functions (incl. collection)
+               performed by this managed entity.
+               Note: the 15min  collection object must be activated,
+                     before day collection can operate. "
+        ::= { xldv20pmS3CurrentEntry 3 }
+
+     xldv20pmS3cSuspectFlag OBJECT-TYPE
+     -- info-VALUE:     reliable(1), suspect(2)
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmSuspectType
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute will be set to indicate that
+               troubles arose during an interval and that the counter
+               values are suspect and incomplete. "
+        ::= { xldv20pmS3CurrentEntry 4 }
+
+     xldv20pmS3cHistEntrySize OBJECT-TYPE
+     -- info-VALUE:     1..96
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..96)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute indicates the number of 15min 
+               history entries configured at the particular interface.
+               The default value is 1 and means that at least one
+               history entry is provided . "
+        ::= { xldv20pmS3CurrentEntry 5 }
+
+     xldv20pmS3cNrHistEntriesAvailable OBJECT-TYPE
+     -- info-VALUE:     0..96
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (0..96)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute indicates how many history entries
+               are already available.
+               The range of values is between 0 and xldv20S3cHistEntrySize,
+               thereby 0 means that this entry is not valid . "
+        ::= { xldv20pmS3CurrentEntry 6 }
+
+     xldv20pmS3cElapsedTime OBJECT-TYPE
+     -- info-VALUE:     0..900 (sec) for min15
+     -- info-VALUE:     0..1440 (min) for day
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (0..1440)
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents the difference
+               between the current time and the start of the present
+               summary interval.
+	       Units are seconds when 15 minute interval is selected 
+	       or minutes for day interval.
+               (Note: accurate to the sample time interval). "
+        ::= { xldv20pmS3CurrentEntry 7 }
+
+     xldv20pmS3cThresholdLimitIndex OBJECT-TYPE
+     -- info-VALUE:     1..30
+     -- info-ROU:       GET db  SET pm
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        INTEGER (1..30)
+        ACCESS        read-write
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-write attribute provides an index to the
+               ThresholdLimitTable managed entity that contains the
+               threshold limits for the performance parameters reported
+               by this managed entity.
+               When the value of this attribute is set to 1, default
+               threshold limits shall be used
+               The range of values is [1,30]. "
+        ::= { xldv20pmS3CurrentEntry 8 }
+
+     xldv20pmS3cNeErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET  SET [db,pm]
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of Errored Seconds (ES)
+             within the current 15min interval or current day.
+             Counter applicable for : s3n and F1, F2, F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 9 }
+
+     xldv20pmS3cFeErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET  SET [db,pm]
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+             Errored Seconds (ES) within the current 15min interval or current day.
+             Counter applicable for : s3f and F2 and F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 10 }
+
+     xldv20pmS3cNeSeverelyErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET  SET [db,pm]
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Severely Errored Seconds (SES) within the current
+               15min interval or current day.
+               Counter applicable for : s3n and F2 and F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 11 }
+
+     xldv20pmS3cFeSeverelyErroredSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET  SET [db,pm]
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Severely Errored Seconds (SES) within the current 15min interval
+               or current day.
+               Counter applicable for : s3f and for F2 and F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 12 }
+
+     xldv20pmS3cNeCodeViolations OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Code Violations Errors within the current 15min interval
+               or current day.
+               Counter applicable for : s3n and F1, F2, F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 13 }
+
+     xldv20pmS3cFeCodeViolations OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Code Violations Errors within the current 15min interval
+               or current day.
+               Counter applicable for : s3f and F2 and F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 14 }
+
+     xldv20pmS3cNeUnavailableSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Unavailable Seconds (UAS) within the current 15min interval
+               or current day.
+               Counter applicable for : s3n and F2 and F3 levels . "
+        ::= { xldv20pmS3CurrentEntry 15 }
+
+     xldv20pmS3cFeUnavailableSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Unavailable Seconds (UAS) within the current 15min interval
+               or current day.
+               Counter applicable for : s3f and level F2 and F3 . "
+        ::= { xldv20pmS3CurrentEntry 16 }
+
+     xldv20pmS3cNeSeverelyErroredFrameSeconds OBJECT-TYPE
+     -- info-VALUE:     -
+     -- info-ROU:       GET  db
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Counter
+        ACCESS        read-only
+        STATUS        mandatory
+        DESCRIPTION
+             " This read-only attribute represents a counter of
+               Severely Errored Frame Seconds within the current 15min interval
+               or current day.
+               Counter applicable for : s3n and F1 level only. "
+        ::= { xldv20pmS3CurrentEntry 17 }
+
+
+     -- --------------------------------------------------------------
+     --         Pmo  S T S 3  H i s t o r y  D a t a  Table
+     -- --------------------------------------------------------------
+
+     xldv20pmS3HistoryTable OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        SEQUENCE OF Xldv20pmS3HistoryEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " This table contains the entries for the PMo history
+               objects at the near-end and far-end STS3c interfaces.
+               It contains results that are overtaken from the
+               s3CurrentTable PM-object at the end of a 15 min /day
+               interval . "
+        --DEFAULT next-function-async     fsnPmS3hEntryNext
+        --DEFAULT get-function-async      fsnPmS3hEntryGet
+        ::= { xldv20pmPerformanceMonitoring 5 }
+
+     xldv20pmS3HistoryEntry OBJECT-TYPE
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL:   -
+        SYNTAX        Xldv20pmS3HistoryEntry
+        ACCESS        not-accessible
+        STATUS        mandatory
+        DESCRIPTION
+             " An entry describing the STS3 near-end and far-end
+               History Data Table . "
+        INDEX { xldv20IfIndex,
+                xldv20pmS3hIntervalType,
+                xldv20pmS3hOAMLevel,
+                xldv20pmS3hHistEntryNr }
+        ::= { xldv20pmS3HistoryTable 1 }
+
+     Xldv20pmS3HistoryEntry ::=
+        SEQUENCE { xldv20pmS3hIntervalType        Xldv20pmIntervalType,
+                   xldv20pmS3hOAMLevel                       INTEGER,
+                   xldv20pmS3hHistEntryNr                    INTEGER,
+                   xldv20pmS3hSuspectFlag         Xldv20pmSuspectType,
+                   xldv20pmS3hPeriodEndTime                  INTEGER,
+                   xldv20pmS3hNeErroredSeconds               Counter,
+                   xldv20pmS3hFeErroredSeconds               Counter,
+                   xldv20pmS3hNeSeverelyErroredSeconds       Counter,
+                   xldv20pmS3hFeSeverelyErroredSeconds       Counter,
+                   xldv20pmS3hNeCodeViolations               Counter,
+                   xldv20pmS3hFeCodeViolations               Counter,
+                   xldv20pmS3hNeUnavailableSeconds           Counter,
+                   xldv20pmS3hFeUnavailableSeconds           Counter,
+                   xldv20pmS3hNeSeverelyErroredFrameSeconds  Counter }
+
+     xldv20pmS3hIntervalType OBJECT-TYPE
+     -- info-VALUE:     min15(1) , day(2)
+     -- info-IMPL:      V2.0-> 
+     -- info-VERCTRL

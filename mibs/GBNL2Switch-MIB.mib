@@ -1,0 +1,374 @@
+    GBNL2Switch-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE,
+        Integer32, IpAddress,
+        NOTIFICATION-TYPE                       FROM SNMPv2-SMI
+
+        DisplayString, MacAddress,
+        RowStatus, TruthValue                   FROM SNMPv2-TC
+
+        MODULE-COMPLIANCE, OBJECT-GROUP         FROM SNMPv2-CONF
+
+        gbnL2                                   FROM GREENTECH-MASTER-MIB
+
+        SnmpAdminString                         FROM SNMP-FRAMEWORK-MIB
+
+        PortList, dot1qStaticMulticastEntry     FROM Q-BRIDGE-MIB;
+
+    gbnL2Switch MODULE-IDENTITY
+        LAST-UPDATED    "0011020000Z"  -- November 2, 2000
+        ORGANIZATION    "Greentech"
+        CONTACT-INFO    "Adam Armstrong
+                         E-mail: adama@observium.org"
+
+        DESCRIPTION     "Gbn Common Enterprise MIB definition."
+
+        REVISION        "0011020000Z"  -- November 2, 2000
+        DESCRIPTION     "Initial MIB creation."
+
+        ::= { gbnL2 1 }
+
+------------------------------------------------------------------------------
+--  define groups in GBN-COMMON-MIB
+------------------------------------------------------------------------------
+    gbnL2SwitchPacket            OBJECT IDENTIFIER ::= { gbnL2Switch 1 }
+    gbnL2SwitchMac               OBJECT IDENTIFIER ::= { gbnL2Switch 2 }
+    gbnL2SwitchMulticast         OBJECT IDENTIFIER ::= { gbnL2Switch 3 }
+    gbnL2SwitchVLAN              OBJECT IDENTIFIER ::= { gbnL2Switch 4 }
+    gbnL2SwitchLacpGroup         OBJECT IDENTIFIER ::= { gbnL2Switch 5 }
+    gbnL2SwitchLacpPort          OBJECT IDENTIFIER ::= { gbnL2Switch 6 }
+    gbnL2SwitchMLD               OBJECT IDENTIFIER ::= { gbnL2Switch 7 }
+------------------------------------------------------------------------------
+--
+--  gbnL2SwitchPacket - Packet Group
+--
+------------------------------------------------------------------------------
+    broadcastSuppress OBJECT-TYPE
+        SYNTAX INTEGER (0..200000)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "Rate limit Value, the maximum number of packets per second the switch should allow to receive ."
+        ::= { gbnL2SwitchPacket 1 }
+
+   dlfForward OBJECT-TYPE
+       SYNTAX      INTEGER (0..3)
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION
+           "Control the flooding of dlf packets."
+           ::= { gbnL2SwitchPacket 2 }
+
+   dlfForwardPortTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF dlfForwardPortEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "A table of dlf packets port control."
+        ::= { gbnL2SwitchPacket 3 }
+
+   dlfForwardPortEntry OBJECT-TYPE
+        SYNTAX dlfForwardPortEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Table entry for dlf packets control."
+        INDEX { dlfForwardPort }
+        ::= { dlfForwardPortTable 1 }
+
+   dlfForwardPortEntry ::= SEQUENCE {
+        dlfForwardPort     INTEGER,
+        dlfForwardStatus   INTEGER
+      }
+
+   dlfForwardPort OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The port number in dlf packets table Item."
+        ::= { dlfForwardPortEntry 1 }
+
+   dlfForwardStatus OBJECT-TYPE
+        SYNTAX      INTEGER (0..3)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "The dlf packets flag Item."
+        ::= { dlfForwardPortEntry 2 }
+
+------------------------------------------------------------------------------
+--
+--  gbnL2SwitchMac - MAC Group
+--
+------------------------------------------------------------------------------
+    macAddressTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF MacAddressEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "A table of mac address ."
+        ::= { gbnL2SwitchMac 1 }
+
+    macAddressEntry OBJECT-TYPE
+        SYNTAX MacAddressEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Table entry for mac address ."
+        INDEX { macAddressMac, macAddressVID, macAddressPort }
+        ::= { macAddressTable 1 }
+
+    MacAddressEntry ::= SEQUENCE {
+        macAddressMac        MacAddress,
+        macAddressVID        INTEGER,
+        macAddressPort       INTEGER,
+        macAddressStatus     INTEGER
+      }
+
+    macAddressMac OBJECT-TYPE
+        SYNTAX      MacAddress
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The MAC address in arl table Item."
+        ::= { macAddressEntry 1 }
+
+    macAddressVID OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The vlan ID in arl table Item."
+        ::= { macAddressEntry 2 }
+
+    macAddressPort OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The port number in arl table Item."
+        ::= { macAddressEntry 3 }
+
+    macAddressStatus OBJECT-TYPE
+        SYNTAX      INTEGER
+        {
+           dynamic(1),
+           static(2),
+           permanent(3),
+           backhole(4),
+           delete(5)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            " "
+        ::= { macAddressEntry 4 }
+
+
+
+    macLearningPortTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF MacLearningPortEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "A table of mac address learning port control."
+        ::= { gbnL2SwitchMac 2 }
+
+    macLearningPortEntry OBJECT-TYPE
+        SYNTAX MacLearningPortEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Table entry for mac address  learning control."
+        INDEX { macAddressLearningPort }
+        ::= { macLearningPortTable 1 }
+
+    MacLearningPortEntry ::= SEQUENCE {
+        macAddressLearningPort     INTEGER,
+        macAddressLearningStatus  INTEGER,
+        macAddressMaxCount        INTEGER
+      }
+
+    macAddressLearningPort OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The port number in mac address learning table Item."
+        ::= { macLearningPortEntry 1 }
+
+    macAddressLearningStatus OBJECT-TYPE
+        SYNTAX      INTEGER
+        {
+            enable(1),
+        disable(2)
+        }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "The mac address learning flag Item."
+        ::= { macLearningPortEntry 2 }
+
+     macAddressMaxCount OBJECT-TYPE
+        SYNTAX      INTEGER (0..1000)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "the max mac address number of port."
+        ::= { macLearningPortEntry 3 }
+
+------------------------------------------------------------------------------
+--
+--  gbnL2SwitchMulticast - Multicast Group
+--
+------------------------------------------------------------------------------
+    igmpSnoopEnabled  OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "DURABLE: { false }
+             Setting this object to true(1) enables IGMP Snooping.  Setting
+             it to false(2) disables IGMP Snooping.
+
+             Note that IGMP Snooping can function with or without GVRP and
+             GMRP enabled."
+        ::= { gbnL2SwitchMulticast 1 }
+
+
+    igmpSnoopAlerts  OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "DURABLE: { false }
+             Setting this object to true(1) enables the IP Router Alert
+             Option (as defined in RFC2113) for transmitted IGMP packets.
+             Setting it to false(2) disables this option."
+        ::= { gbnL2SwitchMulticast 2 }
+
+    igmpSnoopAging  OBJECT-TYPE
+        SYNTAX Integer32 (10..1000000)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "DURABLE: { 300 }
+             The timeout period in seconds for aging out Multicast Groups
+             dynamically learned with IGMP Snooping.  Note that aging operates
+             on a per interface per VLAN per multicast group basis."
+        ::= { gbnL2SwitchMulticast 3 }
+
+    igmpSnoopTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF IgmpSnoopEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "This table, which provides IGMP Snooping information, augments
+             the 'dot1qStaticMulticastTable' in the Q-MIB (RFC2674)."
+        ::= { gbnL2SwitchMulticast 4 }
+
+    igmpSnoopEntry OBJECT-TYPE
+        SYNTAX IgmpSnoopEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Displays by VLAN, Multicast Group, and Multicast receive port
+             the set of ports enabled to forward Multicast Group traffic as
+             determined by the IGMP Snooping task."
+        AUGMENTS { dot1qStaticMulticastEntry }
+        ::= { igmpSnoopTable 1 }
+
+    IgmpSnoopEntry ::= SEQUENCE {
+        igmpSnoopEgressPorts   PortList
+    }
+
+    igmpSnoopEgressPorts  OBJECT-TYPE
+        SYNTAX PortList
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This read-only object displays the set of ports enabled to
+             forward specific Multicast Group traffic as determined by the
+             IGMP Snooping task.
+
+             It should be noted that the IGMP Snooping task generates a pseudo-
+             static (i.e., not saved in NVM) port list similar to the RFC2674
+             Q-MIB 'dot1qStaticMulticastStaticEgressPorts' object. Consequently,
+             a port will not be a member of 'gbnCommonIgmpSnoopEgressPorts' if
+             it is a member of 'dot1qStaticMulticastForbiddenEgressPorts'."
+        ::= { igmpSnoopEntry 1 }
+
+    igmpSnoopDefaultGroupPolicy OBJECT-TYPE
+        SYNTAX INTEGER {
+            deny(0),
+            permit(1)
+        }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The default group learning policy when a group address is not found in
+            IGMP Snooping white-list and black-list"
+        ::= { gbnL2SwitchMulticast 5 }
+
+    igmpSnoopMaxResponseTime OBJECT-TYPE
+        SYNTAX Integer32 (1..100)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The timeout period in seconds waited before determinating whether
+            a group port should be deleted or not after received a leave packet"
+        ::= { gbnL2SwitchMulticast 6 }
+
+    igmpSnoopPortTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF IgmpSnoopPortEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Used to config IGMP Snooping port options,such as group-limit and
+             fast-leave."
+        ::= { gbnL2SwitchMulticast 7 }
+
+    igmpSnoopPortEntry OBJECT-TYPE
+        SYNTAX IgmpSnoopPortEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Entries of igmpSnoopPortTable."
+        INDEX { igmpSnoopPort }
+        ::= { igmpSnoopPortTable 1 }
+
+    IgmpSnoopPortEntry ::= SEQUENCE {
+        igmpSnoopPort            INTEGER,
+        igmpSnoopPortFastLeave   INTEGER,
+        igmpSnoopPortGroupLimit  INTEGER,
+        igmpSnoopPortMcastVlan   INTEGER
+    }
+
+    igmpSnoopPort OBJECT-TYPE
+        SYNTAX INTEGER
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "Index that uniquely identifies a Ap port within igmpSnoopPortTable."
+        ::= { igmpSnoopPortEntry 1 }
+
+    igmpSnoopPortFastLeave OBJECT-TYPE
+        SYNTAX INTEGER {
+            Enable(1),
+            Disable(2)
+        }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The fast-leave option of a IGMP Snooping port,when set
+             a group port is deleted immediately on receiving a leave
+             packet, otherwise a max-response-time should be waited
+             before deleting the port."
+        ::= { igmpSnoopPortEntry 2 }
+
+    igmpSnoopPortGroupLimit OBJECT-TYPE
+        SYNTAX INTEGER (0..991)
+        MAX-ACCESS read-write
+        STATUS cur

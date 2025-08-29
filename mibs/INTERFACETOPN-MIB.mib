@@ -1,0 +1,523 @@
+-- extracted from draft-ietf-rmonmib-iftopn-mib-02.txt
+-- at Fri Jul  7 07:08:04 2000
+
+   INTERFACETOPN-MIB DEFINITIONS ::= BEGIN
+
+      IMPORTS
+           MODULE-IDENTITY, OBJECT-TYPE, Counter32, Integer32, Gauge32
+                   FROM SNMPv2-SMI
+           RowStatus, TimeStamp, TEXTUAL-CONVENTION
+                   FROM SNMPv2-TC
+
+           rmon, OwnerString
+                   FROM RMON-MIB
+           rmonConformance, probeConfig
+                   FROM RMON2-MIB
+           CounterBasedGauge64
+                   FROM HCNUM-TC
+           MODULE-COMPLIANCE, OBJECT-GROUP
+                   FROM SNMPv2-CONF;
+
+      interfaceTopNMIB MODULE-IDENTITY
+           LAST-UPDATED "200007030000Z"
+           ORGANIZATION "IETF RMON MIB Working Group"
+           CONTACT-INFO
+           "
+
+                   Dan Romascanu
+                   Avaya Communication
+                   Tel:  +972-3-645-8414
+                   Email: dromasca@avaya.com"
+
+          DESCRIPTION
+                   "The MIB module for sorting device interfaces for RMON and
+                   SMON monitoring in a multiple device implementation."
+           ::= { rmon 27 }
+
+   interfaceTopNObjects       OBJECT IDENTIFIER ::= { interfaceTopNMIB 1 }
+   interfaceTopNNotifications OBJECT IDENTIFIER ::= { interfaceTopNMIB 2 }
+   interfaceTopNConformance   OBJECT IDENTIFIER ::= { interfaceTopNMIB 3 }
+
+      -- The Interface Top N group is used to prepare reports that
+      -- describe a list of interfaces (data sources)
+      -- ordered by the values of one
+      -- of the objects that apply to the interfaces of the respective device.
+      -- Those objects are defined by standard MIBs. The exact objects that
+      -- are supported by the agent are described by interfaceTopNCaps
+      -- The objects must be elements in tables indexed only by an
+      -- InterfaceIndex object.
+      -- The objects  chosen by the
+      -- management station may be sampled over a management
+      -- station-specified time interval, making the report rate based.
+      -- The management station also specifies the number of interfaces
+      -- that are reported.
+      --
+      -- The interfaceTopNControlTable is used to initiate the generation
+      -- of a report.  The management station may select the parameters
+      -- of such a report, such as which object, how
+      -- many interfaces, and the start & stop times of the sampling.  When
+      -- the report is prepared, entries are created in the
+      -- interfaceTopNTable associated with the relevant
+      -- interfaceTopNControlEntry.  These entries are static for
+      -- each report after it has been prepared.
+
+   interfaceTopNCaps   OBJECT-TYPE
+       SYNTAX      BITS {
+                  usrTopN(0),
+                  ifInOctets(1),
+                  ifInUcastPkts(2),
+                  ifInNUcastPkts(3),
+                  ifInDiscards(4),
+                  ifInErrors(5),
+                  ifInUnknownProtos(6),
+                  ifOutOctets(7),
+                  ifOutUcastPkts(8),
+                  ifOutNUcastPkts(9),
+                  ifOutDiscards(10),
+                  ifOutErrors(11),
+                  ifInMulticastPkts(12),
+                  ifInBroadcastPkts(13),
+                  ifOutMulticastPkts(14),
+                  ifOutBroadcastPkts(15),
+                  ifHCInOctets(16),
+                  ifHCInUcastPkts(17),
+                  ifHCInMulticastPkts(18),
+                  ifHCInBroadcastPkts(19),
+                  ifHCOutOctets(20),
+                  ifHCOutUcastPkts(21),
+                  ifHCOutMulticastPkts(22),
+                  ifHCOutBroadcastPkts(23),
+                  dot3StatsAlignmentErrors(24),
+                  dot3StatsFCSErrors(25),
+                  dot3StatsSingleCollisionFrames(26),
+                  dot3StatsMultipleCollisionFrames(27),
+                  dot3StatsSQETestErrors(28),
+                  dot3StatsDeferredTransmissions(29),
+                  dot3StatsLateCollisions(30),
+                  dot3StatsExcessiveCollisions(31),
+                  dot3StatsInternalMacTransmitErrors(32),
+                  dot3StatsCarrierSenseErrors(33),
+                  dot3StatsFrameTooLongs(34),
+                  dot3StatsInternalMacReceiveErrors(35),
+                  dot3StatsSymbolErrors(36),
+                  dot5StatsLineErrors(37),
+                  dot5StatsBurstErrors(38),
+                  dot5StatsACErrors(39),
+                  dot5StatsAbortTransErrors(40),
+                  dot5StatsInternalErrors(41),
+                  dot5StatsLostFrameErrors(42),
+                  dot5StatsReceiveCongestions(43),
+                  dot5StatsFrameCopiedErrors(44),
+                  dot5StatsTokenErrors(45),
+                  dot5StatsSoftErrors(46),
+                  dot5StatsHardErrors(47),
+                  dot5StatsSignalLoss(48),
+                  dot5StatsTransmitBeacons(49),
+                  dot5StatsRecoverys(50),
+                  dot5StatsLobeWires(51),
+                  dot5StatsRemoves(52),
+                  dot5StatsSingles(53),
+                  dot5StatsFreqErrors(54),
+                  etherStatsDropEvents(55),
+                  etherStatsOctets(56),
+                  etherStatsPkts(57),
+                  etherStatsBroadcastPkts(58),
+                  etherStatsMulticastPkts(59),
+                  etherStatsCRCAlignErrors(60),
+                  etherStatsUndersizePkts(61),
+                  etherStatsOversizePkts(62),
+                  etherStatsFragments(63),
+                  etherStatsJabbers(64),
+                  etherStatsCollisions(65),
+                  etherStatsPkts64Octets(66),
+                  etherStatsPkts65to127Octets(67),
+                  etherStatsPkts128to255Octets(68),
+                  etherStatsPkts256to511Octets(69),
+                  etherStatsPkts512to1023Octets(70),
+                  etherStatsPkts1024to1518Octets(71),
+                  dot1dTpPortInFrames(72),
+                  dot1dTpPortOutFrames(73),
+                  dot1dTpPortInDiscards(74)
+       }
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+               "The type(s) of sorting capabilities supported by the agent.
+
+               If the agent supports usrTopN functionality, then the 'usrTopN'
+               bit will be set. A management application SHOULD NOT try to
+               access the usrTopN functionality if this bit is not set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInOctets, as defined in [20],
+               then the 'ifInOctets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInUcastPkts, as defined in [20],
+               then the 'ifInUcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInNUcastPkts, as defined in [20],
+               then the 'ifInNUcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInDiscards, as defined in [20],
+               then the 'ifInDiscards' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInErrors, as defined in [20],
+               then the 'ifInErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInUnknownProtocols, as defined in [20],
+               then the 'ifInUnknownProtocols' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutOctets, as defined in [20],
+               then the 'ifOutOctets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutUcastPackets, as defined in [20],
+               then the 'ifOutUcastPackets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutNUcastPackets, as defined in [20],
+               then the 'ifOutNUcastPackets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutDiscards, as defined in [20],
+               then the 'ifOutDiscards' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutErrors, as defined in [20],
+               then the 'ifOutErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInMulticastPkts, as defined in [20],
+               then the 'ifInMulticastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifInBroadcastPkts, as defined in [20],
+               then the 'ifInBroadcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutMulticastPkts, as defined in [20],
+               then the 'ifOutMulticastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifOutBroadcastPkts, as defined in [20],
+               then the 'ifOutBroadcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCInOctes, as defined in [20],
+               then the 'ifHCInOctes' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCInMulticastPkts, as defined in [20],
+               then the 'ifHCInMulticastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCInBroadcastPkts, as defined in [20],
+               then the 'ifHCInBroadcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCOutOctets, as defined in [20],
+               then the 'ifHCOutOctets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCOutUcastPkts, as defined in [20],
+               then the 'ifHCOutUcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCOutMulticastPkts, as defined in [20],
+               then the 'ifHCOutMulticastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of ifHCOutBroadcastPkts, as defined in [20],
+               then the 'ifHCOutBroadcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsAlignementErrors, as defined in [23],
+               then the 'dot3StatsAlignementErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsFCSErrors, as defined in [23],
+               then the 'dot3StatsFCSErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsSingleCollisionFrames, as defined in [23],
+               then the 'dot3StatsSingleCollisionFrames' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsSQETestErrors, as defined in [23],
+               then the 'dot3StatsSQETestErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsDeferredTransmissions, as defined in [23],
+               then the 'dot3StatsDeferredTransmissions' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsLateCollisions, as defined in [23],
+               then the 'dot3StatsLateCollisions' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsExcessiveCollisions, as defined in [23],
+               then the 'dot3StatsExcessiveCollisions' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsInternalMacTransmitErrors, as defined in [23],
+               then the 'dot3StatsInternalMacTransmitErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsCarrierSenseErrors, as defined in [23],
+               then the 'dot3StatsCarrierSenseErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsFrameTooLongs, as defined in [23],
+               then the 'dot3StatsFrameTooLongs' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsInternalMacReceiveErrors, as defined in [23],
+               then the 'dot3StatsInternalMacReceiveErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot3StatsSymbolErrors, as defined in [23],
+               then the 'dot3StatsSymbolErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsLineErrors, as defined in [24],
+               then the 'dot5StatsLineErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsBurstErrors, as defined in [24],
+               then the 'dot5StatsBurstErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsACErrors, as defined in [24],
+               then the 'dot5StatsACErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsAbortTransErrors, as defined in [24],
+               then the 'dot5StatsAbortTransErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsInternalErrors, as defined in [24],
+               then the 'dot5StatsInternalErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsLostFrameErrors, as defined in [24],
+               then the 'dot5StatsLostFrameErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsReceiveCongestionErrors, as defined in [24],
+               then the 'dot5StatsReceiveCongestionErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsFrameCopiedErrors, as defined in [24],
+               then the 'dot5StatsFrameCopiedErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsTokenErrors, as defined in [24],
+               then the 'dot5StatsTokenErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsSoftErrors, as defined in [24],
+               then the 'dot5StatsSoftErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsHardErrors, as defined in [24],
+               then the 'dot5StatsHardErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsSignalLoss, as defined in [24],
+               then the 'dot5StatsSignalLoss' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsTransmitBeacons, as defined in [24],
+               then the 'dot5StatsTransmitBeacons' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsRecoverys, as defined in [24],
+               then the 'dot5StatsRecoverys' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsLobeWires, as defined in [24],
+               then the 'dot5StatsLobeWires' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsRemoves, as defined in [24],
+               then the 'dot5StatsRemoves' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsSingles, as defined in [24],
+               then the 'dot5StatsSingles' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot5StatsFreqErrors, as defined in [24],
+               then the 'dot5StatsFreqErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsDropEvents, as defined in [17],
+               then the 'etherStatsDropEvents' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsOctets, as defined in [17],
+               then the 'etherStatsOctets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts, as defined in [17],
+               then the 'etherStatsPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsBroadcastPkts, as defined in [17],
+               then the 'etherStatsBroadcastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsMulticastPkts, as defined in [17],
+               then the 'etherStatsMulticastPkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsCRCAlignErrors, as defined in [17],
+               then the 'etherStatsCRCAlignErrors' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsUndersizePkts, as defined in [17],
+               then the 'etherStatsUndersizePkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsOversizePkts, as defined in [17],
+               then the 'etherStatsOversizePkts' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsFragments, as defined in [17],
+               then the 'etherStatsFragments' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsJabbers, as defined in [17],
+               then the 'etherStatsJabbers' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsCollisions, as defined in [17],
+               then the 'etherStatsCollisions' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts64Octets, as defined in [17],
+               then the 'etherStatsPkts64Octets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts65to127Octets, as defined in [17],
+               then the 'etherStatsPkts65to127Octets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts128to255Octets, as defined in [17],
+               then the 'etherStatsPkts128to255Octets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts256to511Octets, as defined in [17],
+               then the 'etherStatsPkts256to511Octets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts512to1023Octets, as defined in [17],
+               then the 'etherStatsPkts512to1023Octets' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of etherStatsPkts1024to1518Octets, as defined in [17],
+               then the 'etherStatsPkts1024to1518Octets' bit will be set.
+
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot1dTpPortInFrames, as defined in [25],
+               then the 'dot1dTpPortInFrames' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot1dTpPortOutFrames, as defined in [25],
+               then the 'dot1dTpPortOutFrames' bit will be set.
+
+               If the agent can perform sorting of interfaces according to the
+               values of dot1dTpPortInDiscards, as defined in [25],
+               then the 'dot1dTpPortInDiscards' bit will be set."
+
+       ::= { interfaceTopNObjects 1 }
+
+     interfaceTopNControlTable OBJECT-TYPE
+          SYNTAX      SEQUENCE OF InterfaceTopNControlEntry
+          MAX-ACCESS  not-accessible
+          STATUS      current
+          DESCRIPTION
+              "A table of control records for reports on the top `N'
+              interfaces for the value or rate of a selected object.
+              The number of entries depends on the configuration of the agent.
+              The maximum number of entries is implementation
+              dependent."
+          ::= { interfaceTopNObjects 2 }
+
+      interfaceTopNControlEntry OBJECT-TYPE
+          SYNTAX      InterfaceTopNControlEntry
+          MAX-ACCESS  not-accessible
+          STATUS      current
+          DESCRIPTION
+                  "A set of parameters that control the creation of a
+                  report of the top N ports according to several metrics."
+          INDEX    { interfaceTopNControlIndex }
+          ::= { interfaceTopNControlTable 1 }
+
+      InterfaceTopNControlEntry ::= SEQUENCE {
+          interfaceTopNControlIndex
+              Integer32,
+          interfaceTopNObjectVariable
+              INTEGER,
+          interfaceTopNObjectSampleType
+              INTEGER,
+          interfaceTopNNormalization
+              INTEGER,
+          interfaceTopNNormalizationFactor
+              INTEGER,
+          interfaceTopNControlGeneratedReports
+              Counter32,
+          interfaceTopNTimeRemaining
+              Integer32,
+          interfaceTopNDuration
+              Integer32,
+          interfaceTopNRequestedSize
+              Integer32,
+          interfaceTopNGrantedSize
+              Integer32,
+          interfaceTopNStartTime
+              TimeStamp,
+          interfaceTopNOwner
+              OwnerString,
+          interfaceTopNRowStatus
+              RowStatus
+      }
+
+      interfaceTopNControlIndex OBJECT-TYPE
+          SYNTAX      Integer32 (1 .. 65535)
+          MAX-ACCESS  not-accessible
+          STATUS      current
+          DESCRIPTION
+                  "An index that uniquely identifies an entry in the
+                  interfaceTopNControl table.  Each such entry defines
+                  one top N report prepared for a probe."
+          ::= { interfaceTopNControlEntry 1 }
+
+
+   interfaceTopNObjectVariable OBJECT-TYPE
+       SYNTAX INTEGER   {
+                  ifInOctets(1),
+                  ifInUcastPkts(2),
+                  ifInNUcastPkts(3),
+                  ifInDiscards(4),
+                  ifInErrors(5),
+                  ifInUnknownProtos(6),
+                  ifOutOctets(7),
+                  ifOutUcastPkts(8),
+                  ifOutNUcastPkts(9),
+                  ifOutDiscards(10),
+                  ifOutErrors(11),
+                  ifInMulticastPkts(12),
+                  ifInBroadcastPkts(13),
+                  ifOutMulticastPkts(14),
+                  ifOutBroadcastPkts(15),
+                  ifHCInOctets(16),
+                  ifHCInUcastPkts(17),
+                

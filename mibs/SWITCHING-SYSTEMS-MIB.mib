@@ -1,0 +1,2426 @@
+--	Switching System Management Information Base
+--	Version 1.0.0
+--	August 25, 1997
+
+--	3Com Corporation
+--	80 Central Street
+--	Boxborough, MA 01719 
+--	(508) 264-1400
+
+--------------------------------------------------------------------------------------------------------
+--	Change History:
+--  9/29/97 - iwolf     Relabel S2 to Switching Systems
+--  9/27/97 - iwolf     Create swSysBridgeVlanMode in swSysBridgeTable
+--  9/27/97 - iwolf     Define additional swSysSystemType values for CB9400,
+--                      SS3900 and SS9300
+--  8/25/97 - jscano    Originally created
+--
+--------------------------------------------------------------------------------------------------------
+
+SWITCHING-SYSTEMS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	enterprises, Counter, Gauge, IpAddress FROM RFC1155-SMI
+	DisplayString                          FROM RFC1213-MIB
+	OBJECT-TYPE                            FROM RFC-1212
+	TRAP-TYPE                              FROM RFC-1215
+	RowStatus	FROM SNMPv2-TC;
+
+
+-- Textual conventions
+
+-- RowStatus as defined in SNMPv2
+-- Refer to rfc1443.txt for concise definition
+-- This is a place holder until lp.mib if fully compliant with SNMPv2
+
+-- RowStatus	::= INTEGER ( 1..6 )
+
+		-- the following two values are states:
+		-- these values may be read or written
+		-- active(1),
+		-- notInService(2),
+		-- the following value is a state:
+		-- this value may be read, but not written
+		-- notReady(3),
+		-- the following three values are
+		-- actions: these values may be written,
+		-- but are never read
+		-- createAndGo(4),
+		-- createAndWait(5),
+		--destroy(6)
+
+-- Switching Systems Storage Type
+
+SwSysStorageType ::= INTEGER (1..3)
+		--storageTypeUnknown(1), (not settable)
+   		--storageNonVolatileMemory(2),
+    	--storageFlashMemory(3)
+
+-- Switching Systems Address Type
+
+SwSysAddressType ::= INTEGER ( 1..2 )
+   		--addrTypeUnknown(1), (not settable)
+   		--addrIp(2)
+
+-- Switching Systems Resource Type
+
+SwSysResourceType ::= INTEGER ( 1..3 )
+   		--resourceTypeUnknown(1), (not settable)
+   		--resourceSystem(2)
+	 	--resourceBridge(3)
+
+
+-- Switching Systems Resource Bit Mask
+--
+-- This type represents a variable length bit mask 
+-- encoded as an octet string in which the bits are 
+-- numbered from left-to-right.
+--
+-- Example: For an octet string with a length of 4:
+--
+--                Byte 0    Byte 1    Byte 2    Byte 3
+-- Bits:         76543210  76543210  76543210  76543210
+-- 
+-- Bit String Indices:
+--
+--           Byte         Bit         Index
+--           ====         ====        =====
+--            0            7            1
+--            0            6            2
+--            0            5            3
+--            .            .            .
+--            .            .            .
+--            1            7            9
+--            1            6            10
+--            1            5            11
+--            .            .            .
+--            .            .            .
+--            4            7            25
+--            4            6            26
+--            4            5            27
+--            .            .            .
+--            .            .            .
+
+SwSysResourceBitMask ::= OCTET STRING (SIZE(4))
+
+
+IpxNetworkNumber ::= OCTET STRING (SIZE(4))
+
+ATNetworkNumber ::=
+	-- 2 octets of net number
+	-- in network byte order
+	OCTET STRING (SIZE (2))
+
+ATName ::=
+	-- 0 to 32 octets of AppleTalk
+	-- ASCII [Inside AppleTalk]
+	OCTET STRING (SIZE (0..32))
+
+DdpNodeAddress ::= 
+    -- 2 octets of net number
+    -- in network byte order,
+    -- 1 octet of node number
+	OCTET STRING (SIZE (3))
+
+MacAddress ::=
+	-- a 6 octet address in
+	-- the "canonical" order
+	-- defined by IEEE 802.1a, i.e., as if it were transmitted least
+	-- significant bit first
+	OCTET STRING (SIZE (6))
+
+
+--
+-- Object identifiers
+--
+	
+synernetics					OBJECT IDENTIFIER ::= { enterprises 114 }
+
+switchingSystems			OBJECT IDENTIFIER ::= { synernetics 1 } 
+switchingSystemsProducts	OBJECT IDENTIFIER ::= { synernetics 2 }
+
+corebuilderProductsI		OBJECT IDENTIFIER ::= { switchingSystems 3}
+switchingSystemsMib			OBJECT IDENTIFIER ::= { switchingSystems 4}
+corebuilderSystemsMib		OBJECT IDENTIFIER ::= { switchingSystems 5}
+superstackSystemsMib		OBJECT IDENTIFIER ::= { switchingSystems 6}
+switchingSystemsFddiMib		OBJECT IDENTIFIER ::= { switchingSystems 10}
+
+corebuilderProductsII		OBJECT IDENTIFIER ::= { switchingSystemsProducts 1}
+superstackProducts			OBJECT IDENTIFIER ::= { switchingSystemsProducts 2}
+
+
+-- switchingSystemsMib groups.
+ 
+swSysSystem             OBJECT IDENTIFIER ::= { switchingSystemsMib 1 }
+swSysSlot               OBJECT IDENTIFIER ::= { switchingSystemsMib 2 }
+swSysControlPanel       OBJECT IDENTIFIER ::= { switchingSystemsMib 3 }
+swSysPowerSupply        OBJECT IDENTIFIER ::= { switchingSystemsMib 4 }
+swSysSnmp               OBJECT IDENTIFIER ::= { switchingSystemsMib 5 }
+swSysAgent              OBJECT IDENTIFIER ::= { switchingSystemsMib 6 }
+swSysInterface          OBJECT IDENTIFIER ::= { switchingSystemsMib 7 }
+swSysEthernetPort		OBJECT IDENTIFIER ::= { switchingSystemsMib 8 }
+swSysSmt				OBJECT IDENTIFIER ::= { switchingSystemsMib 9 }
+swSysBridge				OBJECT IDENTIFIER ::= { switchingSystemsMib 10 }
+swSysIpRouter			OBJECT IDENTIFIER ::= { switchingSystemsMib 11 }
+swSysNetworkMonitor		OBJECT IDENTIFIER ::= { switchingSystemsMib 12 }
+swSysTokenRingPort		OBJECT IDENTIFIER ::= { switchingSystemsMib 13 }
+swSysFtGroup			OBJECT IDENTIFIER ::= { switchingSystemsMib 14 }
+swSysIpGroup            OBJECT IDENTIFIER ::= { switchingSystemsMib 15 }
+swSysIpxGroup           OBJECT IDENTIFIER ::= { switchingSystemsMib 16 }
+swSysAppleTalkGroup     OBJECT IDENTIFIER ::= { switchingSystemsMib 17 }
+swSysModuleCardGroup    OBJECT IDENTIFIER ::= { switchingSystemsMib 18 }
+swSysDiagnosticsGroup   OBJECT IDENTIFIER ::= { switchingSystemsMib 19 }
+
+
+
+-- The Switching Systems MIB system group.  Implementation of this
+-- group is mandatory for agents which manage system resources.
+
+swSysSystemId OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The unique identifier assigned to this system during
+	manufacturing."
+	::= { swSysSystem 1 }
+
+swSysSystemType OBJECT-TYPE
+	SYNTAX	INTEGER {
+		other(1),
+		lanplex6000(2),
+		lanplex2000(3),
+		coreBuilder3500(4),
+		coreBuilder9400(5),
+		superStack3900(6),
+		superStack9300(7)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The type of system."
+	::= { swSysSystem 2 }
+
+swSysSystemName OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE (0..31))
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"The text string describing this system."
+	::= { swSysSystem 3 }
+
+swSysSystemManufacturer OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE (0..127))
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The text string describing the manufacturer of this
+	system."
+	::= { swSysSystem 4 }
+
+swSysSystemHardwareRevision OBJECT-TYPE
+	SYNTAX	OCTET STRING (SIZE (2)) 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The revision level of the system, contained in two
+	octets.  The first octet indicates the artwork revision,
+	and the second octet indicates the rework level."
+	::= { swSysSystem 5 }
+
+swSysSystemMemorySize OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The amount of memory (RAM), in bytes, present on the
+	system processor board." 
+	::= { swSysSystem 6 }
+
+swSysSystemFlashMemorySize OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The amount of flash memory, in bytes, present on the
+	system processor board."
+	::= { swSysSystem 7 }
+
+swSysSystemNvMemorySize OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The amount of non-volatile memory, in bytes, present
+	on the system processor board." 
+::= { swSysSystem 8 }
+
+swSysSystemSoftwareRevision OBJECT-TYPE
+	SYNTAX	OCTET STRING (SIZE (4)) 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The revision number of the Switching Systems software.
+	Each byte indicates the following:
+	byte 0: major release number.
+	byte 1: minor release number.
+	byte 2: update number.
+	byte 3:
+	bits 7-6: release type.
+	bits 5-0: supplemental identifier."
+::= { swSysSystem 9 }
+
+swSysSystemBuildTime OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE (0..127))
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The build time of the system software."
+	::= { swSysSystem 10 }
+
+swSysSystemSnmpRevision OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The revision number of the SNMP agent implementation."
+	::= { swSysSystem 11 }
+
+swSysSystemRequestedSnmpMode OBJECT-TYPE
+	SYNTAX	INTEGER {
+		singleAgentMode(1),
+		multiAgentMode(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	"This object describes the requested SNMP mode for the
+	system.  The value of this object indicates the mode that
+	will become effective following a reboot of the system.
+	Note that only a subset of the above values may be valid
+	for some systems."
+	::= { swSysSystem 12 }
+
+swSysSystemCurrentSnmpMode OBJECT-TYPE
+	SYNTAX	INTEGER {
+		singleAgentMode(1),
+		multiAgentMode(2)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"This object describes the currently active SNMP mode for
+	the system.  Note that only a subset of the above values
+	may be valid for some systems."
+	::= { swSysSystem 13 }
+
+swSysSystemAction OBJECT-TYPE
+	SYNTAX	INTEGER {
+		other(1),
+		reset(2),
+		nvReset(3)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	"This object, when read, always returns the value other(1). 
+
+	Setting this object to the value reset(2) causes a reset 
+	of the system.  
+
+	Setting this object to the value nvReset(3) causes the
+	system's non-volatile configuration to be reset to the 
+	default values.
+
+	The value other(1) is not a vaild value for set operations."
+	::= { swSysSystem 14 }
+
+swSysSystemOvertemperature OBJECT-TYPE
+	SYNTAX	INTEGER {
+		true(1),
+		false(2),
+		notSupported(3)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"This object indicates the current overtemperature
+	status for the system.  If the system does not support
+	overtemperature detection, this object returns
+	notSupported."
+	::= { swSysSystem 15 }
+
+swSysSystemFanFailure OBJECT-TYPE
+	SYNTAX	INTEGER {
+		true(1),
+		false(2),
+		notSupported(3)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"This object indicates the current fan status for the
+	system.  If the system does not support fan failure
+	detection, this object returns notSupported."
+	::= { swSysSystem 16 }
+
+swSysSystemProtocolMask OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"This object is a bit mask that indicates which protocols
+	 exist in the software image currently loaded in memory.  
+	 The value of this OBJECT is a sum.  It initially takes
+	 on the value 0, then for each protocol bit as defined
+	 below, 2 raised to the value of the (bit position - 1)
+	 is added to the sum.
+
+	 The following bits are defined:
+
+		IP_ROUTING	0x00000001
+		IPX_ROUTING 0x00000002
+		DDP_ROUTING 0x00000004
+
+	 A value of 0x00000000 indicates the
+	 standard switching software."
+::= { swSysSystem 17 }
+
+swSysSystemConsoleAccess OBJECT-TYPE
+	SYNTAX  INTEGER {
+		enabled  (1),	--  Console Access is permitted (unlocked)   
+		disabled (2)	--  Console Access is prohibited  (locked)
+	}
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+	"This object determines whether another device
+	can remotely access the system console via Telnet,
+	Rlogin, or modem port.
+
+	An existing remote session will not be terminated
+	when this value is modified."
+::= { swSysSystem 18 }
+
+swSysSystemConsoleReadPwd OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..31)) 
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+	"This object is the console read-access password."
+::= { swSysSystem 19 }
+
+swSysSystemConsoleWritePwd OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..31)) 
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+	"This object is the console write-access password. The
+	read-write community string is required for access to this
+	object."
+::= { swSysSystem 20 }
+
+swSysSystemConsoleAdminPwd OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..31)) 
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+	"This object is the console admin-access password. The
+	read-write community string is required for access to this
+	object."
+::= { swSysSystem 21 }
+
+
+swSysSystemDateTime OBJECT-TYPE
+	SYNTAX  DisplayString
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"The current date and time as reflected by the 
+		system clock in the format mm/dd/yy hh:mm:ss xM."
+::= { swSysSystem 22 }
+
+swSysSystemDSTime OBJECT-TYPE
+	SYNTAX  INTEGER (-120..120)
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"This parameter specifies the displacement, in
+		minutes, from non-daylight savings time.  The
+		swSysDSTime object, along with the swSysTimeZone
+		object, allows the system to support Universal
+		time for network communications spanning different
+		time zones."
+::= { swSysSystem 23 }
+
+swSysSystemTimeZone OBJECT-TYPE
+	SYNTAX  INTEGER (-720..720)
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"This parameter specifies, in minutes,
+		displacement of the system west of Greenwich.
+		A negative number for this parameter indicates how
+		many minutes displacement east of Greenwich
+		the site is located.  A positive number
+		indicates the number of minutes west of Greenwich."
+::= { swSysSystem 24 }
+
+swSysSystemCurrentFddiStationMode OBJECT-TYPE
+	SYNTAX  INTEGER {
+		singleStationMode(1),
+		multiStationMode(2)
+		}
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"This object describes the current FDDI station 
+		mode for systems that support multi-station mode."
+::= { swSysSystem 25 }
+
+swSysSystemRequestedFddiStationMode OBJECT-TYPE
+	SYNTAX  INTEGER {
+		singleStationMode(1),
+		multiStationMode(2)
+		}
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"This object describes the requested FDDI station 
+		mode for systems that support multi-station mode.
+		The requested mode will become current during
+		the next system reboot."
+::= { swSysSystem 26 }
+
+swSysSystemLog OBJECT IDENTIFIER ::= { swSysSystem 27 }
+
+swSysSystemLogEntryCurrentCount OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The number of entries currently recorded in the system log."
+::= { swSysSystemLog 1 }
+
+swSysSystemLogMaxSize OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum number of events that can be recorded in the system log."
+	::= { swSysSystemLog 2 }
+
+swSysSystemLogSeverityThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	{	informational(1),
+		warning(2),
+		error(3),
+		fatal(4)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"This object determines the miminum serverety level of events recorded in the
+		system log.  For example, if the swSysSysteLogSeverityThreshold is set to errors(3)
+		than only events which have serverity levels of error(3) or higher will
+		be recorded."
+::= { swSysSystemLog 3 }
+
+swSysSystemLogTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF SwSysSystemLogEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"This table provides information on recorded system events."
+::= { swSysSystemLog 4 }
+
+swSysSystemLogEntry OBJECT-TYPE
+	SYNTAX SwSysSystemLogEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"A system log entry."
+	INDEX { swSysSystemLogIndex }
+::= { swSysSystemLogTable 1 }
+
+SwSysSystemLogEntry ::=	SEQUENCE {
+	swSysSystemLogIndex 		INTEGER,
+	swSysSystemLogSeverityLevel 	INTEGER,
+	swSysSystemLogDateTime 		DisplayString,
+	swSysSystemLogFacility 		INTEGER,
+	swSysSystemLogMessage 		DisplayString 
+}
+
+swSysSystemLogIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The index of the log entry relative to this entry."
+::= { swSysSystemLogEntry 1 }
+
+swSysSystemLogSeverityLevel OBJECT-TYPE
+	SYNTAX INTEGER {
+		information(1),
+		warning(2),
+		error(3),
+		fatal(4)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates the severity level of the log entry."
+::= { swSysSystemLogEntry 2 }
+
+swSysSystemLogDateTime OBJECT-TYPE
+	SYNTAX DisplayString 
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates the date and time of the log event and is formatted
+		as follows: MM:DD:YY  HH:MM:SS."
+	::= { swSysSystemLogEntry 3 }
+
+
+swSysSystemLogFacility OBJECT-TYPE
+	SYNTAX INTEGER
+	{
+		exception(1),
+		operatingSystem(2),
+		assertion(3),
+		spanningTree(4),
+		fcmlmm(5),
+		lmmfddi(6),
+		lmmboard(7),
+		esm(8),
+		trsm(9),
+		efsm(10),
+		fsm(11),
+		hsi(12)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The facility which entered the event in the log.  fcmlmm(6) represents
+		those events which may be common to the Lanplex Management Module
+		(LMM) and the FDDI Concentrator Module (FCM).  lmmfddi(6) represents
+		those events specific to the FDDI portion of the LMM and lmmboard 
+		represents general events logged by the LMM." 
+::= { swSysSystemLogEntry 4 }
+
+swSysSystemLogMessage OBJECT-TYPE
+	SYNTAX DisplayString
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The recorded log message."
+::= { swSysSystemLogEntry 5 }
+
+swSysSystemBaseMACAddress OBJECT-TYPE
+	SYNTAX  MacAddress
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"The base MAC address for the system."
+::= { swSysSystem 28 }
+
+swSysSystemMACAddressCount OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"The number of MAC addresses allocated to this system."
+::= { swSysSystem 29 }
+
+swSysSystemChassisSerialNumber OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE(12))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"The serial number of the chassis."
+::= { swSysSystem 30 }
+
+swSysSystemFPMemorySize OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The amount of frame processor memory (RAM), in bytes."
+::= { swSysSystem 31}
+
+swSysSystemBufferSize OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The amount of buffer memory, in bytes."
+::= { swSysSystem 32}
+
+
+-- The Switching Systems MIB slot group.  Implementation of this
+-- group is mandatory for agents which manage system resources
+-- for systems with independently manageable slots.
+
+swSysSlotCount OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+	"The count of slots in the chassis."
+::= { swSysSlot 1 }
+
+-- The Switching Systems MIB slot table.
+
+swSysSlotTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF SwSysSlotEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+			"A list of slot entries.  A single entry exists in this
+			list for each slot in the chassis."
+::= { swSysSlot 2 }
+
+swSysSlotEntry OBJECT-TYPE
+	SYNTAX  SwSysSlotEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+			"A slot entry contains information about a particular
+			slot."
+	INDEX   { swSysSlotIndex }
+::= { swSysSlotTable 1 }
+
+SwSysSlotEntry ::=
+	SEQUENCE {
+		swSysSlotIndex
+			INTEGER,
+		swSysSlotBoardType
+			INTEGER,
+		swSysSlotBoardRevision
+			OCTET STRING,
+		swSysSlotBoardStatus
+			INTEGER,
+		swSysSlotBoardName
+			DisplayString,
+		swSysSlotBoardNameAbbrev
+			DisplayString,
+		swSysSlotEthernetPortCount
+			INTEGER,
+		swSysSlotFddiMacCount
+			INTEGER,
+		swSysSlotFddiPortCount
+			INTEGER,
+		swSysSlotOvertemperature
+			INTEGER,
+		swSysSlotTokenRingPortCount
+			INTEGER,
+		swSysSlotBoardRevStr
+			DisplayString,
+                swSysSlotConverterBad
+                    INTEGER
+    }
+
+swSysSlotIndex OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The index of the slot identified by this entry."
+::= { swSysSlotEntry 1 }
+
+swSysSlotBoardType OBJECT-TYPE
+	SYNTAX  INTEGER {
+				other(1),
+				emptyLocation(2),
+				esmBoard(7),
+				fcmBoard(8),
+				lmmBoard(9),
+				efsmBoard(10),
+				trsmBoard(11),
+				tmmBoard(12),
+				fsmBoard(13),
+				fesmBoard(14)
+			}
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The type of board residing in the slot identified by
+			this entry."
+::= { swSysSlotEntry 2 }
+
+swSysSlotBoardRevision OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..1))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The revision number of the board in the slot identified
+			by this entry.  If the slot is empty, or the revision is
+			unknown this object returns a zero length string."
+::= { swSysSlotEntry 3 }
+
+swSysSlotBoardStatus OBJECT-TYPE
+	SYNTAX  INTEGER {
+				notPresent(1),
+				testing(2),
+				offline(3),
+				online(4)
+			}
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The status of the board in the slot identified by this
+                    entry."
+::= { swSysSlotEntry 4 }
+
+swSysSlotBoardName OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..255))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The text string describing the board in the slot
+			identified by this entry."
+::= { swSysSlotEntry 5 }
+
+swSysSlotBoardNameAbbrev OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..31))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The abbreviation used to describe the board in the slot
+			identified by this entry."
+::= { swSysSlotEntry 6 }
+
+swSysSlotEthernetPortCount OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The count of ethernet ports in the slot identified by
+			this entry."
+::= { swSysSlotEntry 7 }
+
+swSysSlotFddiMacCount OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The count of FDDI MACs in the slot identified by this
+			entry."
+::= { swSysSlotEntry 8 }
+
+swSysSlotFddiPortCount OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The count of FDDI ports in the slot identified by this
+			entry."
+::= { swSysSlotEntry 9 }
+
+swSysSlotOvertemperature OBJECT-TYPE
+	SYNTAX  INTEGER {
+		true(1),
+		false(2),
+		notSupported(3)
+    }
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"This object indicates the current overtemperature status
+			for the slot.  If the slot does not support overtemperature
+			detection, this object returns notSupported."
+::= { swSysSlotEntry 10 }
+
+swSysSlotTokenRingPortCount OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The count of TokenRing ports in the slot identified by this
+			entry."
+::= { swSysSlotEntry 11 }
+
+swSysSlotBoardRevStr  OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..5))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"This revision number of the board in the slot identified
+		by this entry.  If the slot is empty, or the revision is
+		unknown this object returns a zero length string.  The
+		format of the string is XX.YY, where the XX is the major
+		revision (artwork), the YY is the minor revision (rework)"
+::= { swSysSlotEntry 12 }
+
+swSysSlotConverterBad OBJECT-TYPE
+	SYNTAX  INTEGER {
+		true(1),
+		false(2),
+		notSupported(3)
+	}
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"This object indicates the current status +12V->+5V
+			converter for the slot.  If the slot does not support
+			+12V->+5V converter detection, this object returns
+			notSupported."
+::= { swSysSlotEntry 13 }
+
+
+-- The LANplex Systems MIB control panel group.  Implementation of
+-- this group is mandatory for agents which manage system resources
+-- for systems which are equipped with manageable control panels.
+
+swSysControlPanelHardwareRevision OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (1))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"An 8-bit value specifying the revision level of the
+			control panel hardware."
+::= { swSysControlPanel 1 }
+
+swSysControlPanelSoftwareRevision OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (1))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"An 8-bit value specifying the revision level of the
+			control panel software."
+::= { swSysControlPanel 2 }
+
+swSysControlPanelLines OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The number of lines in the control panel display."
+::= { swSysControlPanel 3 }
+
+swSysControlPanelColumns OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The number of columns in the control panel display."
+::= { swSysControlPanel 4 }
+
+swSysControlPanelText OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..127))
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The currently displayed text in the control panel
+			display."
+::= { swSysControlPanel 5 }
+
+swSysControlPanelAccess OBJECT-TYPE
+	SYNTAX  INTEGER {
+		enabled  (1),   --  Panel Access is permitted (unlocked)
+        disabled (2)    --  Panel Access is prohibited (locked)
+    }
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"This object determines whether modifications to system
+		 configuration are allowed via the Control Panel"
+::= { swSysControlPanel 6 }
+
+
+-- The Switching Systems MIB power supply group.  Implementation of this
+-- group is mandatory for agents which manage system resources for
+-- systems which are equipped with managable power supplies.
+
+swSysPowerSupplyCount OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	"The count of power supplies in the system."
+::= { swSysPowerSupply 1 }
+
+-- The Switching Systems MIB power supply status table.
+
+swSysPowerSupplyStatusTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysPowerSupplyStatusEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of power supply status entries."
+::= { swSysPowerSupply 2 }
+
+swSysPowerSupplyStatusEntry OBJECT-TYPE
+	SYNTAX	SwSysPowerSupplyStatusEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A power supply status entry contains information about a 
+			particular power supply."
+			INDEX	{ swSysPowerSupplyStatusIndex }
+::= { swSysPowerSupplyStatusTable 1 }
+
+SwSysPowerSupplyStatusEntry ::=
+	SEQUENCE {
+		swSysPowerSupplyStatusIndex
+			INTEGER,
+		swSysPowerSupplyStatus
+			INTEGER,
+		swSysPowerSupplyStatusSupported
+			INTEGER
+	}
+
+swSysPowerSupplyStatusIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The unique index of the power supply identified by this
+			entry."
+::= { swSysPowerSupplyStatusEntry 1 }
+
+swSysPowerSupplyStatus OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"This object represents the power supply status.  The
+			value is a sum. It initially takes on the value 0, then
+			for each type which is active, 2 raised to a power is
+			added to the sum.  The powers are according to the
+			following table.
+			For the 6000 Backbone Aggregator an over temp for power
+			supply 1 and power supply 2 will be reported as a power
+			supply 1 Over Temperature Failure, and a fan failure will
+			be reported as a power supply 2 Over Temperature Failure.
+
+				Failure Type		      Power
+				AC Failure			0
+				Plus 5 Failure			1
+				Plus 12 Failure			2
+				Over Temperature Failure  	3
+				Power Supply Inserted		4
+						Power Supply Extracted		5"
+::= { swSysPowerSupplyStatusEntry 2 }
+
+swSysPowerSupplyStatusSupported OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"This object represents the various power supply status 
+			types which are supported.  The value is a sum.  It
+			initially takes on the value 0, then for each type
+			which is supported, 2 raised to a power is added to the
+			sum.  The powers are according to the following table:
+
+				Failure Type		      Power
+				AC Failure			0
+				Plus 5 Failure			1
+				Plus 12 Failure			2
+				Over Temperature Failure	3
+				Power Supply Inserted		4
+				Power Supply Extracted		5
+
+			This object used in conjunction with the
+			swSysPowerSupplyStatus object for a given power supply
+			provide a complete picture of the status of the power
+			supply."
+	::= { swSysPowerSupplyStatusEntry 3 }
+
+
+-- The LANplex Systems MIB SNMP group.  Implementation of this group
+-- is mandatory for agents in systems which contain multiple
+-- independently manageable devices and which support a multiple agent
+-- mode.  Note that this group is only available in the multiple agent
+-- mode for those systems that support it.
+
+swSysSnmpAgentId OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The unique id for this SNMP agent within the system."
+::= { swSysSnmp 1 }
+
+swSysSnmpInternalAgentTrapMask OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (8))
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+			"This value is a bit string that indicates which traps
+			are enabled for transmit to other agents in the system.
+			The octet string value is treated as a 64-bit integer
+			value.  The value is a sum.  It initially takes on the
+			value 0, then for each trap which is enabled, 2 raised
+			to the value of (swSysAgentTrapDescriptionIndex - 1) for
+			that trap is added to the sum."
+::= { swSysSnmp 2 }
+
+swSysSnmpInternalAgentTrapDestinationMask OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+			"A value which indicates to which other agents in the
+			system traps should be sent.  The value is a sum.  It
+			initially takes on the value 0, then for each agent which
+			is to receive traps, 2 raised to the value of
+			(swSysSnmpAgentId - 1) for that agent is added to the sum.
+			Note that only traps which are enabled according to the
+			value of the swSysSnmpInternalAgentTrapMask object will be
+			forwarded, and that each trap which is forwarded will
+			be transmitted to each agent identified by this mask."
+::= { swSysSnmp 3 }
+
+swSysSnmpProxyInternalRequests OBJECT-TYPE
+	SYNTAX  INTEGER {
+				true(1),
+				false(2)
+			}
+	ACCESS  read-write
+	STATUS  deprecated
+	DESCRIPTION
+			"This object determines if this agent will proxy requests
+			to other agents in the system.  If the value of this
+			object is true(1), this agent will proxy requests to other
+			agents in the chassis."
+::= { swSysSnmp 4 }
+
+swSysSnmpInternalProxyRequestMaxAge OBJECT-TYPE
+	SYNTAX  INTEGER (1..255)
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+			"The maximum time, in seconds, an internal proxy request
+			will remain queued waiting for a response before being
+			discarded.  Note that when the value of
+			swSysSnmpProxyInternalRequests is false(2), the value of
+			this object is ignored."
+::= { swSysSnmp 5 }
+
+swSysSnmpProxyInternalTraps OBJECT-TYPE
+	SYNTAX  INTEGER {
+				true(1),
+				false(2)
+			}
+	ACCESS  read-write
+	STATUS  deprecated
+	DESCRIPTION
+			"This object determines if this agent will generate proxy
+			traps for those traps received from other agents in the
+			system.  If the value of this object is true(1), this
+			agent will generate proxy traps for those received from
+			other agents in the chassis.  Note that agents will not
+			proxy traps to other agents within the system to prevent
+			looping of traps."
+::= { swSysSnmp 6 }
+
+
+-- The LANplex Systems MIB SNMP internal proxy table.
+
+swSysSnmpInternalProxyTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF SwSysSnmpInternalProxyEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+			"A list of SNMP internal agent proxy entries.  An entry in
+			this table exists for each agent in the system that can be
+			reached by this agent via the internal proxy mechanism."
+::= { swSysSnmp 7 }
+
+swSysSnmpInternalProxyEntry OBJECT-TYPE
+	SYNTAX  SwSysSnmpInternalProxyEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+			"An entry identifies the communities available for
+			communicating with another agent in the system via the
+			internal proxy mechanism."
+	INDEX   { swSysSnmpInternalProxyAgentId,
+			swSysSnmpInternalProxyAccessClass }
+::= { swSysSnmpInternalProxyTable 1 }
+
+SwSysSnmpInternalProxyEntry ::=
+	SEQUENCE {
+		swSysSnmpInternalProxyAgentId
+			INTEGER,
+		swSysSnmpInternalProxyAccessClass
+			INTEGER,
+		swSysSnmpInternalProxyCommunity
+			OCTET STRING
+	}
+
+swSysSnmpInternalProxyAgentId OBJECT-TYPE
+	SYNTAX  INTEGER
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The id of the agent identified by this entry."
+::= { swSysSnmpInternalProxyEntry 1 }
+
+swSysSnmpInternalProxyAccessClass OBJECT-TYPE
+	SYNTAX  INTEGER {
+				readOnly(1),
+				readWrite(2)
+			}
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"The access to MIB objects supported by the agent
+			identified by this entry provided by this agent, when
+			using the community string identified by the corresponding
+			value of swSysSnmpInternalProxyCommunity."
+::= { swSysSnmpInternalProxyEntry 2 }
+
+swSysSnmpInternalProxyCommunity OBJECT-TYPE
+	SYNTAX  OCTET STRING
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+			"A community which allows access to MIB objects supported
+			by the agent identified by this entry."
+::= { swSysSnmpInternalProxyEntry 3 }
+
+
+
+-- The Switching Systems MIB agent group.  Implementation of this group
+-- is mandatory for all agents.
+
+swSysAgentRequestMaxAge OBJECT-TYPE
+	SYNTAX	INTEGER (1..255)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"The maximum time, in seconds, a local SNMP request will
+			remain queued waiting for a response before being
+			discarded."
+::= { swSysAgent 1 }
+
+swSysAgentProxyRemoteSmtRequests OBJECT-TYPE
+	SYNTAX	INTEGER {
+				true(1),
+				false(2)
+			}
+	ACCESS	read-write
+	STATUS	deprecated
+	DESCRIPTION
+			"This object determines if this agent will proxy SMT
+			requests to other FDDI stations.  If the value of this
+			object is true(1), this agent will proxy SMT requests to
+			other stations.  Note that only a subset of the above
+			values may be valid for some systems."
+::= { swSysAgent 2 }
+
+swSysAgentRemoteSmtProxyRequestMaxAge OBJECT-TYPE
+	SYNTAX	INTEGER (1..255)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"The maximum time, in seconds, an SMT proxy request will
+			remain queued waiting for a response before being
+			discarded.  Note that when the value of
+			swSysAgentProxyRemoteSmtRequests is false(2), the value of
+			this object is ignored."
+::= { swSysAgent 3 }
+
+swSysAgentProxyRemoteSmtEvents OBJECT-TYPE
+	SYNTAX	INTEGER {
+				true(1),
+				false(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"This object determines if this agent will generate traps
+			for SMT events occuring at other stations.  If the value
+			of this object is true(1), this agent will generate traps
+			for all SMT events, those which occur locally, and those
+			which occur at other stations.  If the value of this
+			object is false(2), this agent will only generate traps
+			for events which occur locally.  Note that only a subset
+			of the above values may be valid for some systems."
+::= { swSysAgent 4 }
+
+-- The Switching Systems MIB agent trap description table.
+
+swSysAgentTrapDescriptionTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysAgentTrapDescriptionTableEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"This table contains a listing of trap descriptions for
+			each trap supported by this agent.  This 
+			provides a relationship between a trap index, and the trap
+			enterprise oid and trap number for a given trap.  In all
+			cases except for the MIB-2 generic traps, the enterprise
+			under which a trap is defined is the same as that
+			appearing in the ENTERPRISE portion of the trap."
+::= { swSysAgent 5 }
+
+swSysAgentTrapDescriptionTableEntry OBJECT-TYPE
+	SYNTAX	SwSysAgentTrapDescriptionTableEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"Information relating a trap index to a specific trap
+			enterprise oid and trap number."
+	INDEX	{ swSysAgentTrapDescriptionIndex }
+::= { swSysAgentTrapDescriptionTable 1 }
+
+SwSysAgentTrapDescriptionTableEntry ::=
+	SEQUENCE {
+		swSysAgentTrapDescriptionIndex
+			INTEGER,
+		swSysAgentTrapEnterprise
+			OBJECT IDENTIFIER,
+		swSysAgentTrapNumber
+			INTEGER
+	}
+
+swSysAgentTrapDescriptionIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"A unique index corresponding to the trap described by
+			this entry.  This value of this object corresponding to
+			a particular trap will remain constant accross system
+			resets."
+::= { swSysAgentTrapDescriptionTableEntry 1 }
+
+swSysAgentTrapEnterprise OBJECT-TYPE
+	SYNTAX	OBJECT IDENTIFIER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The enterpise under which the trap identified by this
+			entry is defined."
+::= { swSysAgentTrapDescriptionTableEntry 2 }
+
+swSysAgentTrapNumber OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The number of the trap identified by this entry, within
+			the enterprise where it is defined."
+::= { swSysAgentTrapDescriptionTableEntry 3 }
+
+-- The Switching Systems MIB agent trap destination table.
+
+swSysAgentTrapDestinationTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysAgentTrapDestinationTableEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"This table contains information specifying which traps
+			will be transmitted to a given destination address.  The
+			table is indexed by the destination address type and
+			destination address.  Each entry in the table with a
+			status of valid identifies a set of traps which, when
+			generated, will be transmitted to the corresponding
+			destination address listed in that entry."
+::= { swSysAgent 6 }
+
+swSysAgentTrapDestinationTableEntry OBJECT-TYPE
+	SYNTAX	SwSysAgentTrapDestinationTableEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"Information relating a set of traps and a destination
+			address to which each trap in ths set will be transmitted
+			when it is generated.  To create a new entry, set a
+			non-existent instance of swSysAgentTrapDestinationTrapMask
+			to a valid value.  To remove an entry, set the instance of
+			swSysAgentTrapDestinationEntryStatus for the entry to
+			invalid(2)."
+	INDEX	{ swSysAgentTrapDestinationAddressType,
+			swSysAgentTrapDestinationAddress }
+::= { swSysAgentTrapDestinationTable 1 }
+
+SwSysAgentTrapDestinationTableEntry ::=
+	SEQUENCE {
+		swSysAgentTrapDestinationAddressType
+			INTEGER,
+		swSysAgentTrapDestinationAddress
+			OCTET STRING,
+		swSysAgentTrapDestinationTrapMask
+			OCTET STRING,
+		swSysAgentTrapDestinationEntryStatus
+			INTEGER
+	}
+
+swSysAgentTrapDestinationAddressType OBJECT-TYPE
+	SYNTAX	INTEGER {
+				ip(1)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The type of address identified by this entry."
+::= { swSysAgentTrapDestinationTableEntry 1 }
+
+swSysAgentTrapDestinationAddress OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The address, of the type specified by the corresponding
+			value of swSysAgentTrapDestinationAddressType, to which the
+			set of traps identified by this entry are to be
+			transmitted."
+::= { swSysAgentTrapDestinationTableEntry 2 }
+
+swSysAgentTrapDestinationTrapMask OBJECT-TYPE
+	SYNTAX	OCTET STRING (SIZE (8))
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"This value is a bit string that indicates which traps
+			are enabled for the address identified by this entry.
+			The octet string value is treated as a 64-bit value.  The
+			value is a sum.  It initially takes on the value 0, then
+			for each trap which is enabled, 2 raised to the value of
+			(swSysAgentTrapDescriptionIndex - 1) for that trap is
+			added to the sum.  A new entry in the table is created by
+			setting the value of this object for a new destination
+			address type and destination address.  Note that an octet
+			string of all zeros is not a valid value for this object."
+::= { swSysAgentTrapDestinationTableEntry 3 }
+
+swSysAgentTrapDestinationEntryStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+				valid(1),
+				invalid(2)
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"The status of the trap destination table entry.  Setting
+			this object to invalid(1) has the effect of removing the
+			corresponding entry from the table."
+::= { swSysAgentTrapDestinationTableEntry 4 }
+
+swSysAgentReadCommunity OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..48)) 
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"This object is the read community string when access is
+		 made via SNMP, see RFC1157."	
+::= { swSysAgent 7 }
+
+swSysAgentReadWriteCommunity OBJECT-TYPE
+	SYNTAX  DisplayString (SIZE (0..48)) 
+	ACCESS  read-write
+	STATUS  mandatory
+	DESCRIPTION
+		"This object is the read-write community string when access is
+		made via SNMP, see RFC1157.  The read-write community string
+	    is required to access this object."
+::= { swSysAgent 8 }
+
+
+-- The Switching Systems MIB interface group.  Implementation of this
+-- group is mandatory for all agents.
+
+-- The Switching Systems MIB interface location table.
+
+swSysInterfaceLocationTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysInterfaceLocationEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of interface location entries.  A single entry
+			exists in this list for each interface managed by this
+			agent."
+::= { swSysInterface 1 }
+
+swSysInterfaceLocationEntry OBJECT-TYPE
+	SYNTAX	SwSysInterfaceLocationEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"An interface location entry describes the location of
+			a particular interface managed by this agent."
+	INDEX	{ swSysInterfaceLocationIfIndex }
+::= { swSysInterfaceLocationTable 1 }
+
+SwSysInterfaceLocationEntry ::=
+	SEQUENCE {
+		swSysInterfaceLocationIfIndex
+			INTEGER,
+		swSysInterfaceLocationInterfaceType
+			INTEGER,
+		swSysInterfaceLocationType
+			INTEGER,
+		swSysInterfaceLocationTypeIndex
+			INTEGER,
+		swSysInterfaceLocationLocalIndex
+			INTEGER,
+		swSysInterfaceLocationSystemModuleIndex
+			INTEGER
+	}
+
+swSysInterfaceLocationIfIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The value of the MIB-II ifIndex corresponding to the
+			interface identified by this entry."
+::= { swSysInterfaceLocationEntry 1 }
+
+
+swSysInterfaceLocationInterfaceType OBJECT-TYPE
+	SYNTAX	INTEGER {
+				other(1),
+				ethernetPort(2),
+				fddiMac(3),
+				tokenringPort(4),
+				atmPort(5)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The type of the physical implementation of the interface
+			identified by this entry."
+::= { swSysInterfaceLocationEntry 2 }
+
+swSysInterfaceLocationType OBJECT-TYPE
+	SYNTAX	INTEGER {
+				other(1),
+				modularSlot(2),
+				chassis(3),
+				modularCard(4)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The type of location where the interface identified
+			by this entry is physically located."
+::= { swSysInterfaceLocationEntry 3 }
+
+swSysInterfaceLocationTypeIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the location identified by the corresponding
+			instance of swSysInterfaceLocationType where the interface
+			identified by this entry is physically located."
+::= { swSysInterfaceLocationEntry 4 }
+
+swSysInterfaceLocationLocalIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The local index of the interface identified by
+			this entry relative to its type specified by the
+			corresponding value of swSysInterfaceLocationInterfaceType,
+			and the location specified by the corresponding values
+			of swSysInterfaceLocationType and swSysInterfaceLocationTypeIndex."
+::= { swSysInterfaceLocationEntry 5 }
+
+swSysInterfaceLocationSystemModuleIndex OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+        "The system module index of the interface idnetified by
+         this entry.  Ths index can be used to acquire the module
+         information from the s2SysModuleCardGroup and the
+         swSysDiagnosticsGroup groups."
+::= { swSysInterfaceLocationEntry 6 }
+-- The Switching Systems MIB ethernet port group.  Implementation of
+-- this group is mandatory for agents which manage ethernet port
+-- resources.
+
+swSysEthernetPortCount OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The count of ethernet ports managed by this agent."
+::= { swSysEthernetPort 1 }
+
+-- The Switching Systems MIB ethernet port table.
+
+swSysEthernetPortTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysEthernetPortEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of ethernet port entries.  A single entry exists
+			in this list for each ethernet port managed by this agent."
+::= { swSysEthernetPort 2 }
+
+swSysEthernetPortEntry OBJECT-TYPE
+	SYNTAX	SwSysEthernetPortEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"An ethernet port entry contains information about a
+			particular ethernet port managed by this agent."
+	INDEX	{ swSysEthernetPortIndex }
+::= { swSysEthernetPortTable 1 }
+
+SwSysEthernetPortEntry ::=
+	SEQUENCE {
+		swSysEthernetPortIndex
+			INTEGER,
+		swSysEthernetPortIfIndex
+			INTEGER,
+		swSysEthernetPortLabel
+			DisplayString,
+		swSysEthernetPortLinkStatus
+			INTEGER,
+		swSysEthernetPortType
+			INTEGER
+}
+
+swSysEthernetPortIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the ethernet port identified by this entry,
+			relative to this agent."
+::= { swSysEthernetPortEntry 1 }
+
+swSysEthernetPortIfIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The value of the MIB-II ifIndex corresponding to the
+			ethernet port identified by this entry."
+::= { swSysEthernetPortEntry 2 }
+
+swSysEthernetPortLabel OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE (0..31))
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"An ASCII text string describing the ethernet port
+			identified by this entry."
+::= { swSysEthernetPortEntry 3 }
+
+swSysEthernetPortLinkStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+				active(1),
+				inActive(2)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The current value of the link status for the ethernet port
+			identified by this entry."
+::= { swSysEthernetPortEntry 4 }
+
+swSysEthernetPortType OBJECT-TYPE
+	SYNTAX	INTEGER {
+				rj2110BaseT(1),
+				rj4510BaseT(2),
+				st10BaseFL(3),
+				aui(4),
+				bnc10Base2(5),
+				other(6),
+				rj45100BaseT(7),
+				sc100BaseFx(8),
+				untermBnc10Base2(9),
+				sc1000BaseLxSm(10),
+				sc1000BaseLxMm(11),
+				sc1000BaseLxSmMm(12),
+				sc1000BaseLx10km(13),
+				sc1000BaseSx(14),
+				hssdc1000BaseCx(15),
+				db91000BaseCx(16),
+				gbicNotPresent(17),
+				gbic1000BaseCxDb9(18),
+				gbic1000BaseCxHssdc(19),
+				gbic1000BaseLx10Km(20),
+				gbic1000BaseLx(21),
+				gbic1000BaseSx(22),
+				rj451000BaseT(23)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"Specific port type description for the ethernet port
+			identified by this entry."
+::= { swSysEthernetPortEntry 5 }
+
+-- The Switching Systems MIB ethernet port rate table.
+
+swSysEthernetPortRateTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysEthernetPortRateEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of ethernet port rate entries.  A single entry
+			exists in this list for each ethernet port, managed by
+			this agent, which supports rate information."
+::= { swSysEthernetPort 3 }
+
+swSysEthernetPortRateEntry OBJECT-TYPE
+	SYNTAX	SwSysEthernetPortRateEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"An ethernet port rate entry contains rate statistics for a
+			particular ethernet port managed by this agent.  Rate
+			statistics are calculated based on a one second sampling
+			interval."
+	INDEX	{ swSysEthernetPortRateIndex }
+::= { swSysEthernetPortRateTable 1 }
+
+SwSysEthernetPortRateEntry ::=
+	SEQUENCE {
+		swSysEthernetPortRateIndex
+			INTEGER,
+		swSysEthernetPortRateByteReceiveRate
+			INTEGER,
+		swSysEthernetPortRatePeakByteReceiveRate
+			INTEGER,
+		swSysEthernetPortRateFrameReceiveRate
+			INTEGER,
+		swSysEthernetPortRatePeakFrameReceiveRate
+			INTEGER,
+		swSysEthernetPortRateByteTransmitRate
+			INTEGER,
+		swSysEthernetPortRatePeakByteTransmitRate
+			INTEGER,
+		swSysEthernetPortRateFrameTransmitRate
+			INTEGER,
+		swSysEthernetPortRatePeakFrameTransmitRate
+			INTEGER
+}
+
+swSysEthernetPortRateIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the ethernet port identified by this entry,
+			relative to this agent."
+::= { swSysEthernetPortRateEntry 1 }
+
+swSysEthernetPortRateByteReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of bytes received per second by the
+			ethernet port identified by this entry during the most
+			recent sampling period."
+::= { swSysEthernetPortRateEntry 2 }
+
+swSysEthernetPortRatePeakByteReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysEthernetPortRateByteReceiveRate
+			since the system was last initialized for the ethernet
+			port identified by this entry."
+::= { swSysEthernetPortRateEntry 3 }
+
+swSysEthernetPortRateFrameReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of frames received per second by the
+			ethernet port identified by this entry during the most
+			recent sampling period."
+::= { swSysEthernetPortRateEntry 4 }
+
+swSysEthernetPortRatePeakFrameReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysEthernetPortRateFrameReceiveRate
+			since the system was last initialized for the ethernet
+			port identified by this entry."
+::= { swSysEthernetPortRateEntry 5 }
+
+swSysEthernetPortRateByteTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of bytes transmitted per second by the
+			ethernet port identified by this entry during the most
+			recent sampling period."
+::= { swSysEthernetPortRateEntry 6 }
+
+swSysEthernetPortRatePeakByteTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysEthernetPortRateByteTransmitRate
+			since the system was last initialized for the ethernet
+			port identified by this entry."
+::= { swSysEthernetPortRateEntry 7 }
+
+swSysEthernetPortRateFrameTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of frames transmitted per second by the
+			ethernet port identified by this entry during the most
+			recent sampling period."
+::= { swSysEthernetPortRateEntry 8 }
+
+swSysEthernetPortRatePeakFrameTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysEthernetPortRateFrameTransmitRate
+			since the system was last initialized for the ethernet
+			port identified by this entry."
+::= { swSysEthernetPortRateEntry 9 }
+
+
+-- The Switching Systems MIB SMT group.  Implementation of this group is
+-- mandatory for agents which manage SMT resources.
+
+swSysSmtCount OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The count of SMTs managed by this agent."
+::= { swSysSmt 1 }
+
+-- The Switching Systems MIB SMT table.
+-- This table is currently unused and is reserved for future use.
+-- { swSysSmt 2 }
+
+-- The Switching Systems MIB SMT FDDI MAC table.
+-- This table is currently unused and is reserved for future use.
+-- { swSysSmt 3 }
+
+-- The Switching Systems MIB SMT FDDI MAC beacon table.
+
+swSysSmtFddiMacBeaconTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysSmtFddiMacBeaconEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of FDDI MAC beacon entries.  A single entry exists
+			in this list for each FDDI MAC, managed by this agent,
+			which supports MAC beacon history."
+::= { swSysSmt 4 }
+
+swSysSmtFddiMacBeaconEntry OBJECT-TYPE
+	SYNTAX	SwSysSmtFddiMacBeaconEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"An FDDI MAC beacon entry contains information about a
+			particular FDDI MAC's beacon history."
+	INDEX	{ swSysSmtFddiMacBeaconSmtIndex,
+			swSysSmtFddiMacBeaconIndex }
+::= { swSysSmtFddiMacBeaconTable 1 }
+
+SwSysSmtFddiMacBeaconEntry ::=
+	SEQUENCE {
+		swSysSmtFddiMacBeaconSmtIndex
+			INTEGER,
+		swSysSmtFddiMacBeaconIndex
+			INTEGER,
+		swSysSmtFddiMacBeaconHistory
+			OCTET STRING
+}
+
+swSysSmtFddiMacBeaconSmtIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the SMT instance identified by this entry,
+			relative to this agent."
+	::= { swSysSmtFddiMacBeaconEntry 1 }
+
+swSysSmtFddiMacBeaconIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the FDDI MAC identified by this entry,
+			within the SMT identified by this entry."
+::= { swSysSmtFddiMacBeaconEntry 2 }
+
+swSysSmtFddiMacBeaconHistory OBJECT-TYPE
+	SYNTAX	OCTET STRING (SIZE (0..256))
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"This object gives a history of the most recent beacon
+			information received on the FDDI MAC identified by this
+			entry.  It can contain up to a maximum of eight records.
+			Each record is of the form:
+				source MAC:				6 bytes
+				beacon data length:		2 bytes.
+				beacon data:			0-16 bytes."
+::= { swSysSmtFddiMacBeaconEntry 3 }
+
+-- The Switching Systems MIB SMT FDDI MAC rate table.
+
+swSysSmtFddiMacRateTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysSmtFddiMacRateEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of FDDI MAC rate entries.  A single entry exists
+			in this list for each FDDI MAC, managed by this agent,
+			which supports rate statistics."
+::= { swSysSmt 5 }
+
+swSysSmtFddiMacRateEntry OBJECT-TYPE
+	SYNTAX	SwSysSmtFddiMacRateEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"An FDDI MAC rate entry contains rate statistics for a
+			particular FDDI MAC managed by this agent.  Rate statistics
+			are calculated based on a one second sampling interval."
+	INDEX	{ swSysSmtFddiMacRateSmtIndex,
+			swSysSmtFddiMacRateIndex }
+::= { swSysSmtFddiMacRateTable 1 }
+
+SwSysSmtFddiMacRateEntry ::=
+	SEQUENCE {
+		swSysSmtFddiMacRateSmtIndex
+			INTEGER,
+		swSysSmtFddiMacRateIndex
+			INTEGER,
+		swSysSmtFddiMacRateByteReceiveRate
+			INTEGER,
+		swSysSmtFddiMacRatePeakByteReceiveRate
+			INTEGER,
+		swSysSmtFddiMacRateFrameReceiveRate
+			INTEGER,
+		swSysSmtFddiMacRatePeakFrameReceiveRate
+			INTEGER,
+		swSysSmtFddiMacRateByteTransmitRate
+			INTEGER,
+		swSysSmtFddiMacRatePeakByteTransmitRate
+			INTEGER,
+		swSysSmtFddiMacRateFrameTransmitRate
+			INTEGER,
+		swSysSmtFddiMacRatePeakFrameTransmitRate
+			INTEGER
+	}
+
+swSysSmtFddiMacRateSmtIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the SMT instance identified by this entry,
+			relative to this agent."
+::= { swSysSmtFddiMacRateEntry 1 }
+
+swSysSmtFddiMacRateIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the FDDI MAC identified by this entry, within
+			the SMT identified by this entry."
+::= { swSysSmtFddiMacRateEntry 2 }
+
+swSysSmtFddiMacRateByteReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of bytes received per second by the
+			FDDI MAC identified by this entry during the most recent
+			sampling period."
+::= { swSysSmtFddiMacRateEntry 3 }
+
+swSysSmtFddiMacRatePeakByteReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysSmtFddiMacByteReceiveRate since the
+			system was last initialized for the FDDI MAC identified by
+			this entry."
+::= { swSysSmtFddiMacRateEntry 4 }
+
+swSysSmtFddiMacRateFrameReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of frames received per second by the
+			FDDI MAC identified by this entry during the most recent
+			sampling period."
+::= { swSysSmtFddiMacRateEntry 5 }
+
+swSysSmtFddiMacRatePeakFrameReceiveRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysSmtFddiMacRateFrameReceiveRate since
+			the system was last initialized for the FDDI MAC identified
+			by this entry."
+::= { swSysSmtFddiMacRateEntry 6 }
+
+swSysSmtFddiMacRateByteTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of bytes transmitted per second by the
+			FDDI MAC identified by this entry during the most recent
+			sampling period."
+::= { swSysSmtFddiMacRateEntry 7 }
+
+swSysSmtFddiMacRatePeakByteTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysSmtFddiMacByteTransmitRate since the
+			system was last initialized for the FDDI MAC identified by
+			this entry."
+::= { swSysSmtFddiMacRateEntry 8 }
+
+swSysSmtFddiMacRateFrameTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The average number of frames transmitted per second by
+			the FDDI MAC identified by this entry during the most
+			recent sampling period."
+	::= { swSysSmtFddiMacRateEntry 9 }
+
+swSysSmtFddiMacRatePeakFrameTransmitRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The peak value of swSysSmtFddiMacFrameTransmitRate since the
+			system was last initialized for the FDDI MAC identified by
+			this entry."
+::= { swSysSmtFddiMacRateEntry 10 }
+
+-- The Switching Systems MIB SMT FDDI port table.
+
+swSysSmtFddiPortTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysSmtFddiPortEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of FDDI port entries.  A single entry exists in
+			this list for each FDDI port managed by this agent."
+::= { swSysSmt 6 }
+
+swSysSmtFddiPortEntry OBJECT-TYPE
+	SYNTAX	SwSysSmtFddiPortEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"An FDDI port entry contains information about a particular
+			FDDI port managed by this agent."
+	INDEX	{ swSysSmtFddiPortSmtIndex,
+			swSysSmtFddiPortIndex }
+::= { swSysSmtFddiPortTable 1 }
+
+SwSysSmtFddiPortEntry ::=
+	SEQUENCE {
+		swSysSmtFddiPortSmtIndex
+			INTEGER,
+		swSysSmtFddiPortIndex
+			INTEGER,
+		swSysSmtFddiPortLocationType
+			INTEGER,
+		swSysSmtFddiPortLocationTypeIndex
+			INTEGER,
+		swSysSmtFddiPortLocationLocalIndex
+			INTEGER,
+		swSysSmtFddiPortLabel
+			DisplayString
+	}
+
+swSysSmtFddiPortSmtIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the SMT instance identified by this entry,
+			relative to this agent."
+::= { swSysSmtFddiPortEntry 1 }
+
+swSysSmtFddiPortIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the FDDI port identified by this entry,
+			within the SMT identified by this entry."
+::= { swSysSmtFddiPortEntry 2 }
+
+swSysSmtFddiPortLocationType OBJECT-TYPE
+	SYNTAX	INTEGER {
+				other(1),
+				modularSlot(2),
+				chassis(3),
+				modularCard(4)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The type of location where the FDDI port identified by
+			this entry is physically located."
+::= { swSysSmtFddiPortEntry 3 }
+
+swSysSmtFddiPortLocationTypeIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The index of the location identified by the corresponding
+			instance of swSysSmtFddiPortLocationType where the FDDI port
+			identified by this entry is physically located."
+::= { swSysSmtFddiPortEntry 4 }
+
+swSysSmtFddiPortLocationLocalIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The local index of the FDDI port identified by this
+			entry relative to the location specified by the
+			corresponding values of swSysSmtFddiPortLocationType and
+			swSysSmtFddiPortLocationTypeIndex."
+::= { swSysSmtFddiPortEntry 5 }
+
+swSysSmtFddiPortLabel OBJECT-TYPE
+	SYNTAX	DisplayString (SIZE (0..31))
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+			"An ASCII text string describing the FDDI port identified
+			by this entry."
+::= { swSysSmtFddiPortEntry 6 }
+
+swSysSmtFddiMacLocationTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF SwSysSmtFddiMacLocationEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"An FDDI MAC Location table contains information to assign
+		an FDDI MAC to a different Location.  The system must be
+		rebooted after all changes to this table are completed
+		in order that the changes take effect."
+::= { swSysSmt 7 }
+
+swSysSmtFddiMacLocationEntry OBJECT-TYPE
+	SYNTAX SwSysSmtFddiMacLocationEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"An FDDI MAC entry contains information to assign
+		an FDDI MAC to a different Location."
+	INDEX { swSysSmtFddiMacLocationSmtIndex,
+			swSysSmtFddiMacLocationIndex }
+::= { swSysSmtFddiMacLocationTable 1 }
+
+SwSysSmtFddiMacLocationEntry ::=
+	SEQUENCE {
+		swSysSmtFddiMacLocationSmtIndex INTEGER,
+		swSysSmtFddiMacLocationIndex INTEGER,
+		swSysSmtFddiMacCurrentLocation INTEGER,
+		swSysSmtFddiMacRequestedLocation INTEGER,
+		swSysSmtFddiMacAvailableLocation INTEGER
+	}
+
+swSysSmtFddiMacLocationSmtIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The index of the SMT instance identified by this entry,
+		relative to the agent."
+::= { swSysSmtFddiMacLocationEntry 1 }
+
+swSysSmtFddiMacLocationIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The index of the FDDI MAC instance identified by this entry,
+		relative to the SMT identified by this entry."
+::= { swSysSmtFddiMacLocationEntry 2 }
+
+swSysSmtFddiMacCurrentLocation OBJECT-TYPE
+	SYNTAX INTEGER {
+		internalBackplane(1),
+		externalFddiPort(2)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates whether the MAC identified by this entry is assigned
+		to a backplane FDDI station (internal) or an FDDI station
+		configured on a module (external.)"
+::= { swSysSmtFddiMacLocationEntry 3 }
+
+swSysSmtFddiMacRequestedLocation OBJECT-TYPE
+	SYNTAX INTEGER {
+		internalBackplane(1),
+		externalFddiPort(2)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The Location which the MAC identified by this entry is to
+		be assigned to during the next reboot."
+::= { swSysSmtFddiMacLocationEntry 4 }
+
+swSysSmtFddiMacAvailableLocation OBJECT-TYPE
+	SYNTAX INTEGER{
+		internalBackplane(1),
+		externalFddiPort(2),
+		internalOrExternal(3)
+	}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates the Location(s) available for this MAC.  A mac Location
+		 which can be modified to either the interanl backplane or an
+		 external FDDI port is indicated by internalOrExternal(3)."
+::= { swSysSmtFddiMacLocationEntry 5 }
+
+swSysSmtFddiMacStationTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF SwSysSmtFddiMacStationEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"An FDDI station MAC table contains information to assign
+		an FDDI MAC to an FDDI Station.  The system must be
+		rebooted after all changes to this table are completed 
+		in order that the changes take effect."
+::= { swSysSmt 8 }
+
+swSysSmtFddiMacStationEntry OBJECT-TYPE
+	SYNTAX SwSysSmtFddiMacStationEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"An FDDI MAC entry contains information to assign
+		an FDDI MAC to an FDDI Station."
+	INDEX { swSysSmtFddiMacStationSmtIndex,
+			swSysSmtFddiMacStationIndex }
+::= { swSysSmtFddiMacStationTable 1 }
+
+SwSysSmtFddiMacStationEntry ::=
+	SEQUENCE {
+		swSysSmtFddiMacStationSmtIndex INTEGER,
+		swSysSmtFddiMacStationIndex INTEGER,
+		swSysSmtFddiMacCurrentStation INTEGER,
+		swSysSmtFddiMacRequestedStation INTEGER,
+		swSysSmtFddiMacAvailableStations INTEGER
+	}
+
+swSysSmtFddiMacStationSmtIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The index of the SMT instance identified by this entry,
+		relative to this agent."
+::= { swSysSmtFddiMacStationEntry 1 }
+
+swSysSmtFddiMacStationIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The index of the MAC instance identified by this entry,
+		relative to the SMT identified by this entry."
+::= { swSysSmtFddiMacStationEntry 2 }
+
+swSysSmtFddiMacCurrentStation OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates which FDDI station that the FDDI MAC identified
+		by this entry is assigned to. A value of 0 indicates
+		that the mac is assigned to an external station. Otherwise
+		the value represents the internal backplane station number."
+::= { swSysSmtFddiMacStationEntry 3 }
+
+swSysSmtFddiMacRequestedStation OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates which FDDI station the FDDI MAC identified
+		by this entry will be set to during the next system reboot.
+		A value of 0 indicates an external station. Otherwise the
+		value represents the internal backplane	station number."
+::= { swSysSmtFddiMacStationEntry 4 }
+
+swSysSmtFddiMacAvailableStations OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"This value is a sum. Setting of the first bit (LSB)
+		indicates that the MAC can be assigned to an external
+		station. Available backplane stations are indicated
+		by adding 2^StationNumber to the sum.  Where StationNumber
+		represents a backplane station number."
+::= { swSysSmtFddiMacStationEntry 5 }
+
+swSysSmtFddiPortStationTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF SwSysSmtFddiPortStationEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"An FDDI station Port table contains information to assign
+		an FDDI Port to an FDDI Station.  The system must be
+		rebooted after all changes to this table are completed 
+		in order that the changes take effect."
+::= { swSysSmt 9 }
+
+swSysSmtFddiPortStationEntry OBJECT-TYPE
+	SYNTAX SwSysSmtFddiPortStationEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"An FDDI Port entry contains information to assign
+		an FDDI Port to an FDDI Station."
+	INDEX { swSysSmtFddiPortStationSmtIndex,
+			swSysSmtFddiPortStationIndex }
+::= { swSysSmtFddiPortStationTable 1 }
+
+SwSysSmtFddiPortStationEntry ::=
+	SEQUENCE {
+		swSysSmtFddiPortStationSmtIndex INTEGER,
+		swSysSmtFddiPortStationIndex INTEGER,
+		swSysSmtFddiPortCurrentStation INTEGER,
+		swSysSmtFddiPortRequestedStation INTEGER,
+		swSysSmtFddiPortAvailableStations INTEGER
+	}
+
+swSysSmtFddiPortStationSmtIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+	"The index of the SMT instance identified by this entry,
+	relative to this agent."
+::= { swSysSmtFddiPortStationEntry 1 }
+
+swSysSmtFddiPortStationIndex OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The index of the Port instance identified by this entry,
+		relative to the SMT indentified by this entry."
+::= { swSysSmtFddiPortStationEntry 2 }
+
+swSysSmtFddiPortCurrentStation OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates which FDDI station the FDDI Port identified
+		by this entry is assigned to. A value of 0 indicates
+		that the Port is assigned to an external station. Otherwise
+		the value represents the internal backplane station number."
+::= { swSysSmtFddiPortStationEntry 3 }
+
+swSysSmtFddiPortRequestedStation OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Indicates which FDDI station the FDDI port identified
+		by this entry will be set to during the next system reboot.
+		A value of 0 indicates an external station. Otherwise the
+		value represents the internal backplane	station number."
+::= { swSysSmtFddiPortStationEntry 4 }
+
+swSysSmtFddiPortAvailableStations OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"This value is a sum. Setting of the first bit
+		indicates that the port can be assigned to an external
+		station. Available backplane stations are indicated
+		by adding 2^StationNumber to the sum.  Where StationNumber
+		represents a backplane station number."
+::= { swSysSmtFddiPortStationEntry 5 }
+
+
+
+-- The Switching Systems MIB bridge group.  Implementation of this group
+-- is mandatory for agents which manage bridge resources.
+
+swSysBridgeCount OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+			"The count of bridges managed by this agent."
+::= { swSysBridge 1 }
+
+-- The Switching Systems MIB bridge table.
+
+swSysBridgeTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF SwSysBridgeEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A list of bridge entries.  A single entry exists in this
+			list for each bridge managed by this agent."
+::= { swSysBridge 2 }
+
+swSysBridgeEntry OBJECT-TYPE
+	SYNTAX	SwSysBridgeEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+			"A bridge entry contains information about a particular
+			bridge managed by this agent."
+	INDEX	{ swSysBridgeIndex }
+::= { swSysBridgeTable 1 }
+						
+SwSysBridgeEntry ::=
+	SEQUENCE {
+		swSysBridgeIndex
+			INTEGER,
+		swSysBridgePortCount
+			INTEGER,
+		swSysBridgeAddressTableSize
+			INTEGER,
+		swSysBridgeAddressTableCount
+			INTEGER,
+		swSysBridgeAddressTablePeakCount
+			INTEGER,
+		swSysBridgeAddressThreshold
+			INTEGER,
+		swSysBridgeMode
+			INTEGER,
+		swSysBridgeBackbonePor

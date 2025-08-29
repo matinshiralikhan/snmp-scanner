@@ -1,0 +1,374 @@
+ARRIS-CER-VIDEO-SESSION-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    arrisE6Cer
+        FROM ARRIS-MIB
+    CerProgram, CerVirtualEdgeIndexType,
+    CerMulticastType
+        FROM ARRIS-CER-VIDEO-MIB
+    InterfaceIndex, InterfaceIndexOrZero, ifIndex
+        FROM IF-MIB
+    InetAddressIPv4or6, AdminState
+        FROM CADANT-TC
+    trapCounter, trapSeverity
+        FROM CADANT-CMTS-EQUIPMENT-MIB
+    InetAddressType, InetAddress
+        FROM INET-ADDRESS-MIB
+    Counter32, Gauge32, Unsigned32, OBJECT-TYPE, 
+    MODULE-IDENTITY, NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+    TruthValue, TEXTUAL-CONVENTION, RowStatus, DisplayString
+        FROM SNMPv2-TC
+    OBJECT-GROUP
+        FROM SNMPv2-CONF;
+        
+cerVideoSessionMib MODULE-IDENTITY
+    LAST-UPDATED "201511040000Z" -- 4 November 2015
+    ORGANIZATION
+        "Arris International"
+    CONTACT-INFO
+        "Network Management
+         Postal: Arris International.
+         4300 Cork Airport Business Park
+         Cork Airport, Kinsale Road
+         Cork, Ireland.
+         Tel: +353 21 7305 800
+         Fax: +353 21 4321 972"
+    DESCRIPTION
+        "This MIB contains objects to display video sessions and control Switched Digital Video on the ARRIS E6000 CER."
+
+    REVISION "201511040000Z" -- 4 November 2015
+    DESCRIPTION
+        "Remove cervSessionTimeout,cervMulticastProxy, and cervMulticastBackupProxy"
+
+    REVISION "201504070000Z" -- 7 April 2015
+    DESCRIPTION
+        "Remove cerErmSessionServerPort.
+         use cerErmSessionRPCServerPort instead of cerErmSessionServerPort in
+         NOTIFICATION-TYPE cerVideoSessionErmConnection"
+
+    REVISION "201503190000Z" -- 19 March 2015
+    DESCRIPTION
+        "Remove cervSessionTransportNtwkIfIndex"
+
+    REVISION "201503180000Z" -- 18 March 2015
+    DESCRIPTION
+        "Removed cervMulticastAutoSwitchback"
+    REVISION "201503050000Z" -- 05 March 2015
+    DESCRIPTION
+        "Change the range of ERM session index"
+    REVISION "201412120000Z" -- 12 December 2014
+    DESCRIPTION
+        "Updated MIB to E6000 IEQ Application PSA v3.2"
+    REVISION "201412020000Z" -- 2 December 2014
+    DESCRIPTION
+        "Add cerErmSessionAnncMsgEnable"
+    REVISION "201410090000Z" -- 9 October 2014
+    DESCRIPTION
+        "Additional session multicast changes."
+    REVISION "201406250000Z" -- 25 June 2014
+    DESCRIPTION
+        "Updated MIB to E6000 IEQ Application PSA v2.1"
+    REVISION "201403080000Z" -- 8 March 2014
+    DESCRIPTION
+        "E6000 CER Initial revision."
+    ::= {arrisE6Cer 2}
+
+CerSessionType ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "A convenient type definition for the type of traffic supported by a session-based ERM.
+         vod - vod-only
+         sdv - sdv-only
+         linear - linear-only
+         any - any type"
+    SYNTAX    INTEGER {
+                        vod(1),
+                        sdv(2),
+                        linear(3),
+                        any(4)
+                      }
+
+CerErmType ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "A convenient type definition for the type of ERM.
+         cvex  - ARRIS CVEX ERM
+         usrm - Cisco ERM"
+    SYNTAX    INTEGER {
+                        cvex(1),
+                        usrm(2)
+                      }
+
+CerTransportState ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "A convenient type definition for input TS states. These
+         can be as follows
+            joining    - Primary stream--waiting for video to arrive
+            forwarding - Primary stream-video is arriving and being 
+                         forwarded on a QAM
+            coldspare  - Backup multicast session that has not been joined yet
+            hotspare   - Backup multicast seesion that has been joined, but is
+                         not being forwarded
+            failed     - Primary stream that either timed out or failed."
+    SYNTAX    INTEGER {
+                        joining(1),
+                        forwarding(2),
+                        coldspare(3),
+                        hotspare(4),
+                        failed(5)
+    }
+
+cervSessionGroup OBJECT IDENTIFIER ::= { cerVideoSessionMib 1 }
+
+    cervMulticastProtocol OBJECT-TYPE
+        SYNTAX      CerMulticastType
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "The type of multicast signaling for SDV and broadcast."
+        DEFVAL { none }
+        ::= { cervSessionGroup 2 }
+
+    cervMulticastTimeoutInterval   OBJECT-TYPE
+        SYNTAX      Unsigned32 (1..65)
+        UNITS       "seconds"
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "The multicast (SDV and linear) TS timeout interval in seconds."
+        DEFVAL { 2 }
+        ::= { cervSessionGroup 3 }
+
+    cervMulticastInterface   OBJECT-TYPE
+        SYNTAX      InterfaceIndexOrZero
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The global interface for IEQ multicast."
+        DEFVAL { 0 }
+        ::= { cervSessionGroup 4 }
+
+    cerErmSessionRPCServerPort OBJECT-TYPE
+         SYNTAX Unsigned32 ( 1024..65535 )
+         MAX-ACCESS   read-write
+         STATUS       current
+         DESCRIPTION
+              "Contains the local TCP server port value used for ERM sessions."
+         DEFVAL { 48573 }
+         ::= { cervSessionGroup 5 }
+
+
+--------------------------------------------------------------------------------------------------
+-- Video session table
+--------------------------------------------------------------------------------------------------
+
+cerVideoSessionTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF CerVideoSessionEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "This table lists video sessions. When doing multicast for SDV, there is one row
+         For each replication of the multicast."
+    ::= {cerVideoSessionMib 2}
+
+    cerVideoSessionEntry OBJECT-TYPE
+        SYNTAX CerVideoSessionEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "An entry for the video session table."
+        INDEX {cerveSessionVe, cerveSessionId }
+        ::= {cerVideoSessionTable 1}
+
+        CerVideoSessionEntry ::= SEQUENCE {
+            cerveSessionVe                  CerVirtualEdgeIndexType,
+            cerveSessionId                  OCTET STRING,
+            cerveSessionState               INTEGER,
+            cerveSessionChanCont            Unsigned32,
+            cerveSessionQamIfIndex          InterfaceIndex,
+            cerveSessionTsid                Unsigned32,
+            cerveSessionBandwidth           Unsigned32,
+            cerveSessionBitrate             Unsigned32,
+            cerveSessionTimeActive          Unsigned32,
+            cerveSessionNoPidRemapping      TruthValue,
+            cerveSessionGroupId             Unsigned32,
+            cerveSessionOutProgNumber       CerProgram,
+            cerveSessionIsMulticast         TruthValue,
+            cerveSessionAssetId             Unsigned32,
+            cerveSessionOnDemandId          OCTET STRING,
+            cerveSessionTransportId         Unsigned32
+        }
+
+        cerveSessionVe OBJECT-TYPE
+            SYNTAX CerVirtualEdgeIndexType
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "The Virtual Edge for this session."
+            ::= {cerVideoSessionEntry 1}
+
+        cerveSessionId OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE(1..33))
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Video session identifier. Session ids may not be unique across VEs."
+            ::= {cerVideoSessionEntry 2}
+
+        cerveSessionState OBJECT-TYPE
+            SYNTAX INTEGER {
+                inactive(1),
+                psi(2),
+                data(3),
+                active(4)
+            }
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "Video session state. 
+                 inactive-the session has not yet been joined, or was Active and failed
+                 psi--the session is starting and awaiting PSI tables (used for RPC sessions)
+                 data--the session is starting, has seen PSI tables and is awaiting audio/video 
+                 data (used for RPC sessions)
+                 active-the session is forwarding video traffic to this channel"
+            ::= {cerVideoSessionEntry 3}
+
+        cerveSessionChanCont OBJECT-TYPE
+            SYNTAX Unsigned32 (0..65535)
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The channel container index. Used for both multicast and unicast sessions for consistency."
+            ::= {cerVideoSessionEntry 4}
+
+        cerveSessionQamIfIndex OBJECT-TYPE
+            SYNTAX InterfaceIndex
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The ifIndex of the output QAM used by this video session."
+            ::= {cerVideoSessionEntry 5}
+
+        cerveSessionTsid OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The TSID of the output QAM channel used by this video session."
+            ::= {cerVideoSessionEntry 6}
+
+        cerveSessionBandwidth OBJECT-TYPE
+            SYNTAX Unsigned32
+            UNITS  "bps"
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "Configured video session bandwidth in bits per second."
+            ::= {cerVideoSessionEntry 7}
+
+        cerveSessionBitrate OBJECT-TYPE
+            SYNTAX Unsigned32
+            UNITS "bps"
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "Current measured video session bitrate in bits per second."
+            ::= {cerVideoSessionEntry 8}
+
+        cerveSessionTimeActive OBJECT-TYPE
+            SYNTAX Unsigned32
+            UNITS "seconds"
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                " The length of time that the input stream has been forwarded 
+                  since last becoming active is stored in  cerveSessionTimeActive. 
+                  If the cerveSessionState is not set to active, then this value is zero."
+            ::= {cerVideoSessionEntry 9}
+
+        cerveSessionNoPidRemapping OBJECT-TYPE
+            SYNTAX TruthValue
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "If true, PIDs are not remapped for this video session."
+            DEFVAL { false } 
+            ::= {cerVideoSessionEntry 10}
+
+        cerveSessionGroupId OBJECT-TYPE
+            SYNTAX Unsigned32(0..1024)
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "Identifies the group to which this video session belongs.
+                 A value of zero indicates that this session is not part of a group."
+            ::= {cerVideoSessionEntry 11}
+
+        cerveSessionOutProgNumber OBJECT-TYPE
+            SYNTAX CerProgram
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The output program number of the active transport used by this video session."
+           ::= {cerVideoSessionEntry 12}
+
+        cerveSessionIsMulticast OBJECT-TYPE
+            SYNTAX TruthValue
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "If true, this is a multicast session."
+            DEFVAL { false } 
+            ::= {cerVideoSessionEntry 13}
+
+        cerveSessionAssetId OBJECT-TYPE
+            SYNTAX Unsigned32 (1..65535)
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The ID tying together all of the transports defined for this video
+                 session. Only important when doing Service Level Redundancy (SLR)."
+            ::= {cerVideoSessionEntry 14}
+
+        cerveSessionOnDemandId OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE(0..40))
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "OnDemand Video session identifier included in an NGOD create session
+                 message. Unused if session was not created using NGOD."
+            ::= {cerVideoSessionEntry 15}
+
+        cerveSessionTransportId OBJECT-TYPE
+            SYNTAX Unsigned32(1..65535)
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The transport ID currently in use for this session."
+            ::= {cerVideoSessionEntry 16}
+
+--------------------------------------------------------------------------------------------------
+-- Video IP session table
+--------------------------------------------------------------------------------------------------
+
+cerVideoIpSessionTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF CerVideoIpSessionEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "This table maps a DIP address and UPD dport to a video session ID.
+         It is used for both SDV and session-based VOD. There is only one
+         row in the table for each session, even when there is Service
+         Level Redundancy--the one for the current primary
+         source of the input TS."
+    ::= {cerVideoSessionMib 3}
+
+    cerVideoIpSessionEntry OBJECT-TYPE
+        SYNTAX CerVideoIpSessionEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "An entry for the video IP session table."
+        INDEX {cervIpSessi

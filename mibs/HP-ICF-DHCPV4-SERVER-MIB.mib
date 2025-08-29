@@ -1,0 +1,168 @@
+--**MOD+***********************************************************************
+--* Module:    hpicfDhcpv4Server.mib
+--*
+-- Copyright (C) 2012,2014-2015 Hewlett Packard Enterprise Development LP
+-- All Rights Reserved.
+--
+-- The contents of this software are proprietary and confidential to
+-- the Hewlett Packard Enterprise Development LP. No part of this
+-- program may be photocopied, reproduced, or translated into another
+-- programming language without prior written consent of the
+-- Hewlett Packard Enterprise Development LP.
+--*
+--* Purpose: This file contains MIB definition of HP-ICF-DHCPV4-SERVER MIB
+--*
+--**MOD-***********************************************************************
+
+HP-ICF-DHCPV4-SERVER-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE,
+        Integer32, Unsigned32, Counter32
+            FROM SNMPv2-SMI
+        OBJECT-GROUP, MODULE-COMPLIANCE, NOTIFICATION-GROUP
+            FROM SNMPv2-CONF
+        SnmpAdminString
+            FROM SNMP-FRAMEWORK-MIB
+        TruthValue, RowStatus, MacAddress, DateAndTime, DisplayString
+            FROM SNMPv2-TC
+        TEXTUAL-CONVENTION
+            FROM SNMPv2-TC
+        ifName
+            FROM IF-MIB
+        VidList
+            FROM HP-ICF-FTRCO
+        hpSwitch
+            FROM HP-ICF-OID;
+
+    hpicfDhcpv4ServerMIB MODULE-IDENTITY
+        LAST-UPDATED "201510150000Z"      -- Oct 15, 2015
+        ORGANIZATION "HP Networking"
+        CONTACT-INFO "Hewlett-Packard Company
+                      8000 Foothills Blvd.
+                      Roseville, CA 95747"
+        DESCRIPTION  "This MIB module is for entities implementing 
+                      the server side of the Bootstrap Protocol (BOOTP)
+                      and the Dynamic Host Configuration protocol (DHCP)
+                      for Internet Protocol version 4(IPv4)."
+
+        REVISION     "201510150000Z"     -- Oct 15, 2015
+        DESCRIPTION  "Added hpicfDhcpv4ServerOperStatus"
+
+        REVISION     "201501280000Z"      -- Jan 28, 2015
+        DESCRIPTION  "Added hpicfDhcpv4ServerDBFTPort, hpicfDhcpv4ServerDBSFTPUsername,
+                      hpicfDhcpv4ServerDBSFTPPassword, hpicfDhcpv4ServerDBValidateSFTPServer"
+
+        REVISION     "201403070000Z"      -- Mar 07, 2014
+        DESCRIPTION  "Added hpicfDhcpv4ServerPoolIsAuthoritative"
+
+        REVISION     "201304050000Z"      -- April 05, 2013
+        DESCRIPTION  "The initial version of this MIB module"
+
+        ::= { hpSwitch 99 }
+
+-- -------------------------------------------------------------
+-- Start of MIB Objects
+-- -------------------------------------------------------------
+hpicfDhcpv4ServerNotifs    OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerMIB 0 }
+hpicfDhcpv4ServerObjects   OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerMIB 1 }
+hpicfDhcpv4LeaseDataBase   OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 1 }
+hpicfDhcpv4BootpCounters   OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 2 }
+hpicfDhcpv4Counters        OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 3 }
+hpicfDhcpv4IpPool          OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 4 }
+hpicfDhcpv4PoolIpRange     OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 5 }
+hpicfDhcpv4PoolOption      OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 6 }
+hpicfDhcpv4PoolDynamicBind OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 7 }
+hpicfDhcpv4ServerConflicts OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerObjects 8 }
+hpicfDhcpv4ServerConform   OBJECT IDENTIFIER ::= { hpicfDhcpv4ServerMIB 2 }
+
+--
+-- MIB objects
+--
+
+   InetAddressIPv4 ::= TEXTUAL-CONVENTION
+       DISPLAY-HINT "1d.1d.1d.1d"
+       STATUS       current
+       DESCRIPTION
+           "Represents an IPv4 network address:
+
+              octets   contents         encoding
+               1-4     IPv4 address     network-byte order
+
+            The corresponding InetAddressType value is ipv4(1).
+
+            This textual convention SHOULD NOT be used directly in object
+            definitions since it restricts addresses to a specific format.
+            However, if it is used, it MAY be used either on its own or in
+            conjunction with InetAddressType as a pair."
+       SYNTAX       OCTET STRING (SIZE (4))
+
+
+-- ------------------------------------------------------------
+-- DHCPv4 server - Scalar Objects
+-- ------------------------------------------------------------
+
+    hpicfDhcpv4ServerEnable OBJECT-TYPE
+        SYNTAX      INTEGER {
+                        enable (1),
+                        disable (2),
+                        disableWithClearConfig (3)
+                    }
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Global configuration to enable or disable DHCPv4 server
+                     on the device. The 'disableWithClearConfig' enum
+                     disables DHCPv4 Server along with removing all the
+                     DHCPv4 Server related configuration."
+        DEFVAL       { disable }
+        ::= { hpicfDhcpv4ServerObjects 10 }
+
+--
+-- DHCPv4 Ping parameters
+--
+    hpicfDhcpv4PingPktNumber OBJECT-TYPE
+        SYNTAX      Integer32 (0..10)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "This object specifies the number of ping packets
+                     sent by DHCP server to an IP address before
+                     assigning this address to a requesting client."
+        DEFVAL       { 2 }
+        ::= { hpicfDhcpv4ServerObjects 11 }
+
+    hpicfDhcpv4PingTimeOut OBJECT-TYPE
+        SYNTAX      Integer32 (1..10)
+        UNITS       "seconds"
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "This object specifies the amount of time the DHCPv4
+                     server must wait before timing out a ping packet."
+        DEFVAL       { 1 }
+        ::= { hpicfDhcpv4ServerObjects 12 }
+
+--
+-- Clear DHCPv4 statistics
+--
+
+    hpicfDhcpv4ClearStatistics    OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "All the DHCPv4 server and BOOTP statistics will be cleared
+                     when this object is set to 'true'. An SNMP 'get' on
+                     this object will always return 'false'."
+        ::= { hpicfDhcpv4ServerObjects 13 }
+
+    hpicfDhcpv4ClearBindings OBJECT-TYPE
+        SYNTAX      InetAddressIPv4
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "When the IP address of this object is set to 0.0.0.0, all
+                     IP bindings will be cleared. Specific IP binding will be
+                     cleared when IP address is provided. An SNMP 'get' on
+                     this object will always return 0.0.0.0 ."
+        ::= { hpicfDhcpv4ServerObjects 14 }
+
+    hpicfDhcpv4ClearConflictIP OBJECT-TYPE
+        SYNTAX      InetAddressIPv4
+        MAX-ACCESS  read-w

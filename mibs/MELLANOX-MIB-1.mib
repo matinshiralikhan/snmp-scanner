@@ -1,0 +1,679 @@
+MELLANOX-MIB-1 DEFINITIONS ::= BEGIN
+
+-- Mellanox MIB
+--
+
+IMPORTS
+    OBJECT-TYPE, NOTIFICATION-TYPE, MODULE-IDENTITY,
+    Integer32, Opaque, enterprises, Counter32, Counter64,
+    Unsigned32, TimeTicks
+        FROM SNMPv2-SMI
+
+    TEXTUAL-CONVENTION, DisplayString, TruthValue
+        FROM SNMPv2-TC;
+
+mellanox MODULE-IDENTITY
+    LAST-UPDATED "201101310000Z"
+    ORGANIZATION "Mellanox Technologies, Inc."
+    CONTACT-INFO
+        "
+		Mellanox Technologies, Inc.
+		350 Oakmead Parkway, Suite 100
+		Sunnyvale, CA 94085
+		Tel: 408-970-3400
+		Fax: 408-970-3403
+		E-mail: info@mellanox.com
+        "
+    DESCRIPTION
+        "Mellanox vendor MIB"
+
+    REVISION     "201101310000Z"
+    DESCRIPTION
+        "Added IB groups (IBCAInfo, IBSwitchInfo, IBRouterInfo, IBPortInfo,
+         and IBNotifications under IBObjects)"
+
+  	REVISION     "201012120000Z"
+    DESCRIPTION
+	  "health daemon added"
+    
+    REVISION     "201002010000Z"
+    DESCRIPTION
+	  "bxBridge product added"
+
+    REVISION     "201001010000Z"
+    DESCRIPTION
+	  "Added the following objects to 'ibPorts' table:
+	   cntOperationalVLs, cntSupportedSpeeds, cntSupportedWidths,
+	   cntMaxSupportedMTUs, cntVLCapabilities, cntGUID, cntLID."
+
+    REVISION     "200910030000Z"
+    DESCRIPTION
+	  "ibSwitch product added"
+
+    REVISION     "200903030000Z"
+    DESCRIPTION
+	  "Base version"
+    ::= { enterprises 33049 }
+
+IbGuid ::= OCTET STRING (SIZE(8))
+
+mellanoxProducts OBJECT IDENTIFIER ::= { mellanox 1 }
+
+mellanoxMgmt OBJECT IDENTIFIER ::= { mellanox 2 }
+
+generalMgmt OBJECT IDENTIFIER ::= { mellanoxMgmt 1 }
+
+gmVariables OBJECT IDENTIFIER ::= { generalMgmt 1 }
+
+gmNotifications OBJECT IDENTIFIER ::= { generalMgmt 2 }
+
+ibSwitch OBJECT IDENTIFIER ::= { mellanoxMgmt 2 }
+
+ibVariables OBJECT IDENTIFIER ::= { ibSwitch 1 }
+
+ibNotifications OBJECT IDENTIFIER ::= { ibSwitch 2 }
+
+subnetMngr OBJECT IDENTIFIER ::= { mellanoxMgmt 3 }
+
+smVariables OBJECT IDENTIFIER ::= { subnetMngr 1 }
+
+smNotifications OBJECT IDENTIFIER ::= { subnetMngr 2 }
+
+bxBridge OBJECT IDENTIFIER ::= { mellanoxMgmt 4 }
+
+bxVariables OBJECT IDENTIFIER ::= { bxBridge 1 }
+
+bxNotifications OBJECT IDENTIFIER ::= { bxBridge 2 }
+
+mlxIBObjects OBJECT IDENTIFIER ::= { mellanoxMgmt 5 }
+
+mlxIBCAInfoGroup OBJECT IDENTIFIER ::= { mlxIBObjects 1 }
+
+mlxIBSwitchInfoGroup OBJECT IDENTIFIER ::= { mlxIBObjects 2 }
+
+mlxIBRouterInfoGroup OBJECT IDENTIFIER ::= { mlxIBObjects 3 }
+
+mlxIBPortInfoGroup OBJECT IDENTIFIER ::= { mlxIBObjects 4 }
+
+mlxIBNotifications OBJECT IDENTIFIER ::= { mlxIBObjects 5 }
+
+---
+--- VARIABLES
+---
+
+
+gmSystem OBJECT IDENTIFIER ::= { gmVariables 1 }
+
+type OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "System hardware type"
+    ::= { gmSystem 1 }
+
+serialNumber OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "System serial number"
+    ::= { gmSystem 2 }
+
+swVersion OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "System software version string"
+    ::= { gmSystem 3 }
+
+buildInfo OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "System software build information"
+    ::= { gmSystem 4 }
+
+nodeName OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "System node name"
+    ::= { gmSystem 5 }
+
+procmgr OBJECT IDENTIFIER ::= { gmVariables 2 }
+
+procTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ProcEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of processes managed or monitored by MLNX-OS"
+    ::= { procmgr 1 }
+
+procEntry OBJECT-TYPE
+    SYNTAX      ProcEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one process"
+    INDEX   { procIndex }
+    ::= { procTable 1 }
+
+ProcEntry ::=
+    SEQUENCE {
+        procIndex                      Unsigned32,
+        procName                       OCTET STRING,
+        procStatus                     OCTET STRING,
+        procNumFailures                Unsigned32
+    }
+
+procIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Synthetic numeric unique ID of process"
+    ::= { procEntry 1 }
+
+procName OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Unique name of process"
+    ::= { procEntry 2 }
+
+procStatus OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Current state of process"
+    ::= { procEntry 3 }
+
+procNumFailures OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of times process has crashed or exited unexpectedly"
+    ::= { procEntry 4 }
+
+
+storage OBJECT IDENTIFIER ::= { gmVariables 3 }
+
+fsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF FsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of filesystems currently mounted"
+    ::= { storage 1 }
+
+fsEntry OBJECT-TYPE
+    SYNTAX      FsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one mounted filesystem"
+    INDEX   { fsIndex }
+    ::= { fsTable 1 }
+
+FsEntry ::=
+    SEQUENCE {
+        fsIndex                        Unsigned32,
+        fsMountPoint                   OCTET STRING,
+        fsSpaceTotal                   Counter64,
+        fsSpaceUsed                    Counter64,
+        fsSpaceFree                    Counter64,
+        fsSpaceAvail                   Counter64
+    }
+
+fsIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Synthetic numeric index for this filesystem"
+    ::= { fsEntry 1 }
+
+fsMountPoint OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Mount point for this filesystem"
+    ::= { fsEntry 2 }
+
+fsSpaceTotal OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Total number of bytes in this filesystem"
+    ::= { fsEntry 3 }
+
+fsSpaceUsed OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of bytes used in this filesystem"
+    ::= { fsEntry 4 }
+
+fsSpaceFree OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of bytes free in this filesystem"
+    ::= { fsEntry 5 }
+
+fsSpaceAvail OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of bytes available in this filesystem"
+    ::= { fsEntry 6 }
+
+
+cpus OBJECT IDENTIFIER ::= { gmVariables 4 }
+
+cpuTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CpuEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of CPUs"
+    ::= { cpus 1 }
+
+cpuEntry OBJECT-TYPE
+    SYNTAX      CpuEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one CPU"
+    INDEX   { cpuIndex }
+    ::= { cpuTable 1 }
+
+CpuEntry ::=
+    SEQUENCE {
+        cpuIndex                       Unsigned32,
+        idleTime                       TimeTicks,
+        systemTime                     TimeTicks,
+        userTime                       TimeTicks
+    }
+
+cpuIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Index of CPU, starting from 0"
+    ::= { cpuEntry 1 }
+
+idleTime OBJECT-TYPE
+    SYNTAX      TimeTicks
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Time in milliseconds CPU has spent idle"
+    ::= { cpuEntry 2 }
+
+systemTime OBJECT-TYPE
+    SYNTAX      TimeTicks
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Time in milliseconds CPU has spent busy with system tasks"
+    ::= { cpuEntry 3 }
+
+userTime OBJECT-TYPE
+    SYNTAX      TimeTicks
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Time in milliseconds CPU has spent busy with user tasks"
+    ::= { cpuEntry 4 }
+
+
+fanInventory OBJECT IDENTIFIER ::= { gmVariables 5 }
+
+fanTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF FanEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of fans information"
+    ::= { fanInventory 1 }
+
+fanEntry OBJECT-TYPE
+    SYNTAX      FanEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one fan"
+    INDEX   { fanIndex }
+    ::= { fanTable 1 }
+
+FanEntry ::=
+    SEQUENCE {
+		fanIndex                       Unsigned32,
+		fanName                        OCTET STRING,
+        fanStatus                      OCTET STRING,
+        fanSpeed                       Unsigned32
+    }
+
+fanIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Fan index"
+    ::= { fanEntry 1 }
+
+fanName OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Fan name"
+    ::= { fanEntry 2 }
+
+fanStatus OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Fan status"
+    ::= { fanEntry 3 }
+
+fanSpeed OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Fan speed in RPM"
+    ::= { fanEntry 4 }
+
+tempInventory OBJECT IDENTIFIER ::= { gmVariables 6 }
+
+tempTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TempEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of temperature sensors"
+    ::= { tempInventory 1 }
+
+tempEntry OBJECT-TYPE
+    SYNTAX      TempEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one piece of temperature sensor"
+    INDEX   { tempIndex }
+    ::= { tempTable 1 }
+
+TempEntry ::=
+    SEQUENCE {
+        tempIndex                       Unsigned32,
+        tempSensorName                  OCTET STRING,
+	    tempSensorStatus                OCTET STRING,
+        tempSensor                      Unsigned32
+    }
+
+tempIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Synthetic numeric unique ID of temperature sensor element"
+    ::= { tempEntry 1 }
+
+tempSensorName OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Temperature sensor name"
+    ::= { tempEntry 2 }
+
+tempSensorStatus OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Temperature sensor status"
+    ::= { tempEntry 3 }
+
+tempSensor OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Temperature value in Celsius"
+    ::= { tempEntry 4 }
+
+---
+--- ibSwitch
+---
+
+ibInventory OBJECT IDENTIFIER ::= { ibVariables 1 }
+
+invTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF InvEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of device inventory information"
+    ::= { ibInventory 1 }
+
+invEntry OBJECT-TYPE
+    SYNTAX      InvEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one piece of inventory"
+    INDEX   { invIndex }
+    ::= { invTable 1 }
+
+InvEntry ::=
+    SEQUENCE {
+        invIndex                       Unsigned32,
+        invName                        OCTET STRING,
+        invType                        OCTET STRING,
+        invPartNum                     OCTET STRING,
+        invSerialNum                   OCTET STRING,
+        invFirmware                    OCTET STRING,
+        invHealthStatus                OCTET STRING
+    }
+
+invIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Synthetic numeric unique ID of inventory element"
+    ::= { invEntry 1 }
+
+invName OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Unique name of one piece of inventory"
+    ::= { invEntry 2 }
+
+invType OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Type of inventory element"
+    ::= { invEntry 3 }
+
+invPartNum OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Part number of inventory element"
+    ::= { invEntry 4 }
+
+invSerialNum OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Serial number of inventory element"
+    ::= { invEntry 5 }
+
+invFirmware OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Firmware version running on inventory element"
+    ::= { invEntry 6 }
+
+invHealthStatus OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Module health status"
+    ::= { invEntry 7 }
+
+ibPorts OBJECT IDENTIFIER ::= { ibVariables 2 }
+
+cntTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CntEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "List of external port counters"
+    ::= { ibPorts 1 }
+
+cntEntry OBJECT-TYPE
+    SYNTAX      CntEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Entry for one port"
+    INDEX   { cntIndex }
+    ::= { cntTable 1 }
+
+CntEntry ::=
+    SEQUENCE {
+        cntIndex                       Unsigned32,
+        cntName                        OCTET STRING,
+        cntPort                        Unsigned32,
+        cntPhyState                    OCTET STRING,
+        cntLogState                    OCTET STRING,
+        cntRate                        OCTET STRING,
+        cntMTU                         OCTET STRING,
+        cntRcvData                     Counter64,
+        cntRcvPkts                     Counter64,
+        cntXmitData                    Counter64,
+        cntXmitPkts                    Counter64,
+        cntRcvErr                      Counter64,
+        cntXmitDiscard                 Counter64,
+        cntXmitWait                    Counter64,
+        cntSymErr                      Counter64,
+        cntVL15Drop                    Counter64,
+        cntSpeed                       OCTET STRING,
+        cntWidth                       OCTET STRING,
+        cntOperationalVLs              OCTET STRING,
+        cntSupportedSpeeds             OCTET STRING,
+        cntSupportedWidths             OCTET STRING,
+        cntMaxSupportedMTUs            OCTET STRING,
+        cntVLCapabilities              OCTET STRING,
+        cntGUID                        OCTET STRING,
+        cntLID                         OCTET STRING
+    }
+
+cntIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Synthetic numeric unique ID of port"
+    ::= { cntEntry 1 }
+
+cntName OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Module owning this port"
+    ::= { cntEntry 2 }
+
+cntPort OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Port number on owning module"
+    ::= { cntEntry 3 }
+
+cntPhyState OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Physical state of this port"
+    ::= { cntEntry 4 }
+
+cntLogState OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Logical state of this port"
+    ::= { cntEntry 5 }
+
+cntRate OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Port communication rate"
+    ::= { cntEntry 6 }
+
+cntMTU OBJECT-TYPE
+    SYNTAX      OCTET STRING
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Maximum block size on this port"
+    ::= { cntEntry 7 }
+
+cntRcvData OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of bytes received on this port"
+    ::= { cntEntry 8 }
+
+cntRcvPkts OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of frames received on this port"
+    ::= { cntEntry 9 }
+
+cntXmitData OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Number of bytes sent on this port"
+    ::= { cntEntry 10 }
+
+cntXmitPkts OBJECT-TYPE
+    SYNTAX      Counter64
+    MAX-ACCESS  read-only
+    ST

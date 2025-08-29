@@ -1,0 +1,444 @@
+
+--  Copyright 1996, Com21 Inc.  All Rights Reserved.
+--
+ 
+COM21-HCXOC3-MIB DEFINITIONS ::= BEGIN
+  IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, Integer32,
+        IpAddress, Gauge32, TimeTicks
+            FROM SNMPv2-SMI
+        DisplayString, MacAddress
+            FROM SNMPv2-TC
+        com21, com21Hcx
+            FROM COM21-HCX-MIB
+        com21Traps FROM COM21-HCX-MIB
+		  hcxAlmSeverity, hcxEventLogTime
+            FROM COM21-HCXALM-MIB;
+ 
+ 
+        com21HcxOc3 MODULE-IDENTITY
+                LAST-UPDATED "9701080000Z"
+                ORGANIZATION "Com21, Inc."
+                CONTACT-INFO
+                "       Network Management
+                                Postal: Paul Gordon
+                                Com21, Inc.
+                                750 Tasman Drive
+                                Milpitas, California 95035
+                                USA
+                                Tel: +1 408 953 9100
+                                Fax: +1 408 953 9299
+                                E-mail: pgordon@com21.com"
+ 
+                DESCRIPTION
+                        "This is the Com21 ComController Oc3
+                         MIB module. COM21 Part# 005-0025-00"
+                ::= { com21Hcx 90 }
+ 
+ 
+ 
+
+        com21HcxOc3UnitGroup      OBJECT IDENTIFIER ::= {com21Hcx 91}
+        com21HcxOc3PortGroup      OBJECT IDENTIFIER ::= {com21Hcx 92}
+        com21HcxOc3VccGroup       OBJECT IDENTIFIER ::= {com21Hcx 93}
+        com21HcxOc3StatsGroup     OBJECT IDENTIFIER ::= {com21Hcx 94}
+
+        PrimServiceState ::= INTEGER { is(1), oos(2) }
+        Com21RowStatus   ::= INTEGER { active(1),
+                                       create(2),
+                                       destroy(3),
+                                       deactive(4) }
+
+
+
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+        --
+        -- com21HcxOc3UnitGroup
+        --
+        -- defines the attributes related to the management of the Oc3
+        -- Unit. For the purposes of this MIB, all ethernet card types shall
+        -- be managed by this group. The exact type and number of ports shall
+        -- be defined within the group.
+        --
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+ 
+        com21HcxOc3UnitTable OBJECT-TYPE
+                SYNTAX  SEQUENCE OF HcxOc3UnitEntry
+                MAX-ACCESS  not-accessible
+                STATUS  current
+                DESCRIPTION "."
+                ::= { com21HcxOc3UnitGroup 1 }
+ 
+        com21HcxOc3UnitEntry OBJECT-TYPE
+                SYNTAX  HcxOc3UnitEntry
+                MAX-ACCESS  not-accessible
+                STATUS  current
+                DESCRIPTION "."
+                INDEX { hcxOc3UnitShelfId, hcxOc3UnitSlotId }
+                ::= { com21HcxOc3UnitTable 1 }
+ 
+        HcxOc3UnitEntry ::= SEQUENCE {
+                hcxOc3UnitShelfId                 INTEGER,
+                hcxOc3UnitSlotId                  Integer32,
+                hcxOc3HardwareVersion         	  DisplayString,
+                hcxOc3BootVersion                 DisplayString,
+                hcxOc3UnitPrimServState           PrimServiceState,
+                hcxOc3UnitSecServState            DisplayString,
+                hcxOc3RestartAction               INTEGER,
+                hcxOc3TestStatusLed               INTEGER,
+                hcxOc3FaultStatusLed              INTEGER,
+                hcxOc3SerialNumber                DisplayString,
+                hcxOc3SyncClkConfigure            INTEGER }
+
+        hcxOc3UnitShelfId OBJECT-TYPE
+                SYNTAX INTEGER (1)
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains the associated shelf id."
+                ::= { com21HcxOc3UnitEntry 1 }
+
+        hcxOc3UnitSlotId OBJECT-TYPE
+                SYNTAX Integer32
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains associated slot id."
+                ::= { com21HcxOc3UnitEntry 2 }
+
+        hcxOc3HardwareVersion OBJECT-TYPE
+                SYNTAX DisplayString (SIZE (16))
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains the hardware version of the Oc3
+                        card. Will contain empty string if card has not
+                        been inserted in the slot."
+                ::= { com21HcxOc3UnitEntry 3 }
+
+        hcxOc3BootVersion OBJECT-TYPE
+                SYNTAX DisplayString (SIZE (16))
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains the version of the Oc3 card boot ROM.
+                        Will contain empty string if card has not been
+                        inserted in the slot."
+                ::= { com21HcxOc3UnitEntry 4 }
+
+        hcxOc3UnitPrimServState OBJECT-TYPE
+                SYNTAX PrimServiceState
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains primary service state of the Oc3
+                        Unit."
+                ::= { com21HcxOc3UnitEntry 5 }
+
+ 
+        hcxOc3UnitPrimStateChange NOTIFICATION-TYPE
+                OBJECTS { hcxAlmSeverity, hcxEventLogTime,
+                            hcxOc3UnitShelfId, hcxOc3UnitSlotId,
+                            hcxOc3UnitPrimServState }
+                STATUS current
+                DESCRIPTION "
+                        This trap is generated whenever a change in the
+                        the hcxOc3UnitPrimServState occurs. This an event
+                        with no clear condition. Only severity is WARNING."
+                ::= { com21Traps 150 }
+ 
+        hcxOc3UnitSecServState OBJECT-TYPE
+                SYNTAX DisplayString (SIZE (16))
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains a string defining the secondary service states
+                        of the Oc3 Unit. The substrings supported by
+                        the Oc3 Unit shall be: UNEQ - unequipped."
+                ::= { com21HcxOc3UnitEntry 6 }
+ 
+        hcxOc3UnitSecStateChange NOTIFICATION-TYPE
+                OBJECTS { hcxAlmSeverity, hcxEventLogTime,
+                            hcxOc3UnitShelfId, hcxOc3UnitSlotId,
+                            hcxOc3UnitSecServState }
+                STATUS current
+                DESCRIPTION "
+                        This trap is generated whenever a change in the
+                        the hcxOc3UnitSecServState occurs. This an event
+                        with no clear condition. Only severity is WARNING."
+                ::= { com21Traps 151 }
+
+ 
+        hcxOc3RestartAction OBJECT-TYPE
+                SYNTAX INTEGER {
+                                nil(1),
+                                restart(2) }
+                MAX-ACCESS read-write
+                STATUS current
+                DESCRIPTION "
+                        The Oc3 Unit Restart Action is an active-value.
+                        The setting of this attribute to restart(2) causes
+                        the Oc3 card to reset and download a new image."
+                ::= { com21HcxOc3UnitEntry 7 }
+
+        hcxOc3TestStatusLed OBJECT-TYPE
+                SYNTAX INTEGER { on (1), off (2) }
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        The Oc3 Test Status LED is a read-only
+                        attribute which describes the condition of the
+                        Oc3 Test Status light emitting diode
+                        located on the Oc3 board. A value of on(1)
+                        indicates that a service effecting test is in
+                        progress and that the LED is illuminated. Will
+                        be off if no card present."
+                ::= { com21HcxOc3UnitEntry 8 }
+
+
+        hcxOc3TestStatusLedChange NOTIFICATION-TYPE
+                OBJECTS { hcxAlmSeverity, hcxEventLogTime,
+                            hcxOc3UnitShelfId, hcxOc3UnitSlotId,
+                            hcxOc3TestStatusLed }
+                STATUS current
+                DESCRIPTION "
+                        generated whenever there is a change in test LED
+                        status. This an event with no clear condition.
+                        Only severity is WARNING."
+                ::= { com21Traps 152 }
+
+
+        hcxOc3FaultStatusLed OBJECT-TYPE
+                SYNTAX INTEGER { on (1), off (2) }
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        The Oc3 Fault Status LED is a read-only
+                        attribute which describes the condition of the
+                        Oc3 Fault Status light emitting diode
+                        located on the Oc3 board. A value of on(1)
+                        indicates that an fault condition has been detected
+                        (for which a trap will have been issued) and the
+                        LED is illuminated. Will be off if no card present."
+                ::= { com21HcxOc3UnitEntry 9}
+ 
+        hcxOc3FaultStatusLedChange NOTIFICATION-TYPE
+                OBJECTS { hcxAlmSeverity, hcxEventLogTime,
+                            hcxOc3UnitShelfId, hcxOc3UnitSlotId,
+                            hcxOc3FaultStatusLed }
+                STATUS current
+                DESCRIPTION "
+                        generated whenever there is a change in the Fault
+                        LED status. This an event with no clear condition.
+                        Only severity is WARNING."
+                ::= { com21Traps 153 }
+
+        hcxOc3SerialNumber OBJECT-TYPE
+                SYNTAX DisplayString (SIZE (16))
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains the serial number of the Oc3 card.
+                        Will contain empty string if card has not been
+                        inserted in the slot."
+                ::= { com21HcxOc3UnitEntry 10 }
+
+        hcxOc3SyncClkConfigure OBJECT-TYPE
+                SYNTAX INTEGER { disable (1), priSrc (2), secSrc (3) }
+                MAX-ACCESS read-write
+                STATUS current
+                DESCRIPTION "
+                        This attribute allows to configure the
+                        Oc3 card as the primary or secondary source
+                        for network clock. This attribute is valid
+                        only if networkClk is selected in hcxSyncClkConfigure
+                        attribute. Only 1 Oc3 Card can be configured
+                        as the priSrc and 1 Oc3 Card can be configured
+                        as secSrc in the HCX system
+                        Default: disable"
+                ::= { com21HcxOc3UnitEntry 11 }
+
+ 
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+        --
+        -- com21HcxOc3PortGroup
+        --
+        -- defines the attributes related to the management of a single
+        -- Oc3 port.
+        --
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+        -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+ 
+        com21HcxOc3PortTable OBJECT-TYPE
+                SYNTAX  SEQUENCE OF HcxOc3PortEntry
+                MAX-ACCESS  not-accessible
+                STATUS  current
+                DESCRIPTION "."
+                ::= { com21HcxOc3PortGroup 1 }
+ 
+        com21HcxOc3PortEntry OBJECT-TYPE
+                SYNTAX  HcxOc3PortEntry
+                MAX-ACCESS  not-accessible
+                STATUS  current
+                DESCRIPTION "."
+                INDEX { hcxOc3PortShelfId, hcxOc3PortSlotId, hcxOc3PortId }
+                ::= { com21HcxOc3PortTable 1 }
+
+
+        HcxOc3PortEntry ::= SEQUENCE {
+                hcxOc3PortShelfId             INTEGER,
+                hcxOc3PortSlotId              Integer32,
+                hcxOc3PortId                  INTEGER,
+                hcxOc3PortPrimServState       PrimServiceState,
+                hcxOc3PortSecServState        DisplayString,
+                hcxOc3MaxBandwidth            INTEGER,
+                hcxOc3AggrDnStrmCbrRate       Integer32,
+                hcxOc3AggrDnStrmPcrRate       Integer32,
+                hcxOc3AggrUpStrmCbrRate       Integer32,
+                hcxOc3AggrUpStrmMinRate       Integer32,
+                hcxOc3AggrUpStrmMaxRate       Integer32,
+                hcxOc3AgeTime                 Integer32,
+                hcxOc3PortConfigState         INTEGER,
+                hcxOc3PortRestartAction       INTEGER,
+                hcxOc3PortDiagTestAction      INTEGER,
+                hcxOc3PortDiagTestResult      INTEGER,
+                hcxOc3PortLOSLed       	      INTEGER,
+                hcxOc3AggrActDnStrmCbrRate    Integer32,
+                hcxOc3AggrActDnStrmPcrRate    Integer32,
+                hcxOc3AggrActUpStrmCbrRate    Integer32,
+                hcxOc3AggrActUpStrmMinRate    Integer32,
+                hcxOc3AggrActUpStrmMaxRate    Integer32,
+                hcxOc3PortIpAddr              IpAddress,
+                hcxOc3PortIpMask              IpAddress,
+                hcxOc3PortMacAddr             MacAddress,
+		hcxOc3Port1483EncapEnbl	      INTEGER,
+		hcxOc3PortSectionLOS	      INTEGER,	
+		hcxOc3PortSectionLOF	      INTEGER,	
+		hcxOc3PortLineAIS	      INTEGER,	
+		hcxOc3PortLineRDI	      INTEGER,	
+		hcxOc3PortPathRDI	      INTEGER,	
+		hcxOc3PortAggrVoiceRate       Integer32,
+		hcxOc3PortAggrActVoiceRate    Integer32,
+		hcxOc3PortLOFLed              INTEGER }
+
+
+       hcxOc3PortShelfId OBJECT-TYPE
+                SYNTAX INTEGER (1)
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains shelf in which this Oc3 port is
+                        located."
+                ::= { com21HcxOc3PortEntry 1 }
+ 
+        hcxOc3PortSlotId OBJECT-TYPE
+                SYNTAX Integer32
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains slot in which this Oc3 port is
+                        located."
+                ::= { com21HcxOc3PortEntry 2 }
+ 
+        hcxOc3PortId OBJECT-TYPE
+                SYNTAX INTEGER (1)
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains port Id Oc3 port."
+                ::= { com21HcxOc3PortEntry 3 }
+ 
+        hcxOc3PortPrimServState OBJECT-TYPE
+                SYNTAX PrimServiceState
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains primary service state of the Oc3
+                        Unit. This state shall be effected by the
+                        hcxOc3PortState attribute."
+                ::= { com21HcxOc3PortEntry 4 }
+ 
+        hcxOc3PortPrimStateChange NOTIFICATION-TYPE
+                OBJECTS { hcxAlmSeverity, hcxEventLogTime,
+                            hcxOc3PortShelfId, hcxOc3PortSlotId,
+                            hcxOc3PortId, hcxOc3PortPrimServState }
+                STATUS current
+                DESCRIPTION "
+                        This trap is generated whenever a change in the
+                        the hcxOc3PortPrimServState occurs. This an event
+                        with no clear condition. Only severity is WARNING."
+                ::= { com21Traps 154 }
+ 
+        hcxOc3PortSecServState OBJECT-TYPE
+                SYNTAX DisplayString (SIZE (16))
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        contains a string defining the secondary service states
+                        of the Oc3 Unit. The substrings supported by
+                        the Oc3 Unit shall be: MT - offline, set by
+                        hcxOc3, FAULT - hardware failure, TEST
+                        - test, UNEQ - unequipped."
+                ::= { com21HcxOc3PortEntry 5 }
+ 
+        hcxOc3PortSecStateChange NOTIFICATION-TYPE
+                OBJECTS { hcxAlmSeverity, hcxEventLogTime,
+                            hcxOc3PortShelfId, hcxOc3PortSlotId,
+                            hcxOc3PortId, hcxOc3PortSecServState }
+                STATUS current
+
+                DESCRIPTION "
+                        This trap is generated whenever a change in the
+                        the hcxOc3PortSecServState occurs. This an event
+                        with no clear condition. Only severity is WARNING."
+                ::= { com21Traps 155 }
+ 
+        hcxOc3MaxBandwidth OBJECT-TYPE
+                SYNTAX INTEGER (0..22222)
+                MAX-ACCESS read-write
+                STATUS current
+                DESCRIPTION "
+                        This attribute defines the maximum output payload
+                        bandwidth associated with the Oc3 port. Defined
+                        in thousands of bps. From 0 to 22222. This value shall
+                        be checked by the CC which shall ensure that
+                        the aggregate of the hcxOc3MaxBandwidth and
+                        hcxEtherMaxBandwidth attributes
+                        for each of the Oc3 and Ethernet ports does not exceed
+                        the system maximum.
+			If Voice Channels are configured on this Port,
+			and if Voice channels are active, Ondemand
+			Data bandwidth will get squeezed if Voice Channels
+			are active.
+                        Default: 7000 " 
+                ::= { com21HcxOc3PortEntry 6 }
+
+        hcxOc3AggrDnStrmCbrRate OBJECT-TYPE
+                SYNTAX Integer32
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        This attribute specifies the aggregate of all ComPort
+                        downstream CBR rates configured on the Oc3 port
+                        This includes both acquired and unacquired
+                        ComPorts. 
+		        Defined in Kbps."
+                ::= { com21HcxOc3PortEntry 7 }
+ 
+        hcxOc3AggrDnStrmPcrRate OBJECT-TYPE
+                SYNTAX Integer32
+                MAX-ACCESS read-only
+                STATUS current
+                DESCRIPTION "
+                        This attribute specifies the aggregate of all ComPort
+                        downstream PCR rates configured on the Oc3 port
+                        This includes both acquired and unacquired
+                        ComPorts. Defined in Kbps."
+                ::= { com21HcxOc3PortEntry 8 }
+ 
+        hcxOc3AggrUpStrmCbrRate OBJECT-TYPE
+                SYNTAX Integer32
+                MAX-ACCES

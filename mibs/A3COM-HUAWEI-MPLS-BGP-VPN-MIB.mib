@@ -1,0 +1,243 @@
+-- =============================================================================
+-- Copyright (C) 2002-2003 by  HUAWEI TECHNOLOGIES. All rights reserved.
+--
+-- Description:MPLS-BGP-VPN-MIB 
+-- Reference:This mib was extracted from draft-ietf-mpls-arch-06.txt
+-- Version: V1.11
+-- History:
+--   V1.1 Add copyright information
+--   V1.11 Update description of the MODULE
+-- =============================================================================
+A3COM-HUAWEI-MPLS-BGP-VPN-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+   MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+   experimental, Integer32, Counter32, Unsigned32,
+   TimeTicks
+      FROM SNMPv2-SMI
+
+   MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+      FROM SNMPv2-CONF
+
+   TEXTUAL-CONVENTION, TruthValue, RowStatus, StorageType,
+   TimeStamp, DisplayString
+      FROM SNMPv2-TC
+
+   InterfaceIndex
+      FROM IF-MIB
+
+   SnmpAdminString
+      FROM SNMP-FRAMEWORK-MIB
+
+   InetAddress, InetAddressType
+      FROM INET-ADDRESS-MIB
+
+   huaweiMgmt, hwMpls
+      FROM A3COM-HUAWEI-OID-MIB;
+
+hwMplsVpn MODULE-IDENTITY
+   LAST-UPDATED "200107201200Z"  -- 20 July 2001 12:00:00 GMT
+   ORGANIZATION "IETF Layer-3 Virtual Private
+                 Networks Working Group."
+   CONTACT-INFO
+          "        Thomas D. Nadeau
+                   tnadeau@cisco.com
+
+                   Luyuan Fang
+                   luyuanfang@att.com
+
+                   Stephen Brannon
+
+                   Fabio M. Chiussi
+                   fabio@bell-labs.com
+
+                   Joseph Dube
+                   jdube@avici.com
+
+                   Martin Tatham
+                   martin.tatham@bt.com
+
+                   Harmen Van Der Linde
+                   hvdl@att.com
+
+                   Comments and discussion to ppvpn@ietf.org"
+
+   DESCRIPTION
+        "This MIB contains managed object definitions for the
+         Multiprotocol Label Switching (MPLS)/Border Gateway
+         Protocol (BGP) Virtual Private Networks (VPNs) as
+         defined in : Rosen, E., Viswanathan, A., and R.
+         Callon, Multiprotocol Label Switching Architecture,
+         Internet Draft <draft-ietf-mpls-arch-06.txt>,
+         August 1999."
+
+  -- Revision history.
+   REVISION
+        "200107201200Z"  -- 20 July 2001 12:00:00 GMT
+   DESCRIPTION
+        "Re-published as PPVPN working group draft. No changes
+         between this version and last; just name change."
+   REVISION
+        "200107171200Z"  -- 17 July 2001 12:00:00 GMT
+   DESCRIPTION
+        "Removed mplsVpnVrfRouteTargetImport/Export from route target
+         table, and modified indexing to better reflect N <> R
+         distribution policy. Also added new object called
+	 mplsVpnVrfRouteTargetType which denotes import/export
+	 policy for the specified route target.
+
+         Added mplsVpnInterfaceConfRowStatus which allows for
+         an interface to be associated with a VPN through SNMP
+         configuration.
+
+         Added VrfName to index of VrfInterfaceConfEntry which allows
+         interfaces to be associated with the appropriate VRF.
+
+         Modified description of mplsVpnVrfConfMaxPossibleRoutes and
+         mplsVpnVrfConfMaxRoutes to allow for undetermined value.
+
+         Removed 'both' enumerated value in mplsVpnVrfBgpNbrRole.
+
+	 Updated example to reflect these changes."
+   REVISION
+         "200107101200Z"  -- 10 July 2001 12:00:00 GMT
+   DESCRIPTION
+        "Renamed mplsNumVrfSecViolationThreshExceeded to
+         mplsNumVrfSecIllegalLabelThreshExceeded, and removed
+         mplsVpnInterfaceConfIndex from varbind.
+
+         Changed MplsVpnId TC from SnmpAdminString to OCTET STRING.
+
+         Added mplsVpnVrfSecIllegalLabelRcvThresh to
+         mplsVpnVrfSecEntry.
+
+         Changed duplicate mplsVpnVrfRouteTargetImport in
+         mplsVpnVrfRouteTargetEntry INDEX to
+         mplsVpnVrfRouteTargetExport."
+  REVISION
+        "200106191200Z"  -- 19 June 2001 12:00:00 GMT
+   DESCRIPTION
+        "Fixed several compile errors."
+  REVISION
+       "200105301200Z"  -- 30 May 2001 12:00:00 EST
+   DESCRIPTION
+        "Updated most of document and MIB to reflect comments from WG."
+  REVISION
+       "200009301200Z"  -- 30 September 2000 12:00:00 EST
+   DESCRIPTION
+      "Initial draft version."
+   ::= { hwMpls 3 } -- To be assigned
+
+-- Textual Conventions.
+
+MplsVpnId ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "An identifier that is assigned to each MPLS/BGP VPN and
+        is used to uniquely identify it. This is assigned by the
+        system operator or NMS and SHOULD be unique throughout
+        the MPLS domain. If this is the case, then this identifier
+        can then be used at any LSR within a specific MPLS domain
+        to identify this MPLS/BGP VPN. It may also be possible to
+        preserve the uniqueness of this identifier across MPLS
+        domain boundaries, in which case this identifier can then
+        be used to uniquely identify MPLS/BGP VPNs on a more global
+        basis."
+   REFERENCE
+        "RFC 2685 [VPN-RFC2685] Fox B., et al, 'Virtual Private
+        Networks Identifier', September 1999."
+   SYNTAX OCTET STRING(SIZE (0..31))
+
+MplsVpnRouteDistinguisher ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "Syntax for a route distinguisher and route target."
+   SYNTAX  OCTET STRING(SIZE (0..256))
+
+
+-- Top level components of this MIB.
+mplsVpnObjects       OBJECT IDENTIFIER ::= { hwMplsVpn 1 }
+mplsVpnScalars       OBJECT IDENTIFIER ::= { mplsVpnObjects 1 }
+mplsVpnConf          OBJECT IDENTIFIER ::= { mplsVpnObjects 2 }
+mplsVpnRoute         OBJECT IDENTIFIER ::= { mplsVpnObjects 3 }
+
+
+-- Scalar Objects
+mplsVpnConfiguredVrfs OBJECT-TYPE
+   SYNTAX        Unsigned32
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "The number of VRFs which are configured on this node."
+::= { mplsVpnScalars 1 }
+
+mplsVpnActiveVrfs OBJECT-TYPE
+   SYNTAX        Unsigned32
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "The number of VRFs which are active on this node.
+        That is, those whose operStatus = Up (1)."
+::= { mplsVpnScalars 2 }
+
+-- VPN Interface Configuration Table
+
+mplsVpnInterfaceConfTable  OBJECT-TYPE
+   SYNTAX        SEQUENCE OF MplsVpnInterfaceConfEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "This table specifies per-interface MPLS capability
+        and associated information."
+   ::= { mplsVpnConf 1 }
+
+mplsVpnInterfaceConfEntry OBJECT-TYPE
+   SYNTAX        MplsVpnInterfaceConfEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "An entry in this table is created by an LSR for
+        every interface capable of supporting MPLS/BGP VPN.
+        Each entry in this table is meant to correspond to
+        an entry in the Interfaces Table."
+   INDEX       { mplsVpnVrfName, mplsVpnInterfaceConfIndex }
+      ::= { mplsVpnInterfaceConfTable 1 }
+
+MplsVpnInterfaceConfEntry ::= SEQUENCE {
+  mplsVpnInterfaceConfIndex             InterfaceIndex,
+  mplsVpnInterfaceLabelEdgeType         INTEGER,
+  mplsVpnInterfaceVpnClassification     INTEGER,
+  mplsVpnInterfaceIpAddress             InetAddress,
+  mplsVpnInterfaceIpAddressMask         InetAddress,
+  mplsVpnInterfaceConfRowStatus         RowStatus
+}
+
+mplsVpnInterfaceConfIndex OBJECT-TYPE
+   SYNTAX        InterfaceIndex
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This is a unique index for an entry in the
+        MplsVPNInterfaceConfTable."
+   REFERENCE
+       "RFC 2233 - The Interfaces Group MIB using SMIv2,
+        McCloghrie, K., and F. Kastenholtz, Nov. 1997"
+   ::= { mplsVpnInterfaceConfEntry 1 }
+
+mplsVpnInterfaceLabelEdgeType OBJECT-TYPE
+   SYNTAX  INTEGER { providerEdge (1),
+                     customerEdge (2)
+                   }
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "Either the providerEdge(1) (PE) or customerEdge(2)
+       (CE) bit MUST be set."
+   DEFVAL { providerEdge }
+   ::= { mplsVpnInterfaceConfEntry 2 }
+
+mplsVpnInterfaceVpnClassification OBJECT-TYPE
+   SYNTAX        INTEGER { carrierOfCarrier (1),
+                           enterprise (2),
+                           interProvider (3)
+   

@@ -1,0 +1,406 @@
+-- *****************************************************************
+-- CISCO-IETF-MPLS-TE-P2MP-STD-MIB.my:
+--   
+-- June 2007, Markus Stenberg
+--   
+-- Copyright (c) 2007, 2009 by cisco Systems, Inc.
+-- All rights reserved.
+--   
+-- *****************************************************************
+
+CISCO-IETF-MPLS-TE-P2MP-STD-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    Unsigned32,
+    Counter32,
+    Counter64,
+    TimeTicks
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+    TruthValue,
+    RowStatus,
+    StorageType,
+    TimeStamp
+        FROM SNMPv2-TC
+    MplsPathIndexOrZero,
+    MplsLabel
+        FROM MPLS-TC-STD-MIB
+    MplsIndexType
+        FROM MPLS-LSR-STD-MIB
+    mplsTunnelIndex,
+    mplsTunnelInstance,
+    mplsTunnelIngressLSRId,
+    mplsTunnelEgressLSRId
+        FROM MPLS-TE-STD-MIB
+    IndexInteger,
+    IndexIntegerNextFree
+        FROM DIFFSERV-MIB
+    InetAddress,
+    InetAddressType
+        FROM INET-ADDRESS-MIB
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    ciscoExperiment
+        FROM CISCO-SMI;
+
+
+cmplsTeP2mpStdMIB MODULE-IDENTITY
+    LAST-UPDATED    "200909300000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service 
+
+            Postal:  
+            170 W Tasman Drive 
+            San Jose, CA  95134 
+            USA 
+
+            Tel: +1 800 553-NETS 
+
+            E-mail: cs-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB module contains managed object definitions
+        for Point-to-Multipoint (P2MP) MPLS Traffic Engineering (TE)
+        defined in:
+        1. Signaling Requirements for Point-to-Multipoint
+           Traffic-Engineered MPLS Label Switched Paths (LSPs),
+           S. Yasukawa, RFC 4461, April 2006.
+        2. Extensions to Resource Reservation Protocol - Traffic
+           Engineering (RSVP-TE) for Point-to-Multipoint TE Label
+           Switched Paths (LSPs), Aggarwal, R., Papadimitriou, D.,
+           and Yasukawa, S., RFC 4875, May 2007."
+    REVISION        "200909300000Z"
+    DESCRIPTION
+        "Added the following cmplsTeP2mpTunnelBranchInIfIndex"
+    REVISION        "200909010000Z"
+    DESCRIPTION
+        "Added the following new objects to
+        CmplsTeP2mpTunnelBranchPerfEntry:
+        cmplsTeP2mpTunnelBranchLocalLabel,
+        cmplsTeP2mpTunnelBranchOutIfIndex,
+        cmplsTeP2mpTunnelBranchOutLabel,
+        cmplsTeP2mpTunnelBranchSignalArea."
+    REVISION        "200905070000Z"
+    DESCRIPTION
+        "Ciscoized version of draft-ietf-mpls-p2mp-te-mib-09.txt"
+    ::= { ciscoExperiment 142 }
+
+
+-- Top level components of this MIB module.
+--   
+-- notifications
+
+cmplsTeP2mpNotifications  OBJECT IDENTIFIER
+    ::= { cmplsTeP2mpStdMIB 0 }
+
+-- tables, scalars
+
+cmplsTeP2mpScalars  OBJECT IDENTIFIER
+    ::= { cmplsTeP2mpStdMIB 1 }
+
+cmplsTeP2mpObjects  OBJECT IDENTIFIER
+    ::= { cmplsTeP2mpStdMIB 2 }
+
+-- conformance
+
+cmplsTeP2mpConformance  OBJECT IDENTIFIER
+    ::= { cmplsTeP2mpStdMIB 3 }
+
+
+-- MPLS P2MP Tunnel scalars.
+
+cmplsTeP2mpTunnelConfigured OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of P2MP tunnels configured on this device. A
+        tunnel is considered configured if the mplsTunnelRowStatus
+        in MPLS-TE-STD-MIB is active(1)."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004." 
+    ::= { cmplsTeP2mpScalars 1 }
+
+cmplsTeP2mpTunnelActive OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of P2MP tunnels active on this device. A
+        tunnel is considered active if the mplsTunnelOperStatus
+        in MPLS-TE-STD-MIB is up(1)."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004." 
+    ::= { cmplsTeP2mpScalars 2 }
+
+cmplsTeP2mpTunnelTotalMaxHops OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum number of hops that can be specified for an
+        entire P2MP tunnel on this device. This object should be
+        used in conjunction with mplsTunnelMaxHops in
+        MPLS-TE-STD-MIB that is used in the context of P2MP tunnels
+        to express the maximum number of hops to any individual
+        destination of a P2MP tunnel that can be configured on this
+        device. cmplsTeP2mpTunnelTotalMaxHops would normally be set
+        larger than or equal to mplsTunnelMaxHops."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004." 
+    ::= { cmplsTeP2mpScalars 3 }
+-- End of MPLS Tunnel scalars.
+--   
+-- MPLS P2MP tunnel table.
+
+cmplsTeP2mpTunnelTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CmplsTeP2mpTunnelEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The cmplsTeP2mpTunnelTable allows new P2MP MPLS tunnels to be
+        created between an LSR and one or more remote end-points,
+        and existing P2MP tunnels to be reconfigured or removed.
+
+        This table sparse augments mplsTunnelTable in
+        MPLS-TE-STD-MIB such that entries in that table can be
+        flagged as point-to-multipoint, and can be configured and
+        monitored appropriately."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004."
+    ::= { cmplsTeP2mpObjects 1 }
+
+cmplsTeP2mpTunnelEntry OBJECT-TYPE
+    SYNTAX          CmplsTeP2mpTunnelEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry in this table represents a P2MP MPLS tunnel.
+        An entry can be created by a network administrator or by an
+        SNMP agent as instructed by an MPLS signaling protocol.
+
+        An entry in this table MUST correspond to an entry in the
+        mplsTunnelTable in MPLS-TE-STD-MIB. This table shares index
+        objects with that table and sparse augments that table.
+
+        Thus, an entry in this table can only be created at the same
+        time as or after a corresponding entry in mplsTunnelTable,
+        and an entry in mplsTunnelTable cannot be deleted while a
+        corresponding entry exists in this table.
+
+        This table entry includes a row status object, but
+        administrative and operational statuses should be taken from
+        mplsTunnelAdminStatus and mplsTunnelOperStatus in the
+        corresponding entry in mplsTunnelTable."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004."
+    INDEX           {
+                        mplsTunnelIndex,
+                        mplsTunnelInstance,
+                        mplsTunnelIngressLSRId,
+                        mplsTunnelEgressLSRId
+                    } 
+    ::= { cmplsTeP2mpTunnelTable 1 }
+
+CmplsTeP2mpTunnelEntry ::= SEQUENCE {
+        cmplsTeP2mpTunnelP2mpIntegrity TruthValue,
+        cmplsTeP2mpTunnelBranchRole    INTEGER,
+        cmplsTeP2mpTunnelP2mpXcIndex   MplsIndexType,
+        cmplsTeP2mpTunnelRowStatus     RowStatus,
+        cmplsTeP2mpTunnelStorageType   StorageType
+}
+
+cmplsTeP2mpTunnelP2mpIntegrity OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Denotes whether or not P2MP Integrity is required for this
+        tunnel.
+
+        If P2MP integrity is operational on a P2MP tunnel then the
+        failure of the path to any of the tunnel destinations should
+        cause the teardown of the entire P2MP tunnel."
+    REFERENCE
+        "RFC 4875 - Extensions to Resource Reservation Protocol -
+            Traffic Engineering (RSVP-TE) for Point-to-Multipoint TE
+            Label Switched Paths (LSPs), R. Aggarwal, D. Papadimitriou,
+            and S. Yasukawa, May 2007."
+    DEFVAL          { false } 
+    ::= { cmplsTeP2mpTunnelEntry 2 }
+
+cmplsTeP2mpTunnelBranchRole OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        notBranch(1),
+                        branch(2),
+                        bud(3)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This value supplements the value in the object
+        mplsTunnelRole in MPLS-TE-STD-MIB that indicates the role
+        of this LSR in the tunnel represented by this entry in
+        cmplsTeP2mpTunnelTable.
+
+        mplsTunnelRole may take any of the values:
+           head(1),
+           transit(2),
+           tail(3),
+           headTail(4)
+
+        If this LSR is an ingress and there is exactly one
+        out-segment, mplsTunnelRole should contain the value
+        head(1), and cmplsTeP2mpTunnelBranchRole should have the
+        value notBranch(1).
+
+        If this LSR is an ingress with more than one out segment,
+        mplsTunnelRole should contain the value head(1), and
+        cmplsTeP2mpTunnelBranchRole should have the value branch(2).
+
+        If this LSR is an ingress, an egress, and there is one or
+        more out-segments, mplsTunnelRole should contain the value
+        headTail(4), and cmplsTeP2mpTunnelBranchRole should have the
+        value bud(3).
+
+        If this LSR is a transit with exactly one out-segment,
+        mplsTunnelRole should contain the value transit(2), and
+        cmplsTeP2mpTunnelBranchRole should have the value
+        notBranch(1).
+
+        If this LSR is a transit with more than one out-segment,
+        mplsTunnelRole should contain the value transit(2), and
+        cmplsTeP2mpTunnelBranchRole should have the value branch(2).
+
+        If this LSR is a transit with one or more out-segments and
+        is also an egress, mplsTunnelRole should contain the value
+        transit(2), and cmplsTeP2mpTunnelBranchRole should have the
+        value bud(3).
+
+        If this LSR is an egress with no out-segment and is not the
+        ingress, mplsTunnelRole should contain the value tail(3),
+        and cmplsTeP2mpTunnelBranchRole should have the value
+        notBranch(1).
+
+        If this LSR is an egress and has one or more out-segments,
+        mplsTunnelRole should contain the value transit(1), and
+        cmplsTeP2mpTunnelBranchRole should have the value bud(3)."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004."
+    DEFVAL          { notBranch } 
+    ::= { cmplsTeP2mpTunnelEntry 3 }
+
+cmplsTeP2mpTunnelP2mpXcIndex OBJECT-TYPE
+    SYNTAX          MplsIndexType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object contains the value of mplsXCIndex, the primary
+        index of the mplsXCTable for all cross-connect entries for
+        this P2MP LSP.
+
+        If no XC entries have been created yet, this object must
+        return zero.
+
+        The set of entries in the mplsXCTable for this P2MP LSP can
+        be walked by reading Get-or-GetNext starting with the three
+        indexes to mplsXCTable set as:
+          mplsXCIndex            = the value of this object
+          mplsXCInSegmentIndex   = 0x0
+          mplsXCOutSegmentIndex  = 0x0"
+    REFERENCE
+        "RFC 3813 - Multiprotocol Label Switching (MPLS) Label
+            Switching (LSR) Router Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T.  Nadeau, June
+            2004." 
+    ::= { cmplsTeP2mpTunnelEntry 4 }
+
+cmplsTeP2mpTunnelRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This variable is used to create, modify, and/or delete a row
+        in this table.  When a row in this table is in active(1)
+        state, no objects in that row can be modified by the agent
+        except cmplsTeP2mpTunnelRowStatus and
+        cmplsTeP2mpTunnelStorageType.
+        This object and mplsTunnelRowStatus in the corresponding
+        entry in mplsTunnelTable in MPLS-TE-STD-MIB should be
+        managed together. No objects in a row in this table can be
+        modified when the mplsTunnelRowStatus object in the
+        corresponding row in mplsTunnelTable has value active(1).
+
+        Note that no admin or oper status objects are provided in
+        this table. The administrative and operational status of
+        P2MP tunnels is taken from the values of
+        mplsTunnelAdminStatus and mplsTunnelOperStatus in the
+        corresponding row mplsTunnelTable."
+    REFERENCE
+        "RFC 3812 - Multiprotocol Label Switching (MPLS) Traffic
+            Engineering (TE) Management Information Base (MIB),
+            Srinivasan, C., Viswanathan, A., and T. Nadeau, June 2004." 
+    ::= { cmplsTeP2mpTunnelEntry 5 }
+
+cmplsTeP2mpTunnelStorageType OBJECT-TYPE
+    SYNTAX          StorageType
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The storage type for this tunnel entry.
+        Conceptual rows having the value 'permanent' need not allow
+        write-access to any columnar objects in the row."
+    DEFVAL          { volatile } 
+    ::= { cmplsTeP2mpTunnelEntry 6 }
+ 
+
+
+-- End of cmplsTeP2mpTunnelTable
+--   
+-- MPLS P2MP tunnel destination table.
+
+cmplsTeP2mpTunnelSubGroupIDNext OBJECT-TYPE
+    SYNTAX          IndexIntegerNextFree (0..65535)
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object contains an unused value for
+        cmplsTeP2mpTunnelDestSubGroupID, or a zero to indicate that
+        none exists. Negative values are not allowed, as they do not
+        correspond to valid values of
+        cmplsTeP2mpTunnelDestSubGroupID.
+
+        Note that this object offers an unused value for an
+        cmplsTeP2mpTunnelDestSubGroupID value at the local LSR when
+        it is a sub-group originator. In other cases, the value of
+        cmplsTeP2mpTunnelDestSubGroupID SHOULD be taken from the
+        received value signaled by the signaling protocol and
+        corresponds to the value in
+        cmplsTeP2mpTunnelDestSrcSubGroupID." 
+    ::= { cmplsTeP2mpObjects 2 }
+
+cmplsTeP2mpTunnelDestTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CmplsTeP2mpTunnelDestEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The cmplsTeP2mpTu

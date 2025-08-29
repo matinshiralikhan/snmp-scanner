@@ -1,0 +1,1232 @@
+-- ====================================================================
+-- Copyright (c) 2004-2013 Hangzhou H3C Tech. Co., Ltd.  All rights reserved.
+--
+-- Description: The MIB is designed to get IPsec tunnels' statistic information.
+-- Reference:
+-- Version: 1.0
+-- History:
+--   V1.0: The initial version created by Wanghaisheng and Weiyanheng.
+-- =====================================================================
+HH3C-IPSEC-MONITOR-V2-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        ifIndex
+            FROM RFC1213-MIB
+        InterfaceIndex
+            FROM IF-MIB
+        DisplayString, TEXTUAL-CONVENTION, TruthValue
+            FROM SNMPv2-TC
+        Integer32, Counter32, Counter64, OBJECT-TYPE,
+        MODULE-IDENTITY, Gauge32, NOTIFICATION-TYPE, Unsigned32
+            FROM SNMPv2-SMI
+        InetAddressType, InetAddress
+            FROM INET-ADDRESS-MIB
+        MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+            FROM SNMPv2-CONF
+        hh3cCommon
+            FROM HH3C-OID-MIB;
+
+    hh3cIPsecMonitorV2 MODULE-IDENTITY
+        LAST-UPDATED "201206270000Z"            -- Jun. 27, 2012  GMT
+        ORGANIZATION
+            "Hangzhou H3C Tech. Co., Ltd."
+        CONTACT-INFO
+            "Platform Team Hangzhou H3C Tech. Co., Ltd.
+            Hai-Dian District Beijing P.R. China
+            http://www.h3c.com
+            Zip:100085"
+        DESCRIPTION
+            "The MIB is designed to get statistic information of IPsec tunnels.
+             With this MIB, we can get information of a certain tunnel or all
+             tunnels."
+        REVISION
+            "201206270000Z"
+        DESCRIPTION
+            "Initial version."
+        ::= { hh3cCommon 126 }
+
+    Hh3cIPsecDiffHellmanGrpV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The Diffie Hellman Group used in the IKE and IPsec negotiations.
+             invalidGroup(2147483647) is defined as invalid value."
+        SYNTAX INTEGER {
+            none(0),
+            dhGroup1(1),
+            dhGroup2(2),
+            dhGroup5(5),
+            dhGroup14(14),
+            dhGroup24(24),
+            invalidGroup(2147483647)
+        }
+
+    Hh3cIPsecEncapModeV2        ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The encapsulation mode used by an IPsec Phase-2 Tunnel.
+             invalidMode(2147483647) is defined as invalid value."
+        SYNTAX INTEGER {
+            tunnel(1),
+            transport(2),
+            invalidMode(2147483647)
+        }
+
+    Hh3cIPsecEncryptAlgoV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The encryption algorithm used in the IKE and IPsec negotiations.
+             invalidAlg(2147483647) is defined as invalid value."
+        SYNTAX INTEGER {
+            none(0),
+            desCbc(1),
+            ideaCbc(2),
+            blowfishCbc(3),
+            rc5R16B64Cbc(4),
+            tripleDesCbc(5),
+            castCbc(6),
+            aesCbc(7),
+            nsaCbc(8),
+            aesCbc128(9),
+            aesCbc192(10),
+            aesCbc256(11),
+            aesCtr(12),
+            aesCamelliaCbc(13),
+            rc4(14),
+            invalidAlg(2147483647)
+        }
+
+    Hh3cIPsecAuthAlgoV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The authentication algorithm used in the IKE negotiations.
+             invalidAlg(2147483647) is defined as invalid value."
+        SYNTAX INTEGER {
+            none(0),
+            md5(1),
+            sha1(2),
+            sha256(3),
+            sha384(4),
+            sha512(5),
+            invalidAlg(2147483647)
+        }
+
+    Hh3cIPsecSaProtocolV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The protocol of security association."
+        SYNTAX INTEGER {
+            reserved(0),
+            ah(2),
+            esp(3),
+            ipcomp(4)
+        }
+
+    Hh3cIPsecIDTypeV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The type of IPsec Identity."
+        SYNTAX INTEGER {
+            reserved(0),
+            ipv4Addr(1),
+            fqdn(2),         -- fully-qualified domain name
+            userFqdn(3),     -- fully-qualified username
+            ipv4AddrSubnet(4),
+            ipv6Addr(5),
+            ipv6AddrSubnet(6),
+            ipv4AddrRange(7),
+            ipv6AddrRange(8),
+            derAsn1Dn(9),    -- the binary DER encoding of an ASN.1 X.500 Distinguished
+                             -- Name [X.501] of the princIPal whose certificates are
+                             -- being exchanged to establish the SA.
+            derAsn1Gn(10),   -- the binary DER encoding of an ASN.1 X.500 GeneralName
+                             -- [X.509] of the princIPal whose certificates are being
+                             -- exchanged to establish the SA.
+            keyId(11)        -- specifies an opaque byte stream which may be used to
+                             -- pass vendor-specific information necessary to identify
+                             -- which pre-shared key should be used to authenticate
+                             -- Aggressive mode negotiations.
+        }
+
+    Hh3cIPsecTrafficTypeV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The type of the data flow."
+        SYNTAX INTEGER {
+            ipv4Addr(1),
+            ipv4AddrSubnet(4),
+            ipv6Addr(5),
+            ipv6AddrSubnet(6),
+            ipv4AddrRange(7),
+            ipv6AddrRange(8)
+        }
+
+    Hh3cIPsecNegoTypeV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The type of key used by an IPsec Phase-2 Tunnel.
+            invalidType(2147483647) is defined as invalid value."
+        SYNTAX INTEGER {
+            ike(1),
+            manual(2),
+            invalidType(2147483647)
+        }
+
+    Hh3cIPsecTunnelStateV2   ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The state of IPsec tunnel."
+        SYNTAX INTEGER {
+            active(1),
+            timeout(2)
+        }
+
+-- ========================================================================
+-- Node definitions
+-- ========================================================================
+-- Begin the node of hh3cIPsecObjectsV2.
+
+    hh3cIPsecObjectsV2 OBJECT IDENTIFIER ::= { hh3cIPsecMonitorV2 1 }
+
+-- =======================================
+-- Begin the hh3cIPsecScalarObjectsV2.
+-- =======================================
+    hh3cIPsecScalarObjectsV2 OBJECT IDENTIFIER ::= { hh3cIPsecObjectsV2 1 }
+
+    hh3cIPsecMIBVersion OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "Version string of this MIB."
+        ::= { hh3cIPsecScalarObjectsV2 1 }
+
+-- ===============================================
+-- Begin the table of hh3cIPsecTunnelV2Table.
+-- ===============================================
+
+    hh3cIPsecTunnelV2Table OBJECT-TYPE
+        SYNTAX SEQUENCE OF Hh3cIPsecTunnelV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The IPsec Phase-2 Tunnel Table.  There is one entry in this
+            table for each active IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecObjectsV2 2 }
+
+    hh3cIPsecTunnelV2Entry OBJECT-TYPE
+        SYNTAX Hh3cIPsecTunnelV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Information about hh3cIPsecTunnelV2Table."
+        INDEX { hh3cIPsecTunIndexV2 }
+        ::= { hh3cIPsecTunnelV2Table 1 }
+
+    Hh3cIPsecTunnelV2Entry ::=
+        SEQUENCE {
+            hh3cIPsecTunIndexV2
+                Integer32,
+            hh3cIPsecTunIfIndexV2
+                InterfaceIndex,
+            hh3cIPsecTunIKETunnelIndexV2
+                Integer32,
+            hh3cIPsecTunIKETunLocalIDTypeV2
+                Hh3cIPsecIDTypeV2,
+            hh3cIPsecTunIKETunLocalIDVal1V2
+                DisplayString,
+            hh3cIPsecTunIKETunLocalIDVal2V2
+                DisplayString,
+            hh3cIPsecTunIKETunRemoteIDTypeV2
+                Hh3cIPsecIDTypeV2,
+            hh3cIPsecTunIKETunRemoteIDVal1V2
+                DisplayString,
+            hh3cIPsecTunIKETunRemoteIDVal2V2
+                DisplayString,
+            hh3cIPsecTunLocalAddrTypeV2
+                InetAddressType,
+            hh3cIPsecTunLocalAddrV2
+                InetAddress,
+            hh3cIPsecTunRemoteAddrTypeV2
+                InetAddressType,
+            hh3cIPsecTunRemoteAddrV2
+                InetAddress,
+            hh3cIPsecTunKeyTypeV2
+                Hh3cIPsecNegoTypeV2,
+            hh3cIPsecTunEncapModeV2
+                Hh3cIPsecEncapModeV2,
+            hh3cIPsecTunInitiatorV2
+                INTEGER,
+            hh3cIPsecTunLifeSizeV2
+                Gauge32,
+            hh3cIPsecTunLifeTimeV2
+                Integer32,
+            hh3cIPsecTunRemainTimeV2
+                Integer32,
+            hh3cIPsecTunActiveTimeV2
+                Integer32,
+            hh3cIPsecTunRemainSizeV2
+                Gauge32,
+            hh3cIPsecTunTotalRefreshesV2
+                Counter32,
+            hh3cIPsecTunCurrentSaInstancesV2
+                Gauge32,
+            hh3cIPsecTunInSaEncryptAlgoV2
+                Hh3cIPsecEncryptAlgoV2,
+            hh3cIPsecTunInSaAhAuthAlgoV2
+                Hh3cIPsecAuthAlgoV2,
+            hh3cIPsecTunInSaEspAuthAlgoV2
+                Hh3cIPsecAuthAlgoV2,
+            hh3cIPsecTunDiffHellmanGrpV2
+                Hh3cIPsecDiffHellmanGrpV2,
+            hh3cIPsecTunOutSaEncryptAlgoV2
+                Hh3cIPsecEncryptAlgoV2,
+            hh3cIPsecTunOutSaAhAuthAlgoV2
+                Hh3cIPsecAuthAlgoV2,
+            hh3cIPsecTunOutSaEspAuthAlgoV2
+                Hh3cIPsecAuthAlgoV2,
+            hh3cIPsecTunPolicyNameV2
+                DisplayString,
+            hh3cIPsecTunPolicyNumV2
+                Integer32,
+            hh3cIPsecTunStatusV2
+                INTEGER
+        }
+
+    hh3cIPsecTunIndexV2 OBJECT-TYPE
+        SYNTAX Integer32 (1..2147483647)
+        MAX-ACCESS accessible-for-notify
+        STATUS current
+        DESCRIPTION
+            "The index of IPsec Phase-2 Tunnel Table.  The value of
+             the index is a number which begins at one and is
+             incremented with each tunnel that is created.  The
+             value of this object will wrap at 2147483647."
+        ::= { hh3cIPsecTunnelV2Entry 1 }
+
+    hh3cIPsecTunIfIndexV2 OBJECT-TYPE
+        SYNTAX InterfaceIndex
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The interface index( the ifIndex of ifTable )."
+        ::= { hh3cIPsecTunnelV2Entry 2 }
+
+    hh3cIPsecTunIKETunnelIndexV2 OBJECT-TYPE
+        SYNTAX Integer32 (1..2147483647)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The index of the associated IPsec Phase-1 IKE Tunnel
+             (IKETunIndex in the IKETunnelTable).  2147483647 is defined as
+             invalid value. "
+        ::= { hh3cIPsecTunnelV2Entry 3 }
+
+    hh3cIPsecTunIKETunLocalIDTypeV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecIDTypeV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the local peer identity for the associated IPsec
+            Phase-1 IKE Tunnel (IKETunLocalType in the IKETunnelTable)."
+        ::= { hh3cIPsecTunnelV2Entry 4 }
+
+    hh3cIPsecTunIKETunLocalIDVal1V2 OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The value of the local peer identity for the associated IPsec
+            Phase-1 IKE Tunnel (IKETunLocalValue1 in the IKETunnelTable).
+
+            If the local peer type is ipv4Addr/ipv6Addr, this is the IP address
+            used to identify the local peer.
+
+            If the local peer type is ipv4AddrSubnet/ipv6AddrSubnet, this is
+            the subnet address.
+
+            If the local peer type is ipv4AddrRange/ipv6AddrRange, this is
+            the beginning IP address of the range.
+
+            If the local peer type is fqdn/userFqdn, this is the host name
+            used to identify the local peer.
+
+            If the local peer type is derAsn1Dn, this is the binary DER
+            encoding of an ASN.1 X.500 Distinguished Name [X.501] of the
+            principal whose certificates are being exchanged to establish
+            the SA.
+
+            If the local peer type is derAsn1Gn, this is the binary DER
+            encoding of an ASN.1 X.500 GeneralName [X.509] of the principal
+            whose certificates are being exchanged to establish the SA.
+
+            If the local peer type is keyId, this is an opaque byte
+            stream which may be used to pass vendor-specific information
+            necessary to identify which pre-shared key should be used to
+            authenticate Aggressive mode negotiations."
+        ::= { hh3cIPsecTunnelV2Entry 5 }
+
+    hh3cIPsecTunIKETunLocalIDVal2V2 OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The second specification of the local peer's IP address for the
+            associated IPsec Phase-1 IKE Tunnel (IKETunLocalValue2 in the
+            IKETunnelTable).
+
+            If the local peer type is ipv4AddrSubnet/ipv6AddrSubnet, this
+            is the subnet mask.
+
+            If the local peer type is ipv4AddrRange/ipv6AddrRange, this is
+            the ending IP address of the range.
+
+            If the local peer type is others, this is a zero-length string."
+        ::= { hh3cIPsecTunnelV2Entry 6 }
+
+    hh3cIPsecTunIKETunRemoteIDTypeV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecIDTypeV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the remote peer identity for the associated IPsec
+            Phase-1 IKE Tunnel (IKETunRemoteType in the IKETunnelTable)."
+        ::= { hh3cIPsecTunnelV2Entry 7 }
+
+    hh3cIPsecTunIKETunRemoteIDVal1V2 OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The value of the remote peer identity for the associated IPsec
+            Phase-1 IKE Tunnel (IKETunRemoteValue1 in the IKETunnelTable).
+
+            If the remote peer type is ipv4Addr/ipv6Addr, this is the IP address
+            used to identify the remote peer.
+
+            If the remote peer type is ipv4AddrSubnet/ipv6AddrSubnet, this is
+            the subnet address.
+
+            If the remote peer type is ipv4AddrRange/ipv6AddrRange, this is
+            the beginning IP address of the range.
+
+            If the remote peer type is fqdn/userFqdn, this is the host name
+            used to identify the remote peer.
+
+            If the remote peer type is derAsn1Dn, this is the binary DER
+            encoding of an ASN.1 X.500 Distinguished Name [X.501] of the
+            principal whose certificates are being exchanged to establish
+            the SA.
+
+            If the remote peer type is derAsn1Gn, this is the binary DER
+            encoding of an ASN.1 X.500 GeneralName [X.509] of the principal
+            whose certificates are being exchanged to establish the SA.
+
+            If the remote peer type is keyId, this is an opaque byte
+            stream which may be used to pass vendor-specific information
+            necessary to identify which pre-shared key should be used to
+            authenticate Aggressive mode negotiations."
+        ::= { hh3cIPsecTunnelV2Entry 8 }
+
+    hh3cIPsecTunIKETunRemoteIDVal2V2 OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The second specification of the remote peer's IP address for the
+            associated IPsec Phase-1 IKE Tunnel(IKETunRemoteValue2 in the
+            IKETunnelTable).
+
+            If the remote peer type is ipv4AddrSubnet/ipv6AddrSubnet, this
+            is the subnet mask.
+
+            If the remote peer type is ipv4AddrRange/ipv6AddrRange, this is
+            the ending IP address of the range.
+
+            If the remote peer type is others, this is a zero-length string."
+        ::= { hh3cIPsecTunnelV2Entry 9 }
+
+    hh3cIPsecTunLocalAddrTypeV2 OBJECT-TYPE
+        SYNTAX InetAddressType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the IP address for the local peer of the IPsec Phase-2
+            Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 10 }
+
+    hh3cIPsecTunLocalAddrV2 OBJECT-TYPE
+        SYNTAX InetAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The IP address of the local peer for the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 11 }
+
+    hh3cIPsecTunRemoteAddrTypeV2 OBJECT-TYPE
+        SYNTAX InetAddressType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the IP address for the remote peer of the IPsec Phase-2
+             Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 12 }
+
+    hh3cIPsecTunRemoteAddrV2 OBJECT-TYPE
+        SYNTAX InetAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The IP address of the remote peer for the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 13 }
+
+    hh3cIPsecTunKeyTypeV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecNegoTypeV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The key negotiate mode used by the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 14 }
+
+    hh3cIPsecTunEncapModeV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecEncapModeV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The encapsulation mode used by the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 15 }
+
+    hh3cIPsecTunInitiatorV2 OBJECT-TYPE
+        SYNTAX INTEGER
+            {
+                local(1),
+                remote(2),
+                none(2147483647)
+            }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The initiator of this IPsec tunnel.  Value none is used for manual
+             IPsec tunnel, for there is no initiator or responder in this method."
+        ::= { hh3cIPsecTunnelV2Entry 16 }
+
+    hh3cIPsecTunLifeSizeV2 OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The negotiated LifeSize of the IPsec Phase-2 Tunnel in kilobytes.
+             0 is defined as invalid value."
+        ::= { hh3cIPsecTunnelV2Entry 17 }
+
+    hh3cIPsecTunLifeTimeV2 OBJECT-TYPE
+        SYNTAX Integer32 (1..2147483647)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The negotiated LifeTime of the IPsec Phase-2 Tunnel in seconds.
+             2147483647 is defined as invalid value."
+        ::= { hh3cIPsecTunnelV2Entry 18 }
+
+    hh3cIPsecTunRemainTimeV2 OBJECT-TYPE
+        SYNTAX Integer32 (0..2147483647)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The remain time of SA in seconds.  2147483647 is defined as invalid
+             value."
+        ::= { hh3cIPsecTunnelV2Entry 19 }
+
+    hh3cIPsecTunActiveTimeV2 OBJECT-TYPE
+        SYNTAX Integer32 (0..2147483647)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The duration the IPsec Phase-2 Tunnel has been active in
+             hundredths of seconds.  2147483647 is defined as invalid value."
+        ::= { hh3cIPsecTunnelV2Entry 20 }
+
+    hh3cIPsecTunRemainSizeV2 OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The remain LifeSize of SA in kilobytes.  0 is defined as
+             invalid value."
+        ::= { hh3cIPsecTunnelV2Entry 21 }
+
+    hh3cIPsecTunTotalRefreshesV2 OBJECT-TYPE
+        SYNTAX Counter32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of security association refreshing performed."
+        ::= { hh3cIPsecTunnelV2Entry 22 }
+
+    hh3cIPsecTunCurrentSaInstancesV2 OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The number of security associations which are currently active
+             or expiring."
+        ::= { hh3cIPsecTunnelV2Entry 23 }
+
+    hh3cIPsecTunInSaEncryptAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecEncryptAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The encryption algorithm used by the inbound security association
+             of the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 24 }
+
+    hh3cIPsecTunInSaAhAuthAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecAuthAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The authentication algorithm used by the inbound authentication
+             header (AH) security association of the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 25 }
+
+    hh3cIPsecTunInSaEspAuthAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecAuthAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The authentication algorithm used by the inbound encapsulation
+             security protocol(ESP) security association of the IPsec
+             Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 26 }
+
+    hh3cIPsecTunDiffHellmanGrpV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecDiffHellmanGrpV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The Diffie Hellman Group used by the security association of the
+             IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 27 }
+
+    hh3cIPsecTunOutSaEncryptAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecEncryptAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The encryption algorithm used by the outbound security
+             association of the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 28 }
+
+    hh3cIPsecTunOutSaAhAuthAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecAuthAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The authentication algorithm used by the outbound
+             authentication header (AH) security association of
+             the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 29 }
+
+    hh3cIPsecTunOutSaEspAuthAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecAuthAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The authentication algorithm used by the outbound encapsulation
+             security protocol(ESP) security association of the IPsec
+             Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 30 }
+
+    hh3cIPsecTunPolicyNameV2 OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The policy name used by this IPsec tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 31 }
+
+    hh3cIPsecTunPolicyNumV2 OBJECT-TYPE
+        SYNTAX Integer32 (1..2147483647)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The sequence number of policy used by this IPsec tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 32 }
+
+    hh3cIPsecTunStatusV2 OBJECT-TYPE
+        SYNTAX INTEGER
+            {
+                initial(1),
+                ready(2),
+                rekeyed(3),
+                closed(4)
+            }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The status of the IPsec Tunnel."
+        ::= { hh3cIPsecTunnelV2Entry 33 }
+
+-- ===============================================
+-- Begin the table of hh3cIPsecTunnelStatV2Table.
+-- ===============================================
+
+    hh3cIPsecTunnelStatV2Table OBJECT-TYPE
+        SYNTAX SEQUENCE OF Hh3cIPsecTunnelStatV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The IPsec Phase-2 Tunnel Statistics Table. "
+        ::= { hh3cIPsecObjectsV2 3 }
+
+    hh3cIPsecTunnelStatV2Entry OBJECT-TYPE
+        SYNTAX Hh3cIPsecTunnelStatV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Information about hh3cIPsecTunnelStatV2Table."
+        INDEX { hh3cIPsecTunIndexV2 }
+        ::= { hh3cIPsecTunnelStatV2Table 1 }
+
+    Hh3cIPsecTunnelStatV2Entry ::=
+        SEQUENCE {
+            hh3cIPsecTunInOctetsV2
+                Counter64,
+            hh3cIPsecTunInDecompOctetsV2
+                Counter64,
+            hh3cIPsecTunInPktsV2
+                Counter64,
+            hh3cIPsecTunInDropPktsV2
+                Counter64,
+            hh3cIPsecTunInReplayDropPktsV2
+                Counter64,
+            hh3cIPsecTunInAuthFailsV2
+                Counter64,
+            hh3cIPsecTunInDecryptFailsV2
+                Counter64,
+            hh3cIPsecTunOutOctetsV2
+                Counter64,
+            hh3cIPsecTunOutUncompOctetsV2
+                Counter64,
+            hh3cIPsecTunOutPktsV2
+                Counter64,
+            hh3cIPsecTunOutDropPktsV2
+                Counter64,
+            hh3cIPsecTunOutEncryptFailsV2
+                Counter64,
+            hh3cIPsecTunNoMemoryDropPktsV2
+                Counter64,
+            hh3cIPsecTunQueueFullDropPktsV2
+                Counter64,
+            hh3cIPsecTunInvalidLenDropPktsV2
+                Counter64,
+            hh3cIPsecTunTooLongDropPktsV2
+                Counter64,
+            hh3cIPsecTunInvalidSaDropPktsV2
+                Counter64
+        }
+
+    hh3cIPsecTunInOctetsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of octets received by this IPsec Phase-2 Tunnel.
+             This value is accumulated BEFORE determining whether or not the
+             packet should be decompressed."
+        ::= { hh3cIPsecTunnelStatV2Entry 1 }
+
+    hh3cIPsecTunInDecompOctetsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of decompressed octets received by this IPsec
+             Phase-2 Tunnel.  This value is accumulated AFTER the packet
+             is decompressed."
+        ::= { hh3cIPsecTunnelStatV2Entry 2 }
+
+    hh3cIPsecTunInPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets received by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 3 }
+
+    hh3cIPsecTunInDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped during receiving process
+             by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 4 }
+
+    hh3cIPsecTunInReplayDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped during
+             receiving process due to Anti-Replay process
+             by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 5 }
+
+    hh3cIPsecTunInAuthFailsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of inbound authentication's
+             which ended in failure by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 6 }
+
+    hh3cIPsecTunInDecryptFailsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of inbound decryption's
+             which ended in failure by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 7 }
+
+    hh3cIPsecTunOutOctetsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of octets sent by this IPsec Phase-2 Tunnel.
+             This value is accumulated AFTER determining whether or not
+             the packet should be compressed."
+        ::= { hh3cIPsecTunnelStatV2Entry 8 }
+
+    hh3cIPsecTunOutUncompOctetsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of uncompressed octets sent by this IPsec Phase-2
+             Tunnel.  This value is accumulated BEFORE the packet is compressed."
+        ::= { hh3cIPsecTunnelStatV2Entry 9 }
+
+    hh3cIPsecTunOutPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets sent by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 10 }
+
+    hh3cIPsecTunOutDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped during sending process
+             by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 11 }
+
+    hh3cIPsecTunOutEncryptFailsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of outbound encryption's which ended in failure
+             by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 12 }
+
+    hh3cIPsecTunNoMemoryDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped due to no enough memory by this
+             IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 13 }
+
+    hh3cIPsecTunQueueFullDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped due to queue full by this
+             IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 14 }
+
+    hh3cIPsecTunInvalidLenDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped due to invalid length packet
+             by this IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 15 }
+
+    hh3cIPsecTunTooLongDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped due to too long packet by this
+             IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 16 }
+
+    hh3cIPsecTunInvalidSaDropPktsV2 OBJECT-TYPE
+        SYNTAX Counter64
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The total number of packets dropped due to invalid SA by this
+             IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecTunnelStatV2Entry 17 }
+
+-- ===============================================
+-- Begin the table of hh3cIPsecSaV2Table.
+-- ===============================================
+
+    hh3cIPsecSaV2Table OBJECT-TYPE
+        SYNTAX SEQUENCE OF Hh3cIPsecSaV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The IPsec Phase-2 Security Protection Index Table.  This table
+             contains an entry for each active and expiring security association."
+        ::= { hh3cIPsecObjectsV2 4 }
+
+    hh3cIPsecSaV2Entry OBJECT-TYPE
+        SYNTAX Hh3cIPsecSaV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Information about hh3cIPsecSaV2Table."
+        INDEX { hh3cIPsecTunIndexV2,hh3cIPsecSaIndexV2 }
+        ::= { hh3cIPsecSaV2Table 1 }
+
+    Hh3cIPsecSaV2Entry ::=
+        SEQUENCE {
+            hh3cIPsecSaIndexV2
+                Integer32,
+            hh3cIPsecSaDirectionV2
+                INTEGER,
+            hh3cIPsecSaSpiValueV2
+                Unsigned32,
+            hh3cIPsecSaSecProtocolV2
+                Hh3cIPsecSaProtocolV2,
+            hh3cIPsecSaEncryptAlgoV2
+                Hh3cIPsecEncryptAlgoV2,
+            hh3cIPsecSaAuthAlgoV2
+                Hh3cIPsecAuthAlgoV2,
+            hh3cIPsecSaStatusV2
+                INTEGER
+        }
+
+    hh3cIPsecSaIndexV2 OBJECT-TYPE
+        SYNTAX Integer32 (1..2147483647)
+        MAX-ACCESS accessible-for-notify
+        STATUS current
+        DESCRIPTION
+            "The number of the Sa associated with the Phase-2 Tunnel
+             Table.  The value of this index is a number which begins
+             at one and is incremented with each Sa associated with
+             an IPsec Phase-2 Tunnel.  The value of this object will
+             wrap at 2,147,483,647."
+        ::= { hh3cIPsecSaV2Entry 1 }
+
+    hh3cIPsecSaDirectionV2 OBJECT-TYPE
+        SYNTAX INTEGER {
+            in(1),
+            out(2)
+        }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The direction of the SA."
+        ::= { hh3cIPsecSaV2Entry 2 }
+
+    hh3cIPsecSaSpiValueV2 OBJECT-TYPE
+        SYNTAX Unsigned32 (1..4294967295)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The value of the SPI."
+        ::= { hh3cIPsecSaV2Entry 3 }
+
+    hh3cIPsecSaSecProtocolV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecSaProtocolV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The security protocol of the SA."
+        ::= { hh3cIPsecSaV2Entry 4 }
+
+    hh3cIPsecSaEncryptAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecEncryptAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The encryption algorithm used by the security association
+             of the IPsec Phase-2 Tunnel."
+        ::= { hh3cIPsecSaV2Entry 5 }
+
+    hh3cIPsecSaAuthAlgoV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecAuthAlgoV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The authentication algorithm used by the SA."
+        ::= { hh3cIPsecSaV2Entry 6 }
+
+    hh3cIPsecSaStatusV2 OBJECT-TYPE
+        SYNTAX INTEGER {
+            active(1),
+            expiring(2)
+        }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The status of the SA."
+        ::= { hh3cIPsecSaV2Entry 7 }
+
+-- ===============================================
+-- Begin the table of hh3cIPsecTrafficV2Table.
+-- ===============================================
+
+    hh3cIPsecTrafficV2Table OBJECT-TYPE
+        SYNTAX SEQUENCE OF Hh3cIPsecTrafficV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The IPsec Phase-2 Tunnel Traffic Table. "
+        ::= { hh3cIPsecObjectsV2 5 }
+
+    hh3cIPsecTrafficV2Entry OBJECT-TYPE
+        SYNTAX Hh3cIPsecTrafficV2Entry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Information about hh3cIPsecTrafficV2Table."
+        INDEX { hh3cIPsecTunIndexV2 }
+        ::= { hh3cIPsecTrafficV2Table 1 }
+
+    Hh3cIPsecTrafficV2Entry ::=
+        SEQUENCE {
+            hh3cIPsecTrafficLocalTypeV2
+                Hh3cIPsecTrafficTypeV2,
+            hh3cIPsecTrafficLocalAddr1TypeV2
+                InetAddressType,
+            hh3cIPsecTrafficLocalAddr1V2
+                InetAddress,
+            hh3cIPsecTrafficLocalAddr2TypeV2
+                InetAddressType,
+            hh3cIPsecTrafficLocalAddr2V2
+                InetAddress,
+            hh3cIPsecTrafficLocalProtocol1V2
+                Integer32,
+            hh3cIPsecTrafficLocalProtocol2V2
+                Integer32,
+            hh3cIPsecTrafficLocalPort1V2
+                Integer32,
+            hh3cIPsecTrafficLocalPort2V2
+                Integer32,
+            hh3cIPsecTrafficRemoteTypeV2
+                Hh3cIPsecTrafficTypeV2,
+            hh3cIPsecTrafficRemAddr1TypeV2
+                InetAddressType,
+            hh3cIPsecTrafficRemAddr1V2
+                InetAddress,
+            hh3cIPsecTrafficRemAddr2TypeV2
+                InetAddressType,
+            hh3cIPsecTrafficRemAddr2V2
+                InetAddress,
+            hh3cIPsecTrafficRemoPro1V2
+                Integer32,
+            hh3cIPsecTrafficRemoPro2V2
+                Integer32,
+            hh3cIPsecTrafficRemPort1V2
+                Integer32,
+            hh3cIPsecTrafficRemPort2V2
+                Integer32
+    }
+
+    hh3cIPsecTrafficLocalTypeV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecTrafficTypeV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the local peer's traffic.  Possible values are:
+            1) A single IP address
+            2) An IP address range
+            3) An IP subnet"
+        ::= { hh3cIPsecTrafficV2Entry 1 }
+
+    hh3cIPsecTrafficLocalAddr1TypeV2 OBJECT-TYPE
+        SYNTAX InetAddressType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the first IP address specification for the local peer's
+            traffic."
+        ::= { hh3cIPsecTrafficV2Entry 2 }
+
+    hh3cIPsecTrafficLocalAddr1V2 OBJECT-TYPE
+        SYNTAX InetAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The first IP address specification of the local peer's traffic.
+
+            If the local peer's traffic type is single IP address, this is the
+            IP address.
+
+            If the local peer's traffic type is IP subnet, this is the subnet address.
+
+            If the local peer's traffic type is IP address range, this is the
+            beginning IP address of the range."
+        ::= { hh3cIPsecTrafficV2Entry 3 }
+
+    hh3cIPsecTrafficLocalAddr2TypeV2 OBJECT-TYPE
+        SYNTAX InetAddressType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the second IP address specification for the local peer's
+            traffic."
+        ::= { hh3cIPsecTrafficV2Entry 4 }
+
+    hh3cIPsecTrafficLocalAddr2V2 OBJECT-TYPE
+        SYNTAX InetAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The second IP address specification of the local peer's traffic.
+
+            If the local peer's traffic type is single IP address, this is the
+            IP address.
+
+            If the local peer's traffic type is IP subnet, this is the subnet mask.
+
+            If the local peer's traffic type is IP address range, this is the
+            ending IP address of the range."
+        ::= { hh3cIPsecTrafficV2Entry 5 }
+
+    hh3cIPsecTrafficLocalProtocol1V2 OBJECT-TYPE
+        SYNTAX Integer32 (0..255)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The first protocol number specification of the local peer's traffic.
+
+            If the protocol type of the local peer's traffic is single protocol,
+            this is the protocol number.
+
+            If the protocol type of the local peer's traffic is protocol range,
+            this is the beginning protocol number of the range."
+        ::= { hh3cIPsecTrafficV2Entry 6 }
+
+    hh3cIPsecTrafficLocalProtocol2V2 OBJECT-TYPE
+        SYNTAX Integer32 (0..255)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The second protocol number specification of the local peer's traffic.
+
+            If the protocol type of the local peer's traffic is single protocol,
+            this is the protocol number.
+
+            If the protocol type of the local peer's traffic is protocol range,
+            this is the ending protocol number of the range."
+        ::= { hh3cIPsecTrafficV2Entry 7 }
+
+    hh3cIPsecTrafficLocalPort1V2 OBJECT-TYPE
+        SYNTAX Integer32 (0..65535)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The first port number specification of the local peer's traffic.
+
+            If the port type of the local peer's traffic is single port, this is
+            the port number.
+
+            If the port type of the local peer's traffic is port range, this is
+            the beginning port number of the range."
+        ::= { hh3cIPsecTrafficV2Entry 8 }
+
+    hh3cIPsecTrafficLocalPort2V2 OBJECT-TYPE
+        SYNTAX Integer32 (0..65535)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The second port number specification of the local peer's traffic.
+
+            If the port type of the local peer's traffic is single port, this is
+            the port number.
+
+            If the port type of the local peer's traffic is port range, this is
+            the ending port number of the range."
+        ::= { hh3cIPsecTrafficV2Entry 9 }
+
+    hh3cIPsecTrafficRemoteTypeV2 OBJECT-TYPE
+        SYNTAX Hh3cIPsecTrafficTypeV2
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the remote peer's traffic.  Possible values are:
+            1) A single IP address
+            2) An IP address range
+            3) An IP subnet"
+        ::= { hh3cIPsecTrafficV2Entry 10 }
+
+    hh3cIPsecTrafficRemAddr1TypeV2 OBJECT-TYPE
+        SYNTAX InetAddressType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the first IP address specification for the remote peer's
+            traffic."
+        ::= { hh3cIPsecTrafficV2Entry 11 }
+
+    hh3cIPsecTrafficRemAddr1V2 OBJECT-TYPE
+        SYNTAX InetAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The first IP address specification of the remote peer's traffic.
+
+            If the remote traffic type is single IP address, this is the IP address.
+
+            If the remote traffic type is IP subnet, this is the subnet address.
+
+            If the remote traffic type is IP address range, this is the beginning
+            IP address of the range."
+        ::= { hh3cIPsecTrafficV2Entry 12 }
+
+    hh3cIPsecTrafficRemAddr2TypeV2 OBJECT-TYPE
+        SYNTAX InetAddressType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The type of the second IP address specification for the remote peer's
+            traffic."
+        ::= { hh3cIPsecTrafficV2Entry 13 }
+
+    hh3cIPsecTrafficRemAddr2V2 OBJECT-TYPE
+        SYNTAX InetAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The second IP address specification of the remote peer's traffic.
+
+            If the remote traffic type is single IP address, this is the IP address.
+
+            If the remote traffic type is IP subnet, this is the subnet mask.
+
+            If the remote traffic type is IP address range, this is the ending IP
+            address of the range."
+        ::= { hh3cIPsecTrafficV2Entry 14 }
+
+    hh3cIPsecTrafficRemoPro1V2 OBJECT-TYPE
+        SYNTAX Integer32 (0..255)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRI

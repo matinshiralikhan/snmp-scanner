@@ -1,0 +1,1015 @@
+
+-- ODS ENC Enterprise Specific MIB (June 17, 1991)
+
+-- In addition to the ODS MIB, the ENC agent also
+-- supports several objects under enterprises.23.
+
+ODS-ENC-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    enterprises, NetworkAddress, IpAddress, Counter, Gauge,
+        TimeTicks FROM RFC-1155-SMI
+    snmp FROM RFC-1158 ;
+
+DisplayString ::= OCTET STRING
+PhysAddress ::= OCTET STRING
+
+ods             OBJECT IDENTIFIER ::= { enterprises 50 }
+
+enc             OBJECT IDENTIFIER ::= { ods 1 }
+enBridge        OBJECT IDENTIFIER ::= { ods 2 }
+tokenRing       OBJECT IDENTIFIER ::= { ods 3 }
+trBridge        OBJECT IDENTIFIER ::= { ods 4 }
+
+encMib2         OBJECT IDENTIFIER ::= { enc 2 }
+encSystem       OBJECT IDENTIFIER ::= { encMib2 1 }
+encAdmin        OBJECT IDENTIFIER ::= { encMib2 2 }
+encBox          OBJECT IDENTIFIER ::= { encSystem 1 }
+encCards        OBJECT IDENTIFIER ::= { encSystem 2 }
+encPorts        OBJECT IDENTIFIER ::= { encSystem 3 }
+encExper        OBJECT IDENTIFIER ::= { enc 3 }
+encProtos       OBJECT IDENTIFIER ::= { encExper 1 }
+boxProtos       OBJECT IDENTIFIER ::= { encProtos 1 }
+addrProtos      OBJECT IDENTIFIER ::= { encProtos 2 }
+
+-- --------------------------------------------------------
+
+-- The box group contains objects pertaining to the
+-- concentrator as a whole.
+
+boxId OBJECT-TYPE
+    SYNTAX  INTEGER {
+            ods292(6),      --  4-slot ethernet system
+            ods295(7),      -- 12-slot ethernet system
+            ods290-red(9),  -- 12-slot ethernet system
+            ods293-red(10), -- 3x4-slot ethernet system
+            ods258(11),     --  4-slot ethernet system
+            ods293(12),     -- 3x4-slot ethernet system
+            ods291(13),     --  5-slot ethernet system
+            ods290(14),     -- 12-slot ethernet system
+            ods263(134),    --  8-port ethernet star
+            ods261(135),    -- 16-port ethernet star
+            ods251(139),    -- 16-port ethernet star
+            ods243(142),    --  8-port ethernet star
+            ods241(143)     -- 16-port ethernet star
+        }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The type of chassis used in the concentrator. 
+            For modular concentrators, the hardware is
+            further qualifed by the value of cardId for each
+            card installed in the concentrator."
+    ::= { encBox 1 }
+
+boxDescr OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE (0..255))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "A textual description of the chassis including
+            the ODS model number, media type and number of
+            slots.  For modular concentrators, the hardware
+            is further qualified by the value of cardDescr
+            for each card installed in the concentrator."
+    ::= { encBox 2 }
+
+boxNetworkMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+            local(1),
+            network(2)
+        }
+    ACCESS  read-only
+    STATUS  deprecated
+    DESCRIPTION
+            "The state of the network interface port.  If the
+            value is network(2), the concentrator may be cas-
+            caded off of another network.  Regardless of the
+            value, the concentrator may also be connected to
+            other networks via normal interface ports.
+            
+            Note that the functionality previously provided by
+            this object has been superceded by portOperStatus
+            and portAdminStatus as all external connections on
+            the concentrator are available through the portTable.
+            This object may be deleted from future versions of
+            the MIB."
+    ::= { encBox 3 }
+
+boxNumAddresses OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of unique, physical, source and dest-
+            ination addresses contained in non-errored packets
+            received by the concentrator.  Note that this object
+            is not maintained if the value of adminAddrStat-
+            Enable is disabled(2)."
+    ::= { encBox 7 }
+
+boxGoodPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator.  Note that this object is not
+            maintained if the value of adminPktStatEnable is
+            disabled(2)."
+    ::= { encBox 5 }
+
+boxGoodOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator.  Note that
+            this object is not maintained if the value of 
+            adminPktStatEnable is disabled(2)."
+    ::= { encBox 6 }
+
+boxCrcErrors OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of packets received by the concen-
+            trator which had CRC errors.  Note that this object
+            is not maintained if the value of adminPktStat-
+            Enable is disabled(2)."
+    ::= { encBox 10 }
+
+boxAlignErrors OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of packets received by the concen-
+            trator which had frame alignment errors.  Note
+            that this object is not maintained if the value
+            of adminPktStatEnable is disabled(2)."
+    ::= { encBox 11 }
+
+boxFragErrors OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of packets received by the concen-
+            trator which contained fewer than 64 octets.  Note
+            that this object is not maintained if the value of
+            adminPktStatEnable is disabled(2)."
+    ::= { encBox 12 }
+
+boxPacketThresh OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "A threshold for monitoring the number of non-
+            errored packets received by the concentrator.  If
+            the measured number of packets per second equals
+            or exceeds this value, a box-class trap will be
+            sent to each network manager defined in the
+            adminTrapTable.  Monitoring of this threshold is
+            disabled if the value is zero or if the value of
+            adminPktStatEnable is disabled(2).
+
+            When reported in a trap, the measured number of
+            non-errored packets per second received by the
+            concentrator."
+    ::= { encBox 13 }
+
+boxOctetThresh OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "A threshold for monitoring the number of octets
+            contained in non-errored packets received by the
+            concentrator.  If the measured number of octets
+            per second equals or exceeds this value, a box-
+            class trap will be sent to each network manager
+            defined in the adminTrapTable.  Monitoring of this
+            threshold is disabled if the value is zero or if
+            the value of adminPktStatEnable is disabled(2).
+
+            When reported in a trap, the measured number of
+            octets per second contained in non-errored
+            packets received by the concentrator."
+    ::= { encBox 19 }
+
+boxCrcThresh OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "A threshold for monitoring the number of packets
+            received by the concentrator which had CRC errors.
+            If the measured number of packets per second
+            equals or exceeds this value, a box-class trap
+            will be sent to each network manager defined in
+            the adminTrapTable.  Monitoring of this threshold
+            is disabled if the value is zero or if the value
+            of adminPktStatEnable is disabled(2).
+
+            When reported in a trap, the measured number of
+            packets per second received by the concentrator
+            which had CRC errors."
+    ::= { encBox 14 }
+
+boxAlignThresh OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "A threshold for monitoring the number of packets
+            received by the concentrator which had frame
+            alignment errors.  If the measured number of
+            packets per second equals or exceeds this value,
+            a box-class trap will be sent to each network
+            manager defined in the adminTrapTable.  Monitor-
+            ing of this threshold is disabled if the value is
+            zero or if the value of adminPktStatEnable is
+            disabled(2).
+
+            When reported in a trap, the measured number of
+            packets per second received by the concentrator
+            which had frame alignment errors."
+    ::= { encBox 15 }
+
+boxFragThresh OBJECT-TYPE
+    SYNTAX  Gauge
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "A threshold for monitoring the number of packets
+            received by the concentrator which contained
+            fewer than 64 octets.  If the measured number of
+            packets per second equals or exceeds this value,
+            a box-class trap will be sent to each network
+            manager defined in the adminTrapTable.  Monitor-
+            ing of this threshold is disabled if the value is
+            zero or if the value of adminPktStatEnable is
+            disabled(2).
+
+            When reported in a trap, the measured number of
+            packets per second received by the concentrator
+            which contained fewer than 64 octets."
+    ::= { encBox 16 }
+
+boxMissedPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of packets received by the concen-
+            trator which could not be processed by the agent
+            due to excessive network traffic."
+    ::= { encBox 9 }
+
+boxLostPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of packets received by the concen-
+            trator which could not be attributed to a card
+            and port by the agent.  This object is not main-
+            tained if the value of adminPktStatEnable is
+            disabled(2)."
+    ::= { encBox 8 }
+
+-- --------------------------------------------------------
+
+-- The box protocol group contains objects related to the
+-- protocols used in packets received by the concentrator.
+
+bpUnkPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having an unknown protocol type.
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 1 }
+
+bpIPPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having a DOD (IP, ARP, RARP)
+            protocol type.  Note that this object is not 
+            maintained if the value of adminProtStatEnable 
+            is disabled(2)."
+    ::= { boxProtos 2 }
+
+bpISOPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having an ISO protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 3 }
+
+bpDECPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having a DEC protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 4 }
+
+bpNWPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having a NetWare protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 5 }
+
+bpATPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having an AppleTalk protocol
+            type.  Note that this object is not maintained if
+            the value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 6 }
+
+bpXNSPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having an XNS protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 7 }
+
+bpSNAPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having an SNA protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { boxProtos 8 }
+
+bpUnkOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having an
+            unknown protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 9 }
+
+bpIPOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having a DOD
+            (IP, ARP, RARP) protocol type.  Note that this
+            object is not maintained if the value of admin-
+            ProtStatEnable is disabled(2)."
+    ::= { boxProtos 10 }
+
+bpISOOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having an
+            ISO protocol type.  Note that this object is not
+            maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 11 }
+
+bpDECOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having a
+            DEC protocol type.  Note that this object is not
+            maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 12 }
+
+bpNWOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having a
+            NetWare protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 13 }
+
+bpATOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having an
+            AppleTalk protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 14 }
+
+bpXNSOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having an
+            XNS protocol type.  Note that this object is not 
+            maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 15 }
+
+bpSNAOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having an
+            SNA protocol type.  Note that this object is not
+            maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { boxProtos 16 }
+
+-- --------------------------------------------------------
+
+-- The box address table contains address-related data for
+-- each physical address contained in non-errored packets
+-- received by the concentrator.  When the table is full,
+-- the addresses with the least recent activity are replaced
+-- by any newer addresses.
+
+boxAddressTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF BoxAddressEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+            "A list of address entries for each physical
+            address contained in non-errored packets received
+            by the concentrator.  The number of entries is
+            given by the value of boxNumAddresses.  Note that
+            no entries are maintained if the value of admin-
+            AddrStatEnable is disabled(2)."
+    ::= { encBox 18 }
+
+boxAddressEntry OBJECT-TYPE
+    SYNTAX  BoxAddressEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+            "An address entry containing objects pertaining
+            to a physical address contained in non-errored
+            packets received by the concentrator."
+    INDEX   { batPhysAddress }
+    ::= { boxAddressTable 1 }
+
+BoxAddressEntry ::= SEQUENCE {
+    batPhysAddress  PhysAddress,
+    batFirstPacket  TimeTicks,
+    batLastPacket   TimeTicks,
+    batGoodPackets  Counter,
+    batGoodOctets   Counter,
+    batCard         INTEGER,
+    batPort         INTEGER,
+    batDelete       INTEGER,
+    batGoodPacketsTo Counter,
+    batGoodOctetsTo Counter,
+    batFirstPacketTo TimeTicks,
+    batLastPacketTo TimeTicks,
+    batLastIpAddress IpAddress
+}
+
+batCard OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The card on which the most recent, non-errored
+            packet having the address as source was received.
+            The card identified by this value is the same
+            card as identified by the same value of cardIndex.
+            Note that the value will be NULL for addresses
+            which have not transmitted packets."
+    ::= { boxAddressEntry 6 }
+
+batPort OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The port on which the most recent, non-errored
+            packet having the address as source was received.
+            The port identified by this value is the same
+            port as identified by the same value of portIndex.
+            Note that the value will be NULL for addresses
+            which have not transmitted packets."
+    ::= { boxAddressEntry 7 }
+
+batPhysAddress OBJECT-TYPE
+    SYNTAX  PhysAddress (SIZE (6))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The physical address for this entry.
+
+            When reported in a trap, the physical address
+            relevant to the trap."
+    ::= { boxAddressEntry 1 }
+
+batLastIpAddress OBJECT-TYPE
+    SYNTAX  IpAddress
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The source network address used in the most
+            recent IP packet received by the concentrator
+            having the address as source.  Note that the
+            value will be NULL for addresses which have not
+            transmitted any IP packets or if the value of
+            adminIpCheckEnable is disabled(2)."
+    ::= { boxAddressEntry 13 }
+
+batGoodPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source."
+    ::= { boxAddressEntry 4 }
+
+batGoodOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the
+            address as source."
+    ::= { boxAddressEntry 5 }
+
+batFirstPacket OBJECT-TYPE
+    SYNTAX  TimeTicks
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The value of sysUpTime at the time the first
+            packet having the address as source was 
+            received by the concentrator.  Note that the
+            value will be NULL for addresses which have not
+            transmitted packets."
+    ::= { boxAddressEntry 2 }
+
+batLastPacket OBJECT-TYPE
+    SYNTAX  TimeTicks
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The value of sysUpTime at the time the most
+            recent packet having the address as source was
+            received by the concentrator.  Note that the
+            value will be NULL for addresses which have not
+            transmitted packets."
+    ::= { boxAddressEntry 3 }
+
+batGoodPacketsTo OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as dest-
+            ination."
+    ::= { boxAddressEntry 9 }
+
+batGoodOctetsTo OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the
+            address as destination."
+    ::= { boxAddressEntry 10 }
+
+batFirstPacketTo OBJECT-TYPE
+    SYNTAX  TimeTicks
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The value of sysUpTime at the time the first
+            packet having the address as destination was
+            received by the concentrator.  Note that the
+            value will be NULL for addresses which have not
+            been sent packets."
+    ::= { boxAddressEntry 11 }
+
+batLastPacketTo OBJECT-TYPE
+    SYNTAX  TimeTicks
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The value of sysUpTime at the time the most
+            recent packet having the address as destination
+            was received by the concentrator.  Note that the
+            value will be NULL for addresses which have not
+            been sent packets."
+    ::= { boxAddressEntry 12 }
+
+batDelete OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  write-only
+    STATUS  mandatory
+    DESCRIPTION
+            "Setting this object to any legal, ASN.1 value
+            deletes the entry for the address."
+    ::= { boxAddressEntry 8 }
+
+-- --------------------------------------------------------
+
+-- The protocol address table contains protocol-related
+-- objects for each address contained in non-errored packets
+-- received by the concentrator.
+
+addrProtoTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF AddrProtoEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+            "A list of protocol entries for each physical
+            address contained in non-errored packets received
+            by the concentrator.  The number of entries is
+            given by the value of boxNumAddresses.  Note that
+            no entries are maintained if the value of admin-
+            AddrStatEnable is disabled(2)."
+    ::= { addrProtos 1 }
+
+addrProtoEntry OBJECT-TYPE
+    SYNTAX  AddrProtoEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+            "A protocol entry containing objects pertaining
+            to a physical address contained in non-errored
+            packets received by the concentrator."
+    INDEX   { apPhysAddress }
+    ::= { addrProtoTable 1 }
+
+AddrProtoEntry ::= SEQUENCE {
+    apUnkPackets    Counter,
+    apIPPackets     Counter,
+    apISOPackets    Counter,
+    apDECPackets    Counter,
+    apNWPackets     Counter,
+    apATPackets     Counter,
+    apXNSPackets    Counter,
+    apSNAPackets    Counter,
+    apUnkOctets     Counter,
+    apIPOctets      Counter,
+    apISOOctets     Counter,
+    apDECOctets     Counter,
+    apNWOctets      Counter,
+    apATOctets      Counter,
+    apXNSOctets     Counter,
+    apSNAOctets     Counter,
+    apPhysAddress   PhysAddress
+}
+
+apPhysAddress OBJECT-TYPE
+    SYNTAX  PhysAddress (SIZE (6))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The physical address for this entry."
+    ::= { addrProtoEntry 17 }
+
+apUnkPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            an unknown protocol type.  Note that this object
+            is not maintained if the value of adminProtStat-
+            Enable is disabled(2)."
+    ::= { addrProtoEntry 1 }
+
+apIPPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            a DOD (IP, ARP, RARP) protocol type.  Note that
+            this object is not maintained if the value of
+            adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 2 }
+
+apISOPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            an ISO protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { addrProtoEntry 3 }
+
+apDECPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and 
+            a DEC protocol type.  Note that this object is not
+            maintained if the value of adminProtStatEnable is
+            disabled(2)."
+    ::= { addrProtoEntry 4 }
+
+apNWPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            a NetWare protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { addrProtoEntry 5 }
+
+apATPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            an AppleTalk protocol type.  Note that this object
+            is not maintained if the value of adminProtStat-
+            Enable is disabled(2)."
+    ::= { addrProtoEntry 6 }
+
+apXNSPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            an XNS protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { addrProtoEntry 7 }
+
+apSNAPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of non-errored packets received by
+            the concentrator having the address as source and
+            an SNA protocol type.  Note that this object is
+            not maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { addrProtoEntry 8 }
+
+apUnkOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and an unknown protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 9 }
+
+apIPOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and a DOD (IP, ARP, RARP)
+            protocol type.  Note that this object is not
+            maintained if the value of adminProtStatEnable
+            is disabled(2)."
+    ::= { addrProtoEntry 10 }
+
+apISOOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and an ISO protocol type.  Note
+            that this object is not maintained if the value
+            of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 11 }
+
+apDECOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and a DEC protocol type.  Note
+            that this object is not maintained if the value
+            of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 12 }
+
+apNWOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and a NetWare protocol type.  
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 13 }
+
+apATOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and an AppleTalk protocol type.
+            Note that this object is not maintained if the
+            value of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 14 }
+
+apXNSOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and an XNS protocol type.  Note
+            that this object is not maintained if the value
+            of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 15 }
+
+apSNAOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of octets contained in non-errored
+            packets received by the concentrator having the 
+            address as source and an SNA protocol type.  Note
+            that this object is not maintained if the value
+            of adminProtStatEnable is disabled(2)."
+    ::= { addrProtoEntry 16 }
+
+-- --------------------------------------------------------
+
+cardNumSlots OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of slots in the concentrator.  For
+            modular concentrators, this value is the maximum
+            number of cards that can be installed.  For
+            non-modular concentrators, the value is always
+            two (card one contains the user ports and card
+            two contains the network port)."
+    ::= { encCards 1 }
+
+cardNumCards OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The number of cards actually installed in the
+            concentrator.  For non-modular concentrators, the
+            value is always two (card one contains the user
+            ports and card two contains the network port)."
+    ::= { encCards 2 }
+
+-- The card table contains information pertaining to each
+-- card installed in the concentrator.  The size of the
+-- table may change dynamically as old cards are removed
+-- or new ones are installed.
+
+cardTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF CardEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+            "A list of card entries for each card installed in
+            the concentrator.  The number of entries is given
+            by the value of cardNumCards."
+    ::= { encCards 3 }
+
+cardEntry OBJECT-TYPE
+    SYNTAX  CardEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+            "A card entry containing objects pertaining to a
+            card installed in the concentrator."
+    INDEX   { cardIndex }
+    ::= { cardTable 1 }
+
+CardEntry ::= SEQUENCE {
+    cardIndex       INTEGER,
+    cardId          INTEGER,
+    cardDescr       DisplayString,
+    cardOperStatus  INTEGER,
+    cardAdminStatus INTEGER,
+    cardGoodPackets Counter,
+    cardGoodOctets  Counter,
+    cardNumAddresses Counter,
+    cardCrcErrors   Counter,
+    cardAlignErrors Counter,
+    cardFragErrors  Counter,
+    cardPacketThresh Gauge,
+    cardCrcThresh   Gauge,
+    cardAlignThresh Gauge,
+    cardFragThresh  Gauge,
+    cardNumPorts    INTEGER,
+    cardOctetThresh Gauge,
+    cardNetworkMode INTEGER
+}
+
+cardIndex OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "The slot in which the card is installed.  This
+            value uniquely identifies the card.  Its value
+            ranges between 1 and the value of cardNumSlots.
+
+            When reported in a trap, the card relevant to the
+            trap."
+    ::= { cardEntry 1 }
+
+cardId OBJECT-TYPE
+    SYNTAX  INTEGER {
+            ods294-e(1),    -- SNMP management card
+            ods294-8(4),    -- network timing card
+            ods294-7(5),    -- network timing card
+            ods294-9(6),    -- timing/management card
+            ods294-btC(8),  -- 12-port 10baseT card
+            ods294-fr(9),   -- 12-port FOIRL card
+            ods294-fo(10),  -- 12-port fiber-optic card
+            ods294-aui(11), -- 12-port AUI card
+            ods294-t

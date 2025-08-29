@@ -1,0 +1,286 @@
+-- ===============================================================
+-- == Copyright (C) 2003 Paradyne Corporation.                  ==
+-- ===============================================================
+
+PDN-HDSL2-SHDSL-LINE-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, 
+    Unsigned32, Counter32, Integer32
+        FROM SNMPv2-SMI
+    OBJECT-GROUP, NOTIFICATION-GROUP, MODULE-COMPLIANCE
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    ifIndex
+        FROM IF-MIB
+    PerfCurrentCount, PerfIntervalCount
+        FROM PerfHist-TC-MIB
+    Hdsl2ShdslPerfTimeElapsed, Hdsl2ShdslPerfCurrDayCount, 
+    Hdsl2Shdsl1DayIntervalCount, hdsl2ShdslInvIndex, hdsl2ShdslEndpointSide, 
+    hdsl2ShdslEndpointThreshLoopAttenuation,
+    hdsl2ShdslEndpointThreshSNRMargin, hdsl2ShdslEndpointThreshES,
+    hdsl2ShdslEndpointThreshSES, hdsl2ShdslEndpointThreshCRCanomalies,
+    hdsl2ShdslEndpointThreshLOSWS, hdsl2ShdslEndpointThreshUAS, hdsl2ShdslSpanConfProfileName
+        FROM HDSL2-SHDSL-LINE-MIB
+    pdn-interfaces
+        FROM PDN-HEADER-MIB;
+        
+pdnHdsl2ShdslLineMIB MODULE-IDENTITY
+    LAST-UPDATED "200501280000Z"  -- January 28, 2005
+    ORGANIZATION "Paradyne Networks
+                  MIB Working Group
+                  Other information about group editing the MIB"
+    CONTACT-INFO "Paradyne Networks, Inc.
+                  8545 126th Avenue North
+                  Largo, FL 33733
+                  www.paradyne.com
+        
+                  General Comments to: mibwg_team@paradyne.com
+
+                  Editor
+                      Clay Sikes"
+
+    DESCRIPTION
+        "The primary purpose of this MIB is to allow support of G.shdsl.bis based 
+         on the ITU Temporary Document, DC-R15, April 2003, until such a time
+         as the `standard' MIB, HDSL2-SHDSL-LINE-MIB, RFC 3276, May 2002 is
+         updated to support G.shdsl.bis. In addition to providing support for
+         G.shdsl.bis, this MIB may support SHDSL objects that are unique to the
+         enterprise.
+
+         Decisions as far as how this MIB is supported with respect to the 
+         `standard' MIB will be made in an individual basis by those involved 
+         with specific projects; those decisions are not dictated here.
+
+         The following documents should be referenced with respect to this MIB:
+         [G.991.2]     ITU-T G991.2 `Single-pair high-speed digital subscriber 
+                       line (SHDSL) transceivers,' December 2003.
+         [DC-R15]      ITU Study Group 15 Temporary Document `G.shdsl.bis: Draft
+                       Text`, April 2003.
+         [RFC 3276]    Ray, B., Abbi, R. `HDSL2-SHDSL-LINE-MIB', May 2002.
+
+         =====================================================================
+         ==                                                                 ==
+         ==            Copyright (C) 2004 Paradyne Corporation.             ==
+         ==                                                                 ==
+         ====================================================================="
+
+    REVISION "200501280000Z"  -- January 28, 2005
+    DESCRIPTION "Added pdnHdsl2ShdslExtendedRateMode object since the
+                 hardware implementation may require a different configuration
+                 to support higher rates such as the 5696 kbits per second 
+                 rate specified in 992.1, Annex F."
+
+    REVISION "200404270000Z"  -- April 27, 2004
+    DESCRIPTION "Make the index to pdnHdsl2ShdslSpanConfProfileExtTable IMPLIED 
+                 to match with the RFC."
+
+    REVISION "200404210000Z"  -- April 21, 2004
+    DESCRIPTION "Changed the pdnHdsl2ShdslSpanStatusExtTable and the
+                 pdnHdsl2ShdslSpanConfProfileExtTable from augments to be
+                 indexed. Some SNMP agents do a read-modify-write on a table
+                 row. As a result, the instrumentation code may not be able to 
+                 determine which object the manager actually wants to set. For 
+                 example, consider the case where a manager wants to set the 
+                 wire interface to 8-wire operation. The instrumentation code, in
+                 the case of a read-modify-write cycle, could result in receiving
+                 a row where the hdsl2ShdslSpanConfWireInterface is set to 
+                 twoWire(1) and pdnHdsl2ShdslSpanConfWireInterface is set to
+                 eightWire(4). This could result in unpredictable results. 
+                 This change will prevent the objects in the ExtTables from
+                 existing in the same row as the objects in the standard tables
+                 and prevent the unpredictable case from occurring."
+
+    REVISION "200401161500Z"  -- January 16, 2004
+    DESCRIPTION "Removed description text that implies that this MIB only applies 
+                 to G.shdsl.bis. Add a table to allow the device to be configured
+                 in CPE mode or CO mode."
+
+    REVISION "200311061500Z"  -- November 6, 2003
+    DESCRIPTION "Clean up, typo corrections, and clarifications."
+
+    REVISION "200310231500Z"  -- October 23, 2003
+    DESCRIPTION "Initial release."
+
+
+::=  { pdn-interfaces 23 }
+
+
+-- =============================================================================
+-- == Define groups for Notifications, MIB Objects, Accessible for            ==
+-- == Notifications (AFNs), and Conformance.                                  ==
+-- == These may just be place holders.                                        ==
+-- =============================================================================
+pdnHdsl2ShdslLineNotifications OBJECT IDENTIFIER ::= { pdnHdsl2ShdslLineMIB 0 }
+pdnHdsl2ShdslLineObjects       OBJECT IDENTIFIER ::= { pdnHdsl2ShdslLineMIB 1 }
+pdnHdsl2ShdslLineAFNs          OBJECT IDENTIFIER ::= { pdnHdsl2ShdslLineMIB 2 } 
+pdnHdsl2ShdslLineConformance   OBJECT IDENTIFIER ::= { pdnHdsl2ShdslLineMIB 3 }
+
+
+-- =============================================================================
+-- ==                  Textual Conventions                                    ==
+-- =============================================================================
+
+PdnHdsl2ShdslWirePair  ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION "This is the referenced pair of wires in a DSL Segment. HDSL2
+                 only supports a single pair (wirePair1), while SHDSL supports an 
+                 optional second pair (wirePair2), third pair (wirePair3), and a 
+                 forth pair (wirePair4)."
+    SYNTAX      INTEGER {
+                    wirePair1(1),
+                    wirePair2(2),
+                    wirePair3(3),
+                    wirePair4(4)
+                }     
+
+
+
+-- =============================================================================
+-- ==                  MIB Objects                                            ==
+-- =============================================================================
+
+
+-- =============================================================================
+-- == pdnHdsl2ShdslSpanStatusTable                                            ==
+-- =============================================================================
+pdnHdsl2ShdslSpanStatusExtTable   OBJECT-TYPE
+    SYNTAX      SEQUENCE OF PdnHdsl2ShdslSpanStatusExtEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "This table extends the hdsl2ShdslSpanStatusTable defined in the
+                 HDSL2-SHDSL-LINE-MIB (the `standard' MIB) which provides overall
+                 information of DSL spans."
+    ::= { pdnHdsl2ShdslLineObjects 1 }
+
+pdnHdsl2ShdslSpanStatusExtEntry     OBJECT-TYPE
+    SYNTAX      PdnHdsl2ShdslSpanStatusExtEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "An entry extends the hdsl2ShdslSpanStatusEntry defined in
+                 [RFC 3276]. Each entry corresponds to a DSL line."
+    INDEX       { ifIndex }
+    ::= { pdnHdsl2ShdslSpanStatusExtTable 1 }
+
+PdnHdsl2ShdslSpanStatusExtEntry ::=
+    SEQUENCE {
+        pdnHdsl2ShdslStatusMaxAttainableLineRate    Unsigned32,
+        pdnHdsl2ShdslStatusActualLineRate           Unsigned32
+    }
+
+pdnHdsl2ShdslStatusMaxAttainableLineRate OBJECT-TYPE
+    SYNTAX      Unsigned32
+    UNITS       "bps"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "Contains the maximum attainable line rate, in bps, in this
+                 DSL span."
+    REFERENCE   "RFC 3276, hdsl2ShdslStatusMaxAttainableLineRate."
+    ::= { pdnHdsl2ShdslSpanStatusExtEntry 1 }
+
+pdnHdsl2ShdslStatusActualLineRate OBJECT-TYPE
+    SYNTAX      Unsigned32
+    UNITS       "bps"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "Contains the actual line rate, in bps, in this DSL span.
+                 This is based upon measurements made during line probing."
+    REFERENCE   "RFC 3276, hdsl2ShdslStatusActualLineRate."
+    ::= { pdnHdsl2ShdslSpanStatusExtEntry 2 }
+
+
+-- ===========================================================================
+-- == pdnHdsl2ShdslEndpointConfTable                                        ==
+-- ===========================================================================
+pdnHdsl2ShdslEndpointConfTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF PdnHdsl2ShdslEndpointConfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "This table supports configuration parameters for segment
+                 endpoints in a HDSL2/SHDSL line.  As this table is indexed
+                 by ifIndex, it MUST be maintained in a persistent manner."
+    REFERENCE   "RFC 3276, hdsl2ShdslEndpointConfTable."
+    ::= { pdnHdsl2ShdslLineObjects 2 }
+
+pdnHdsl2ShdslEndpointConfEntry OBJECT-TYPE
+    SYNTAX      PdnHdsl2ShdslEndpointConfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "Each entry represents a single segment endpoint in a HDSL2/SHDSL 
+                 line. It is indexed by the ifIndex of the HDSL2/SHDSL line, the
+                 UnitId of the associated unit, the side of the unit, and the
+                 wire-pair of the associated modem."
+    INDEX { ifIndex, hdsl2ShdslInvIndex, hdsl2ShdslEndpointSide, 
+            pdnHdsl2ShdslEndpointWirePair }
+    ::= { pdnHdsl2ShdslEndpointConfTable 1 }
+
+PdnHdsl2ShdslEndpointConfEntry ::=
+    SEQUENCE {
+        pdnHdsl2ShdslEndpointWirePair               PdnHdsl2ShdslWirePair,
+        pdnHdsl2ShdslEndpointAlarmConfProfile       SnmpAdminString
+    }
+
+pdnHdsl2ShdslEndpointWirePair OBJECT-TYPE
+    SYNTAX      PdnHdsl2ShdslWirePair
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "The wire-pair of the modem associated with this segment
+                 endpoint as per the PdnHdsl2ShdslWirePair textual convention."
+     REFERENCE   "RFC 3276, hdsl2ShdslEndpointWirePair."
+   ::= { pdnHdsl2ShdslEndpointConfEntry 1 }
+
+pdnHdsl2ShdslEndpointAlarmConfProfile OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(0..32))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "This object configures the alarm threshold values to be used
+                 for this segment endpoint.  The values are obtained from the
+                 alarm configuration profile referenced by this object.  The
+                 value of this object is the index of the referenced profile in
+                 the hdsl2ShdslEndpointAlarmConfProfileTable, or NULL (a zero-
+                 length SnmpAdminString).  If the value is a zero-length
+                 SnmpAdminString, the endpoint uses the default Alarm
+                 Configuration Profile for the associated span as per the
+                 hdsl2ShdslSpanConfAlarmProfile object in the
+                 hdsl2ShdslSpanConfTable.  The default value of this object is
+                 a zero-length SnmpAdminString.
+
+                 Any attempt to set this object to a value that is not the value
+                 of the index for an active entry in the profile table,
+                 hdsl2ShdslEndpointAlarmConfProfileTable, MUST be rejected."
+     REFERENCE   "RFC 3276, hdsl2ShdslEndpointAlarmConfProfile."
+    ::= { pdnHdsl2ShdslEndpointConfEntry 2 }
+
+
+-- =============================================================================
+-- == pdnHdsl2ShdslEndpointCurrTable                                          ==
+-- =============================================================================
+pdnHdsl2ShdslEndpointCurrTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF PdnHdsl2ShdslEndpointCurrEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "This table contains current status and performance information
+                 for segment endpoints in HDSL2/SHDSL Lines.  As with other
+                 tables in this MIB indexed by ifIndex, entries in this table
+                 MUST be maintained in a persistent manner."
+    REFERENCE   "RFC 3276, hdsl2ShdslEndpointCurrTable."
+    ::= { pdnHdsl2ShdslLineObjects 3 }
+
+pdnHdsl2ShdslEndpointCurrEntry OBJECT-TYPE
+    SYNTAX      PdnHdsl2ShdslEndpointCurrEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "Each entry contains status and performance information relating 
+                 to a single segment endpoint.  It is indexed by the ifIndex of 
+                 the HDSL2/SHDSL line, the UnitId of the associated unit, the 
+                 side of the unit, and the wire-pair of the associated modem."
+    INDEX { ifIndex, hdsl2ShdslInvIndex, hdsl2ShdslEndpointSide,
+            pdnHdsl2ShdslEndpointWirePair }
+    ::= { pdnHdsl2ShdslEndpointCurrTable 1 }
+
+PdnHdsl2ShdslEndpointCurrEntry ::=
+    SEQUENCE {
+        pdnHdsl2ShdslEndpoin

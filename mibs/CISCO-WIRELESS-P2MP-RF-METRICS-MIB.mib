@@ -1,0 +1,229 @@
+-- *********************************************************************
+-- CISCO-WIRELESS-P2MP-RF-METRICS-MIB.my:  Cisco Wireless Radio Point to
+--                                         MultiPoint RF Metrics MIB.
+--
+-- November 1999, Allan Figueredo
+--
+-- Copyright (c) 1998-2000 by Cisco Systems, Inc.
+-- All rights reserved.
+-- 
+-- *********************************************************************
+--
+-- *********************************************************************
+--
+--
+-- 1.0 Glossary
+--
+-- The following terms are used in the MIB definitions below.
+--
+-- Radio Interface:   The interface that provides wireless communication
+--                    features.
+-- Radio Link:   The bi-directional wireless link that exists between 
+--               two communicating radios.
+-- Radio PHY:    Represents the transmission characteristics of the 
+--               Radio Link.
+-- RF Unit:      The Radio Frequency components and the associated 
+--               antennas.
+--
+--
+--
+-- 2.0 Cisco Wireless RF Metrics MIB Organization
+--
+-- 
+--     This MIB contains information about the radio signal(s) that were
+--     received or attributes of the radio signals computed from 
+--     received signals. This group models the real-time data that is 
+--     collected.
+--
+--     The key characteristics are:
+--     1. The amount of information captured in these parameters is 
+--        large and cannot be modeled as single values.
+--
+--     2. They represent real-time information, which cannot be polled
+--
+--     3. Hardware captures this information.
+--        Radio signal characteristics are modeled in three ways:
+--        1. Histogram
+--        2. Timelines
+--        3. Snapshots
+--
+--
+-- o.  History Group
+--        This group contains information about the radio system
+--        characteristics which are inherently modeled as histograms.
+--        Certain characteristics of the radio system may be captured
+--        as histograms by the hardware.
+--
+--        The user may configure these histograms as needed.
+--
+--        It exists for the following reasons:
+--
+--        1. The amount of information contained in these parameters is
+--           large and cannot be modeled as single values.
+--
+--        2. They represent real-time information, which cannot be
+--           polled for as well.
+--
+--        3. Key signal processing information cannot be captured by 
+--           normal SNMP (say 1 sec poll interval) monitoring.
+--
+--        4. Hardware captures this information as histograms.
+--
+--        5. In wireless environments this is key information that needs
+--           to be captured for management.
+--
+-- o.  Timeline Group
+--        This group contains information about how raw radio signal
+--        characteristics that may be captured.  Timelines are normally
+--        associated with a threshold defined in the threshold group.
+--
+-- o.  Threshold Group  
+--        This provides provides facilities to define thresholds
+--        on the raw signal attributes that are processed by the
+--        hardware. Normally thresholds are used in conjunction
+--        with Timelines to capture specific radio signal behavior.
+--
+-- o.  Snapshot Group   
+--        This group provides facilities that may be used to capture
+--        multiple radio signal attributes keyed to a single user
+--        initiated trigger. Simultaneous capture of multiple real-time
+--        attributes keyed to a single trigger provides indepth
+--        information about the behavior of the system.
+--
+--
+-- 
+-- 3.0   MIB Definitions
+--
+--
+ 
+
+CISCO-WIRELESS-P2MP-RF-METRICS-MIB DEFINITIONS ::= BEGIN
+
+	IMPORTS
+	MODULE-IDENTITY, OBJECT-TYPE,
+	Integer32, NOTIFICATION-TYPE
+		FROM SNMPv2-SMI
+	RowStatus, TruthValue,
+	TimeInterval, MacAddress 
+		FROM SNMPv2-TC
+	MODULE-COMPLIANCE, OBJECT-GROUP
+		FROM SNMPv2-CONF
+        ifIndex, OwnerString
+		FROM IF-MIB
+	CwrCollectionAction, 
+	CwrCollectionStatus, CwrThreshLimitType,
+	P2mpRadioSignalAttribute,
+        CwrFixedPointScale, CwrFixedPointPrecision,
+        CwrFixedPointValue, P2mpSnapshotAttribute,
+        CwrUpdateTime 
+		FROM CISCO-WIRELESS-TC-MIB
+	ciscoMgmt
+		FROM CISCO-SMI;
+
+	ciscoWirelessRfMetricsMIB MODULE-IDENTITY
+           LAST-UPDATED "200004191910Z"
+           ORGANIZATION "Cisco Systems Inc."
+           CONTACT-INFO
+	   "	Cisco Systems
+		Customer Service
+
+	   Postal: 170 W Tasman Drive
+		   San Jose, CA  95134
+		   USA
+
+		   Tel: +1 800 553-NETS
+	           E-mail: wireless-nms@cisco.com"
+            DESCRIPTION
+	        "This is the MIB Module for the Cisco Wireless Radio 
+                 Point to MultiPoint interface specification."
+       ::= { ciscoMgmt 180}
+
+--
+-- The Cisco Wireless P2MP Radio RF Metrics MIB Tree
+-- 
+
+p2mpRadioHistoryGroup   OBJECT IDENTIFIER ::= 
+                                         { ciscoWirelessRfMetricsMIB 1 }
+p2mpRadioTimelineGroup  OBJECT IDENTIFIER ::= 
+                                         { ciscoWirelessRfMetricsMIB 2 }
+p2mpRadioThresholdGroup OBJECT IDENTIFIER ::= 
+                                         { ciscoWirelessRfMetricsMIB 3 }
+p2mpRadioSnapshotGroup  OBJECT IDENTIFIER ::= 
+                                         { ciscoWirelessRfMetricsMIB 4 }
+
+
+
+--
+-- p2mpRadioHistoryGroup.
+--
+-- The Histogram Table. This table contains information about the set of
+-- histograms that the hardware can be programmed to maintain.
+--
+-- These histograms are generated as follows :
+-- Radio signal data is sampled.
+-- Occurrences of values of the radio signal data is counted.
+-- This count is maintained as discrete sets. Each set represented by
+-- one bin.
+--
+-- Note that the raw radio signal data is not stored in the bins. It is 
+-- the count of the occurrence of the radio signal sample that gets 
+-- stored.
+--
+
+p2mpHistCtrlTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF P2mpHistCtrlEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+        "This table contains information about histograms configured in
+	hardware."
+        ::= { p2mpRadioHistoryGroup 1 }
+
+p2mpHistCtrlEntry OBJECT-TYPE
+        SYNTAX P2mpHistCtrlEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+        "This represents one entry in the p2mpHistCtrlTable.  This table
+        is indexed by ifIndex, p2mpHistSuMacAddress, and p2mpHistClass.
+ 
+        At the head end:
+        Histograms can be created on each upstream channel either on a 
+        per channel or per subscriber unit basis.
+        
+        When histograms are created on a per subscriber unit basis, the 
+        user must specify the subscriber unit's MAC address and the 
+        ifIndex of the MAC layer (propDocsWirelessMaclayer) at the 
+        head end.
+
+        When histograms are created on a per channel basis, the user
+        must set the MAC address to zero(00 00 00 00 00 00).  The 
+        channel ID is specified by the ifIndex of the upstream channel.
+        Hence, when creating histograms on a per channel basis, the 
+        ifIndex must be set to the ifIndex of the upstream channel 
+        (propDocsWirelessUpstream) on which the histogram is to be 
+        created.
+
+        At the subscriber end:
+        Histograms can only be created on the downstream channel.  Since
+        there is only one downstream channel, histograms cannot be 
+        created per channel ID.  Hence, when a histogram is created, the
+        user must set the MAC address (p2mpHistSuMacAdress) to 
+        zero(00 00 00 00 00 00).  The ifIndex must be set to the ifIndex
+        of the downstream channel (propDocsWirelessDownstream)."
+
+        INDEX { ifIndex, p2mpHistSuMacAddress, p2mpHistClass }
+        ::= { p2mpHistCtrlTable 1 }
+
+P2mpHistCtrlEntry ::= SEQUENCE {
+        p2mpHistSuMacAddress    MacAddress,
+        p2mpHistClass           P2mpRadioSignalAttribute,
+        p2mpHistSize            INTEGER,
+        p2mpHistSumScale        CwrFixedPointScale,
+        p2mpHistSumPrecision    CwrFixedPointPrecision,
+        p2mpStartBinValue       Integer32,
+        p2mpEndBinValue         Integer32,
+        p2mpCollDuration        CwrUpdateTime,
+        p2mpUpdateRate          CwrUpdateTime,
+        p2mpPeriodicSum         TruthValue,
+        p2mpHi

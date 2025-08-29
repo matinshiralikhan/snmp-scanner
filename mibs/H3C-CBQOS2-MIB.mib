@@ -1,0 +1,1800 @@
+-- =========================================================================
+-- Copyright (C) 2009 by H3C Technologies. All rights reserved.
+--
+-- Description: This MIB file is used for management of h3c Class Based
+--             QoS information.
+-- Reference:
+-- Version: V1.7
+-- History:
+-- V1.0 created by tangshun.
+-- V1.1 2006/01/17 modified by wangjinwang
+--   add enum value 22 and 23 in MatchRuleType
+--   add comment for h3cCBQoSMatchRuleIntValue1
+-- V1.2 2006/02/24 modified by changhuifeng
+--   Add an enumeration Bittorrent(24) to object h3cCBQoSMatchRuleType.
+--   Add h3cCBQoSMirrorCfgInfoTable for flow mirror.
+--   Add h3cCBQoSRedirectIpv6Interface1 and h3cCBQoSRedirectIpv6Interface2
+--   object for h3cCBQoSRedirectCfgInfoTable.
+--   Modify the value range of h3cCBQoSRemarkValue from "1~4094" to "1~4095"
+--   in h3cIfQoSPQClassRuleTable.
+-- V1.3 2006/03/29 modified by xialei
+--   Modify the MAX-ACCESS clause of h3cCBQoSQueueDropType.
+--   Modify the description for object h3cCBQoSQueueCbs.
+--   Modify the enumeration name of object h3cCBQoSRedirectType.
+-- V1.4 2007/10/15 modified by wangjinwang
+--   Add h3cCBQoSGlobalApplyTable to global policy apply.
+--   Add h3cCBQoSPolicyClassMode and h3cCBQoSPolicyClassCfgOrder to
+--   h3cCBQoSPolicyClassCfgInfoTable.
+--   Add h3cCBQoSNestCfgInfoTable to traffic behavior.
+--   Add enumeration matchRuleServiceDot1p
+--   to object h3cCBQoSMatchRuleType.
+--   Add enumeration typeTopMostVlanID to object h3cCBQoSRemarkType.
+-- V1.5 2007/12/12 modified by Xu Hang/ChenWei
+--   Delete the default value of h3cCBQoSGlobalApplyDirection
+--   in h3cCBQoSGlobalApplyTable
+--   Add h3cCBQoSApplyPolicyIndexObjects to h3cCBQoSApplyPolicyStaticsObjects
+--   Add h3cCBQoSStaticsObjects to h3cCBQoSApplyPolicyStaticsObjects
+--   Modify the MAX-ACCESS clause of h3cCBQoSQueueDropType.
+--   Modify the MAX-ACCESS clause of h3cCBQoSIfApplyPolicyIfIndex,
+--   h3cCBQoSIfApplyPolicyDirection, h3cCBQoSVlanApplyPolicyVlanid
+--   and h3cCBQoSVlanApplyPolicyDirection.
+--   Add h3cCBQoSApplyingStatusObjects to h3cCBQoSObjects.
+--   Add h3cCBQoSApplyingStatus to h3cCBQoSApplyPolicyObjects.
+--   Add h3cCBQoSNotifications to h3cCBQoSObjects.
+--   Add h3cCBQoSNotificationsPrefix to h3cCBQoSNotifications.
+--   Add h3cCBQoSIfPolicyChanged and h3cCBQoSVlanPolicyChanged
+--   to h3cCBQoSNotificationsPrefix.
+--   Add remark-local-pre-pass and remark-drop-pre-pass to CarAction.
+--   Delete the default value of h3cCBQoSVlanApplyPolicyDirection and
+--   h3cCBQoSGlobalApplyDirection.
+-- V1.6 2008/05/28 modified by ChenWei
+--   Add h3cCBQoSNestPolicyCfgInfoTable to h3cCBQoSBehaviorObjects.
+--   Add h3cCBQoSNestPolicyApplyObjectTable to h3cCBQoSApplyPolicyIndexObjects.
+-- V1.7 2011/01/25 modified by XuGuoFang/zhaixiaoxiang
+--   Modify the range of h3cCBQoSQueueBandwidthValue.
+--   Modify the range of h3cCBQoSQueueCbs.
+--   Modify the description of h3cCBQoSQueueCbsRatio.
+--   Modify the description of h3cCBQoSBehaviorIndexNext.
+-- ==========================================================================
+H3C-CBQOS2-MIB DEFINITIONS ::= BEGIN
+
+        IMPORTS
+            h3cCommon
+                FROM HUAWEI-3COM-OID-MIB
+            Integer32, Counter64, Unsigned32, OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE
+                FROM SNMPv2-SMI
+            InetAddressType, InetAddress
+                FROM INET-ADDRESS-MIB           -- [RFC3291]
+            TEXTUAL-CONVENTION, RowStatus, TruthValue
+                FROM SNMPv2-TC;
+
+        h3cCBQos2 MODULE-IDENTITY
+            LAST-UPDATED "200507300000Z"            --July 30, 2005 at 00:00 GMT
+            ORGANIZATION
+                "Hangzhou H3C Tech. Co., Ltd."
+            CONTACT-INFO
+                "Platform Team Hangzhou H3C Tech. Co., Ltd.
+                Hai-Dian District Beijing P.R. China
+                http://www.h3c.com
+                Zip:100085
+                "
+            DESCRIPTION
+                "This MIB contains objects to manage configuration and
+                 monitor running state for Class Based QoS feature.
+
+                    *********************************
+                            MIB Tables
+                    **********************************
+                 This MIB consists of the following tables:
+                    1 :  h3cCBQoSClassifierCfgInfoTable
+                    2 :  h3cCBQoSMatchRuleCfgInfoTable
+                    3 :  h3cCBQoSBehaviorCfgInfoTable
+                    4 :  h3cCBQoSCarCfgInfoTable
+                    5 :  h3cCBQoSAggregativeCarCfgInfoTable
+                    6 :  h3cCBQoSGtsCfgInfoTable
+                    7 :  h3cCBQoSRemarkCfgInfoTable
+                    8 :  h3cCBQoSQueueCfgInfoTable
+                    9 :  h3cCBQoSWredCfgInfoTable
+                    10:  h3cCBQoSWredClassCfgInfoTable
+                    11:  h3cCBQoSPolicyRouteCfgInfoTable
+                    12:  h3cCBQoSNatCfgInfoTable
+                    13:  h3cCBQoSFirewallCfgInfoTable
+                    14:  h3cCBQoSSamplingCfgInfoTable
+                    15:  h3cCBQoSAccountCfgInfoTable
+                    16:  h3cCBQoSRedirectCfgInfoTable
+                    17:  h3cCBQoSPriorityMapCfgInfoTable
+                    18:  h3cCBQoSPolicyCfgInfoTable
+                    19:  h3cCBQoSPolicyClassCfgInfoTable
+                    20:  h3cCBQoSIfApplyPolicyTable
+                    21:  h3cCBQoSAtmPvcApplyPolicyTable
+                    22:  h3cCBQoSVlanApplyPolicyTable
+                    23:  h3cCBQoSFrClassApplyPolicyTable
+                    24:  h3cCBQoSFrPvcApplyPolicyTable
+                    25:  h3cCBQoSIfCbqRunInfoTable
+                    26:  h3cCBQoSIfClassMatchRunInfoTable
+                    27:  h3cCBQoSIfCarRunInfoTable
+                    28:  h3cCBQoSIfGtsRunInfoTable
+                    29:  h3cCBQoSIfRemarkRunInfoTable
+                    30:  h3cCBQoSIfQueueRunInfoTable
+                    31:  h3cCBQoSIfWredRunInfoTable
+                    32:  h3cCBQoSIfAccountingRunInfoTable
+                    33:  h3cCBQoSAtmPvcCbqRunInfoTable
+                    34:  h3cCBQoSAtmPvcClassMatchRunInfoTable
+                    35:  h3cCBQoSAtmPvcCarRunInfoTable
+                    36:  h3cCBQoSAtmPvcGtsRunInfoTable
+                    37:  h3cCBQoSAtmPvcRemarkRunInfoTable
+                    38:  h3cCBQoSAtmPvcQueueRunInfoTable
+                    39:  h3cCBQoSAtmPvcWredRunInfoTable
+                    40:  h3cCBQoSAtmPvcAccountingRunInfoTable
+                    41:  h3cCBQoSFrPvcCbqRunInfoTable
+                    42:  h3cCBQoSFrPvcClassMatchRunInfoTable
+                    43:  h3cCBQoSFrPvcCarRunInfoTable
+                    44:  h3cCBQoSFrPvcGtsRunInfoTable
+                    45:  h3cCBQoSFrPvcRemarkRunInfoTable
+                    46:  h3cCBQoSFrPvcQueueRunInfoTable
+                    47:  h3cCBQoSFrPvcWredRunInfoTable
+                    48:  h3cCBQoSFrPvcAccountingRunInfoTable
+                    49:  h3cCBQoSIfVlanClassMatchRunInfoTable
+                    50:  h3cCBQoSIfVlanAccountingRunInfoTable
+                    51:  h3cCBQoSMirrorCfgInfoTable
+                    52:  h3cCBQoSGlobalApplyTable
+                    53:  h3cCBQoSNestCfgInfoTable
+                    54:  h3cCBQoSApplyObjectTable
+                    55:  h3cCBQoSIntApplyObjectTable
+                    56:  h3cCBQoSVlanApplyObjectTable
+                    57:  h3cCBQoSPvcApplyObjectTable
+                    58:  h3cCBQoSCbqRunInfoTable
+                    59:  h3cCBQoSClassMatchRunInfoTable
+                    60:  h3cCBQoSCarRunInfoTable
+                    61:  h3cCBQoSGtsRunInfoTable
+                    62:  h3cCBQoSRemarkRunInfoTable
+                    63:  h3cCBQoSQueueRunInfoTable
+                    64:  h3cCBQoSWredRunInfoTable
+                    65:  h3cCBQoSAccountingRunInfoTable
+                    66:  h3cCBQoSApplyingStatusObjects
+                    67:  h3cCBQoSNotifications
+            "
+            ::= { h3cQos2 2 }
+
+        h3cQos2     OBJECT IDENTIFIER ::= { h3cCommon 65 }
+--
+--type definitions in the traffic classifier
+--
+
+--MatchRuleType
+        MatchRuleType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION
+                "Type of Match Rule. "
+            SYNTAX INTEGER
+            {
+                matchRuleAny(1),
+                matchRuleIpv4Acl(2),
+                matchRuleIPv6Acl(3) ,
+                matchRuleIPv4Protocol(4),
+                matchRuleIPv6Protocol(5),
+                matchRuleIPXProtocol(6),
+                matchRuleDscp(7),
+                matchRuleIpPre(8),
+                matchRuleVlan8021p(9),
+                matchRuleMplsExp(10),
+                matchRuleAtmClp(11),
+                matchRuleFrDe(12),
+                matchRuleSourceMac(13),
+                matchRuleDestinationMac(14),
+                matchRuleQosLocalID(15),
+                matchRuleClassifier(16),
+                matchRuleInboundInterface(17),
+                matchRuleRtpPort(18),
+                matchRuleSourceIp(19),
+                matchRuleVlanID(20),
+                matchRuleTopMostVlanID(21),
+                matchRuleLocalPrecedence(22),
+                matchRuleDropPriority(23),
+                matchRuleBittorrent(24),
+                matchRuleServiceDot1p(25)
+            }
+--
+--end of type definitions in the traffic classifier
+--
+
+--
+--type definitions in the traffic behavior
+--
+
+--CarAction
+        CarAction ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION
+                "The actions taken when packets conforming or exceeding
+                 the configured committed information rate(CIR)."
+            SYNTAX INTEGER
+            {
+                invalid(0),
+                pass(1),
+                continue(2),
+                discard(3),
+                remark(4),
+                remark-ip-continue(5),
+                remark-ip-pass(6),
+                remark-mplsexp-continue(7),
+                remark-mplsexp-pass(8),
+                remark-dscp-continue(9),
+                remark-dscp-pass(10),
+                remark-dot1p-continue(11),
+                remark-dot1p-pass(12),
+                remark-atm-clp-continue(13),
+                remark-atm-clp-pass(14),
+                remark-fr-de-continue(15),
+                remark-fr-de-pass(16),
+                remark-local-pre-pass(17),
+                remark-drop-pre-pass(18)
+            }
+
+--RemarkType
+        RemarkType ::= TEXTUAL-CONVENTION
+            STATUS  current
+            DESCRIPTION
+                "Type of remark."
+            SYNTAX INTEGER
+            {
+                typeIpPrecedence(1),
+                typeDscp(2),
+                typeMplsExp(3),
+                typeVlan8021p(4),
+                typeAtmClp(5),
+                typeFrDe(6),
+                typeVlanID(7),
+                typeQosLocalID(8),
+                typeDropPrecedence(9),
+                typeLocalPrecedence(10),
+                typeTopMostVlanID(11)
+            }
+
+--WredType
+        WredType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION
+                "WRED type."
+            SYNTAX INTEGER
+            {
+                typeIpPrecBased(1),
+                typeDscpBased(2),
+                typeDropLevelBased(3),
+                typeAtmClpBased(4),
+                typeVlan8021pBased(5),
+                typeMplsExpBased(6)
+            }
+
+--QueueType
+        QueueType ::= TEXTUAL-CONVENTION
+            STATUS  current
+            DESCRIPTION
+                "Queueing Type:
+                 EF:(1)
+                 AF:(2)
+                 WFQ:(3)
+                "
+            SYNTAX INTEGER
+            {
+                ef(1),
+                af(2),
+                wfq(3)
+            }
+
+--QueueBandwidthUnit
+        QueueBandwidthUnit ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION
+                "Bandwidth Unit:
+                 Absolute, Unit : Kbps(1)
+                 Percent, Unit : %(2)
+                "
+            SYNTAX INTEGER
+            {
+                unitUnavailable(0),
+                unitAbsolute(1),
+                unitPercent(2)
+            }
+
+--
+--end of type definitions in the traffic behavior
+--
+
+--
+--type definitions in the policy
+--
+
+--Direction
+        DirectionType ::= TEXTUAL-CONVENTION
+            STATUS  current
+            DESCRIPTION
+                "The direction of policy apply on at interface."
+            SYNTAX  INTEGER
+            {
+                inbound(1),
+                outbound(2)
+            }
+
+-- ApplyObjectType
+        ApplyObjectType ::= TEXTUAL-CONVENTION
+            STATUS  current
+            DESCRIPTION
+                "Type of QoS apply object."
+            SYNTAX  INTEGER
+            {
+                interface(1),
+                vlan(2),
+                atmPvc(3),
+                frDlci(4)
+            }
+
+--
+--end of type definitions in policy
+--
+
+--
+-- Node definitions
+--
+        h3cCBQoSObjects OBJECT IDENTIFIER ::= { h3cCBQos2 1 }
+
+-- h3cCBQoSClassifierObjects
+
+        h3cCBQoSClassifierObjects OBJECT IDENTIFIER ::= { h3cCBQoSObjects 1 }
+
+-- Traffic Classifier Next Index
+        h3cCBQoSClassifierIndexNext OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object contains an appropriate value to be used for
+                 h3cCBQoSClassifierIndex when creating rows in the
+                 h3cCBQoSClassifierCfgInfoTable. Begin with 22.
+                "
+            ::= { h3cCBQoSClassifierObjects 1 }
+
+-- Traffic Classifier
+
+        h3cCBQoSClassifierCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSClassifierCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Traffic Classifier configuration information."
+            ::= { h3cCBQoSClassifierObjects 2 }
+
+        h3cCBQoSClassifierCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSClassifierCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Traffic Classifier Configuration Information Entry."
+            INDEX { h3cCBQoSClassifierIndex }
+            ::= { h3cCBQoSClassifierCfgInfoTable 1 }
+
+        H3cCBQoSClassifierCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSClassifierIndex
+                    Integer32,
+                h3cCBQoSClassifierName
+                    OCTET STRING,
+                h3cCBQoSClassifierRuleCount
+                    Integer32,
+                h3cCBQoSClassifierOperator
+                    INTEGER,
+                h3cCBQoSClassifierLayer
+                    INTEGER,
+                h3cCBQoSClassifierType
+                    INTEGER,
+                h3cCBQosClassifierMatchRuleNextIndex
+                    Integer32,
+                h3cCBQoSClassifierRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSClassifierIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Index of Traffic Classifier. Begin with 0."
+            ::= { h3cCBQoSClassifierCfgInfoEntry 1 }
+
+        h3cCBQoSClassifierName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (1..31))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Name of Traffic Classifier."
+            ::= { h3cCBQoSClassifierCfgInfoEntry 2 }
+
+        h3cCBQoSClassifierRuleCount OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The counter of match rules of Traffic classifier."
+            ::= { h3cCBQoSClassifierCfgInfoEntry 3 }
+
+        h3cCBQoSClassifierOperator OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                and(1),
+                or(2)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Operator of the match rules of traffic classifier.
+                 Software QoS supports and, or.
+                 Hardware QoS supports and.
+                "
+            DEFVAL { and }
+            ::= { h3cCBQoSClassifierCfgInfoEntry 4 }
+
+        h3cCBQoSClassifierLayer OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                unavailable(1),
+                l2(2),
+                l3(3),
+                both(4)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Configuration layer of traffic classifier.
+                 Only hardware QoS support it.
+                 1(unavailable) is returned only when getting value from software QoS.
+                 1(unavailable) can't be set.
+                "
+            DEFVAL { l3 }
+            ::= { h3cCBQoSClassifierCfgInfoEntry 5 }
+
+        h3cCBQoSClassifierType OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                systemDefined(1),
+                userDefined(2)
+            }
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The type of classifier."
+            ::= { h3cCBQoSClassifierCfgInfoEntry 6 }
+
+        h3cCBQosClassifierMatchRuleNextIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object contains an appropriate value to be used for
+                 h3cCBQoSMatchRuleIndex when creating rows in the
+                 h3cCBQoSMatchRuleCfgInfoTable. Begin with 0.
+                 If the value of this node is 65535,
+                 it indicates creating a row in h3cCBQoSMatchRuleCfgInfoTable is not permitted.
+                "
+            ::= { h3cCBQoSClassifierCfgInfoEntry 7 }
+
+        h3cCBQoSClassifierRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSClassifierCfgInfoEntry 8 }
+
+-- Match rule
+
+        h3cCBQoSMatchRuleCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSMatchRuleCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Match Rule configuration information."
+            ::= { h3cCBQoSClassifierObjects 3 }
+
+        h3cCBQoSMatchRuleCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSMatchRuleCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Match Rule Configuration Information Entry."
+            INDEX { h3cCBQoSClassifierIndex, h3cCBQoSMatchRuleIndex }
+            ::= { h3cCBQoSMatchRuleCfgInfoTable 1 }
+
+        H3cCBQoSMatchRuleCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSMatchRuleIndex
+                    Integer32,
+                h3cCBQoSMatchRuleIfNot
+                    INTEGER,
+                h3cCBQoSMatchRuleType
+                    MatchRuleType,
+                h3cCBQoSMatchRuleStringValue
+                    OCTET STRING,
+                h3cCBQoSMatchRuleIntValue1
+                    Unsigned32,
+                h3cCBQoSMatchRuleIntValue2
+                    Unsigned32,
+                h3cCBQoSMatchIpAddressType
+                    InetAddressType,
+                h3cCBQoSMatchIpAddress
+                    InetAddress,
+                h3cCBQoSMatchRuleRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSMatchRuleIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Index of Match Rule."
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 1 }
+
+        h3cCBQoSMatchRuleIfNot OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                match(1),
+                matchNot(2)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Whether the if-match rule is a match or matchNot statement.
+                 Software QoS supports match, matchNot.
+                 Hardware QoS supports match.
+                "
+            DEFVAL { match }
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 2 }
+
+        h3cCBQoSMatchRuleType OBJECT-TYPE
+            SYNTAX MatchRuleType
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Type of Match Rule."
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 3 }
+
+        h3cCBQoSMatchRuleStringValue OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (0..255))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Value of Match Rule.
+                 SourceMAC: SIZE (12) HHHHHHHHHHHH
+                     for example: 010102020303 means the match rule is
+                                  'if-match source-mac 0101-0202-0303'
+                 DestinationMAC: SIZE (12) HHHHHHHHHHHH
+                     for example: 010102020303 means the match rule is
+                                  'if-match destination-mac 0101-0202-0303'
+                 Classifier: SIZE (1..31) classifier name
+                 InboundInterface: SIZE (1..47) interface description
+                 TopMostVlanID, VlanID:SIZE(1..39), up to 8 value can be input;
+                    for example: 1#11#111#1111 means the match rule if
+                                 'if-match vlanid 1 11 111 1111'
+                 SourceIp: SIZE (12) HHHHHHHHHHHH
+                   for example: 010102020303 means the match rule is
+                                'if-match source-ip mac-address 0101-0202-0303'
+                 other types: Set is not permitted. Zero-length String  will
+                              be returned when getting.
+                "
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 4 }
+
+        h3cCBQoSMatchRuleIntValue1 OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Value of Match Rule.
+                 IPv4 ACL: 2000~5999
+                 IPv6 ACL: 2000~3999; 10000~42767
+                 Software QoS: 2000~3999
+                 Hardware Qos: 10000~42767
+                 RtpPort: start-port: 2000~65535
+                 IpPrec: value: 0~7, up to 8 value can be input. The bit set to
+                         1 of the last 8 bits of h3cCBQoSMatchRuleIntValue1 is
+                         used to indicate the value 0~7.
+                 for example: 0x53(Binary format is 01010011)
+                              means the match rule is 'if-match ip-prec 0 1 4 6'
+                 Dscp: value:0~63,up to 8 value can be input.
+                       The bit set to 1 of h3cCBQoSMatchRuleIntValue1 is used
+                       to indicate the value 32~63.
+                       The bit set to 1 of h3cCBQoSMatchRuleIntValue2 is used to
+                       indicate the value 0~31.
+                 for example: 0x80000003 means the match rule is 'if-match
+                              dscp 32 33 63'
+                 Vlan8021p: value:0~7, up to 8 value can be input.  The bit set
+                            to 1 of the last 8 bits of h3cCBQoSMatchRuleIntValue1
+                            is used to indicate the value 0~7.
+                 for example: 0x53(Binary format is 01010011) means the
+                              match rule is 'if-match customer-dot1p 0 1 4 6'
+                 MplsExp: value:0~7, up to 8 value can be input.  The bit set to 1
+                          of the last 8 bits of h3cCBQoSMatchRuleIntValue1 is used
+                          to indicate the 8 value 0~7.
+                 for example: 0x53(Binary format is 01010011) means the
+                              match rule is 'if-match mpls 0 1 4 6'
+                 SourceIp: 1~4095
+                 QosLocalID: 1~4095
+                 AtmClp: 0~1
+                 FrDe: 0~1
+                 LocalPrecedence: 0~7, up to 8 value can be input.  The bit set to
+                                  1 of the last 8 bits of h3cCBQoSMatchRuleIntValue1
+                                  is used to indicate the value 0~7.
+                 for example: 0x53(Binary format is 01010011) means the match
+                              rule is 'if-match localprecedence 0 1 4 6'
+                 DropPriority: 0~2, up to 3 value can be input.  The bit set to 1
+                               of the last 3 bits of h3cCBQoSMatchRuleIntValue1 is
+                               used to indicate the value 0~2.
+                 ServiceDot1p: 0~7, up to 8 value can be input.
+                               The bit set to 1 of the last 8 bits of
+                               h3cCBQoSMatchRuleIntValue1 is used to indicate
+                               the value 0~7.
+                 for example: 0x53(Binary format is 01010011) means the match
+                              rule is 'if-match service-dot1p 0 1 4 6'
+                 other types: Set is not permitted.  0xffffffff will be returned
+                              when getting.
+                "
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 5 }
+
+        h3cCBQoSMatchRuleIntValue2 OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Value of Match Rule.
+                 RtpPort(3): end-port: 2000~65535
+                 Dscp(6): value:0~63,up to 8 value can be input.
+                    The bit set to 1 of h3cCBQoSMatchRuleIntValue1 is used to indicate the value 32~63.
+                    The bit set to 1 of h3cCBQoSMatchRuleIntValue2 is used to indicate the value 0~31.
+                    for example: 0x80000003 means the match rule is 'if-match dscp 0 1 31'
+                 other types: Set is not permitted.  0xffffffff will be returned when getting.
+                "
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 6 }
+
+        h3cCBQoSMatchIpAddressType OBJECT-TYPE
+            SYNTAX InetAddressType
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "A value that represents a type of Internet address.
+                  unknown(0)  An unknown address type. This value MUST
+                    be used if the value of the corresponding
+                    InetAddress object is a zero-length string.
+                    It may also be used to indicate an IP address
+                    which is not in one of the formats defined below.
+
+                 ipv4(1)     An IPv4 address as defined by the
+                        InetAddressIPv4 textual convention.
+
+                 ipv6(2)     A global IPv6 address as defined by the
+                        InetAddressIPv6 textual convention.
+
+                 ipv4z(3)    A non-global IPv4 address including a zone
+                        index as defined by the InetAddressIPv4z textual convention.
+
+                 ipv6z(4)    A non-global IPv6 address including a zone
+                        index as defined by the InetAddressIPv6z textual convention.
+
+                 dns(16)     A DNS domain name as defined by the
+                        InetAddressDNS textual convention.
+
+                 Value of match rule.
+                 SourceIp support this node.
+                 other types: Set is not permitted.  Unknown will be returned when getting.
+                "
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 7 }
+
+        h3cCBQoSMatchIpAddress OBJECT-TYPE
+            SYNTAX InetAddress
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Denotes a generic Internet address.
+                 SourceIP support this node.
+                 other types: Set is not permitted.  NULL will be returned when getting.
+                "
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 8 }
+
+        h3cCBQoSMatchRuleRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSMatchRuleCfgInfoEntry 9 }
+
+-- h3cCBQoSBehaviorObjects
+
+        h3cCBQoSBehaviorObjects OBJECT IDENTIFIER ::= { h3cCBQoSObjects 2 }
+
+-- Traffic Behavior Next Index
+
+        h3cCBQoSBehaviorIndexNext OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "This object contains an appropriate value to be used for
+                 h3cCBQoSBehaviorIndex when creating rows in the
+                 h3cCBQoSBehaviorCfgInfoTable."
+            ::= { h3cCBQoSBehaviorObjects 1 }
+
+-- Traffic Behavior
+
+        h3cCBQoSBehaviorCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSBehaviorCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Traffic Behavior configuration information."
+            ::= { h3cCBQoSBehaviorObjects 2 }
+
+        h3cCBQoSBehaviorCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSBehaviorCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Traffic Behavior Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSBehaviorCfgInfoTable 1 }
+
+        H3cCBQoSBehaviorCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSBehaviorIndex
+                    Integer32,
+                h3cCBQoSBehaviorName
+                    OCTET STRING,
+                h3cCBQoSBehaviorType
+                    INTEGER,
+                h3cCBQoSBehaviorRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSBehaviorIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Index of Traffic Behavior."
+            ::= { h3cCBQoSBehaviorCfgInfoEntry 1 }
+
+        h3cCBQoSBehaviorName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (1..31))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Name of Traffic Behavior."
+            ::= { h3cCBQoSBehaviorCfgInfoEntry 2 }
+
+        h3cCBQoSBehaviorType OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                systemDefined(1),
+                userDefined(2)
+            }
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "Type of behavior."
+            ::= { h3cCBQoSBehaviorCfgInfoEntry 3 }
+
+        h3cCBQoSBehaviorRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSBehaviorCfgInfoEntry 4 }
+
+-- CAR
+
+        h3cCBQoSCarCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSCarCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of CAR feature configuration information."
+            ::= { h3cCBQoSBehaviorObjects 3 }
+
+        h3cCBQoSCarCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSCarCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "CAR Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSCarCfgInfoTable 1 }
+
+        H3cCBQoSCarCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSCarCir
+                    Unsigned32,
+                h3cCBQoSCarCbs
+                    Unsigned32,
+                h3cCBQoSCarEbs
+                    Unsigned32,
+                h3cCBQoSCarPir
+                    Unsigned32,
+                h3cCBQoSCarPbs
+                    Unsigned32,
+                h3cCBQoSCarGreenAction
+                    CarAction,
+                h3cCBQoSCarGreenRemarkValue
+                    Integer32,
+                h3cCBQoSCarYellowAction
+                    CarAction,
+                h3cCBQoSCarYellowRemarkValue
+                    Integer32,
+                h3cCBQoSCarRedAction
+                    CarAction,
+                h3cCBQoSCarRedRemarkValue
+                    Integer32,
+                h3cCBQoSCarPolicedPriorityMapType
+                    INTEGER,
+                h3cCBQoSCarRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSCarCir OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Committed Information Rate. Unit: kbps."
+            ::= { h3cCBQoSCarCfgInfoEntry 1 }
+
+        h3cCBQoSCarCbs OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Committed Burst Size. Unit: byte."
+            ::= { h3cCBQoSCarCfgInfoEntry 2 }
+
+        h3cCBQoSCarEbs OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Excess Burst Size. Unit: byte.
+                 Only software QoS support this node.
+                 4294967295 is returned only when getting value from hardware QoS.
+                 4294967295 can't be set."
+            DEFVAL {0}
+            ::= { h3cCBQoSCarCfgInfoEntry 3 }
+
+        h3cCBQoSCarPir OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Peak Information Rate. Unit: kbps.
+                 Only hardware QoS support this node.
+                 4294967295 is returned only when getting value from software QoS.
+                 4294967295 can't be set."
+            ::= { h3cCBQoSCarCfgInfoEntry 4 }
+
+        h3cCBQoSCarPbs OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Peak Burst Size. Unit: byte.
+                 Only hardware QoS support this node.
+                 4294967295 is returned only when getting value from software QoS.
+                 4294967295 can't be set."
+            ::= { h3cCBQoSCarCfgInfoEntry 5 }
+
+        h3cCBQoSCarGreenAction OBJECT-TYPE
+            SYNTAX CarAction
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Green Action
+                 Hardware QoS : pass, discard, remark.
+                 Software QoS : pass, discard, remark IP Precedence, remark DSCP, remark MPLS EXP.
+                "
+            DEFVAL {pass}
+            ::= { h3cCBQoSCarCfgInfoEntry 6 }
+
+        h3cCBQoSCarGreenRemarkValue OBJECT-TYPE
+            SYNTAX Integer32 (0..63|255)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The value is to remark When green action is remarking.
+                 For remarking DSCP, the range is 0~63;
+                 For remarking IP Precedence and MPLS EXP, the range is 0~7;
+                 Only software QoS support this node.
+                 255 is returned only when getting value from hardware QoS or when action being pass,discard of software QoS.
+                 255 can't be set.
+                "
+            ::= { h3cCBQoSCarCfgInfoEntry 7 }
+
+        h3cCBQoSCarYellowAction OBJECT-TYPE
+            SYNTAX CarAction
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Yellow Action:
+                 Only hardware QoS support this node.  Hardware QoS support pass, discard, remark.
+                 invalid is returned only when getting value from software QoS.
+                 invalid can't be set.
+                "
+            DEFVAL {remark}
+            ::= { h3cCBQoSCarCfgInfoEntry 8 }
+
+        h3cCBQoSCarYellowRemarkValue OBJECT-TYPE
+            SYNTAX Integer32 (0..63|255)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The value is to remark When red action is remarking.
+                 For remarking DSCP, the range is 0~63;
+                 For remarking IP Precedence and MPLS EXP, the range is 0~7;
+                 Only software QoS support this node.
+                 255 is returned only when getting value from hardware QoS or when action being pass, discard of software QoS.
+                 255 can't be set."
+            ::= { h3cCBQoSCarCfgInfoEntry 9 }
+
+        h3cCBQoSCarRedAction OBJECT-TYPE
+            SYNTAX CarAction
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Red Action:
+                 Hardware QoS : pass, discard, remark.
+                 Software QoS : pass, discard, remark IP Precedence, remark DSCP, remark MPLS EXP.
+                "
+            DEFVAL {discard}
+            ::= { h3cCBQoSCarCfgInfoEntry 10 }
+
+        h3cCBQoSCarRedRemarkValue OBJECT-TYPE
+            SYNTAX Integer32 (0..63|255)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The value is to remark When red action is remarking.
+                 For remarking DSCP, the range is 0~63;
+                 For remarking IP Precedence and MPLS EXP, the range is 0~7;
+                 Only software QoS support this node.
+                 255 is returned only when getting value from hardware QoS or when action being pass, discard of software QoS.
+                 255 can't be set."
+            ::= { h3cCBQoSCarCfgInfoEntry 11 }
+
+        h3cCBQoSCarPolicedPriorityMapType OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                none(0),
+                policed-service-map(1),
+                local-precedence-dot1p-map(2),
+                drop-precedence-map(3)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Type of priority map."
+            DEFVAL { none }
+            ::= { h3cCBQoSCarCfgInfoEntry 12 }
+
+        h3cCBQoSCarRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSCarCfgInfoEntry 13 }
+
+--
+-- nodes of aggregative CAR applyed behavior
+--
+        h3cCBQoSAggregativeCarCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSAggregativeCarCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of aggregative CAR applied CBQ feature configuration information.
+                 Aggregative CAR is managed by H3C-IFQOS2-MIB.  So, you can use H3C-IFQOS2-MIB
+                 to get some details information about aggregative CAR.
+                "
+            ::= { h3cCBQoSBehaviorObjects 4 }
+
+        h3cCBQoSAggregativeCarCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSAggregativeCarCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Aggregative CAR feature applied CBQ configuration information entry."
+            INDEX { h3cCBQoSBehaviorIndex,
+                    h3cCBQoSCarAggregativeCarIndex }
+            ::= { h3cCBQoSAggregativeCarCfgInfoTable 1 }
+
+        H3cCBQoSAggregativeCarCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSCarAggregativeCarIndex
+                    Integer32,
+                h3cCBQoSCarAggregativeCarName
+                    OCTET STRING,
+                h3cCBQoSAggregativeCarRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSCarAggregativeCarIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Index of aggregative CAR.
+                 It is equal to h3cIfQoSAggregativeCarIndex at H3C-IFQOS2-MIB.
+                "
+            ::= { h3cCBQoSAggregativeCarCfgInfoEntry 1 }
+
+        h3cCBQoSCarAggregativeCarName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE(1..31))
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "Name of aggregative CAR.
+                 It is equal to h3cIfQoSAggregativeCarName at H3C-IFQOS2-MIB.
+                "
+            ::= { h3cCBQoSAggregativeCarCfgInfoEntry 2 }
+
+        h3cCBQoSAggregativeCarRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSAggregativeCarCfgInfoEntry 3 }
+
+-- GTS
+        h3cCBQoSGtsCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSGtsCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of GTS feature configuration information."
+            ::= { h3cCBQoSBehaviorObjects 5 }
+
+        h3cCBQoSGtsCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSGtsCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "GTS Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSGtsCfgInfoTable 1 }
+
+        H3cCBQoSGtsCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSGtsCir
+                    Unsigned32,
+                h3cCBQoSGtsCbs
+                    Unsigned32,
+                h3cCBQoSGtsEbs
+                    Unsigned32,
+                h3cCBQoSGtsQueueLength
+                    Integer32,
+                h3cCBQoSGtsRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSGtsCir OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Committed Information Rate. Unit: kbps"
+            ::= { h3cCBQoSGtsCfgInfoEntry 1 }
+
+        h3cCBQoSGtsCbs OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Committed Burst Size. Unit: byte
+                 default: max(cir*1/2,15000)"
+            ::= { h3cCBQoSGtsCfgInfoEntry 2 }
+
+        h3cCBQoSGtsEbs OBJECT-TYPE
+            SYNTAX Unsigned32
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Excess Burst Size. Unit: byte"
+            ::= { h3cCBQoSGtsCfgInfoEntry 3 }
+
+        h3cCBQoSGtsQueueLength OBJECT-TYPE
+            SYNTAX Integer32 (1..1024)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The length of GTS buffer."
+            DEFVAL { 50 }
+            ::= { h3cCBQoSGtsCfgInfoEntry 4 }
+
+        h3cCBQoSGtsRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSGtsCfgInfoEntry 5 }
+
+-- REMARK
+        h3cCBQoSRemarkCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSRemarkCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Remarking feature configuration information."
+            ::= { h3cCBQoSBehaviorObjects 6 }
+
+        h3cCBQoSRemarkCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSRemarkCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Remarking Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex, h3cCBQoSRemarkType }
+            ::= { h3cCBQoSRemarkCfgInfoTable 1 }
+
+        H3cCBQoSRemarkCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSRemarkType
+                    RemarkType,
+                h3cCBQoSRemarkValue
+                    Integer32,
+                h3cCBQoSRemarkRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSRemarkType OBJECT-TYPE
+            SYNTAX RemarkType
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Remark type."
+            ::= { h3cCBQoSRemarkCfgInfoEntry 1 }
+
+        h3cCBQoSRemarkValue OBJECT-TYPE
+            SYNTAX Integer32 (0..4095)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Value to remark:
+                 for IpPrecedence: 0~7
+                 for Dscp: 0~63
+                 for MplsExp: 0~7
+                 for Vlan8021p: 0~7
+                 for AtmClp: 0~1
+                 for FrDe: 0~1
+                 for VlanID: 1~4094
+                 for QosLocalID: 1~4095
+                 for DropPrecedence: 0~2
+                 for LocalPrecedence: 0~7
+                 for TopMostVlanID: 1~4094
+                "
+            ::= { h3cCBQoSRemarkCfgInfoEntry 2 }
+
+        h3cCBQoSRemarkRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus"
+            ::= { h3cCBQoSRemarkCfgInfoEntry 3 }
+
+-- Queue
+
+        h3cCBQoSQueueCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSQueueCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of queue feature configuration information."
+            ::= { h3cCBQoSBehaviorObjects 7 }
+
+        h3cCBQoSQueueCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSQueueCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Queue Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSQueueCfgInfoTable 1 }
+
+        H3cCBQoSQueueCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSQueueType
+                    QueueType,
+                h3cCBQoSQueueDropType
+                    INTEGER,
+                h3cCBQoSQueueLength
+                    Integer32,
+                h3cCBQoSQueueBandwidthUnit
+                    QueueBandwidthUnit,
+                h3cCBQoSQueueBandwidthValue
+                    Integer32,
+                h3cCBQoSQueueCbs
+                    Integer32,
+                h3cCBQoSQueueQueueNumber
+                    INTEGER,
+                h3cCBQoSQueueCbsRatio
+                    Integer32,
+                h3cCBQoSQueueRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSQueueType OBJECT-TYPE
+            SYNTAX QueueType
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Queueing Type:
+                 EF:(1)
+                 AF:(2)
+                 WFQ:(3)"
+            ::= { h3cCBQoSQueueCfgInfoEntry 1 }
+
+        h3cCBQoSQueueDropType OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                typeUnavailable(0),
+                typeTailDrop(1),
+                typeWred(2)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The drop type of queue.  Only valid for AF and WFQ queue.
+                 typeUnavailable is returned only when getting value about EF queue.
+                 typeUnavailable can't be set."
+            DEFVAL {typeTailDrop}
+            ::= { h3cCBQoSQueueCfgInfoEntry 2 }
+
+        h3cCBQoSQueueLength OBJECT-TYPE
+            SYNTAX Integer32 (1..512|2147483647)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The length of QueueLength.  Only valid for tail-drop type
+                 of AF and WFQ queue.
+                 2147483647 is returned only when getting value about EF queue
+                 or WRED type of AF and WFQ queue.
+                 2147483647 can't be set."
+            DEFVAL { 64 }
+            ::= { h3cCBQoSQueueCfgInfoEntry 3 }
+
+        h3cCBQoSQueueBandwidthUnit OBJECT-TYPE
+            SYNTAX QueueBandwidthUnit
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Bandwidth Unit:
+                 Absolute, Unit Kbps (1)
+                 Percent, Unit % (2)
+                 Only valid for EF and AF queue.
+                 0 is returned only when getting value about WFQ queue.
+                 0 can't be set.
+                "
+            ::= { h3cCBQoSQueueCfgInfoEntry 4 }
+
+        h3cCBQoSQueueBandwidthValue OBJECT-TYPE
+            SYNTAX Integer32 (1..10000000|2147483647)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Bandwidth value:
+                 Absolute value: 8~10000000. Unit: Kbps
+                 Percent value: 1~100.
+                 Only valid for EF and AF queue.
+                 2147483647 is returned only when getting value about WFQ queue.
+                 2147483647 can't be set."
+            ::= { h3cCBQoSQueueCfgInfoEntry 5 }
+
+        h3cCBQoSQueueCbs OBJECT-TYPE
+            SYNTAX Integer32 (32..1000000000|2147483647)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Committed Burst Size.  Unit: byte.
+                 Only valid for EF queue.
+                 Default: If the value of 'h3cCBQoSQueueBandwidthValue * 25' is
+                          between 1500 and 2000000, the default value of this
+                          object is 'h3cCBQoSQueueBandwidthValue * 25';If the value of
+                          'h3cCBQoSQueueBandwidthValue * 25' is larger than or equal to
+                          2000000, the default value of this object is 2000000;
+                          If the value of 'h3cCBQoSQueueBandwidthValue * 25' is
+                          less than or equal to 1500, the default value of this object is 1500.
+                 2147483647 is returned only when getting value about AF or WFQ queue.
+                 2147483647 can't be set."
+            ::= { h3cCBQoSQueueCfgInfoEntry 6 }
+
+        h3cCBQoSQueueQueueNumber OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                unavailable(0),
+                a16(16),
+                a32(32),
+                a64(64),
+                a128(128),
+                a256(256),
+                a512(512),
+                a1024(1024),
+                a2048(2048),
+                a4096(4096)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Max number of hashed queues (a power of 2).
+                 Only valid for WFQ.
+                 'unavailable' is returned only when getting value about AF or EF queue.
+                 'unavailable' can't be set."
+            DEFVAL {a256}
+            ::= { h3cCBQoSQueueCfgInfoEntry 7 }
+
+        h3cCBQoSQueueCbsRatio OBJECT-TYPE
+            SYNTAX Integer32(25..500|2147483647)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Committed Burst Size Ratio.
+                 CBS = CBS_Ratio * Bandwidth(k bps)
+                 Only valid for EF queue.
+                 2147483647 is returned only when getting value about AF or WFQ queue.
+                 2147483647 can't be set.
+                "
+            DEFVAL { 25 }
+            ::= { h3cCBQoSQueueCfgInfoEntry 8 }
+
+        h3cCBQoSQueueRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSQueueCfgInfoEntry 9 }
+
+-- WRED
+
+        h3cCBQoSWredCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSWredCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of WRED configuration information."
+            ::= { h3cCBQoSBehaviorObjects 8 }
+
+        h3cCBQoSWredCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSWredCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "WRED Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSWredCfgInfoTable 1 }
+
+        H3cCBQoSWredCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSWredType
+                    WredType,
+                h3cCBQoSWredWeightConst
+                    Integer32
+            }
+
+        h3cCBQoSWredType OBJECT-TYPE
+            SYNTAX WredType
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "WRED type."
+            DEFVAL { 1 }
+            ::= { h3cCBQoSWredCfgInfoEntry 1 }
+
+        h3cCBQoSWredWeightConst OBJECT-TYPE
+            SYNTAX Integer32 (1..16)
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Specify weight for calculating mean queue depth."
+            DEFVAL { 9 }
+            ::= { h3cCBQoSWredCfgInfoEntry 2 }
+
+-- WRED Class
+
+        h3cCBQoSWredClassCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSWredClassCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of WRED configuration information."
+            ::= { h3cCBQoSBehaviorObjects 9 }
+
+        h3cCBQoSWredClassCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSWredClassCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "WRED Class Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex, h3cCBQoSWredClassValue }
+            ::= { h3cCBQoSWredClassCfgInfoTable 1 }
+
+        H3cCBQoSWredClassCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSWredClassValue
+                    Integer32,
+                h3cCBQoSWredClassLowLimit
+                    Integer32,
+                h3cCBQoSWredClassHighLimit
+                    Integer32,
+                h3cCBQoSWredClassDiscardProb
+                    Integer32
+            }
+
+        h3cCBQoSWredClassValue OBJECT-TYPE
+            SYNTAX Integer32 (0..63)
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "The class value.
+                 For IP precedence based WRED, the class is IP precedence,
+                 and range is 0~7.
+                 For DSCP based WRED, the class is DSCP, and range is 0~63.
+                "
+            ::= { h3cCBQoSWredClassCfgInfoEntry 1 }
+
+        h3cCBQoSWredClassLowLimit OBJECT-TYPE
+            SYNTAX Integer32 (1..1024)
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "The low limit of queue depth."
+            DEFVAL {10}
+            ::= { h3cCBQoSWredClassCfgInfoEntry 2 }
+
+        h3cCBQoSWredClassHighLimit OBJECT-TYPE
+            SYNTAX Integer32 (1..1024)
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "The high limit of queue depth."
+            DEFVAL { 30 }
+            ::= { h3cCBQoSWredClassCfgInfoEntry 3 }
+
+        h3cCBQoSWredClassDiscardProb OBJECT-TYPE
+            SYNTAX Integer32 (1..255)
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "The discard probability denominator."
+            DEFVAL { 10 }
+            ::= { h3cCBQoSWredClassCfgInfoEntry 4 }
+
+-- Policy Route
+        h3cCBQoSPolicyRouteCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSPolicyRouteCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Policy Routing configuration information."
+            ::= { h3cCBQoSBehaviorObjects 10 }
+
+        h3cCBQoSPolicyRouteCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSPolicyRouteCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Policy Routeing Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSPolicyRouteCfgInfoTable 1 }
+
+        H3cCBQoSPolicyRouteCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSPolicyRouteIpAddrType
+                    InetAddressType,
+                h3cCBQoSPolicyRouteNexthop
+                    InetAddress,
+                h3cCBQoSPolicyRouteBackup
+                    INTEGER,
+                h3cCBQoSPolicyRouteRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSPolicyRouteIpAddrType OBJECT-TYPE
+            SYNTAX InetAddressType
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Type of InetAddress."
+            ::= { h3cCBQoSPolicyRouteCfgInfoEntry 1 }
+
+        h3cCBQoSPolicyRouteNexthop OBJECT-TYPE
+            SYNTAX InetAddress
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The next-hop ip address for redirection."
+            ::= { h3cCBQoSPolicyRouteCfgInfoEntry 2 }
+
+        h3cCBQoSPolicyRouteBackup OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                backup(1),
+                notbackup(2)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Whether forward the packet according to the routing table
+                 When the next-hop IP address for redirection is not valid.
+                 Backup means forwarding. NoBackup means not forwarding.
+                "
+            ::= { h3cCBQoSPolicyRouteCfgInfoEntry 3 }
+
+        h3cCBQoSPolicyRouteRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSPolicyRouteCfgInfoEntry 4 }
+
+-- NAT
+        h3cCBQoSNatCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSNatCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Nat configuration information."
+            ::= { h3cCBQoSBehaviorObjects 11 }
+
+        h3cCBQoSNatCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSNatCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Nat Configuration Information Entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSNatCfgInfoTable 1 }
+
+        H3cCBQoSNatCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSNatMainNumber
+                    Integer32,
+                h3cCBQoSNatBackupNumber
+                    Integer32,
+                h3cCBQoSNatServiceClass
+                    Integer32,
+                h3cCBQoSNatRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSNatMainNumber OBJECT-TYPE
+            SYNTAX Integer32 (1..255)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The main ISP number."
+            ::= { h3cCBQoSNatCfgInfoEntry 1 }
+
+        h3cCBQoSNatBackupNumber OBJECT-TYPE
+            SYNTAX Integer32 (1..255)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The backup ISP number"
+            ::= { h3cCBQoSNatCfgInfoEntry 2 }
+
+        h3cCBQoSNatServiceClass OBJECT-TYPE
+            SYNTAX Integer32 (1..4)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The service class."
+            DEFVAL { 2 }
+            ::= { h3cCBQoSNatCfgInfoEntry 3 }
+
+        h3cCBQoSNatRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSNatCfgInfoEntry 4 }
+
+-- Firewall
+
+        h3cCBQoSFirewallCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSFirewallCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of firewall configuration information."
+            ::= { h3cCBQoSBehaviorObjects 12 }
+
+        h3cCBQoSFirewallCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSFirewallCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Firewall configuration information entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSFirewallCfgInfoTable 1 }
+
+        H3cCBQoSFirewallCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSFirewallAction
+                    INTEGER,
+                h3cCBQoSFirewallRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSFirewallAction OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+                permit(1),
+                deny(2)
+            }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The firewall action "
+            DEFVAL {permit}
+            ::= { h3cCBQoSFirewallCfgInfoEntry 1 }
+
+        h3cCBQoSFirewallRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSFirewallCfgInfoEntry 2 }
+
+-- Sampling behavior
+
+        h3cCBQoSSamplingCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSSamplingCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of sampling configuration information."
+            ::= { h3cCBQoSBehaviorObjects 13 }
+
+        h3cCBQoSSamplingCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSSamplingCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Sampling configuration information entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSSamplingCfgInfoTable 1 }
+
+        H3cCBQoSSamplingCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSSamplingNum
+                    Integer32,
+                h3cCBQoSSamplingRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSSamplingNum OBJECT-TYPE
+            SYNTAX Integer32 (1..16)
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The sampling number."
+            ::= { h3cCBQoSSamplingCfgInfoEntry 1 }
+
+        h3cCBQoSSamplingRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSSamplingCfgInfoEntry 2 }
+
+        h3cCBQoSAccountCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSAccountCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of account configuration information."
+            ::= { h3cCBQoSBehaviorObjects 14 }
+
+        h3cCBQoSAccountCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSAccountCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Account configuration information entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSAccountCfgInfoTable 1 }
+
+        H3cCBQoSAccountCfgInfoEntry ::=
+            SEQUENCE
+            {
+                h3cCBQoSAccounting
+                    TruthValue,
+                h3cCBQoSAccountRowStatus
+                    RowStatus
+            }
+
+        h3cCBQoSAccounting OBJECT-TYPE
+            SYNTAX TruthValue
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Account action."
+            ::= { h3cCBQoSAccountCfgInfoEntry 1 }
+
+        h3cCBQoSAccountRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "RowStatus."
+            ::= { h3cCBQoSAccountCfgInfoEntry 2 }
+--
+-- nodes of h3cCBQoSRedirectCfgInfoTable
+--
+        h3cCBQoSRedirectCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF H3cCBQoSRedirectCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of redirect configuration information."
+            ::= { h3cCBQoSBehaviorObjects 15 }
+
+        h3cCBQoSRedirectCfgInfoEntry OBJECT-TYPE
+            SYNTAX H3cCBQoSRedirectCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Redirect configuration information entry."
+            INDEX { h3cCBQoSBehaviorIndex }
+            ::= { h3cCBQoSRedirectCfgInfoTable 1 }
+
+          H3cCBQoSRedirectCfgInfoEntry ::=
+              SEQUENCE
+              {
+                h3cCBQoSRedirectType
+                    INTEGER,
+                h3cCBQoSRedirectIfIndex
+                    Integer32,
+                h3cCBQoSRedirectIpAddressType
+                    InetAddressType,
+                h3cCBQoSRedirectIpAddress1
+                    InetAddress,
+                h3cCBQoSRedirectIpAddress2
+                    InetAddress,
+                h3cCBQoSRedirectRowStatus
+                    RowStatus,
+                h3cCBQoSRedirectIpv6Interface1
+                    Integer32,
+                h3cCBQoSRedirectIpv6Interface2
+                    Integer32
+              }
+
+        h3cCBQoSRedirectType OBJECT-TYPE
+            SYNTAX INTEGER
+            {
+  

@@ -1,0 +1,512 @@
+-- =========================================================================
+-- Copyright (c) 2010-2013 Hewlett-Packard Development Company, L.P.
+--
+-- Description:This file describes the MIB implementation of mpls lsr.
+-- Reference:
+-- Version: V1.0
+-- History:
+-- 	    V1.0 6th Mar 2004
+--		Initial version
+-- =========================================================================
+HPN-ICF-MPLS-LSR-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+   MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+   Integer32, Counter32, Unsigned32,
+   Counter64, Gauge32
+      FROM SNMPv2-SMI
+      
+   MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+      FROM SNMPv2-CONF
+      
+   TEXTUAL-CONVENTION, TruthValue, RowStatus, StorageType,
+   RowPointer, TimeStamp
+      FROM SNMPv2-TC
+      
+   InterfaceIndex, InterfaceIndexOrZero
+      FROM IF-MIB
+
+   hpnicfMpls
+      FROM HPN-ICF-OID-MIB
+
+   AddressFamilyNumbers
+      FROM IANA-ADDRESS-FAMILY-NUMBERS-MIB
+      
+   InetAddressIPv4, InetAddressIPv6, InetAddressType
+      FROM INET-ADDRESS-MIB;
+
+hpnicfMplsLsr MODULE-IDENTITY
+   LAST-UPDATED "200007121200Z"  -- 12 July 2000 12:00:00 EST
+   ORGANIZATION
+       ""
+   CONTACT-INFO
+       ""
+   DESCRIPTION
+       "This MIB contains managed object definitions for the
+        Multiprotocol Label Switching (MPLS) Router as
+        defined in: Rosen, E., Viswanathan, A., and R.
+        Callon, Multiprotocol Label Switching Architecture,
+        Internet Draft <draft-ietf-mpls-arch-06.txt>,
+        August 1999."
+   
+   -- Revision history.
+   REVISION
+       "200007121200Z"  -- 12 July 2000 12:00:00 EST
+   DESCRIPTION
+       "Seventh draft version. Fix minor compilation errors."
+   REVISION
+       "200007071200Z"  -- 07 July 2000 12:00:00 EST
+   DESCRIPTION
+       "Sixth draft version. Made minor typographical corrections 
+        noted from WG mailing list during second working group last
+        call."
+   REVISION
+       "200004261200Z"  -- 26 April 2000 12:00:00 EST
+   DESCRIPTION
+       "Fifth draft version. Made minor typographical corrections 
+        noted from WG mailing list."
+   REVISION
+       "200004211200Z"  -- 21 April 2000 12:00:00 EST
+   DESCRIPTION
+       "Fourth draft version.  Made corrections from WG Last 
+        Call comments."
+   REVISION
+       "200003061200Z"  -- 6 March 2000 12:00:00 EST
+   DESCRIPTION
+       "Third draft version."
+   REVISION
+       "200002161200Z"  -- 16 February 2000 12:00:00 EST
+   DESCRIPTION
+       "Second draft version."
+   REVISION
+       "199906161200Z"  -- 16 June 1999 12:00:00 EST
+   DESCRIPTION
+      "Initial draft version."
+   ::= { hpnicfMpls 1 }
+
+
+-- Textual Conventions.
+
+HpnicfMplsLSPID ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "An identifier that is assigned to each LSP and is
+        used to uniquely identify it.  This is assigned at
+        the head end of the LSP and can be used by all LSRs
+        to identify this LSP.  This value is piggybacked by
+        the signaling protocol when this LSP is signaled
+        within the network.  This identifier can then be
+        used at each LSR to identify which labels are being
+        swapped to other labels for this LSP.  For IPv4
+        addresses this results in a 6-octet long cookie."
+   SYNTAX        OCTET STRING (SIZE (0..31))
+
+-- An MPLS label.
+HpnicfMplsLabel ::= TEXTUAL-CONVENTION
+   STATUS        current
+   DESCRIPTION
+       "This value represents an MPLS label.  Note that the
+        contents of a label field are interpreted in an
+        interface-type specific fashion.  For example, the
+        20-bit wide label carried in the MPLS shim header is
+        contained in bits 0-19 and bits 20-31 must be zero.
+        The frame relay label can be either 10 or 23 bits
+        wide depending on the size of the DLCI field and
+        bits 10-31, or 23-31 must be zero, respectively.
+        For an ATM interface, bits 0-15 must be interpreted
+        as the VCI, bits 16-23 as the VPI and bits 24-31
+        must be zero.  Note that the permissible label
+        values are also a function of the interface type.
+        For example, the value 3 has special semantics in
+        the control plane for an MPLS shim header label and
+        is not a valid label value in the data path."
+   REFERENCE
+       "1. MPLS Label Stack Encoding, Rosen et al, draft-
+          ietf-mpls-label-encaps-07.txt, March 2000.
+        2. Use of Label Switching on Frame Relay Networks,
+          Conta et al, draft-ietf-mpls-fr-03.txt, Nov.
+          1998.
+        3. MPLS using LDP and ATM VC switching, Davie et al,
+          draft-ietf-mpls-atm-02.txt, April 1999."
+   SYNTAX  Unsigned32 (0..4294967295)
+
+HpnicfMplsBitRate ::= TEXTUAL-CONVENTION
+   DISPLAY-HINT "d"
+   STATUS      current
+   DESCRIPTION
+       "An estimate of bandwidth in units of 1,000 bits per
+        second.  If this object reports a value of 'n' then
+        the rate of the object is somewhere in the range of
+        'n-500' to 'n+499'. For objects which do not vary in
+        bitrate, or for those where no accurate estimation
+        can be made, this object should contain the nominal
+        bitrate."
+   SYNTAX  Integer32 (1..2147483647)
+
+HpnicfMplsBurstSize ::= TEXTUAL-CONVENTION
+   DISPLAY-HINT "d"
+   STATUS      current
+   DESCRIPTION
+       "The number of octets of MPLS data that the stream
+        may send back-to-back without concern for policing."
+   SYNTAX  Integer32 (1..2147483647)
+
+HpnicfMplsObjectOwner ::= TEXTUAL-CONVENTION
+   STATUS      current
+   DESCRIPTION
+           "The entity which owns the object in question."
+   SYNTAX   INTEGER {
+                other(1),
+                snmp(2),
+                ldp(3),
+                rsvp(4),
+                crldp(5),
+                policyAgent(6),
+                unknown (7)
+             }
+
+-- Top level components of this MIB.
+
+-- Tables, Scalars
+hpnicfmplsLsrObjects       OBJECT IDENTIFIER ::= { hpnicfMplsLsr 1 }
+-- traps
+hpnicfmplsLsrNotifications OBJECT IDENTIFIER ::= { hpnicfMplsLsr 2 }
+hpnicfmplsLsrNotifyPrefix OBJECT IDENTIFIER ::= { hpnicfmplsLsrNotifications 0 }
+-- conformance
+hpnicfmplsLsrConformance   OBJECT IDENTIFIER ::= { hpnicfMplsLsr 3 }
+
+
+-- MPLS Interface Configuration Table.
+
+hpnicfmplsInterfaceConfTable  OBJECT-TYPE
+   SYNTAX        SEQUENCE OF HpnicfMplsInterfaceConfEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "This table specifies per-interface MPLS capability
+        and associated information."
+   ::= { hpnicfmplsLsrObjects 1 }
+
+hpnicfmplsInterfaceConfEntry OBJECT-TYPE
+   SYNTAX        HpnicfMplsInterfaceConfEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "An entry in this table is created by an LSR for
+        every interface capable of supporting MPLS. The
+        entry with index 0 represents the per-platform label
+        space and contains parameters that apply to all
+        interfaces that participate in the per-platform
+        label space. Other entries defined in this table
+        represent additional MPLS interfaces that may
+        participate in either the per-platform or per-
+        interface label spaces, or both. Additional
+        information about label space participation of an
+        interface is provided in the description clause of
+        hpnicfmplsInterfaceLabelParticipationType."
+   INDEX       { hpnicfmplsInterfaceConfIndex }
+      ::= { hpnicfmplsInterfaceConfTable 1 }
+
+HpnicfMplsInterfaceConfEntry ::= SEQUENCE {
+  hpnicfmplsInterfaceConfIndex              InterfaceIndexOrZero,
+  hpnicfmplsInterfaceLabelMinIn             HpnicfMplsLabel,
+  hpnicfmplsInterfaceLabelMaxIn             HpnicfMplsLabel,
+  hpnicfmplsInterfaceLabelMinOut            HpnicfMplsLabel,
+  hpnicfmplsInterfaceLabelMaxOut            HpnicfMplsLabel,
+  hpnicfmplsInterfaceTotalBandwidth         HpnicfMplsBitRate,
+  hpnicfmplsInterfaceAvailableBandwidth     HpnicfMplsBitRate,
+  hpnicfmplsInterfaceLabelParticipationType BITS,
+  hpnicfmplsInterfaceConfStorageType        StorageType
+}
+
+hpnicfmplsInterfaceConfIndex OBJECT-TYPE
+   SYNTAX        InterfaceIndexOrZero
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "This is a unique index for an entry in the
+        hpnicfmplsInterfaceConfTable.  A non-zero index for an
+        entry indicates the ifIndex for the corresponding
+        interface entry in of the MPLS-layer in the ifTable.
+        Note that the per-platform label space may apply to
+        several interfaces, and therefore the configuration
+        of the per-platform label space interface parameters
+        will apply to all of the interfaces that are
+        participating in the per-platform label space."
+   REFERENCE
+       "RFC 2233 - The Interfaces Group MIB using SMIv2,
+        McCloghrie, K., and F. Kastenholtz, Nov. 1997"
+   ::= { hpnicfmplsInterfaceConfEntry 1 }
+
+hpnicfmplsInterfaceLabelMinIn OBJECT-TYPE
+   SYNTAX        HpnicfMplsLabel
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This is the minimum value of an MPLS label that this
+        LSR is willing to receive on this interface."
+   ::= { hpnicfmplsInterfaceConfEntry 2 }
+
+hpnicfmplsInterfaceLabelMaxIn OBJECT-TYPE
+   SYNTAX        HpnicfMplsLabel
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This is the maximum value of an MPLS label that this
+        LSR is willing to receive on this interface."
+   ::= { hpnicfmplsInterfaceConfEntry 3 }
+
+hpnicfmplsInterfaceLabelMinOut OBJECT-TYPE
+   SYNTAX        HpnicfMplsLabel
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This is the minimum value of an MPLS label that this
+        LSR is willing to send on this interface."
+   ::= { hpnicfmplsInterfaceConfEntry 4 }
+
+hpnicfmplsInterfaceLabelMaxOut OBJECT-TYPE
+   SYNTAX        HpnicfMplsLabel
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This is the maximum value of an MPLS label that this
+        LSR is willing to send on this interface."
+   ::= { hpnicfmplsInterfaceConfEntry 5 }
+
+hpnicfmplsInterfaceTotalBandwidth        OBJECT-TYPE
+   SYNTAX        HpnicfMplsBitRate
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This value indicates the total amount of usable
+        bandwidth on this interface and is specified in
+        kilobits per second (Kbps).  This variable is
+        not applicable when applied to the interface with
+        index 0."
+::= { hpnicfmplsInterfaceConfEntry 6 }
+
+hpnicfmplsInterfaceAvailableBandwidth       OBJECT-TYPE
+   SYNTAX        HpnicfMplsBitRate
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This value indicates the total amount of available
+        bandwidth available on this interface and is
+        specified in kilobits per second (Kbps).  This
+        value is calculated as the difference between the
+        amount of bandwidth currently in use and that
+        specified in hpnicfmplsInterfaceTotalBandwidth.  This
+        variable is not applicable when applied to the
+        interface with index 0."
+::= { hpnicfmplsInterfaceConfEntry 7 }
+
+hpnicfmplsInterfaceLabelParticipationType OBJECT-TYPE
+   SYNTAX  BITS {
+                perPlatform (0),
+                perInterface (1)
+              }
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "Either the perPlatform(0) or perInterface(1) bit
+        MUST be set. If the value of the
+        hpnicfmplsInterfaceConfIndex for this entry is zero, then
+        only the perPlatform(0) bit MUST be set and the
+        perInterface(1) bit is meaningless. If the
+        perInterface(1) bit is set then the value of
+        hpnicfmplsInterfaceLabelMinIn, hpnicfmplsInterfaceLabelMaxIn,
+        hpnicfmplsInterfaceLabelMinOut, and
+        hpnicfmplsInterfaceLabelMaxOut for this entry reflect the
+        label ranges for this interface.  If only the
+        perPlatform(0) bit is set, then the value of
+        hpnicfmplsInterfaceLabelMinIn, hpnicfmplsInterfaceLabelMaxIn,
+        hpnicfmplsInterfaceLabelMinOut, and
+        hpnicfmplsInterfaceLabelMaxOut for this entry must be
+        identical to the instance of these objects with
+        index 0."
+   REFERENCE
+      "Multiprotocol Label Switching, Rosen et al, draft-ietf-mpls-
+       arch-06.txt, August 1999."
+::= { hpnicfmplsInterfaceConfEntry 8 }
+
+hpnicfmplsInterfaceConfStorageType  OBJECT-TYPE
+   SYNTAX      StorageType
+   MAX-ACCESS  read-create
+   STATUS      current
+   DESCRIPTION
+       "The storage type for this entry."
+   ::= { hpnicfmplsInterfaceConfEntry 9 }
+
+-- End of hpnicfmplsInterfaceConfTable
+
+
+-- MPLS Interface Performance Table.
+hpnicfmplsInterfacePerfTable  OBJECT-TYPE
+   SYNTAX        SEQUENCE OF HpnicfMplsInterfacePerfEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "This table provides MPLS performance information on
+        a per-interface basis."
+   ::= { hpnicfmplsLsrObjects 2 }
+
+hpnicfmplsInterfacePerfEntry OBJECT-TYPE
+   SYNTAX        HpnicfMplsInterfacePerfEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "An entry in this table is created by the LSR for
+        every interface capable of supporting MPLS.  Its is
+        an extension to the hpnicfmplsInterfaceConfEntry table."
+   AUGMENTS      { hpnicfmplsInterfaceConfEntry }
+      ::= { hpnicfmplsInterfacePerfTable 1 }
+
+HpnicfMplsInterfacePerfEntry ::= SEQUENCE {
+      -- incoming direction
+      hpnicfmplsInterfaceInLabelsUsed          Gauge32,
+      hpnicfmplsInterfaceFailedLabelLookup     Counter32,
+      
+      -- outgoing direction
+      hpnicfmplsInterfaceOutLabelsUsed         Gauge32,
+      hpnicfmplsInterfaceOutFragments          Counter32
+   }
+
+hpnicfmplsInterfaceInLabelsUsed OBJECT-TYPE
+   SYNTAX        Gauge32
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This object counts the number of labels
+        that are in use at this point in time on this
+        interface in the incoming direction. If the interface
+        participates in the per-platform label space only,
+        then this instance of this object MUST be identical
+        with the instance with index 0. If the interface
+        participates in the per-interface label space, then this
+        this instance of this object MUST represent the number of
+        of per-interface labels that are in use at this point in
+        time on this interface."
+   ::= { hpnicfmplsInterfacePerfEntry 1 }
+
+hpnicfmplsInterfaceFailedLabelLookup OBJECT-TYPE
+   SYNTAX        Counter32
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This object counts the number of labeled packets
+        that have been received on this interface and were
+        discarded because there was no matching cross-connect
+        entry. This object MUST count on a per-interface basis
+        regardless of which label space the interface participates
+        in."
+   ::= { hpnicfmplsInterfacePerfEntry 2 }
+
+hpnicfmplsInterfaceOutLabelsUsed OBJECT-TYPE
+   SYNTAX        Gauge32
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This object counts the number of top-most labels in the
+        outgoing label stacks that are in use at this point
+        in time on this interface. This object
+        MUST count on a per-interface basis regardless of
+        which label space the interface participates in."
+   ::= { hpnicfmplsInterfacePerfEntry 3 }
+
+hpnicfmplsInterfaceOutFragments OBJECT-TYPE
+   SYNTAX        Counter32
+   MAX-ACCESS    read-only
+   STATUS        current
+   DESCRIPTION
+       "This object counts the number of outgoing MPLS
+        packets that required fragmentation before
+        transmission on this interface. This object
+        transmission on this interface. This object
+        MUST count on a per-interface basis regardless of 
+        which label space the interface participates in."
+::= { hpnicfmplsInterfacePerfEntry 4 }
+
+-- In-segment table.
+
+hpnicfmplsInSegmentTable  OBJECT-TYPE
+   SYNTAX        SEQUENCE OF HpnicfMplsInSegmentEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "This table contains a collection of incoming
+        segments to an LSR."
+   ::= { hpnicfmplsLsrObjects 3 }
+
+hpnicfmplsInSegmentEntry  OBJECT-TYPE
+   SYNTAX        HpnicfMplsInSegmentEntry
+   MAX-ACCESS    not-accessible
+   STATUS        current
+   DESCRIPTION
+       "An entry in this table represents one incoming
+        segment.  An entry can be created by a network
+        administrator or an SNMP agent, or an MPLS signaling
+        protocol.  The creator of the entry is denoted by
+        hpnicfmplsInSegmentOwner.  An entry in this table is
+        indexed by the ifIndex of the incoming interface and
+        the (top) label."
+   INDEX         { hpnicfmplsInSegmentIfIndex, hpnicfmplsInSegmentLabel }
+   ::= { hpnicfmplsInSegmentTable 1 }
+
+HpnicfMplsInSegmentEntry ::= SEQUENCE {
+  hpnicfmplsInSegmentIfIndex              InterfaceIndexOrZero,
+  hpnicfmplsInSegmentLabel                HpnicfMplsLabel,
+  hpnicfmplsInSegmentNPop                 Integer32,
+  hpnicfmplsInSegmentAddrFamily           AddressFamilyNumbers,
+  hpnicfmplsInSegmentXCIndex              Integer32,
+  hpnicfmplsInSegmentOwner                HpnicfMplsObjectOwner,
+  hpnicfmplsInSegmentTrafficParamPtr      RowPointer,
+  hpnicfmplsInSegmentRowStatus            RowStatus,
+  hpnicfmplsInSegmentStorageType          StorageType
+}
+
+hpnicfmplsInSegmentIfIndex OBJECT-TYPE
+   SYNTAX        InterfaceIndexOrZero
+   MAX-ACCESS    accessible-for-notify
+   STATUS        current
+   DESCRIPTION
+       "This is a unique index for an entry in the
+        hpnicfmplsInSegmentTable.  This value represents the
+        interface index for the incoming MPLS interface.  A
+        value of zero represents an incoming label from the
+        per-platform label space.  In this case, the
+        hpnicfmplsInSegmentLabel is interpreted to be an MPLS-type
+        label."
+   ::= { hpnicfmplsInSegmentEntry 1 }
+
+hpnicfmplsInSegmentLabel OBJECT-TYPE
+   SYNTAX        HpnicfMplsLabel
+   MAX-ACCESS    accessible-for-notify
+   STATUS        current
+   DESCRIPTION
+       "The incoming label for this segment."
+   ::= { hpnicfmplsInSegmentEntry 2 }
+
+hpnicfmplsInSegmentNPop OBJECT-TYPE
+   SYNTAX        Integer32 (1..2147483647)
+   MAX-ACCESS    read-create
+   STATUS        current
+   DESCRIPTION
+       "The number of labels to pop from the incoming
+        packet.  Normally only the top label is popped from
+        the packet and used for all switching decisions for
+        that packet.  Note that technologies which do not
+        support label popping should set this value to its
+        default value of 1."
+   DEFVAL        { 1 }
+   ::= { hpnicfmplsInSegmentEntry 3 }
+
+hpnicfmplsInSegmentAddrFamily OBJECT-TYPE
+   SYNTAX        AddressFamilyNumbers
+   MAX-ACCESS    read-create
+   STATUS        current
+   DESCRIPTION
+       "The IANA address family [IANAFamily] of the incoming
+        packet.  A value of other(0) indicates that the
+        family type is either unknown or undefined."
+   DEFVAL        { 

@@ -1,0 +1,476 @@
+BSDUNIX-MIB DEFINITIONS ::= BEGIN
+
+-- Title:	BSD UNIX MIB for SNMPv2
+-- Date:	December 6, 1993
+-- By:		Marshall T. Rose/DBC	<mrose@dbc.mtview.ca.us>
+--		Michael Davidson/UTK	<davidson@cs.utk.edu>
+--		for Keith Sklower/UCB	<sklower@okeeffe.berkeley.edu>
+
+
+IMPORTS
+	MODULE-IDENTITY, OBJECT-TYPE, enterprises,
+	Integer32, Gauge32, Counter32, IpAddress
+	    FROM SNMPv2-SMI
+	DisplayString
+	    FROM SNMPv2-TC
+	AGENT-CAPABILITIES
+	    FROM SNMPv2-CONF
+	partyEntry, contextEntry
+	    FROM SNMPv2-PARTY-MIB
+	ipRouteEntry, tcpConnEntry, udpEntry
+	    FROM RFC1213-MIB
+	clnpRouteEntry
+	    FROM CLNS-MIB;
+
+
+unix MODULE-IDENTITY
+	LAST-UPDATED "9312150000Z"
+	ORGANIZATION "Dover Beach Consulting, Inc."
+	CONTACT-INFO
+                     "        Marshall T. Rose
+
+                      Postal: Dover Beach Consulting, Inc.
+                              420 Whisman Court
+                              Mountain View, CA  94043-2186
+                              US
+
+                         Tel: +1 415 968 1052
+                         Fax: +1 415 968 2510
+
+                      E-mail: mrose@dbc.mtview.ca.us"
+	DESCRIPTION
+                     "The MIB module for 4BSD/ISODE entities."
+	::= { enterprises 4 }
+
+
+-- the agents group
+
+agents OBJECT IDENTIFIER ::= { unix 1 }
+
+
+-- original "4BSD/ISODE SNMP"	{ agents 1 }
+
+-- versions of the "4BSD/ISODE SNMP" agent are now under { agents 2 }
+fourBSDisode OBJECT IDENTIFIER ::= { agents 2 }
+-- fourBSDisode.1:	add SMUX
+-- fourBSDisode.2:	add views
+-- fourBSDisode.3:	add sets
+-- fourBSDisode.4:	add mbufs
+-- fourBSDisode.5:	add more sets
+-- fourBSDisode.6.n:	"secure" SNMP
+-- fourBSDisode.7.n:	SMP
+-- fourBSDisode.8.n:	SNMPv2
+-- fourBSDisode.9.n:	bug fixes, SNMPv1-equivalence
+
+-- n gives operating system
+--	1: generic 4.2BSD
+--	2: 4.3BSD
+--	3: 4.3BSD tahoe
+--	4: 4.4BSD/OSI
+--	5: SunOS 4.0
+--	6: SunOS 4.1
+--	7: SVR4
+
+agentAction OBJECT-TYPE
+        SYNTAX     INTEGER {
+                    other(1),
+                    coldStart(2),
+                    dumpPartyDB(3),
+                    terminate(4),
+                    warmStart(5),
+		    debugOn(6),
+		    debugOff(7)
+                }
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+                "A control variable used to trigger an action by the agent.
+                 When read, this variable always returns the value other(1).
+
+                 When set, this variable causes the agent to undertake the
+                 indicated action:
+
+                 coldStart - initiate a coldStart (restart the agent)
+
+                 dumpPartyDB - force dump of party database
+
+                 terminate - terminate the agent
+
+                 warmStart - send a warmStart trap to all managers
+
+                 debugOn - turns on debugging in the agent
+
+                 debugOff - turns off debugging in the agent"
+        ::= { agents 3 }
+
+iSODEContextTable OBJECT-TYPE
+	SYNTAX	   SEQUENCE OF ISODEContextEntry
+	MAX-ACCESS not-accessible
+        STATUS	   current
+        DESCRIPTION
+                "Extensions to the ContextTable."
+	::= { agents 4 }
+
+iSODEContextEntry OBJECT-TYPE
+	SYNTAX      ISODEContextEntry
+	MAX-ACCESS  not-accessible
+	STATUS      current
+	DESCRIPTION
+		"Extensions held about a particular SNMPv2 context."
+	AUGMENTS   { contextEntry }
+	::= { iSODEContextTable 1 }
+
+ISODEContextEntry ::=
+    SEQUENCE {
+	iSODEContextName
+	    DisplayString
+    }
+
+iSODEContextName   OBJECT-TYPE
+        SYNTAX     DisplayString (SIZE (1..255))
+        MAX-ACCESS read-create
+        STATUS     current
+        DESCRIPTION
+                "A locally-assigned, textual name, for the context."
+        ::= { iSODEContextEntry 1 }
+
+iSODEPartyTestTable OBJECT-TYPE
+	SYNTAX	   SEQUENCE OF ISODEPartyTestEntry
+	MAX-ACCESS not-accessible
+        STATUS	   current
+        DESCRIPTION
+                "Extensions to the PartyTable."
+	::= { agents 5 }
+
+iSODEPartyTestEntry OBJECT-TYPE
+	SYNTAX      ISODEPartyTestEntry
+	MAX-ACCESS  not-accessible
+	STATUS      current
+	DESCRIPTION
+		"Extensions held about a particular SNMPv2 Party."
+	AUGMENTS   { partyEntry }
+	::= { iSODEPartyTestTable 1 }
+
+ISODEPartyTestEntry ::=
+    SEQUENCE {
+	iSODEPartyTestMode
+	    INTEGER
+    }
+
+iSODEPartyTestMode OBJECT-TYPE
+        SYNTAX     INTEGER {
+			none(0),
+			lexiBroken(1),
+			cellMissing(2),
+			newRow(3),
+			longRow(4),
+			wrongTag(5),
+			notMinLen(6),
+			tooSmallInt(7),
+			tooBigInt(8),
+			notAnEnum(9),
+			nonAscii(10),
+			notCrNullOrLf(11),
+			conString(12),
+			tooSmallStr(13),
+			tooBigStr(14),
+			indfLen(15),
+			sendResponse(16),
+			readOnly(17),
+			varVarBinds(18),
+			varNameBinds(19),
+			varValueBinds(20),
+			berLesUdp(21),
+			udpLesBer(22),
+			sendGet(23),
+			sendNext(24),
+			sendSet(25),
+			sendXxx(26),
+			bigCounter(27),
+			rollCounter(28),
+			bigGauge(29),
+			tooBig(30)
+		   }
+        MAX-ACCESS read-create
+        STATUS     current
+        DESCRIPTION
+                "The test-mode for a party."
+        ::= { iSODEPartyTestEntry 1 }
+
+iSODETestTable OBJECT-TYPE
+	SYNTAX	   SEQUENCE OF ISODETestEntry
+	MAX-ACCESS not-accessible
+        STATUS	   current
+        DESCRIPTION
+		"Used for testing management stations."
+	::= { agents 6 }
+
+iSODETestEntry OBJECT-TYPE
+	SYNTAX      ISODETestEntry
+	MAX-ACCESS  not-accessible
+	STATUS      current
+	DESCRIPTION
+		"Used for testing management stations."
+	INDEX   { iSODETestIndex }
+	::= { iSODETestTable 1 }
+
+ISODETestEntry ::=
+    SEQUENCE {
+	iSODETestIndex
+	    OCTET STRING,
+	iSODETestInteger
+	    INTEGER,
+        iSODETestString
+	    DisplayString
+    }
+
+iSODETestIndex OBJECT-TYPE
+	SYNTAX	    OCTET STRING
+	MAX-ACCESS  read-only
+	STATUS	    current
+        DESCRIPTION
+		"Used for testing management stations."
+	::= { iSODETestEntry 1 }
+
+iSODETestInteger OBJECT-TYPE
+	SYNTAX	    INTEGER (0..1)
+	MAX-ACCESS  read-only
+	STATUS	    current
+        DESCRIPTION
+		"Used for testing management stations."
+	::= { iSODETestEntry 2 }
+
+iSODETestString OBJECT-TYPE
+	SYNTAX	    DisplayString (1..2)
+	MAX-ACCESS  read-only
+	STATUS	    current
+        DESCRIPTION
+		"Used for testing management stations."
+	::= { iSODETestEntry 3 }
+
+
+-- the mbuf group
+
+mbuf OBJECT IDENTIFIER ::= { unix 2 }
+
+
+mbufs           OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of mbufs allocated from the page pool."
+        ::= { mbuf 1 }
+
+mbufClusters    OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS not-accessible
+        STATUS     obsolete
+        DESCRIPTION
+                "The number of clusters allocated from the page pool."
+        ::= { mbuf 2 }
+
+mbufFreeClusters OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS not-accessible
+        STATUS     obsolete
+        DESCRIPTION
+                "The number of clusters allocated but not in use."
+        ::= { mbuf 3 }
+
+mbufDrops       OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of requests for mbufs which failed due to
+                 lack of space."
+        ::= { mbuf 4 }
+
+mbufWaits        OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of requests for mbufs which resulted in a wait."
+        ::= { mbuf 5 }
+
+mbufDrains      OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of times protocols were drained for space."
+        ::= { mbuf 6 }
+
+mbufFrees       OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of mbufs allocated but not in use."
+        ::= { mbuf 7 }
+
+mbufTable       OBJECT-TYPE
+        SYNTAX     SEQUENCE OF MbufEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+                "The mbuf type table."
+        ::= { mbuf 8 }
+
+mbufEntry       OBJECT-TYPE
+        SYNTAX     MbufEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+                "An entry in the mbuf type table."
+        INDEX      { mbufType }
+        ::= { mbufTable 1 }
+
+MbufEntry ::=
+    SEQUENCE {
+        mbufType
+            INTEGER (0..2147483647),
+        mbufAllocates
+            Counter32,
+        mbufNewAllocates
+            Gauge32
+    }
+
+mbufType        OBJECT-TYPE
+        SYNTAX     INTEGER (0..2147483647)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The type of mbuf in use."
+        ::= { mbufEntry 1 }
+
+mbufAllocates   OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS not-accessible
+        STATUS     obsolete
+        DESCRIPTION
+                "The number of mbufs of this type in use."
+        ::= { mbufEntry 2 }
+
+mbufNewAllocates   OBJECT-TYPE
+        SYNTAX     Gauge32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of mbufs of this type in use."
+        ::= { mbufEntry 3 }
+
+mbufSpaces      OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS not-accessible
+        STATUS     obsolete
+        DESCRIPTION
+                "The number of interface pages obtained from the page pool."
+        ::= { mbuf 9 }
+
+mbufNewClusters    OBJECT-TYPE
+        SYNTAX     Gauge32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of clusters allocated from the page pool."
+        ::= { mbuf 10 }
+
+mbufNewFreeClusters OBJECT-TYPE
+        SYNTAX     Gauge32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of clusters allocated but not in use."
+        ::= { mbuf 11 }
+
+mbufNewSpaces      OBJECT-TYPE
+        SYNTAX     Gauge32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of interface pages obtained from the page pool."
+        ::= { mbuf 12 }
+
+
+-- the peer group (formerly the SMUX peer group)
+
+peers OBJECT IDENTIFIER ::= { unix 3 }
+
+-- versions of the BSD unixd program are under { peers 1 }
+fourBSDunixd OBJECT IDENTIFIER ::=     { peers 1 }
+-- fourBSDunixd.1:             mbufs
+-- fourBSDunixd.2:             add print/users, remove mbufs
+-- fourBSDunixd.3:             add unixFs
+-- fourBSDunixd.4:             remove old GrUserTable, add GrNewUserTable
+
+-- versions of the sendmail program are under { peers 2 }
+fourBSDsendmail OBJECT IDENTIFIER ::=   { peers 2 }
+-- fourBSDsendmail.1:	       initial version
+
+-- versions of the SVR4 unixd program are under { peers 3 }
+fourSVR4unixd OBJECT IDENTIFIER ::=     { peers 3 }
+-- fourSVR4unixd.1:             initial release
+
+
+-- the SMUX protocol group (historical)
+
+-- smux OBJECT IDENTIFIER ::= { unix 4 }
+
+
+-- the NETSTAT group
+
+netstat OBJECT IDENTIFIER ::= { unix 5 }
+
+
+unixNetstat     OBJECT-TYPE
+        SYNTAX     INTEGER { enabled(1), disabled(2) }
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "Indicates whether the agent supports a UNIX-like
+                 network MIB."
+        ::= { netstat 1 }
+
+-- the UNIX TCP connections table
+
+unixTcpConnTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF UnixTcpConnEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+                "The TCP socket table."
+        ::= { netstat 2 }
+
+unixTcpConnEntry OBJECT-TYPE
+        SYNTAX     UnixTcpConnEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+                "An entry in the TCP socket table."
+        AUGMENTS   { tcpConnEntry }
+        ::= { unixTcpConnTable 1 }
+
+UnixTcpConnEntry ::=
+    SEQUENCE {
+        unixTcpConnSendQ
+            INTEGER (0..2147483647),
+        unixTcpConnRecvQ
+            INTEGER (0..2147483647)
+    }
+
+unixTcpConnSendQ OBJECT-TYPE
+        SYNTAX     INTEGER (0..2147483647)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+                "The number of octets queued for sending on this TCP socket."
+        ::= { unixTcpConnEntry 1 }
+
+unixTcpConnRecvQ OBJECT-TYPE
+        SYNTAX     INTEGER (0..2147483647)
+        MAX-ACCESS read-only
+        STATUS     current
+   

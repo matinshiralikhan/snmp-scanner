@@ -1,0 +1,168 @@
+-- *********************************************************************
+-- CISCO-ZS-EXT-MIB.my: Zone Server Ext MIB
+--
+-- July 2004 H K Vivek
+--
+-- Copyright (c) 2004 by cisco Systems, Inc.
+-- All rights reserved.
+-- 
+-- *********************************************************************
+
+ 
+CISCO-ZS-EXT-MIB  DEFINITIONS ::= BEGIN
+IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE      FROM    SNMPv2-SMI
+        MODULE-COMPLIANCE, OBJECT-GROUP   FROM    SNMPv2-CONF
+        TEXTUAL-CONVENTION                FROM    SNMPv2-TC
+        ciscoMgmt                         FROM    CISCO-SMI
+        vsanIndex                         FROM    CISCO-VSAN-MIB;
+
+ciscoZsExtMIB  MODULE-IDENTITY
+        LAST-UPDATED  "200601030000Z"
+        ORGANIZATION  "Cisco Systems Inc."
+        CONTACT-INFO
+                "     Cisco Systems
+                      Customer Service
+                Postal: 170 W Tasman Drive
+                      San Jose, CA  95134
+                      USA
+                Tel: +1 800 553 -NETS
+                E-mail: cs-san@cisco.com"
+        DESCRIPTION
+                "The MIB module for the management of zoning within 
+                 the framework of Cisco's Zoning Server (ZS) Archi-
+                 tecture which realizes the FC-GS4/SW3 requirements 
+                 for Zone Server. This MIB is an extension to the
+                 CISCO-ZS-MIB, which is for managing zoning
+                 conforming to FC-GS3/SW2. The FC-GS4 specification
+                 is Fibre-Channel - Generic Services - 4 T11/
+                 Project 1505-D/Rev 7.8. The SW3 specification is
+                 Fibre-Channel - Switch Fabric - 3 T11/Project 1508-
+                 D/Rev 6.6.
+
+                 GS4/SW3 allows zoning to operate in either basic
+                 or enhanced mode of operation. Basic mode is
+                 essentially GS3/SW2 compatible mode (as modelled
+                 by CISCO-ZS-MIB). Enhanced mode of operation
+                 provides additional capabilities. In enhanced mode
+                 of operation, all the configuration should be
+                 done within the scope of a session. 
+
+                 The current 'Running Configuration' on the local device
+                 for zone server is called the 'effective' database.
+                 When the first configuration command on the zone server
+                 data is received, a snapshot of the current 'effective 
+                 database' is taken on the local device. This 
+                 snapshot is called the 'copy' database. An implicit
+                 session is started by the Zone Server on the local 
+                 device and all subsequent SET operations take place
+                 in the context of this session. The 'copy' database
+                 is used for all further modifications in the
+                 session. There can be only one session active in the
+                 entire Fibre Channel fabric. The user who initiates
+                 the creation of this 'copy', is called the owner of
+                 session. When a session has been created on a device
+                 in the Fibre Channel fabric, if an attempt is made
+                 to start a session from any other device in the 
+                 fabric, it results in error.
+
+                 Once the modifications to the 'copy' are done, a 
+                 'commit' operation can be done. The 'commit' done
+                 on the local device, results in the local 'effective
+                 database' being overwritten with the 'copy' and
+                 then the new local 'effective database' is
+                 distributed to all other devices in the Fibre Channel
+                 fabric. The successful 'commit' operation also results
+                 in destroying the 'copy' on the local device. The
+                 'commit' can only be performed by the owner of the
+                 session. 
+
+                 The 'copy' can optionally be destroyed without any
+                 distribution. This can be done by performing a
+                 'clear' operation.
+
+                 Glossary of terms used in this MIB
+                 ----------------------------------
+
+                 VSAN - Virtual Storage Area Network."
+
+        REVISION "200601030000Z"
+        DESCRIPTION
+                "Added objects czseGlobalDefaultZoneBehaviour
+                 and czseGlobalPropagationMode."
+        REVISION "200408110000Z"
+        DESCRIPTION
+                "Initial version of this MIB."
+        ::= { ciscoMgmt 427 }
+
+
+ciscoZsExtMIBNotifs  OBJECT IDENTIFIER ::= { ciscoZsExtMIB 0 }
+ciscoZsExtMIBObjects OBJECT IDENTIFIER ::= { ciscoZsExtMIB 1 }
+ciscoZsExtMIBConform OBJECT IDENTIFIER ::= { ciscoZsExtMIB 2 }
+czseConfiguration  OBJECT IDENTIFIER
+                        ::= { ciscoZsExtMIBObjects 1 }
+czseStats          OBJECT IDENTIFIER
+                        ::= { ciscoZsExtMIBObjects 2 }
+
+
+-- Textual Conventions
+
+CzseSessOwnerType ::= TEXTUAL-CONVENTION
+        STATUS  current
+        DESCRIPTION
+                "Represents the type of owner of a GS4
+                 session.
+
+                 other - other type of owner.
+
+                 cli - Command Line Interface (CLI) is the owner.
+
+                 gs4client - Fibre Channel GS4 services client.
+
+                 snmp - SNMP is the owner."
+        SYNTAX  INTEGER {
+                   other(1),
+                   cli(2),
+                   gs4client(3),
+                   snmp(4)
+                }
+
+czseCapabilityTable OBJECT-TYPE
+        SYNTAX          SEQUENCE OF CzseCapabilityEntry
+        MAX-ACCESS      not-accessible
+        STATUS          current
+        DESCRIPTION
+                "This table lists the capabilities of the
+                 Zone Server on the local device. This
+                 information is maintained on a per VSAN
+                 basis."
+        ::= { czseConfiguration 1 }
+
+czseCapabilityEntry OBJECT-TYPE
+        SYNTAX          CzseCapabilityEntry
+        MAX-ACCESS      not-accessible
+        STATUS          current
+        DESCRIPTION
+                "An entry represents the capability of the
+                 Zone Server on the local device on a VSAN."
+        INDEX { vsanIndex }
+        ::= { czseCapabilityTable 1 }
+
+CzseCapabilityEntry ::= SEQUENCE {
+        czseCapabilityObject     BITS
+}
+
+czseCapabilityObject OBJECT-TYPE
+        SYNTAX          BITS {
+                          enhancedMode(0),
+                          zsetDb(1),
+                          dirAct(2),
+                          hardZoning(3)
+                        }
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+                "This bitmap represents the capability of the
+                 local Zone Server on this VSAN.
+
+                 If 'enhancedMode(0)' bit is set, the local

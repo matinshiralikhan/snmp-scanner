@@ -1,0 +1,478 @@
+CADANT-CMTS-DHCPRA-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, IpAddress, Unsigned32, Integer32
+        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION,RowStatus, TruthValue, MacAddress, DateAndTime
+        FROM SNMPv2-TC
+    CadBridgePortType, InetAddressIPv4or6, CadCpeDeviceTypes
+        FROM CADANT-TC
+    InetAddressType, InetAddressIPv6
+        FROM INET-ADDRESS-MIB
+    cadVrInterfaceIfIndex 
+        FROM CADANT-VIRTUAL-ROUTER-MIB
+    ifIndex, InterfaceIndex, InterfaceIndexOrZero
+        FROM IF-MIB
+    cadLayer3
+        FROM CADANT-PRODUCTS-MIB
+    cadIfUpChannelCardNumber, cadIfUpChannelId
+        FROM CADANT-CMTS-UPCHANNEL-MIB;
+
+cadDhcpRaMib MODULE-IDENTITY
+    LAST-UPDATED "201504220000Z" -- Apr 22, 2015
+    ORGANIZATION "ARRIS Group, Inc."
+    CONTACT-INFO "Email: support@arris.com"
+
+    DESCRIPTION
+      "This MIB module defines objects to help support the
+       Dynamic Host Configuration Protocol Relay Agent (DHCPRA)
+       in the Cadant CMTS."
+
+    REVISION "201504220000Z" -- Apr 22, 2015
+    DESCRIPTION 
+        "Add support for cadVrDhcpRaOptionFanoutDisabled."
+
+    REVISION "201409160000Z" -- Sep 16, 2014
+    DESCRIPTION 
+        "Add support for cadDhcpRaOptionMSOText"
+
+    REVISION "201310170000Z" -- Oct 17, 2013
+    DESCRIPTION 
+        "Change default value of cadDhcpThrottleEnable, cadArpThrottleEnable,
+         cadDhcpV6Throttle, and cadNdThrottleEnable from false(2) to true(1)"
+
+    REVISION "201111160000Z" -- Nov 16, 2011
+    DESCRIPTION 
+        "Add cadDhcpPdPrefixStabilityEnabled"
+
+    REVISION "201110270000Z" -- Oct 27, 2011
+    DESCRIPTION 
+        "Add cadVrDhcpRaOptionScnEnable"
+
+    REVISION "201107050000Z" -- July 05, 2011
+    DESCRIPTION 
+        "Increase range to full range of Unsigned32 for cadVrDhcpPdClientIaid and cadVrDhcpPdPreClientIaid "
+
+    REVISION "201011010000Z" -- Nov 1st, 2010
+    DESCRIPTION 
+        "Add cadVrDhcpPdPreExpirytime"
+
+    REVISION "201010190000Z" -- Oct 19, 2010
+    DESCRIPTION 
+        "Add cadDhcpPdBLQFailedTCPSIP, cadDhcpPdBLQFailedTCPDIP
+             cadDhcpPdBLQFailedTCPTime and cadDhcpPdBLQFailedTCPNum"
+
+
+    REVISION "201004220000Z" -- Apr 22, 2010
+    DESCRIPTION 
+        "Add cadVrDhcpPdCmMacAddress.
+         Rename cadVrDhcpPdClientIpAddr to cadVrDhcpPdClientIpv6Addr,
+                cadVrDhcpPdPreClientIpAddr to cadVrDhcpPdPreClientIpv6Addr."
+    REVISION "201004150000Z" -- Apr 15, 2010
+    DESCRIPTION 
+        "Add cadDhcpPdPrefixAction group." 
+    REVISION "201003090000Z" -- Mar 9, 2010
+    DESCRIPTION 
+        "Add cadDhcpV6ThrottleEnable and cadNdThrottleEnable." 
+    REVISION "201003050000Z" -- Mar 5, 2010
+    DESCRIPTION 
+        "Change description of cadDhcpRaLeasequeryVersion and cadDhcpRaLeasequeryMessageType to indicate
+         both do not apply to IPv6."
+
+    REVISION "200911040000Z" -- Nov 4, 2009
+    DESCRIPTION 
+        "Rename cadVrDhcpRelaySrcIntefaceIndex to cadVrDhcpRelaySrcInterfaceIndex,
+                cadVrDhcpRelaySrcIntefaceLinkAddrEnabled to cadVrDhcpRelaySrcInterfaceLinkAddrEnabled"
+    REVISION "200910010000Z" -- Oct 1, 2009
+    DESCRIPTION 
+        "Add cadVrDhcpRelaySrcIntefaceIndex, 
+             cadVrDhcpRelaySrcIntefaceLinkAddrEnabled, and
+             cadVrDhcpRelayEgressIfTable. "
+    REVISION "200909210000Z" -- Sep 21, 2009
+    DESCRIPTION 
+        "Remove cadVrDhcpPdPreRowStatus"
+    REVISION "200909170000Z" -- Sep 17, 2009
+    DESCRIPTION 
+        "Add cadDhcpPdRiEnabled, cadVrDhcpPdTable and cadVrDhcpPdPrefixEntry."
+    REVISION "200908270000Z" -- Aug 27, 2009
+    DESCRIPTION 
+        "Remove cadVrDhcpServerType."
+    REVISION "200612060000Z" -- December 06, 2006
+    DESCRIPTION 
+        "Modify the index for cadDhcpRaOptionUpstreamChannelTable."
+    REVISION "200611220000Z"  -- November 22, 2006
+    DESCRIPTION 
+        "Added capability for DHCP Lease Query configuration. "
+    REVISION "200610180000Z" -- October 18, 2006
+    DESCRIPTION 
+        "Add support for DHCPv6 link-level addresses."
+    REVISION "200608220000Z" -- August 22, 2006
+    DESCRIPTION 
+        "Add support for IPv6. "
+    REVISION "200601270000Z" 
+    DESCRIPTION 
+        "Added capability for DHCP Relay Agent Option 82."
+    REVISION "200401180000Z" 
+    DESCRIPTION 
+        "Remove support for layer 2 forwarding."
+    REVISION "200308180000Z" 
+    DESCRIPTION 
+        "Add support for ARP throttling."
+    REVISION "200307300000Z" 
+    DESCRIPTION 
+        "Add support for DHCP throttling."
+
+    ::= { cadLayer3 6 }
+
+
+CadDhcpRelayAgentOptionType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "DHCP Relay Agent Circuit-ID sub-option type. The value `mac-ifindex'
+        indicates that the 4 byte MAC ifIndex is used for the circuit ID relay
+        sub-option. The value `us-ifindex' indicates that the 4 byte upstream
+        channel ifIndex is used for the circuit ID relay sub-option. The values
+        `octet-string-text' and `octet-string-hex' indicate that a user specified
+        octet string is used for the sub-option (with the -text and -hex
+        indicating how the string is to be represented in the running-config)."
+    SYNTAX          INTEGER {
+        mac-ifindex (1),
+        us-ifindex (2),
+        octet-string-text (3),
+        octet-string-hex (4)
+    }
+
+CadDhcpPDPreActionType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Read, remove or restore Prefix/route."
+    SYNTAX          INTEGER {
+        none(0),
+        clear (1),
+        restore (2)
+    }
+
+CadDhcpPDPreActionDataType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "type of data based on action. 
+         all   - all prefixes and associated routes of C4
+         prefixOrIp - a prefix or an IP address
+         cableMacInterface - All prefixes and routes of a cable mac interface"
+    SYNTAX          INTEGER {
+        all (0),
+        prefixOrIp (1), 
+        cableMacInterface (2)
+    }
+
+CadDhcpRaOptionMSOTextType ::= TEXTUAL-CONVENTION
+        STATUS          current
+        DESCRIPTION
+            "DHCP Relay Agent MSO Defined Text sub-option type. The value
+            `octet-string-text` indicates that a user specified octet string is used for the
+            sub-option. The value `hostname` indicates that up to the first 64 bytes
+            of the sysName MIB variable is used for the sub-option."
+        SYNTAX          INTEGER {
+            octet-string-text (1),
+            hostname (2)
+        }
+
+
+
+--===========Virtual Router DHCP Server Table================
+--=                                                         =
+--===========================================================
+
+cadVrDhcpServerTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CadVrDhcpServerEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This Table describes the assignment of DHCP servers
+         to virtual router interfaces."
+	::= { cadDhcpRaMib 4 }
+
+cadVrDhcpServerEntry OBJECT-TYPE
+    SYNTAX      CadVrDhcpServerEntry
+    MAX-ACCESS  not-accessible
+    STATUS	    current
+    DESCRIPTION
+        "A conceptual row containing information related
+        to the internet service provider. "
+    INDEX { cadVrInterfaceIfIndex, cadVrDhcpServerIPAddress }
+    ::= { cadVrDhcpServerTable 1 }
+
+CadVrDhcpServerEntry ::=
+    SEQUENCE {
+        cadVrDhcpServerIPAddress InetAddressIPv4or6,
+        cadVrDhcpServerRowStatus RowStatus,
+	    cadVrDhcpServerIPAddressType InetAddressType,
+        cadVrDhcpServerTypes     CadCpeDeviceTypes
+    }
+
+cadVrDhcpServerIPAddress OBJECT-TYPE
+    SYNTAX      InetAddressIPv4or6
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Secondary Index into the DHCP server table.  This 
+         identifies the DHCP server for this vrInterface/portType
+         combination."
+    ::= { cadVrDhcpServerEntry 1 }
+
+cadVrDhcpServerRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Controls row creation and deletion."
+    ::= { cadVrDhcpServerEntry 3 }
+
+cadVrDhcpServerIPAddressType OBJECT-TYPE
+    SYNTAX      InetAddressType
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This identifies the IP address type for DHCP server for this vrInterface/portType
+         combination."
+    DEFVAL { ipv4 }
+    ::= { cadVrDhcpServerEntry 4 }
+
+cadVrDhcpServerTypes OBJECT-TYPE
+    SYNTAX      CadCpeDeviceTypes
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Indicates what type of traffic is
+        served by this DHCP server."
+    DEFVAL { {} }
+    ::= { cadVrDhcpServerEntry 5 }
+
+
+--==============DHCP Throttle Group==========================
+--=                                                         =
+--===========================================================
+
+cadDhcpThrottle OBJECT IDENTIFIER ::= { cadDhcpRaMib 5 }
+
+cadDhcpThrottleEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Enable DHCP throttle feature."
+    DEFVAL { true }
+    ::= { cadDhcpThrottle 1 }
+
+cadDhcpThrottleBurstSize OBJECT-TYPE
+    SYNTAX      Unsigned32  (1..15)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+	"Maximum  size of DHCP throttle bucket."
+    DEFVAL { 10 }
+    ::= { cadDhcpThrottle 2 }
+
+cadDhcpThrottleRate OBJECT-TYPE
+    SYNTAX      Unsigned32  (1..10)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+	"Rate in seconds between sending DHCP messages."
+    DEFVAL { 5 }
+    ::= { cadDhcpThrottle 3 }
+
+cadArpThrottleEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Enable ARP throttle feature."
+    DEFVAL { true }
+    ::= { cadDhcpThrottle 4 }
+
+cadDhcpV6ThrottleEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Enable IPv6 DHCPv6 throttle feature."
+    DEFVAL { true }
+   ::= { cadDhcpThrottle 5 }
+    
+cadNdThrottleEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Enable IPv6 ND throttle feature."
+    DEFVAL { true }
+    ::= { cadDhcpThrottle 6 }
+
+--============== DHCP Relay Agent Option Group ===============
+--=                                                         =
+--===========================================================
+
+cadDhcpRaOption OBJECT IDENTIFIER  ::= { cadDhcpRaMib 6 }
+
+cadDhcpRaOptionType OBJECT-TYPE
+    SYNTAX CadDhcpRelayAgentOptionType
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The default DHCP Relay Agent Circuit-ID sub-option type if not
+        specified for an interface."
+    DEFVAL { mac-ifindex }
+    ::= { cadDhcpRaOption 1 }
+
+cadDhcpRaOptionString OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE (0..32))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The default DHCP Relay Agent Circuit-ID sub-option value to
+        use if the cadSysDhcpRaGlobalOptionType is octet-string-text
+        or octet-string-hex."
+    DEFVAL { "" }
+    ::= { cadDhcpRaOption 2 }
+
+
+
+
+--
+--
+--
+cadDhcpRaOptionUpstreamChannelTable OBJECT-TYPE
+    SYNTAX	SEQUENCE OF CadDhcpRaOptionUpstreamChannelEntry
+    MAX-ACCESS	not-accessible
+    STATUS	current
+    DESCRIPTION ""
+    ::= { cadDhcpRaOption 3 }
+
+cadDhcpRaOptionUpstreamChannelEntry OBJECT-TYPE
+    SYNTAX	CadDhcpRaOptionUpstreamChannelEntry
+    MAX-ACCESS	not-accessible
+    STATUS	current
+    DESCRIPTION
+        "A conceptual row containing information about upstream channels for the
+        DHCP Relay Agent TLV."
+    INDEX { ifIndex }
+    ::= { cadDhcpRaOptionUpstreamChannelTable 1 }
+
+CadDhcpRaOptionUpstreamChannelEntry ::=
+    SEQUENCE {
+        cadDhcpRaOptUpChannelOptionType   CadDhcpRelayAgentOptionType,
+        cadDhcpRaOptUpChannelOptionString OCTET STRING,
+        cadDhcpRaOptUpChannelStatus       RowStatus
+    }
+
+cadDhcpRaOptUpChannelOptionType OBJECT-TYPE
+    SYNTAX CadDhcpRelayAgentOptionType
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "DHCP Relay Agent Circuit-ID sub-option type."
+    DEFVAL { us-ifindex }
+    ::= { cadDhcpRaOptionUpstreamChannelEntry 1 }
+
+cadDhcpRaOptUpChannelOptionString OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE (0..32))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "DHCP Relay Agent Circuit-ID sub-option user specified string."
+    DEFVAL { "" }
+    ::= { cadDhcpRaOptionUpstreamChannelEntry 2 }
+
+cadDhcpRaOptUpChannelStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The status variable controlling row creation and deletion.
+        CreateAndGo(4) and delete(6) are the currently supported
+        values."
+    ::= { cadDhcpRaOptionUpstreamChannelEntry 3 }
+
+
+cadVrDhcpRelaySrcInterfaceIndex OBJECT-TYPE
+    SYNTAX      InterfaceIndexOrZero
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+                 "This object specifies the selection of the layer 3 interface ifIndex 
+                  of the SIP field in the DHCPv6 relay forward message. 
+                  The default value is 0, which means that the routing stack will pick 
+                  the appropriate RCM IP address. The options are cable MAC virtual interface ifIndex 
+                  or a loopback virtual router interface ifIndex"
+    DEFVAL { 0 }
+    ::= { cadDhcpRaOption 4 }
+
+cadVrDhcpRelaySrcInterfaceLinkAddrEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+                 "This object specifies whether the link address of the source interface 
+                  of the CM/CPE DHCPv6 message is used as a SIP in the DHCPv6 relay forward message."
+    DEFVAL { true }
+    ::= { cadDhcpRaOption 5 }
+
+cadVrDhcpRaOptionScnEnable OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+                 "This object specifies whether enterprise 4491 (CableLabs) vendor specific
+                  information suboption (suboption 9) of the DHCP relay agent option
+                  (option 82) is to be populated with the CMTS CM service class suboption
+                  (sub-suboption 5) information for CPE DHCP requests."
+    DEFVAL { false }
+    ::= { cadDhcpRaOption 6 }
+
+cadDhcpRaOptionMSOTextType OBJECT-TYPE
+    SYNTAX CadDhcpRaOptionMSOTextType
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The DHCP Relay Agent MSO Defined Text sub-option
+        type."
+    DEFVAL { octet-string-text }
+    ::= { cadDhcpRaOption 7 }
+
+cadDhcpRaOptionMSOTextString OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE (0..64))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The DHCP Relay Agent MSO Defined Text sub-option
+        value to use if the cadDhcpRaOptionMSOTextType is
+	octet-string-text."
+    DEFVAL { "" }
+        ::= { cadDhcpRaOption 8 }
+
+cadDhcpRaOptionChannelMSOTextTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CadDhcpRaOptionChannelMSOTextEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION ""
+    ::= { cadDhcpRaOption 9 }
+
+cadDhcpRaOptionChannelMSOTextEntry OBJECT-TYPE
+    SYNTAX      CadDhcpRaOptionChannelMSOTextEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A conceptual row containing information about channels for the DHCP
+        Relay Agent MSO Defined Text sub-option TLV. The ifIndex must be
+        an upstream channel ifIndex."
+    INDEX { ifIndex }
+    ::= { cadDhcpRaOptionChannelMSOTextTable 1 }
+
+CadDhcpRaOptionChannelMSOTextEntry ::=
+    SEQUENCE {
+        cadDhcpRaOptionChannelMSOTextType   CadDhcpRaOptionMSOTextType,
+        cadDhcpRaOptionChannelMSOTextString OCTET STRING,
+        cadDhcpRaOptionChannelMSOTextStatus RowStatus
+  

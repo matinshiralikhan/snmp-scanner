@@ -1,0 +1,1866 @@
+
+
+RAPID-CITY-VSP DEFINITIONS ::= BEGIN
+ 
+-- ISSUES
+--
+-- None outstanding
+
+IMPORTS
+
+    MODULE-IDENTITY, OBJECT-TYPE  FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION FROM 		SNMPv2-TC
+    enterprises, IpAddress, TimeTicks   FROM RFC1155-SMI 
+    Counter                 FROM RFC1155-SMI
+    DisplayString           FROM RFC1213-MIB
+    RowStatus, TruthValue, MacAddress   FROM SNMPv2-TC
+    DateAndTime, TimeStamp, RowPointer      FROM SNMPv2-TC
+    Gauge32, Integer32, NOTIFICATION-TYPE   FROM SNMPv2-SMI 
+    Unsigned32, Counter32, Counter64    FROM SNMPv2-SMI
+    StorageType                             FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP         FROM SNMPv2-CONF
+    AtmAddr                         FROM ATM-TC-MIB
+    PhysAddress,ifIndex             FROM RFC1213-MIB
+    InetAddressType, InetAddress            FROM INET-ADDRESS-MIB
+    InetAddressPrefixLength                 FROM INET-ADDRESS-MIB
+    ifAdminStatus, ifOperStatus 				FROM RFC1213-MIB
+    InetPortNumber                          FROM INET-ADDRESS-MIB
+    InetAutonomousSystemNumber              FROM INET-ADDRESS-MIB
+    Ipv6IfIndex, Ipv6Address                FROM IPV6-TC
+    Ipv6AddressPrefix                       FROM IPV6-TC
+    Ipv6AddressIfIdentifier                 FROM IPV6-TC
+    Ipv6IfIndexOrZero                       FROM IPV6-TC
+    ifAdminStatus, ifOperStatus             FROM RFC1213-MIB
+    igmpInterfaceIfIndex, igmpInterfaceQuerier	 	FROM IGMP-MIB
+    dvmrpInterfaceIfIndex, dvmrpNeighborIfIndex,
+    dvmrpNeighborAddress, dvmrpInterfaceOperState 	FROM DVMRP-MIB
+    ifAdminStatus, ifOperStatus 				FROM RFC1213-MIB
+    igmpCacheAddress, igmpCacheIfIndex		 	FROM IGMP-MIB
+    ipNetToMediaNetAddress, ipNetToMediaPhysAddress       FROM RFC1213-MIB
+    VrId                                          FROM VRRP-MIB
+    SnmpAdminString,SnmpSecurityLevel,SnmpSecurityModel FROM SNMP-FRAMEWORK-MIB
+    IndexInteger                                        FROM DIFFSERV-MIB
+    MplsTunnelIndex, MplsLabel, MplsExtendedTunnelId,
+    MplsTunnelInstanceIndex, MplsLdpIdentifier, MplsLSPID FROM MPLS-TC-STD-MIB
+    bgpPeerRemoteAddr, bgpPeerLastError, bgpPeerState FROM BGP4-MIB;
+rapidCity MODULE-IDENTITY
+       LAST-UPDATED 	"9701010000Z"
+       ORGANIZATION 	"Bay Networks, Rapid-City Group"
+       CONTACT-INFO 	"		
+					Edwin Tsang
+                	 Postal: 	Bay Networks, Inc. 
+                       			4401 Great America Parkway 
+                       			Santa Clara, CA 95052-8185 
+
+                   	 Tel: 		408-495-6159
+                   	 Fax: 		408-495-5215 
+                	 E-mail:	edwin_tsang@@baynetworks.com 
+			"
+       DESCRIPTION 	"Enterprise MIB for the Accelar product family."
+       ::= { enterprises 2272 }
+
+-- 
+-- Local defines to avoid having to pull-in other RFC's.
+--
+BridgeId	      ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "An identifier that identifies the Bridge Id"
+   SYNTAX       OCTET STRING (SIZE (8))
+
+Timeout	   	::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "An identifier that identifies the timeout value."
+   SYNTAX       Integer32
+
+
+EnableValue		::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "Enable/Disable value."
+   SYNTAX       INTEGER { enable(1), disable(2) }
+
+RcLongDisplayString ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "The semantics are identical to the standard DisplayString 
+                in RFC1213 and RFC2579, except for the longer length that
+                is allowed with this TC. "
+   SYNTAX       OCTET STRING (SIZE(0..65535))
+--
+-- This variable type is used through out the Rapid-City enterprise
+-- MIB to denote the standard ifIndex in mib-2. 
+--
+InterfaceIndex	::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "Port IfIndex."
+   SYNTAX       Integer32 
+
+InterfaceIndexOrZero ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d"
+    STATUS       current
+    DESCRIPTION
+            "This textual convention is an extension of the
+            InterfaceIndex convention.  The latter defines a greater
+            than zero value used to identify an interface or interface
+            sub-layer in the managed system.  This extension permits the
+            additional value of zero.  the value zero is object-specific
+            and must therefore be defined as part of the description of
+            any object which uses this syntax.  Examples of the usage of
+            zero might include situations where interface was unknown,
+            or when none or all interfaces need to be referenced."
+    SYNTAX       Integer32 (0..2147483647)
+
+
+--
+-- The string is 88 octets long, for a total of 704 bits. Each bit
+-- corresponds to a port, as represented by its ifIndex value . When a
+-- bit has the value one(1), the corresponding port is a member of the
+-- set. When a bit has the value zero(0), the corresponding port is not
+-- a member of the set. The encoding is such that the most significant
+-- bit of octet #1 corresponds to ifIndex 0, while the least significant
+-- bit of octet #88 corresponds to ifIndex 703."
+--
+
+PortSet         ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The string is 88 octets long, for a total of 704 bits. Each bit
+         corresponds to a port, as represented by its ifIndex value . When a
+         bit has the value one(1), the corresponding port is a member of the
+         set. When a bit has the value zero(0), the corresponding port is not
+         a member of the set. The encoding is such that the most significant
+         bit of octet #1 corresponds to ifIndex 0, while the least significant
+         bit of octet #88 corresponds to ifIndex 703. In order to accommodate
+         future uses of this the string has a max size of 255 bytes."
+    SYNTAX      OCTET STRING (SIZE (0..255))
+
+
+IdList 		::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "An identifier for a list of Ids."
+   SYNTAX       OCTET STRING 
+
+VrfIdentifier ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+            "Virtual Router Identifier.
+             VRFID 0 is reserved for the Administrative VRF
+             and cannot be used to create VRF's.
+            "
+    SYNTAX Unsigned32 (0..512)
+
+Ipv6NextHdr ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "The ipv6 next header to look for."
+   SYNTAX       INTEGER { 
+                  hop-by-hop(0),   -- hop-by-hop
+                  icmpv4(1),       -- icmpv4
+                  igmpv4(2),       -- igmpv4
+                  ipInIp(4),       -- ip in ip encapsulation 
+                  tcp(6),          -- tcp
+                  egp(8),          -- egp
+                  udp(17),         -- udp
+                  ipv6(41),        -- ipv6
+                  routing(43),     -- routing extension hdr
+                  frag(44),        -- fragmentation extension hdr
+                  rsvp(46),        -- rsvp
+                  ipsecESP(50),    -- ipsecESP
+                  ipsecAh(51),     -- ipsecAh
+                  icmpv6(58),      -- icmpv6
+                  noNxtHdr(59),    -- not next hdr
+                  destOptions(60), -- destination options extension hdr  
+                  undefined(255)   -- not provisioned
+                 }
+
+RcVlanIdOrNone ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+            "Range of VLAN IDs supported for application"
+    SYNTAX INTEGER (1..4084)
+
+
+--
+-- Additions to resolve some SNMP V2 dependencies so we don't
+-- have to pull-in a lot of mib modules.
+--                  
+internet  	OBJECT IDENTIFIER ::= { iso org(3) dod(6) 1 }
+snmpV2 		OBJECT IDENTIFIER ::= { internet 6 }
+snmpModules 	OBJECT IDENTIFIER ::= { snmpV2 3 }
+snmpMIB 	OBJECT IDENTIFIER ::= { snmpModules 1 }
+snmpMIBObjects 	OBJECT IDENTIFIER ::= { snmpMIB 1 }
+snmpTraps 	OBJECT IDENTIFIER ::= { snmpMIBObjects 5 }
+
+--
+-- Enterprise specific MIB groups
+--
+rcMgmt 			OBJECT IDENTIFIER ::= { rapidCity 1 }
+rcA1100			OBJECT IDENTIFIER ::= { rapidCity 2 }
+rcA1250    		OBJECT IDENTIFIER ::= { rapidCity 6 }
+rcA1150    		OBJECT IDENTIFIER ::= { rapidCity 7 }
+rcA1200    		OBJECT IDENTIFIER ::= { rapidCity 8 }
+rcA1050    		OBJECT IDENTIFIER ::= { rapidCity 9 }
+rcA740                  OBJECT IDENTIFIER ::= { rapidCity 20 }
+rcA750                  OBJECT IDENTIFIER ::= { rapidCity 21 }
+rcA790                  OBJECT IDENTIFIER ::= { rapidCity 22 }
+rcA750S                 OBJECT IDENTIFIER ::= { rapidCity 23 }
+rcA8003    		OBJECT IDENTIFIER ::= { rapidCity 280887555 }
+rcA8006    		OBJECT IDENTIFIER ::= { rapidCity 280887558 }
+rcA8010    		OBJECT IDENTIFIER ::= { rapidCity 280887562 }
+rcA8010co               OBJECT IDENTIFIER ::= { rapidCity 1623064842 }
+rcA8610    		OBJECT IDENTIFIER ::= { rapidCity 30 }
+rcA8606    		OBJECT IDENTIFIER ::= { rapidCity 31 }
+rcA8110    		OBJECT IDENTIFIER ::= { rapidCity 32 }
+rcA8106    		OBJECT IDENTIFIER ::= { rapidCity 33 }
+rcA8603    		OBJECT IDENTIFIER ::= { rapidCity 34 }
+rcA8103    		OBJECT IDENTIFIER ::= { rapidCity 35 }
+rcA8110co               OBJECT IDENTIFIER ::= { rapidCity 36 }
+rcA8610co               OBJECT IDENTIFIER ::= { rapidCity 37 }
+rcBayStack              OBJECT IDENTIFIER ::= { rapidCity 40 }
+rcA1424                 OBJECT IDENTIFIER ::= { rapidCity 42 }
+rcA1648                 OBJECT IDENTIFIER ::= { rapidCity 43 }
+rcA1612                 OBJECT IDENTIFIER ::= { rapidCity 44 }
+rcA1624                 OBJECT IDENTIFIER ::= { rapidCity 45 }
+rcRBS2402               OBJECT IDENTIFIER ::= { rapidCity 46 }
+-- From rapidCity 100 to rapidCity 200 is reserved for OM chassises
+rcVSP9012               OBJECT IDENTIFIER ::= { rapidCity 201 }
+
+rcSystem  		OBJECT IDENTIFIER ::= { rcMgmt 1 }
+rcTftp 	  		OBJECT IDENTIFIER ::= { rcMgmt 2 }
+rcVlan 	  		OBJECT IDENTIFIER ::= { rcMgmt 3 }
+rcChassis 		OBJECT IDENTIFIER ::= { rcMgmt 4 }
+rcMirror		OBJECT IDENTIFIER ::= { rcMgmt 5 }
+rcDipSwitch		OBJECT IDENTIFIER ::= { rcMgmt 6 }
+rcTblSize		OBJECT IDENTIFIER ::= { rcMgmt 7 }
+rcIp			OBJECT IDENTIFIER ::= { rcMgmt 8 }
+rcArp			OBJECT IDENTIFIER ::= { rcMgmt 9 }
+rcRip			OBJECT IDENTIFIER ::= { rcMgmt 10 }
+rcTest			OBJECT IDENTIFIER ::= { rcMgmt 11 }
+rcStat			OBJECT IDENTIFIER ::= { rcMgmt 12 }
+rcStg			OBJECT IDENTIFIER ::= { rcMgmt 13 }
+rcBridge		OBJECT IDENTIFIER ::= { rcMgmt 14 }
+rcBoot			OBJECT IDENTIFIER ::= { rcMgmt 15 }
+rcDevice		OBJECT IDENTIFIER ::= { rcMgmt 16 }
+rcMlt			OBJECT IDENTIFIER ::= { rcMgmt 17 }
+rcWeb			OBJECT IDENTIFIER ::= { rcMgmt 18 }
+rcCli			OBJECT IDENTIFIER ::= { rcMgmt 19 }
+rcError			OBJECT IDENTIFIER ::= { rcMgmt 20 }
+rcTraps			OBJECT IDENTIFIER ::= { rcMgmt 21 }
+rcSyslog		OBJECT IDENTIFIER ::= { rcMgmt 22 }
+rcDiag          	OBJECT IDENTIFIER ::= { rcMgmt 23 }
+rcIpx 			OBJECT IDENTIFIER ::= { rcMgmt 24 }
+rcPos                   OBJECT IDENTIFIER ::= { rcMgmt 26 }
+rcLinkFlapDetect        OBJECT IDENTIFIER ::= { rcMgmt 27 }
+rcV1Traps               OBJECT IDENTIFIER ::= { rcMgmt 28 }
+rcRadius                OBJECT IDENTIFIER ::= { rcMgmt 29 }
+rcIgmp                  OBJECT IDENTIFIER ::= { rcMgmt 30 }
+rcUserSetTime           OBJECT IDENTIFIER ::= { rcMgmt 31 }
+rcL2Redundancy          OBJECT IDENTIFIER ::= { rcMgmt 32 }
+rcNtp        		OBJECT IDENTIFIER ::= { rcMgmt 33 }
+rcSsh        		OBJECT IDENTIFIER ::= { rcMgmt 34 }
+rcSvlan        		OBJECT IDENTIFIER ::= { rcMgmt 35 }
+-- This is a place holder reminder reserved for OM 2.0
+-- rcOpm    rcMgmt 36
+-- rcVpn    rcMgmt 37
+-- rcOeAdm  rcMgmt 38
+-- rcTlsVpn rcMgmt 39
+-- rcTls    rcMgmt 40
+rcTengEnet      	OBJECT IDENTIFIER ::= { rcMgmt 50 }
+rcRec                   OBJECT IDENTIFIER ::= { rcMgmt 51 }
+-- rcTdc    rcMgmt 52
+rcLacp                  OBJECT IDENTIFIER ::= { rcMgmt 53 }
+-- rcQos    rcMgmt 54
+-- rcFilter rcMgmt 55
+rcLicense               OBJECT IDENTIFIER ::= { rcMgmt 56 }
+rcEap                   OBJECT IDENTIFIER ::= { rcMgmt 57 }
+rcFdb                   OBJECT IDENTIFIER ::= { rcMgmt 60 }
+rcIpv6                  OBJECT IDENTIFIER ::= { rcMgmt 62 }
+rcIsis                  OBJECT IDENTIFIER ::= { rcMgmt 63 }
+rcSlpp                  OBJECT IDENTIFIER ::= { rcMgmt 64 }
+--TACACS+
+rcTacacs                OBJECT IDENTIFIER ::= { rcMgmt 65 }
+rcIpfix                 OBJECT IDENTIFIER ::= { rcMgmt 66 }
+rcOspfv3		OBJECT IDENTIFIER ::= { rcMgmt 67 }
+rcCfm                   OBJECT IDENTIFIER ::= { rcMgmt 69 }
+rcPlugOptMod            OBJECT IDENTIFIER ::= { rcMgmt 71 }
+rcVrrp                  OBJECT IDENTIFIER ::= { rcMgmt 73 }
+rcMpls  		OBJECT IDENTIFIER ::= { rcMgmt 74 }
+rcIpMRoute  		OBJECT IDENTIFIER ::= { rcMgmt 76 }
+rcPlsb                  OBJECT IDENTIFIER ::= { rcMgmt 78 }
+rcKhi                   OBJECT IDENTIFIER ::= { rcMgmt 85 }
+
+rc2k			OBJECT IDENTIFIER ::= { rcMgmt 100 }
+rcPowerRanger           OBJECT IDENTIFIER ::= { rcMgmt 202 }
+rcVrf                   OBJECT IDENTIFIER ::= { rcMgmt 203 }
+rcCobaltBlue            OBJECT IDENTIFIER ::= { rcMgmt 204 }
+rcVrrpv3                OBJECT IDENTIFIER ::= { rcMgmt 206 }
+rcVspTalk               OBJECT IDENTIFIER ::= { rcMgmt 208 }
+
+-- LOGICAL (System) Elements
+
+rcSysIpAddr OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This entity's IP address."
+        ::= { rcSystem 1 }
+
+rcSysNetMask OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This entity's subnet mask."
+        ::= { rcSystem 2 }
+
+rcSysBroadcast OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This entity's broadcast address."
+        ::= { rcSystem 3 }
+
+-- Other
+
+rcSysVersion OBJECT-TYPE
+	SYNTAX 		DisplayString (SIZE (0..80))
+	MAX-ACCESS 		read-only
+	STATUS 		current
+	DESCRIPTION	"Software version running on device"
+	::= { rcSystem 7 }
+
+rcSysResult OBJECT-TYPE
+	SYNTAX       INTEGER {
+		         none(1),		-- none of the following
+		         inProgress(2),		-- in progress
+		         success(3),		-- success
+		         fail(4),		-- failure
+		         flashReadFailed(5),	-- could not read from flash
+		         pcmciaReadFailed(6),	-- could not read from pcmcia
+		         crcCheckFailed(7),
+                         noStandbyCpu(8)
+	              }
+        MAX-ACCESS    read-only
+        STATUS        current
+	DESCRIPTION   "Result from the last system action."
+	DEFVAL 	      { none }
+        ::= { rcSystem 9 }
+
+rcSysLastChange OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Last management initiated configuration 
+		      change since sysUpTime."
+        ::= { rcSystem 10 }
+
+rcSysLastVlanChange OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Last management initiated VLAN configuration 
+		      change since sysUpTime."
+        ::= { rcSystem 11 }
+
+rcSysLastStatisticsReset OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Last management initiated statistics reset 
+		      since sysUpTime."
+        ::= { rcSystem 12 }
+
+-- Global Statistics
+
+rcSysBufferUtil OBJECT-TYPE
+	SYNTAX        INTEGER (0..100)
+	MAX-ACCESS    read-only
+	STATUS        current
+	DESCRIPTION   "Buffer utilization as a percentage of the
+                      total amount of buffer space in the system.  
+                      A high value indicates congestion."
+	::= { rcSystem 13 }
+
+rcSysBufferUtilPeak OBJECT-TYPE
+	SYNTAX        INTEGER (0..100)
+	MAX-ACCESS    read-only
+	STATUS        current
+	DESCRIPTION   "The largest buffer utilization since sysUpTime"
+	::= { rcSystem 14 }
+
+rcSysBufferUtilPeakTime OBJECT-TYPE
+	SYNTAX        TimeTicks
+	MAX-ACCESS    read-only
+	STATUS        current
+	DESCRIPTION   "Timestamp for rcSysPeakBandwidth"
+	::= { rcSystem 15 }
+
+rcSysNVRamSize OBJECT-TYPE
+	SYNTAX        Gauge32
+	MAX-ACCESS    read-only
+	STATUS        current
+	DESCRIPTION   "Total Non-volatile RAM in Kbytes"
+	::= { rcSystem 16 }
+
+rcSysNVRamUsed OBJECT-TYPE
+	SYNTAX        Gauge32
+	MAX-ACCESS    read-only
+	STATUS        current
+	DESCRIPTION   "Non-volatile RAM in use in Kbytes"
+	::= { rcSystem 17 }
+
+rcSysLastSaveToNVRam    OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "SysUpTime of the last time when NVRAM was
+                      written to.  This could be a save of the system
+                      configuration or via a file transfer of a
+                      configuration file."
+        ::= { rcSystem 18 }
+
+rcSysLastSaveToStandbyNVRam OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "SysUpTime of the last time when the standby NVRAM
+                      (on the back-up CPU board) was written to."
+        ::= { rcSystem 19 }
+
+rcSysCpuUtil OBJECT-TYPE
+        SYNTAX        Gauge32
+        MAX-ACCESS    read-only
+        STATUS        deprecated
+        DESCRIPTION   "Percentage of CPU utilization.
+		      This object is not supported on VSP. VSP uses
+		      rcKhiSlotCpuCurrentUtil"
+        ::= { rcSystem 20 }
+
+rcSysRmonMemSize OBJECT-TYPE
+        SYNTAX        INTEGER (250000..4000000)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Amount of RAM in bytes to allocate for RMON
+                      to use when rcSysRmonEnable is TRUE."
+        ::= { rcSystem 22 }
+
+rcSysRmonEnable OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Control whether the RMON feature should be
+                      enabled.
+
+		      To enable the RMON feature, set this variable to
+		      true.  The RMON agent in the device will get 
+                      started immediately if the amount of memory
+		      specified by rcSysRmonMemSize is currently
+		      available in the device.
+
+		      To disable the RMON feature, set this variable to
+		      false, save the new setting to NVRAM, and reboot
+		      the device.  After the device is rebooted the
+		      RMON agent will not be operational." 
+        ::= { rcSystem 23 }
+
+rcSysRmonTrapOption OBJECT-TYPE
+        SYNTAX        INTEGER {
+		 	 toOwner(1),
+			 toAll(2)
+		      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to indicate whether RMON traps should be
+		      sent to only the owner of the RMON alarm (i.e.,
+		      the manager that created the alarm entry) or 
+		      all trap recipients in the system trap receiver
+		      table."
+	DEFVAL	      { toOwner }
+        ::= { rcSystem 25 }
+
+rcSysSupportRouting OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Used to indicate whether routing is supported
+                      in this product."
+        ::= { rcSystem 26 }
+
+rcSysSupportWebServer OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Used to indicate whether WebServer is supported
+                      in this product."
+        ::= { rcSystem 27 }
+
+rcSysLastIpAddrChange OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Last management initiated IP address change 
+                       since sysUpTime.  Any addition or deletion of
+                       an IP address to a single routable port or
+                       a VLAN is time-stamped by this variable."
+        ::= { rcSystem 28 }
+
+rcSysAccessPolicyEnable OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to configure the system access policy feature.
+		      if 'true', the rcSysAccessPolicyTable is examined to
+		      determine which packets should be allowed or denied
+                      access to this device." 
+	DEFVAL	      { false }
+        ::= { rcSystem 31 }
+
+rcSysDefaultRuntimeConfigFileName OBJECT-TYPE
+        SYNTAX        DisplayString
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "default config."
+        ::= { rcSystem 32 }
+ 
+rcSysDefaultBootConfigFileName OBJECT-TYPE
+        SYNTAX        DisplayString
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "default boot config."
+        ::= { rcSystem 33 }
+ 
+rcSysConfigFileName OBJECT-TYPE
+        SYNTAX        	DisplayString (SIZE(0..255))
+        MAX-ACCESS        	read-write
+        STATUS        	current
+        DESCRIPTION   	"File name used in conjunction with rcSysAction.
+
+			If rcSysAction is set to 'saveRuntimeConfig' or
+			'saveRuntimeConfigToSlave' then this file name
+			will be used instead of the file name specified
+			in rcSysDefaultRuntimeConfigFileName.  
+
+			If rcSysAction is set to 'saveBootConfig' or
+			'saveBootConfigToSlave' then this file name will
+			be used insteaad of the file name specified in
+			rcSysDefaultBootConfigFileName.
+
+			If the file name is blank (i.e., nothing is
+			entered) then the default file name will be
+			used."
+        ::= { rcSystem 34 }
+ 
+rcSysLastRunTimeConfigSave OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "SysUpTime of the last time when the run time
+                      configuration was written to."
+        ::= { rcSystem 35 }
+
+rcSysLastRunTimeConfigSaveToSlave OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "SysUpTime of the last time when the run time
+                      configuration was written to slave NVRAM."
+        ::= { rcSystem 36 }
+
+rcSysLastBootConfigSave OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "SysUpTime of the last time when the boot
+                      configuration was written to."
+        ::= { rcSystem 37 }
+
+rcSysLastBootConfigSaveOnSlave OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "SysUpTime of the last time when the boot
+                      configuration was written on the slave NVRAM."
+        ::= { rcSystem 38 }
+
+rcSysRmonUtilizationMethod OBJECT-TYPE	--excluded
+        SYNTAX        INTEGER {
+                         halfDuplex(1),
+                         fullDuplex(2)
+                      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to control whether RMON should use a half-duplex
+                       or full-duplex formula to calculate port utilization.
+                       When set to 'halfDuplex', RMON will use InOctets and
+                       the port's speed to calculate port utilization (this
+                       is the standard RMON rfc1271 convention).
+                       When set to 'fullDuplex', RMON will use InOctets and
+                       OutOctets and 2X the port's speed to calculate port
+                       utilization. Furthermore, if this variable is set to
+                       'fullDuplex', but the port is operating in a
+                       half-duplex mode, the calculation defaults back to
+                       the rfc1271 convention."
+        DEFVAL        { halfDuplex }
+        ::= { rcSystem 39 }
+ 
+rcSysOtherBufferUtil OBJECT-TYPE
+        SYNTAX        Gauge32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "bw currently consumed"
+        ::= { rcSystem 41 }
+ 
+rcSysOtherBufferUtilPeak OBJECT-TYPE
+        SYNTAX        Gauge32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "peak bw since reset"
+        ::= { rcSystem 42 }
+
+rcSysOtherBufferUtilPeakTime OBJECT-TYPE
+        SYNTAX        TimeTicks
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "timestamp for rcSysPeakBw"
+        ::= { rcSystem 43 }
+ 
+rcSysOtherCpuUtil OBJECT-TYPE
+        SYNTAX        Gauge32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "% cpu utilization"
+        ::= { rcSystem 44 }
+
+rcSysDramSize OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Dram size in mega-bytes"
+        ::= { rcSystem 46 }
+ 
+rcSysDramUsed OBJECT-TYPE
+        SYNTAX        Gauge32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Dram used in percentage"
+        ::= { rcSystem 47 }
+ 
+rcSysDramFree OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Dram free size in kilo-bytes"
+        ::= { rcSystem 48 }
+ 
+rcSysDramMaxBlockFree OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Dram max block free size in kilo-bytes"
+        ::= { rcSystem 49 }
+ 
+rcSysVirtualIpAddr OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Virtual IP is an IP address that owned and
+		       advertised only by the master CPU. So whichever 
+		       CPU is master registers this IP address. Unlike the
+		       management IP address, this address goes in the 
+		       switch config file and not the boot config"
+        ::= { rcSystem 51 }
+ 
+rcSysVirtualNetMask OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Net mask of the management virtual Ip address"
+        ::= { rcSystem 52 }
+ 
+rcSysReadWriteLevel OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The status of the read/write level"
+        ::= { rcSystem 53 }
+
+rcSysMTUSize OBJECT-TYPE
+        SYNTAX        INTEGER {
+                         mtu1950(1),
+                         mtu9600(2),
+                         mtu1522(3)
+                      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "This is the maximum transmission size of frames that all
+                       the ports on the chassis support."
+        DEFVAL   { mtu1950 }
+        ::= { rcSystem 55 }
+
+rcSysForceTrapSender OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "This is a flag that if user wants to configured
+                       CLIP (Circuit Less IP) as trap originator."
+        ::= { rcSystem 57 }
+
+rcSysMrouteStrLimit OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "enable or disable mroute stream limit in system."
+        DEFVAL        { false }
+        ::= { rcSystem 58 }
+
+-- Access Policy Table
+ 
+rcSysAccessPolicyTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF RcSysAccesspolicyEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "Management access policy table.  This table is 
+		       used to permit or deny access to this device via
+		       the specified source Id."
+        ::= { rcSystem 61 }
+
+rcSysAccessPolicyEntry OBJECT-TYPE
+        SYNTAX        RcSysAccesspolicyEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "An access policy table entry."
+        INDEX         { rcSysAccessPolicyId }
+        ::= { rcSysAccessPolicyTable 1 }
+ 
+RcSysAccesspolicyEntry ::=
+        SEQUENCE {
+                rcSysAccessPolicyId INTEGER,
+                rcSysAccessPolicyName DisplayString,
+                rcSysAccessPolicyPolicyEnable TruthValue,
+                rcSysAccessPolicyMode INTEGER,
+                rcSysAccessPolicyService INTEGER,
+                rcSysAccessPolicyPrecedence INTEGER,
+                rcSysAccessPolicyTrustedHostUserName DisplayString,
+                rcSysAccessPolicyAccessLevel INTEGER,
+                rcSysAccessPolicyLog TruthValue,
+                rcSysAccessPolicyUsage Counter32,
+                rcSysAccessPolicyRowStatus RowStatus,
+                rcSysAccessPolicyAccessStrict TruthValue,
+                rcSysAccessPolicyNetInetAddrType INTEGER,
+                rcSysAccessPolicyNetInetAddress InetAddress,
+                rcSysAccessPolicyNetInetAddrPrefixLen InetAddressPrefixLength,
+                rcSysAccessPolicyTrustedHostInetAddress InetAddress
+        }
+ 
+rcSysAccessPolicyId OBJECT-TYPE 
+        SYNTAX        INTEGER (1..65535)
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Policy Id."
+        ::= { rcSysAccessPolicyEntry 1 } 
+
+rcSysAccessPolicyName OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..15))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Name of this policy."
+        ::= { rcSysAccessPolicyEntry 2 }
+
+rcSysAccessPolicyPolicyEnable OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Indicate whether this policy is currently 
+                       active."
+	DEFVAL	      { true }
+        ::= { rcSysAccessPolicyEntry 3 }
+
+rcSysAccessPolicyMode OBJECT-TYPE
+        SYNTAX        INTEGER {
+                        allow(1), 
+                        deny(2)
+                      }          
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to indicate whether a packet having a
+		       source IP address that matches this entry
+		       should be permitted to enter the device or
+ 		       denied access." 
+	DEFVAL	      { allow }
+        ::= { rcSysAccessPolicyEntry 4 }
+
+rcSysAccessPolicyService OBJECT-TYPE
+        SYNTAX        INTEGER (0..255) 
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Is represented as bitset to indicate which protocol
+                      this entry should be applied to.
+                      Value is one of multiple(logical 'OR')
+                      of the following values: 
+                             telnet(1),
+                             snmp(2),
+                             tftp(4),
+                             ftp(8),
+                             http(16),
+                             rlogin(32),
+                             ssh(64),
+                             snmp-v3(128)
+                      telnet(1): enables telnet service
+                      snmp(2): enables snmp service
+                      tftp(4): enables tftp service
+                      ftp(8): enables ftp service
+                      http(16): enables http service
+                      rlogin(32): enables rlogin service
+                      ssh(64): enables ssh service
+                      snmp-v3(128): enables snmp service for v3 groups
+                      Value 0 means no service enabled."
+        DEFVAL        { 0 }
+        ::= { rcSysAccessPolicyEntry 5 }
+
+-- Following between =begin =end is processed by mib_tools/extras.awk
+-- =begin enum
+-- rcSysAccessPolicyService none    0
+-- rcSysAccessPolicyService telnet  1
+-- rcSysAccessPolicyService snmp    2
+-- rcSysAccessPolicyService tftp    4
+-- rcSysAccessPolicyService ftp     8
+-- rcSysAccessPolicyService http    16
+-- rcSysAccessPolicyService rlogin  32
+-- rcSysAccessPolicyService ssh     64
+-- rcSysAccessPolicyService snmp_v3 128
+-- rcSysAccessPolicyService all     255
+-- =end enum
+
+rcSysAccessPolicyPrecedence OBJECT-TYPE
+        SYNTAX        INTEGER (1..128)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to indicate the precedence of this policy.
+		       The Lower the number the higher the precedence."
+	DEFVAL	      { 10 }
+        ::= { rcSysAccessPolicyEntry 6 }
+
+rcSysAccessPolicyTrustedHostUserName OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..30))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "User name on the trusted host performing a rlogin
+                       into the device."
+        ::= { rcSysAccessPolicyEntry 10 }
+
+rcSysAccessPolicyAccessLevel OBJECT-TYPE
+        SYNTAX        INTEGER {
+                        readOnly(1), 
+                        readWrite(2),
+                        readWriteAll(3)
+                      }          
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Access level of trusted host." 
+	DEFVAL	      { readOnly }
+        ::= { rcSysAccessPolicyEntry 11 }
+
+rcSysAccessPolicyLog OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to indicate whether logging should be 
+		       performed if this policy was applied."
+	DEFVAL	      { false }
+        ::= { rcSysAccessPolicyEntry 12 }
+
+rcSysAccessPolicyUsage OBJECT-TYPE
+        SYNTAX  	Counter32
+        MAX-ACCESS  	read-only
+        STATUS  	current
+        DESCRIPTION 	"Usage Counter"
+        ::= { rcSysAccessPolicyEntry 13 }
+
+rcSysAccessPolicyRowStatus OBJECT-TYPE
+        SYNTAX        RowStatus
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to create/delete an entry"
+        ::= { rcSysAccessPolicyEntry 14 }
+
+rcSysAccessPolicyAccessStrict OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to restrict the access level specified in
+                       the system access policy table to exactly the
+                       same access level as specified by user. If TRUE
+                       then only the access level in the policy table
+                       is allowed access. If FALSE, then the default
+                       behavior is to assume the access level specified
+                       in policy table as the floor."
+          DEFVAL        { false }
+        ::= { rcSysAccessPolicyEntry 15 }
+
+rcSysAccessPolicyNetInetAddrType OBJECT-TYPE
+        SYNTAX        INTEGER {
+                          any(0),
+                          ipv4(1),
+                          ipv6(2)
+                      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Source network Inet Address Type."
+        ::= { rcSysAccessPolicyEntry 16 }
+
+rcSysAccessPolicyNetInetAddress OBJECT-TYPE
+        SYNTAX        InetAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Source network Inet Address (prefix/network)."
+        ::= { rcSysAccessPolicyEntry 17 }
+
+rcSysAccessPolicyNetInetAddrPrefixLen OBJECT-TYPE
+        SYNTAX        InetAddressPrefixLength
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Source network Inet Address Prefix-Length/Mask."
+        ::= { rcSysAccessPolicyEntry 18 }
+
+rcSysAccessPolicyTrustedHostInetAddress OBJECT-TYPE
+        SYNTAX        InetAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Trusted Inet address of host performing a rlogin
+                       into the device."
+        ::= { rcSysAccessPolicyEntry 19 }
+
+
+rcSysAccPolSnmpGrpTable OBJECT-TYPE 
+        SYNTAX        SEQUENCE OF RcSysAccPolSnmpGrpEntry 
+        MAX-ACCESS    not-accessible 
+        STATUS        current 
+        DESCRIPTION   "SNMP group list for access policy" 
+        ::= { rcSystem 95 } 
+
+rcSysAccPolSnmpGrpEntry OBJECT-TYPE 
+        SYNTAX        RcSysAccPolSnmpGrpEntry 
+        MAX-ACCESS    not-accessible 
+        STATUS        current 
+        DESCRIPTION   "The  table entry which covers the groups under snmp service." 
+        INDEX         { rcSysAccessPolicyId, rcSysAccPolSnmpGrpName, rcSysAccPolSnmpGrpModel} 
+        ::= { rcSysAccPolSnmpGrpTable 1 } 
+
+RcSysAccPolSnmpGrpEntry ::= 
+        SEQUENCE { 
+                rcSysAccPolSnmpGrpName SnmpAdminString, 
+                rcSysAccPolSnmpGrpModel SnmpSecurityModel, 
+                rcSysAccPolSnmpGrpRowStatus RowStatus 
+        } 
+
+rcSysAccPolSnmpGrpName         OBJECT-TYPE 
+        SYNTAX       SnmpAdminString (SIZE(1..32)) 
+        MAX-ACCESS   not-accessible 
+        STATUS       current 
+        DESCRIPTION "The snmp-v3 group name" 
+        ::= { rcSysAccPolSnmpGrpEntry 1 } 
+
+rcSysAccPolSnmpGrpModel OBJECT-TYPE 
+        SYNTAX       SnmpSecurityModel 
+        MAX-ACCESS   not-accessible 
+        STATUS       current 
+        DESCRIPTION "The snmp model" 
+        ::= { rcSysAccPolSnmpGrpEntry 2 } 
+
+rcSysAccPolSnmpGrpRowStatus OBJECT-TYPE 
+        SYNTAX       RowStatus 
+        MAX-ACCESS   read-write 
+        STATUS       current 
+        DESCRIPTION "Row status" 
+        ::= { rcSysAccPolSnmpGrpEntry 3 } 
+
+-- This is mib have no JDM support
+
+
+-- Trap Sender Address Table
+ 
+rcSysTrapSenderTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF RcSysTrapSenderEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "The trap sender table (0 to 25 entries).  This
+                      table lists the addresses of Network Management
+                      Stations and the Source Address that should receive 
+                      trap messages from this entity when an exception 
+                      condition occurs."
+        ::= { rcSystem 62 }
+
+rcSysTrapSenderEntry OBJECT-TYPE
+        SYNTAX        RcSysTrapSenderEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "A trap sender table entry."
+        INDEX         { rcSysTrapSenderRecvAddress }
+        ::= { rcSysTrapSenderTable 1 }
+ 
+RcSysTrapSenderEntry ::=
+        SEQUENCE {
+                rcSysTrapSenderRecvAddress IpAddress,
+                rcSysTrapSenderSrcAddress  IpAddress
+        }
+ 
+rcSysTrapSenderRecvAddress OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "IP address for trap receiver."
+        ::= { rcSysTrapSenderEntry 1 }
+ 
+rcSysTrapSenderSrcAddress OBJECT-TYPE
+        SYNTAX        IpAddress 
+        MAX-ACCESS    read-write
+        STATUS	      current
+        DESCRIPTION   "IP address for trap sender."
+	       ::= { rcSysTrapSenderEntry 2 }
+
+-- DNS Server List Mibs 
+
+rcSysDnsServerListTable OBJECT-TYPE 
+        SYNTAX        SEQUENCE OF RcSysDnsServerListEntry 
+        MAX-ACCESS    not-accessible 
+        STATUS        current 
+        DESCRIPTION   "DNS serever list table used to store the 
+                       details of the DNS server configured." 
+        ::= { rcSystem 64 } 
+
+rcSysDnsServerListEntry OBJECT-TYPE 
+        SYNTAX        RcSysDnsServerListEntry 
+        MAX-ACCESS    not-accessible 
+        STATUS        current 
+        DESCRIPTION   "table entry." 
+        INDEX         { rcSysDnsServerListType }  
+        ::= { rcSysDnsServerListTable 1 } 
+
+RcSysDnsServerListEntry ::= 
+        SEQUENCE { 
+                rcSysDnsServerListType          INTEGER, 
+                rcSysDnsServerListStatus        INTEGER, 
+                rcSysDnsServerListRequestCount  Counter32, 
+                rcSysDnsServerListSuccessCount  Counter32, 
+                rcSysDnsServerListRowStatus     RowStatus,
+                rcSysDnsServerListAddressType   InetAddressType,
+                rcSysDnsServerListAddress       InetAddress
+        } 
+
+rcSysDnsServerListType OBJECT-TYPE 
+        SYNTAX        INTEGER { 
+                         primary(0), 
+                         secondary(1), 
+                         tertiary(2) 
+                      } 
+        MAX-ACCESS    read-only 
+        STATUS        current 
+        DESCRIPTION   "Type of the DNS server" 
+        ::= { rcSysDnsServerListEntry 1 } 
+
+rcSysDnsServerListStatus OBJECT-TYPE 
+        SYNTAX        INTEGER { 
+                         active(0), 
+                         in-active(1) 
+                      } 
+        MAX-ACCESS    read-only 
+        STATUS        current 
+        DESCRIPTION   "Status of DNS server" 
+        ::= { rcSysDnsServerListEntry 3 } 
+
+rcSysDnsServerListRequestCount OBJECT-TYPE 
+        SYNTAX        Counter32 
+        MAX-ACCESS    read-only 
+        STATUS        current 
+        DESCRIPTION   "Number of request send to this server" 
+        ::= { rcSysDnsServerListEntry 4 } 
+
+rcSysDnsServerListSuccessCount OBJECT-TYPE 
+        SYNTAX        Counter32 
+        MAX-ACCESS    read-only 
+        STATUS        current 
+        DESCRIPTION   "Number of request send to this server which 
+                       are successful" 
+        ::= { rcSysDnsServerListEntry 5 } 
+
+rcSysDnsServerListRowStatus OBJECT-TYPE 
+        SYNTAX        RowStatus 
+        MAX-ACCESS    read-write 
+        STATUS        current 
+        DESCRIPTION   "Used to create/delete DNS server entries 
+                       in rcSysDnsServerListTable." 
+        ::= { rcSysDnsServerListEntry 6 } 
+
+rcSysDnsServerListAddressType  OBJECT-TYPE
+        SYNTAX     InetAddressType
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+               "The address type of DNS Server."
+        ::= { rcSysDnsServerListEntry 7 }
+
+rcSysDnsServerListAddress  OBJECT-TYPE
+        SYNTAX     InetAddress
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+               "The address of the DNS Server"
+        ::= { rcSysDnsServerListEntry 8 }
+
+-- DNS Server List End
+
+-- DNS Host Table
+
+rcSysDnsHostTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF RcSysDnsHostEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "DNS Host table."
+        ::= { rcSystem 65 }
+
+rcSysDnsHostEntry OBJECT-TYPE
+        SYNTAX        RcSysDnsHostEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "table entry."
+        INDEX         { rcSysDnsHostData }
+        ::= { rcSysDnsHostTable 1 }
+
+RcSysDnsHostEntry ::=
+        SEQUENCE {
+                rcSysDnsHostData          OCTET STRING,
+                rcSysDnsHostName          OCTET STRING (SIZE(0..256)),
+                rcSysDnsHostSource        OCTET STRING (SIZE(0..256)),
+                rcSysDnsHostAddressType   InetAddressType,
+                rcSysDnsHostAddress       InetAddress
+        }
+
+rcSysDnsHostData OBJECT-TYPE
+        SYNTAX        OCTET STRING (SIZE(0..256))
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Host Name or Host IP Address."
+        ::= { rcSysDnsHostEntry 1 }
+
+rcSysDnsHostName OBJECT-TYPE
+        SYNTAX        OCTET STRING (SIZE(0..256))
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Host Name."
+        ::= { rcSysDnsHostEntry 2 }
+
+rcSysDnsHostSource OBJECT-TYPE
+        SYNTAX        OCTET STRING (SIZE(0..256))
+        MAX-ACCESS    read-only
+        STATUS        obsolete 
+        DESCRIPTION   "DNS Server IP or /etc/host file."
+        ::= { rcSysDnsHostEntry 4 }
+
+rcSysDnsHostAddressType OBJECT-TYPE
+        SYNTAX        InetAddressType
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Address Type of the Host."
+        ::= { rcSysDnsHostEntry 5 }
+
+rcSysDnsHostAddress OBJECT-TYPE
+        SYNTAX        InetAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Address of the Host."
+        ::= { rcSysDnsHostEntry 6 }
+
+-- DNS Host Table End
+
+rcSysMsgLogFrequency OBJECT-TYPE
+        SYNTAX        INTEGER (2..500)
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Used to specify the maximum frequency/count
+                       of the occurence of the Log Message."
+        ::= { rcSystem 66 }
+
+rcSysMsgLogText OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE(0..3))
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "A textual string containing the first four
+                       characters of the Log Message."
+        ::= { rcSystem 67 }
+
+rcSysForceIpHdrSender OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Flag to decide if IP header source address will
+                       be matched with SNMP header sender networks."
+        DEFVAL        { false }
+        ::= { rcSystem 68 }
+
+rcSysDnsDomainName OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..255))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Default domain used for querying the DNS Server."
+        ::= { rcSystem 70 }
+--DNS end
+
+rcSysDnsServerListIpAddr OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "DNS server's IP address "
+        ::= { rcSystem 71 }
+
+rcSysDnsRequestType OBJECT-TYPE
+        SYNTAX        INTEGER {
+                      request (0),
+                      response (1)
+                      }
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "DNS Type: Whether it was Dns Request or a Response"
+        ::= { rcSystem 72 }
+
+rcSysSpanningTreeOperMode OBJECT-TYPE
+        SYNTAX       INTEGER {
+                       nortelStpg(1),
+                       pvst(2),
+                       rstp(3),
+                       mstp(4)
+                     }
+         MAX-ACCESS   read-only
+         STATUS       current
+         DESCRIPTION  "This object indicates the current spanning-tree mode
+                       of the system.
+                       The meaning of specific values is:
+                       nortelStpg(1) .. The older proprietary mode which
+                                  supports multiple spanning tree groups.
+                       pvst(2) ..Emulation of C***O spanning tree mode
+                       rstp(3) ..IEEE 802.1w mode
+                       mstp(4) ..IEEE 802.1s mode ."
+         DEFVAL        { nortelStpg }
+         ::= { rcSystem 73}
+
+rcSysSpanningTreeAdminMode OBJECT-TYPE
+         SYNTAX       INTEGER {
+                         nortelStpg(1),
+                         pvst(2),
+                         rstp(3),
+                         mstp(4)
+                      }
+         MAX-ACCESS   read-write
+         STATUS       current
+         DESCRIPTION  "This object indicates the desired spanning-tree mode
+                       of the system.
+                       The meaning of specific values is:
+                       nortelStpg(1) .. The older proprietary mode which
+                                  supports multiple spanning tree groups.
+                       pvst(2) ..Emulation of C***O spanning tree mode
+                       rstp(3) ..IEEE 802.1w mode
+                       mstp(4) ..IEEE 802.1s mode .
+                       Note that depending on the current value of
+                       rcSysSpanningTreeOperMode and the value to which this
+                       object is set, the operational mode may be immediately
+                       changed, or the change may not take effect until
+                       the next system reboot."
+          DEFVAL        { nortelStpg }
+          ::= { rcSystem 74}
+
+rcSysAutoRecoverDelay  OBJECT-TYPE
+        SYNTAX        INTEGER (5..3600)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION  "Time interval in seconds after which auto-recovery
+                      runs on ports to clear action taken by cp-limit, 
+                      link flap or loop detect"
+        ::= { rcSystem 75 }
+
+rcSysMacFlapLimitTime  OBJECT-TYPE
+        SYNTAX        INTEGER (10..5000)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION  "Time limit in milliseconds for MAC flapping for
+                      loop-detect feature"
+        ::= { rcSystem 76 }
+
+rcSysMacFlapLimitCount  OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION  "Number of times mac flapping can happen for loop-detect
+                      feature"
+        ::= { rcSystem 77 }
+
+rcSysExtCplimitEnable  OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "enable or disable extended CP-LIMIT in system."
+        DEFVAL        { false }
+        ::= { rcSystem 78 }
+
+rcSysExtCplimitMinCongTime  OBJECT-TYPE
+        SYNTAX        INTEGER (100..6000)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Minimum time for which System octapid should be
+                      congested to trigger congestion algorithm for extended
+                      CP-LIMIT in mSecs"
+        DEFVAL        { 3000 }
+        ::= { rcSystem 79 }
+
+rcSysExtCplimitMaxPorts  OBJECT-TYPE
+        SYNTAX        INTEGER (0..512)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Maximum number of ports which need to be monitored
+                      for congestion in Extended CP-LIMIT"
+        DEFVAL        { 0 }
+        ::= { rcSystem 80 }
+
+rcSysExtCplimitPortCongTime  OBJECT-TYPE
+        SYNTAX        INTEGER (1..600)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Minimum time for which ingress traffic utilization rate
+                      of a monitored port should stay more than the allowed
+                      limits in order to disable the port for extended 
+                      CP-LIMIT in Secs"
+        DEFVAL        { 300 }
+        ::= { rcSystem 81 }
+
+rcSysExtCplimitTrapLevel  OBJECT-TYPE
+        SYNTAX        INTEGER {
+                         none(1),
+                         normal(2),
+                         verbose(3)
+                      }        
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Indicates the trap level for extended CP-LIMIT"
+        DEFVAL        { none }
+        ::= { rcSystem 82 }
+
+rcSysExtCplimitSysOctapidCongested OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Indicates whether system octapid congestion detected for
+                      extended cp-limit"
+        DEFVAL        { false }
+        ::= {rcSystem 83 }
+
+rcSysExtCplimitPortsMonitored OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Indicates whether ports has been shutdown due to extended
+                      cp-limit"
+        DEFVAL        { false }
+        ::= {rcSystem 84 }
+
+rcSysExtCplimitPortsShutDown OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Indicates whether ports has been shutdown due to
+                      extended Cp-limit"
+        DEFVAL        { false }
+        ::= {rcSystem 85 }
+
+rcSysActionL1 OBJECT-TYPE
+        SYNTAX       INTEGER {
+                         none(1),
+                         resetCounters(2),      -- reset all statistic counters
+                         saveRuntimeConfig(7),     -- 8k only
+                         saveRuntimeConfigToSlave(8),  -- 8k only
+                         loadLicense(11)
+                     }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Initiate a system action for layer1 user"
+        DEFVAL        { none } 
+        ::= { rcSystem 86 }
+
+rcSysActionL2 OBJECT-TYPE
+        SYNTAX       INTEGER {
+                         none(1),
+                         resetIstStatCounters(2)
+                     }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Initiate a system action for layer2 user"
+        DEFVAL        { none }
+        ::= { rcSystem 87 }
+
+rcSysActionL3 OBJECT-TYPE
+        SYNTAX       INTEGER {
+                         none(1),
+                         flushIpRouteTbl(2)
+                     }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Initiate a system action for layer3 user"
+        DEFVAL        { none }
+        ::= { rcSystem 88 }
+
+rcSysActionRwa OBJECT-TYPE
+        SYNTAX       INTEGER {
+                         none(1),               -- none of the following
+                         hardReset(2),          -- power on tests
+                         softReset(3),          -- reset w/o power on tests
+                         cpuSwitchOver(4)       -- CPU board switch-over
+                     }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Initiate a system action."
+        DEFVAL        { none }
+        ::= { rcSystem 89 }
+
+rcSysPowerUsage OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "The current power usage for the whole chassis."
+        ::= { rcSystem 90 }
+
+rcSysPowerAvailable OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "The current power available for the whole chassis."
+        ::= { rcSystem 91 }
+
+rcSysFrcMsgControlTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF RcSysFrcMsgControlEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "Management Force-msg Control table. This table is used to
+
+                       specify the pattern for Force-msg Control"
+        ::= { rcSystem 94 }
+
+rcSysVirtualIpv6Addr OBJECT-TYPE
+        SYNTAX        Ipv6Address
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Virtual IP is an IP address that owned and
+                       advertised only by the master CPU. So whichever
+                       CPU is master registers this IP address."
+        ::= { rcSystem 96 }
+
+rcSysVirtualIpv6PrefixLength OBJECT-TYPE
+        SYNTAX         INTEGER (0..128)
+        MAX-ACCESS     read-write
+        STATUS         current
+        DESCRIPTION    "The length of the virtual ipv6 addr prefix (in bits)."
+        ::= { rcSystem 97 }
+
+rcSysLicenseTrialDaysLeft OBJECT-TYPE
+        SYNTAX        Unsigned32 (0..60)
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This indicates days left before License Trial
+                      Period will expire."
+        ::= { rcSystem 100}
+
+rcSysTotalPower OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "The  total power for the whole chassis."
+        ::= { rcSystem 116 }
+
+rcSysRedundantPower OBJECT-TYPE
+        SYNTAX        Integer32
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Used to indicate the redundant power on the chassis.
+		       The redundant power is per power supply unit"
+        ::= { rcSystem 117 }
+
+rcSysAuthSuccessTrapEnable OBJECT-TYPE
+        SYNTAX        TruthValue
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to enable/disable the trap send for authenticaion
+			success trap rcnAuthenticationSuccess. It only allow
+			to be set when snmpEnableAuthenTraps is enabled.
+			I will be set to disable when snmpEnableAuthenTraps is
+			disabled"
+        ::= { rcSystem 118 }
+
+rcSysUdpSrcByVirtualIpEnable OBJECT-TYPE
+	SYNTAX	      TruthValue
+	MAX-ACCESS    read-write
+	STATUS        current
+	DESCRIPTION   "Used to enable/disable virtual ip as udp source."
+	DEFVAL	      { false }
+	::= { rcSystem 119 }
+
+rcSysFrcMsgControlEntry OBJECT-TYPE
+        SYNTAX        RcSysFrcMsgControlEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "A  Force-msg Control table entry."
+        INDEX         { rcSysFrcMsgControlPatternId }
+        ::= { rcSysFrcMsgControlTable 1 }
+
+RcSysFrcMsgControlEntry ::=
+        SEQUENCE {
+                rcSysFrcMsgControlPatternId Integer32,
+                rcSysFrcMsgControlPattern DisplayString,
+                rcSysFrcMsgControlRowStatus RowStatus
+        }
+
+rcSysFrcMsgControlPatternId OBJECT-TYPE
+        SYNTAX        Integer32 (1..32)
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "Pattern Id."
+        ::= { rcSysFrcMsgControlEntry 1 }
+
+
+rcSysFrcMsgControlPattern OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (4))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Pattern for filtering the force-msg for msg control"
+        ::= { rcSysFrcMsgControlEntry 2 }
+
+rcSysFrcMsgControlRowStatus OBJECT-TYPE
+        SYNTAX        RowStatus
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Used to create/delete an entry"
+        ::= { rcSysFrcMsgControlEntry 3 }
+
+-- TFTP Upload/Download
+
+rcTftpHost OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Name of source/destination host for the TFTP
+                      transfer."
+        ::= { rcTftp 1 }
+
+rcTftpFile OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE (0..255))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Name of file for the TFTP transfer."
+        ::= { rcTftp 2 }
+
+rcTftpAction OBJECT-TYPE
+        SYNTAX        INTEGER {
+                          none(1),          -- none of the following
+                          downloadConfig(2),
+                          uploadConfig(3),
+                          downloadSwToFlash(4),
+                          downloadSwToPcmcia(5),
+                          uploadSw(6),
+                          downloadSwToDram(7)
+                      }
+        MAX-ACCESS	  read-write
+        STATUS	      current
+        DESCRIPTION   "The action for the TFTP transfer."
+        DEFVAL        { none }
+	::= { rcTftp 3 }
+
+rcTftpResult OBJECT-TYPE
+        SYNTAX        INTEGER {
+                          none(1),
+                          inProgress(2),
+                          noResponse(3),
+                          fileAccessError(4),
+                          badFlash(5),
+                          flashEraseFailed(6),
+                          pcmciaEraseFailed(7),
+                          success(8),
+                          fail(9),
+                          writeToNvramFailed(10),
+                          flashWriteFailed(11),
+                          pcmciaWriteFailed(12),
+                          configFileTooBig(13),
+                          imageFileTooBig(14),
+                          noPcmciaDetect(15),
+                          pcmciaNotSupported(16),
+                          invalidFile(17),
+                          noMemory(18),
+                          xferError(19),
+                          crcError(20),
+                          readNvramFailed(21),
+                          pcmciaWriteProtect(22)
+	              }
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "Contains result of the last Tftp action request."
+        ::= { rcTftp 4 }
+
+
+-- VLAN Table
+
+rcVlanNumVlans OBJECT-TYPE
+        SYNTAX        INTEGER (1..128)
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "The number of VLANs currently defined in the switch."
+        ::= { rcVlan 1 }
+
+rcVlanTable OBJECT-TYPE
+        SYNTAX        SEQUENCE OF RcVlanEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "A list of Virtual LAN entries. The number of entries
+                      is given by rcVlanNumVlans."
+        ::= { rcVlan 2 }
+
+rcVlanEntry OBJECT-TYPE
+        SYNTAX        RcVlanEntry
+        MAX-ACCESS    not-accessible
+        STATUS        current
+        DESCRIPTION   "Entry containing configuration information for a 
+                      particular Virtual LAN.
+
+                      The relationship between the various port sets in a 
+                      VLAN Entry are :
+
+                      o The set of ports defined by PortMembers must be a 
+                        subset of the set of ports in the underlying STG of 
+                        the VLAN.
+
+                      o The bitwise AND of PortMembers and NotAllowToJoin must 
+                        be the empty set.
+
+                      o The bitwise OR of PortMembers and NotAllowToJoin must 
+                        be the set of ports in the underlying STG of the VLAN.
+
+                      o The set of ports defined by StaticMembers must be a 
+                        subset of the set of ports defined by PortMembers.
+
+                      o The bitwise XOR of PortMembers and StaticMembers defines 
+                        the set of dynamic (potential) members of the VLAN.
+
+                      o The set of ports defined by ActiveMembers must be a subset 
+                        of the set of ports defined by PortMembers.
+                      "
+        INDEX         { rcVlanId }
+        ::= { rcVlanTable 1 }
+
+RcVlanEntry ::= SEQUENCE {
+                rcVlanId RcVlanIdOrNone,
+                rcVlanName DisplayString,
+                rcVlanColor INTEGER,
+                rcVlanIfIndex InterfaceIndex,
+                rcVlanAction INTEGER,
+                rcVlanResult INTEGER,
+                rcVlanStgId INTEGER,
+                rcVlanType INTEGER,
+                rcVlanPortMembers PortSet,
+                rcVlanActiveMembers PortSet,
+                rcVlanStaticMembers PortSet,
+                rcVlanNotAllowToJoin PortSet,
+                rcVlanProtocolId INTEGER,
+                rcVlanSubnetAddr IpAddress,
+                rcVlanSubnetMask IpAddress,
+                rcVlanAgingTime  INTEGER,
+                rcVlanMacAddress MacAddress,
+                rcVlanRowStatus RowStatus,
+                rcVlanUserDefinedPid Integer32,
+                rcVlanProtocolIds Integer32,
+                rcVlanTosValue INTEGER,
+                rcVlanEncap INTEGER,
+                rcVlanOspfPassivePortMember PortSet,
+                rcVlanFdbAging INTEGER,
+                rcVlanNlbMode INTEGER,
+                rcVlanVrfId VrfIdentifier,
+                rcVlanVrfName DisplayString,
+                rcVlanNodalMepList DisplayString,
+                rcVlanNumOfNodalMep Integer32,
+                rcVlanNodalMipLevelList DisplayString,
+                rcVlanNumOfNodalMipLevel Integer32,
+                rcVlanPlsbIsid Integer32
+        }
+
+rcVlanId OBJECT-TYPE
+        SYNTAX        RcVlanIdOrNone
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "A value that uniquely identifies the Virtual LAN 
+                      associated with this entry. This value corresponds
+                      to the lower 12 bits in the IEEE 802.1Q VLAN Tag."
+        ::= { rcVlanEntry 1 }
+
+rcVlanName OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..64))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "An administratively-assigned name for this VLAN."
+        ::= { rcVlanEntry 2 }
+
+rcVlanColor OBJECT-TYPE
+        SYNTAX        INTEGER (0..32)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "An administratively-assigned color code for this
+                      VLAN. The value of this object is used by the VLAN
+                      Manager GUI tool to select a color when it draws
+                      this VLAN on the screen."
+        ::= { rcVlanEntry 3 }
+
+rcVlanIfIndex OBJECT-TYPE
+        SYNTAX        InterfaceIndex 
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "When rcVlanRoutingEnable is set to true(1), this 
+                      value indicates the 'logical' ifIndex assigned to
+                      this VLAN.  Otherwise, this value is meaningless
+                      and should be set to zero."
+        ::= { rcVlanEntry 6 }
+
+rcVlanAction OBJECT-TYPE
+        SYNTAX        INTEGER {
+                         none(1),             -- none of the following
+                         flushMacFdb(2),      -- flush MAC forwarding table
+                         flushArp(3),         -- flush ARP table
+                         flushIp(4),          -- flush IP route table
+                         flushDynMemb(5),     -- flush Dynamic Members
+                         all(6),              -- flush all tables 
+			 flushSnoopMemb(7),   -- flush IGMP Snoop Members
+                         triggerRipUpdate(8), -- manually trigger rip update
+			 flushSnoopMRtr(9),    -- flush snoop multicast router
+                         flushIpRsmltEdgePeer(10) -- flush IP rsmlt edge peer
+                      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "VLAN related actions."
+        DEFVAL        { none }
+        ::= { rcVlanEntry 7 }
+
+rcVlanResult OBJECT-TYPE
+        SYNTAX        INTEGER {
+                         none(1),        -- none of the following
+                         inProgress(2),  -- in progress
+                         success(3),     -- success
+                         fail(4)         -- failure
+                      }
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "The result from the last VLAN action."
+        DEFVAL        { none }
+        ::= { rcVlanEntry 8 }
+
+rcVlanStgId OBJECT-TYPE
+        SYNTAX        INTEGER (0..128)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "Indicates the Spanning Tree Group (STG) used by
+                      this VLAN to determine the state of its ports.
+                      If this VLAN is not associated with any STG, this
+                      value should be set to zero."
+        DEFVAL        { 1 }
+        ::= { rcVlanEntry 9 }
+
+rcVlanType OBJECT-TYPE
+        SYNTAX        INTEGER {
+                         byPort(1),       -- VLAN by Port 
+                         byIpSubnet(2),   -- VLAN by IP subnet 
+                         byProtocolId(3), -- VLAN by Protocol Id
+                         bySrcMac(4)      -- VLAN by Src MAC address
+                         spbm-bvlan(11)        -- PLSB bvlan
+                      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The type of VLAN, distinguished according to the
+                      policy used to define its port membership.
+                      VSP9000 does not support bySvlan(6) and ByIds(7)."
+        ::= { rcVlanEntry 10 }
+
+rcVlanPortMembers OBJECT-TYPE
+        SYNTAX        PortSet
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The set of ports that are members (static or 
+                      dynamic) of this VLAN."
+        ::= { rcVlanEntry 11 }
+ 
+rcVlanActiveMembers OBJECT-TYPE
+        SYNTAX        PortSet
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "The set of ports that are currently active in 
+                      this VLAN. Active ports include all static ports
+                      and any dynamic ports where the VLAN policy was
+                      met."
+        ::= { rcVlanEntry 12 }
+ 
+rcVlanStaticMembers OBJECT-TYPE
+        SYNTAX        PortSet
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The set of ports that are static members of this
+                      VLAN. A static member of a VLAN is always active 
+                      and is never aged out."
+        ::= { rcVlanEntry 13 }
+
+rcVlanNotAllowToJoin OBJECT-TYPE
+        SYNTAX        PortSet
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The set of ports that are not allowed to become
+                      members of this VLAN."
+        ::= { rcVlanEntry 14 }
+
+rcVlanProtocolId OBJECT-TYPE
+        SYNTAX        INTEGER {
+                         none(0),
+                         ip(1),
+                         ipx802dot3(2),
+                         ipx802dot2(3),
+                         ipxSnap(4),
+                         ipxEthernet2(5),
+                         appleTalk(6),
+                         decLat(7),
+                         decOther(8),
+                         sna802dot2(9),
+                         snaEthernet2(10),
+                         netBios(11),
+                         xns(12),
+                         vines(13),
+                         ipV6(14), 
+                         usrDefined(15),
+                         rarp(16),
+                         pPPoE(17)
+                      }
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The protocol identifier of this VLAN. This value 
+                      is meaningful only if rcVlanType is equal to 
+                      byProtocolId(3). For other VLAN types it should
+                      have the value none(0)."
+        ::= { rcVlanEntry 15 }
+
+rcVlanSubnetAddr OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The IP subnet address of this VLAN. This value 
+                      is meaningful only if rcVlanType is equal to 
+                      byIpSubnet(2). For other VLAN types it should
+                      have the value 0.0.0.0."
+        ::= { rcVlanEntry 16 }
+
+rcVlanSubnetMask OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The IP subnet mask of this VLAN. This value
+                      is meaningful only if rcVlanType is equal to 
+                      byIpSubnet(2). For other VLAN types it should
+                      have the value 0.0.0.0."
+        ::= { rcVlanEntry 17 }
+
+rcVlanAgingTime OBJECT-TYPE
+        SYNTAX        INTEGER (0 | 10..1000000)
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "The timeout period (in seconds) used for aging
+                      out dynamic members of this VLAN. This field

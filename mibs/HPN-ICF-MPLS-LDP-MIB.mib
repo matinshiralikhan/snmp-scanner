@@ -1,0 +1,386 @@
+-- =============================================================================
+-- Copyright (c) 2010-2013 Hewlett-Packard Development Company, L.P.
+--
+-- Description:MPLS-BGP-VPN-MIB 
+-- Reference:This MIB was extracted from Draft-ietf-mpls-ldp-mib-01
+-- Version: V1.6
+-- History:
+--  VERSION    AUTHOR/          Change Description
+--  OLD/NEW     DATE
+--                                                  
+--  #/1.1     Lingesh M        + Initial create. 
+--             27/08/99
+--  #/1.2     27/09/99         + Replaced the MIB objects
+--                                  - hpnicfMplsLdpLsrMaxIngressCrlspTnls
+--                                  - hpnicfMplsLdpLsrMaxInbetwnCrlspTnls
+--                               with hpnicfMplsLdpLsrMaxCrlspTnls
+--  1.2/1.3   19/10/99         + Added hpnicfMplsLdpPeerType in Peer Table.
+--            04/10/99         + Added hpnicfMplsLdpEntityIfTable.
+--  1.3/1.4   23/11/99         + Added MIB object for Hello Hold Time in Entity
+--                               Table, modified Cr-lsp Tnl index of type
+--                               read-create to not-accessible.
+--                             + Removed hpnicfMplsLdpSessionRowStatus mib-object.
+--  
+--   1.1      03/01/2k         + MPLS Release 1.0.0.0
+--             Naren             
+-- 
+--   1.2      27/01/2k         + Modified for MPLS Implementation
+--             Naren             Following objects are added in the Incarnation table
+--                                 hpnicfMplsLdpLsrMaxVcmCapability                  
+--                                 hpnicfMplsLdpLsrVcmPathVecInAllLblMapPresent      
+--                                 hpnicfMplsLdpLsrRequestRetrytimerValue            
+--                                 hpnicfMplsLdpLsrNumOfRequestRetryAttempts         
+--                               Following Notifications are added
+--                                 hpnicfMplsLdpIncarnUpEventFailure
+--                                 hpnicfMplsLdpIncarnDownEventFailure
+--                                 hpnicfMplsLdpEntityUpEventFailure
+--                                 hpnicfMplsLdpEntityDownEventFailure
+-- 
+--   1.3      03/04/2k         + Changed FS related identification to hpnicf 
+--             David             related identification.	
+--   1.4      03/14/2003       add hpnicfMplsLdpSessionUpEventFailure and hpnicfMplsLdpSessionDownEventFailure
+--   V1.5 2004-10-12 updated by gaolong
+--        Change SYNTAX clause value from INTEGER to Unsigned because the value range is (1..4294967295).
+--        Change MAX-ACCESS clause value of hpnicfMplsLdpCrlspTnlIndex to accessible-for-notify
+--        because this index node is used when sending notification.
+--   V1.6 2004-11-5  updated by liuxiaolong
+--        Change DEFVAL clause value of hpnicfMplsLdpLsrHopCountLimit to 32.
+-- ====================================================================================
+--
+-- Full Copyright Notice of the MIB that was extracted from Draft-ietf-mpls-ldp-mib-01 as follows:
+--
+--Copyright (C) The Internet Society (1999). All Rights Reserved.
+--
+--
+--   This document and translations of it may be copied and furnished to
+--   others, and derivative works that comment on or otherwise explain it
+--   or assist in its implementation may be prepared, copied, published
+--   and distributed, in whole or in part, without restriction of any
+--   kind, provided that the above copyright notice and this paragraph are
+--   included on all such copies and derivative works.  However, this
+--   document itself may not be modified in any way, such as by removing
+--   the copyright notice or references to the Internet Society or other
+--   Internet organizations, except as needed for the  purpose of
+--   developing Internet standards in which case the procedures for
+--   copyrights defined in the Internet Standards process must be
+--   followed, or as required to translate it into languages other than
+--   English.
+--
+--   The limited permissions granted above are perpetual and will not be
+--   revoked by the Internet Society or its successors or assigns.
+--
+--   This document and the information contained herein is provided on an
+--   "AS IS" basis and THE INTERNET SOCIETY AND THE INTERNET ENGINEERING
+--   TASK FORCE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING
+--   BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION
+--   HEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF
+--   MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+--
+--   MPLS Label Distribution Protocol MIB Definitions
+HPN-ICF-MPLS-LDP-MIB DEFINITIONS ::= BEGIN
+
+     IMPORTS                  
+         hpnicfMpls
+             FROM HPN-ICF-OID-MIB
+         OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE,
+         Integer32, Counter32, Unsigned32,IpAddress
+             FROM SNMPv2-SMI
+         MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+             FROM SNMPv2-CONF
+         TEXTUAL-CONVENTION, TruthValue, RowStatus, TimeInterval
+             FROM SNMPv2-TC;
+             
+     hpnicfMplsLdp MODULE-IDENTITY
+         LAST-UPDATED "9906301200Z"     -- June 30, 1999 at 12:00 GMT
+         ORGANIZATION
+             ""
+         CONTACT-INFO
+             ""
+         DESCRIPTION  "All rights reserved"
+         REVISION     "9611082155Z"
+         DESCRIPTION  "The MIB for MPLS LDP module.
+                       This MIB has been derived from the MPLS Working 
+                       group LDP MIB <drst-ietf-mpls-ldp-mib-01.txt> and
+                       MPLS Working group TE MIB <draft-ietf-mpls-te-mib
+                       -01.txt>."
+
+         ::= { hpnicfMpls 2 }
+
+     --********************************************************************
+     -- MPLS LDP Textual Conventions
+     --********************************************************************
+     --
+
+           DisplayString ::=
+               OCTET STRING
+          -- This data type is used to model textual information taken
+          -- from the NVT ASCII character set.  By convention, objects
+          -- with this syntax are declared as having
+          --
+                (SIZE (0..255))
+
+           PhysAddress ::=
+               OCTET STRING
+          -- This data type is used to model media addresses.  For many
+          -- types of media, this will be in a binary representation.
+          -- For example, an ethernet address would be represented as
+          -- a string of 6 octets.
+
+	BitRate ::= INTEGER
+	
+	BurstSize ::= INTEGER
+	
+	
+     MplsLsrIdentifier ::= TEXTUAL-CONVENTION
+         STATUS      current
+         DESCRIPTION
+             "The Label Switch Router (LSR) identifier
+             is the first 4 bytes or the IP Address component
+             of the Label Distribution Protocol (LDP) identifier."
+         SYNTAX      OCTET STRING (SIZE (4))
+
+     MplsLdpGenAddr ::= TEXTUAL-CONVENTION
+         STATUS      current
+         DESCRIPTION
+             "The value of an network layer or data link layer address."
+         SYNTAX      OCTET STRING (SIZE (0..64))
+
+     MplsLdpIdentifier ::= TEXTUAL-CONVENTION
+         STATUS      current
+         DESCRIPTION
+             "The LDP identifier is a six octet quantity
+             which is used to identify an Label Switch Router
+             (LSR) label space.
+
+             The first four octets encode an IP address
+             assigned to the LSR, and the last two octets
+             identify a specific label space within the LSR."
+         SYNTAX      OCTET STRING (SIZE (6))
+
+     AtmVpIdentifier ::= TEXTUAL-CONVENTION
+          STATUS      current
+          DESCRIPTION
+              "The VPI value for a VPL. The value VPI=0 is not
+              used for a VPL not associated with a VCL. For ATM
+              UNIs supporting VPCs the VPI value ranges from 1
+              to 255. For ATM UNIs supporting VCCs the VPI value
+              ranges from 0 to 255.  The maximum VPI value
+              cannot exceed the value allowable by
+              atmInterfaceMaxVpiBits defined in ATM-MIB."
+          SYNTAX INTEGER (0..4095)
+
+     AtmVcIdentifier ::= TEXTUAL-CONVENTION
+          STATUS      current
+          DESCRIPTION
+              "The VCI value for a VCL. The maximum VCI value
+              cannot exceed the value allowable by
+              atmInterfaceMaxVciBits defined in ATM-MIB."
+          SYNTAX INTEGER (0..65535)
+
+     AddressFamilyNumbers ::= TEXTUAL-CONVENTION
+        STATUS        current
+        DESCRIPTION
+            "An address family.  Values are defined in RFC 1700 -
+             Assigned Numbers.  All values may not be relevant in
+             all contexts when used in this MIB, but are included
+             for completeness."
+        REFERENCE
+            "RFC  1700   Assigned Numbers, Reynolds and  Postel,
+             Oct. 1994"
+        SYNTAX        INTEGER {
+                        other(0),
+                         ipv4(1),
+                         ipv6(2),
+                         nsap(3),
+                         hdlc(4),
+                         bbn1822(5),
+                         ieee802(6),
+                         e163(7),
+                         e164(8),
+                         f69(9),
+                         x121(10),
+                         ipx(11),
+                         appleTalk(12),
+                         decnetIV(13),
+                         banyanVines(14),
+                         e164WithNsap(15)
+                     }
+
+
+     MplsLabel ::= TEXTUAL-CONVENTION
+        STATUS        current
+        DESCRIPTION
+            "Represents an MPLS label.  Note that the contents of
+             a  label  field are interpreted in an interface-type
+             specific fashion.  For example, the label carried in
+             the MPLS shim header is 20 bits wide and the top  12
+             bits  must  be zero.  The frame relay label  can  be
+             either 10, 17 or 23 bits wide depending on the  size
+             of the DLCI field size and the top 22, 15, or 9 bits
+             must  be  zero, respectively.  For an ATM interface,
+             the  lowermost 16 bits are interpreted as  the  VCI,
+             the  next  8 bits as the VPI and the remaining  bits
+             must  be  zero.   Also  note the  permissible  label
+             values  are  also a function of the interface  type.
+             For  example,  the value 3 has special semantics  in
+             the  control plane for an MPLS shim header label and
+             is not a valid label value in the datapath."
+        REFERENCE
+            "1.  MPLS  Label Stack Encoding, Rosen et al,  draft-
+             ietf-mpls-label-encaps-04.txt, April 1999.
+            2.  Use  of  Label Switching on Frame Relay Networks,
+             Conta et al, draft-ietf-mpls-fr-03.txt, Nov. 1998."
+        SYNTAX INTEGER
+     
+     MplsTunnelIndex ::= TEXTUAL-CONVENTION
+        STATUS        current
+        DESCRIPTION
+            "Index into mplsTunnelTable."
+        SYNTAX        INTEGER (0..65535)
+     
+     hpnicfMplsLdpObjects       OBJECT IDENTIFIER ::= { hpnicfMplsLdp 1 }
+     hpnicfMplsLdpNotifications OBJECT IDENTIFIER ::= { hpnicfMplsLdp 2 }
+
+     --****************************************************************
+     -- MPLS LDP Objects
+     --****************************************************************
+
+     hpnicfMplsLdpLsrObjects            OBJECT IDENTIFIER ::= { hpnicfMplsLdpObjects 1 }
+     hpnicfMplsLdpEntityObjects         OBJECT IDENTIFIER ::= { hpnicfMplsLdpObjects 2 }
+     hpnicfMplsLdpPeerObjects           OBJECT IDENTIFIER ::= { hpnicfMplsLdpObjects 3 }
+     hpnicfMplsLdpSessionObjects        OBJECT IDENTIFIER ::= { hpnicfMplsLdpObjects 4 }
+     hpnicfMplsLdpHelloAdjacencyObjects OBJECT IDENTIFIER ::= { hpnicfMplsLdpObjects 5 }
+     hpnicfMplsLdpCrlspTnlObjects       OBJECT IDENTIFIER ::= { hpnicfMplsLdpObjects 6 }
+
+     --
+     -- The MPLS Label Distribution Protocol Label Switch Router Objects
+     --
+     hpnicfMplsLdpLsrIncarnTable OBJECT-TYPE
+         SYNTAX      SEQUENCE OF HpnicfMplsLdpLsrIncarnEntry
+         MAX-ACCESS  not-accessible
+         STATUS      current
+         DESCRIPTION
+             "MPLS provides support for multiple incarnations of the 
+              MPLS Stack in a target. The LSR defined in the standard <IETF
+              DRAFT> MIB is treated as an incarnation in this MIB. Using a
+              local policy the Network administrator must group the LDP Entities
+              that should be placed in an incarnation."
+         ::= { hpnicfMplsLdpLsrObjects 1 }
+
+     hpnicfMplsLdpLsrIncarnEntry OBJECT-TYPE
+         SYNTAX      HpnicfMplsLdpLsrIncarnEntry
+         MAX-ACCESS  not-accessible
+         STATUS      current
+         DESCRIPTION
+             "An entry in this table represents an LSR incarnation.
+              All the entries in this table are created initially when the 
+              LDP is initiated. The row status of each entry will be in 
+              'notInService' state initially. The row status must be set to
+              'active' after the necessary configurations are complete with
+              respect to an incarnation.
+
+              Currenlty the LSR ID of the incarnation is the only mandatory
+              parameter that must be set before the rowStatus is set to 
+              'active'.
+
+              An LSR Incarnation Entity is uniquely indexed by its Incarnation
+              Identifier."
+         INDEX       {  hpnicfMplsLdpLsrIncarnID }
+         ::= { hpnicfMplsLdpLsrIncarnTable 1 }
+
+     HpnicfMplsLdpLsrIncarnEntry ::= SEQUENCE {
+         hpnicfMplsLdpLsrID                                MplsLsrIdentifier,
+         hpnicfMplsLdpLsrLoopDetectionPresent              TruthValue,
+         hpnicfMplsLdpLsrLoopDetectionAdminStatus          INTEGER,
+         hpnicfMplsLdpLsrPathVectorLimit                   INTEGER,
+         hpnicfMplsLdpLsrHopCountLimit                     INTEGER,
+         hpnicfMplsLdpLsrLoopPreventionPresent             TruthValue,
+         hpnicfMplsLdpLsrLoopPreventionAdminStatus         INTEGER,
+         hpnicfMplsLdpLsrLabelRetentionMode                INTEGER,
+         hpnicfMplsLdpLsrIncarnID                          INTEGER,
+         hpnicfMplsLdpLsrMaxLdpEntities                    INTEGER,
+         hpnicfMplsLdpLsrMaxLocalPeers                     INTEGER,
+         hpnicfMplsLdpLsrMaxRemotePeers                    INTEGER,
+         hpnicfMplsLdpLsrMaxIfaces                         INTEGER,
+         hpnicfMplsLdpLsrMaxLsps                           INTEGER,
+         hpnicfMplsLdpLsrMaxCrlspTnls                      INTEGER,
+         hpnicfMplsLdpLsrMaxErhopPerCrlspTnl               INTEGER,
+         hpnicfMplsLdpLsrRowStatus                         RowStatus,
+         hpnicfMplsLdpLsrMaxVcmCapability                  INTEGER,  
+         hpnicfMplsLdpLsrVcmPathVecInAllLblMapPresent      TruthValue,
+         hpnicfMplsLdpLsrRequestRetrytimerValue            INTEGER,
+         hpnicfMplsLdpLsrNumOfRequestRetryAttempts         INTEGER
+    }
+
+     hpnicfMplsLdpLsrID OBJECT-TYPE
+         SYNTAX      MplsLsrIdentifier
+         MAX-ACCESS  read-write   
+         STATUS      current
+         DESCRIPTION
+             "The LSR's Identifier."
+         ::= { hpnicfMplsLdpLsrIncarnEntry 1 }
+
+     hpnicfMplsLdpLsrLoopDetectionPresent OBJECT-TYPE
+         SYNTAX      TruthValue
+         MAX-ACCESS  read-only
+         STATUS      current
+         DESCRIPTION
+             "A indication of whether this LSR supports loop detection.  A 
+             value of 'true' indicates this LSR does support loop detection.  
+             A value of 'false' indicates this LSR does not support
+             loop detection."
+         DEFVAL  { true }
+         ::= { hpnicfMplsLdpLsrIncarnEntry 2 }
+
+     hpnicfMplsLdpLsrLoopDetectionAdminStatus OBJECT-TYPE
+         SYNTAX      INTEGER {
+                         enabled(1),
+                         disabled(2)
+                     }
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+             "To enable loop detection the value of this object should be 
+             'enabled(1)'.  Otherwise, to turn off loop detection, set this 
+             value to 'disabled(2)'."
+         DEFVAL  { enabled }
+         ::= { hpnicfMplsLdpLsrIncarnEntry 3 }
+
+     hpnicfMplsLdpLsrPathVectorLimit OBJECT-TYPE
+         SYNTAX      INTEGER
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+             "This object only has meaning if hpnicfMplsLdpLsrLoopDetectionPresent 
+             has the value of 'true'.
+
+             The value of this object represents the limit of path vectors which
+             this LSR uses to treat the message as if it had traversed a loop."
+         DEFVAL  { 32 }
+         ::= { hpnicfMplsLdpLsrIncarnEntry 4 }
+
+     hpnicfMplsLdpLsrHopCountLimit OBJECT-TYPE
+         SYNTAX      INTEGER
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+             "This object only has meaning if hpnicfMplsLdpLsrLoopDetectionPresent 
+             has the value of 'true'.
+
+             The value of this object represents the limit on the Hop Count 
+             which this LSR uses to treat the message as if it had traversed a 
+             loop."
+         DEFVAL  { 32 }
+         ::= { hpnicfMplsLdpLsrIncarnEntry 5 }
+
+     hpnicfMplsLdpLsrLoopPreventionPresent OBJECT-TYPE
+         SYNTAX      TruthValue
+         MAX-ACCESS  read-only
+         STATUS      current
+         DESCRIPTION
+             "A indication of whether this LSR supports loop prevention.  A 
+             value of 'true' indicates this LSR does support loop prevention.  
+             A value of 'false' indicates this LSR does not support loop 
+             prevention.
+
+             Current release of MPLS do

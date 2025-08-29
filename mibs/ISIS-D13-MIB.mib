@@ -1,0 +1,514 @@
+ISIS-D13-MIB DEFINITIONS ::= BEGIN
+
+     IMPORTS
+        TEXTUAL-CONVENTION, DisplayString, RowStatus, TruthValue,
+            TestAndIncr
+                FROM SNMPv2-TC
+        MODULE-IDENTITY, OBJECT-TYPE, OBJECT-IDENTITY, NOTIFICATION-TYPE,
+            Integer32, Unsigned32, Counter32, experimental, TimeTicks
+                FROM SNMPv2-SMI
+        MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+                FROM SNMPv2-CONF
+        InetAddressType, InetAddress, InetAddressPrefixLength
+                FROM INET-ADDRESS-MIB;
+
+    isisD13MIB MODULE-IDENTITY
+        LAST-UPDATED "200401191200Z"
+        ORGANIZATION "IETF IS-IS for IP Internets Working Group"
+        CONTACT-INFO
+            "Jeff Parker
+             Axiowave Networks
+             200 Nickerson Rd.
+             Marlborough, MA 01752
+
+             jparker@axiowave.com"
+
+        DESCRIPTION
+            "This document describes a management information base for
+
+
+
+             the IS-IS Routing protocol, as described in ISO 10589,
+             when it is used to construct routing tables for IP networks,
+             as described in RFC 1195.
+
+             This document defines an experimental portion of the
+             Management Information Base (MIB) for use with network
+             management protocols in the Internet community.
+
+             This document is based on a 1994 IETF draft by Chris Gunner.
+             This version has been modified to include MIB-II syntax, to
+             exclude portions of the protocol that are not relevant to IP,
+             and to add management support for current practice."
+
+    ::= { experimental 37 }
+
+-- Top-level structure of the MIB
+
+isisD13Objects             OBJECT IDENTIFIER ::= { isisD13MIB 1 }
+isisD13Notifications       OBJECT IDENTIFIER ::= { isisD13MIB 2 }
+isisD13Conformance         OBJECT IDENTIFIER ::= { isisD13MIB 3 }
+
+-- OBJECT IDENTIFIER definitions
+
+    isisD13System OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "The object describes system wide attributes."
+    ::= { isisD13Objects 1 }
+
+    isisD13SysLevel OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes attributes associated with
+             the domain or with the area."
+    ::= { isisD13Objects 2 }
+
+    isisD13Circ OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes attributes associated with
+             one Circuit"
+    ::= { isisD13Objects 3 }
+
+    isisD13CircLevelValues OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes attributes associated with
+             area or domain relevant within a Circuit."
+
+
+
+    ::= { isisD13Objects 4 }
+
+    isisD13Counters OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object collects system and circuit counters"
+    ::= { isisD13Objects 5 }
+
+    isisD13ISAdj OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes attributes associated with an
+             adjacent Protocol Peer."
+    ::= { isisD13Objects 6 }
+
+    isisD13ReachAddr OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes attributes associated with
+             a configured address"
+    ::= { isisD13Objects 7 }
+
+    isisD13IPReachAddr OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes attributes associated with
+             IP routes learned by configuration or through another
+             protocol."
+    ::= { isisD13Objects 8 }
+
+    isisD13LSPDataBase OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "This object describes the collection of Link State PDUs
+             known to the system."
+    ::= { isisD13Objects 9 }
+
+    isisD13Notification OBJECT-IDENTITY
+        STATUS current
+        DESCRIPTION
+            "Objects included in Notifications."
+    ::= { isisD13Objects 10 }
+
+-- Type definitions
+
+    OSINSAddress ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+
+
+
+            "OSI Network Service Address, e.g. NSAP, SNPA, or Network
+             Entity Title"
+        SYNTAX OCTET STRING (SIZE(0..20))
+
+    SystemID ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "A system ID."
+        SYNTAX OCTET STRING (SIZE(6))
+
+    LinkStatePDUID ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "A Link State PDU Identifier."
+        SYNTAX OCTET STRING (SIZE(0|8))
+
+    AdminState ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Type used in enabling and disabling a row.
+             Values match those in RFC 2863."
+        SYNTAX INTEGER
+            {
+                on(1),
+                off(2)
+            }
+
+    LSPBuffSize ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Integer sub range for LSP size."
+        SYNTAX Integer32 (512..16000)
+
+    LevelState ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "States of the IS-IS protocol."
+        SYNTAX INTEGER
+            {
+                off (1),
+                on (2),
+                waiting (3),
+                overloaded(4)
+            }
+
+    SupportedProtocol ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+
+
+
+            "Types of network protocol supported by Integrated IS-IS.
+             The values for ISO8473 and IP are those registered for
+             these protocols in ISO TR9577."
+        SYNTAX INTEGER
+            {
+                iso8473(129),
+                ipV6(142),
+                ip(204)
+            }
+
+    DefaultMetric ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Integer sub-range for default metric for single hop.
+             ISO 10589 provides for 4 types of metric.  Only the
+             'default' metric is used in practice."
+        SYNTAX Integer32 (0..63)
+
+    WideMetric ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Wide Metric for IS Neighbors.  ISO 10589 provides a 6 bit metric.
+             Traffic Engineering extensions provide 24 bit metrics."
+        SYNTAX Unsigned32 (0..16777215)
+
+    FullMetric ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Full Metric for IP Routes.  Traffic Engineering extensions
+             provide 32 bit metrics."
+        SYNTAX Unsigned32 (0..16777215)
+
+    MetricType ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Is this an Internal or External Metric?"
+        SYNTAX INTEGER
+            {
+                internal(1),
+                external(2)
+            }
+
+    MetricStyle ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Do we use 1195 style Metrics or wide metrics."
+        SYNTAX INTEGER
+            {
+
+
+
+                narrow(1),
+                wide(2),
+                both(3)
+            }
+
+    ISLevel ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Identifies a level."
+        SYNTAX INTEGER
+            {
+                none(0),
+                area(1),        -- L1
+                domain(2)       -- L2
+            }
+
+    IsisPDUHeader ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "A block to contain the header from a PDU."
+        SYNTAX OCTET STRING (SIZE(0..64))
+
+    CircuitID ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "ID for a circuit."
+        SYNTAX OCTET STRING (SIZE(7))
+
+    ISPriority ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "Integer sub-range for IS-IS priority."
+        SYNTAX Integer32 (0..127)
+
+    Unsigned16TC ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION
+            "An Unsigned32 further restricted to 16 Bits. Note that
+             the ASN.1 BER encoding may still require 24 Bits for
+             some values."
+        SYNTAX       Unsigned32 (0..65535)
+
+    Unsigned8TC ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION
+            "An Unsigned32 further restricted to 8 Bits. Note that
+             the ASN.1 BER encoding may still require 16 Bits for
+             some values."
+
+
+
+        SYNTAX       Unsigned32 (0..255)
+
+-- Behavior Definitions
+
+-- ResettingTimer behavior definition
+-- "This object specifies the interval between certain events in
+-- the operation of the protocol state machine. If the value of
+-- this object is set to a new value while the protocol state
+-- machine is in operation, the implementation shall take the
+-- necessary steps to ensure that for any time interval which
+-- was in progress when the value of the corresponding object
+-- was changed, the next expiration of that interval takes place
+-- the specified time after the original start of that interval,
+-- or immediately, whichever is later. The precision with which
+-- this time shall be implemented shall be the same as that
+-- associated with the basic operation of the timer object."
+
+-- ReplaceOnlyWhileDisabled behavior definition
+-- "This object may not be modified while the corresponding
+-- table row's variable of type AdminState is in state on."
+
+-- ManualOrAutomatic behavior definition
+-- "The access of this object is read-write if the row to which
+-- it belongs is manual (i.e. is being or was created manually)
+-- otherwise (i.e. was created automatically) it is read-only."
+
+
+    isisD13SysTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF IsisSysEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The set of instance of the Integrated IS-IS
+             protocol existing on the system."
+    ::= { isisD13System 1 }
+
+    isisD13SysEntry OBJECT-TYPE
+        SYNTAX IsisSysEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Each row defines information specific to a single
+             instance of the IS-IS protocol existing on the system."
+        REFERENCE "{ISIS.poi cLNSISISBasic-P (1)}"
+        INDEX { isisD13SysInstance }
+    ::= { isisD13SysTable 1 }
+
+    IsisSysEntry ::=
+
+
+
+        SEQUENCE {
+            isisD13SysInstance
+                Integer32,
+            isisD13SysVersion
+                DisplayString,
+            isisD13SysType
+                INTEGER,
+            isisD13SysID
+                SystemID,
+            isisD13SysMaxPathSplits
+                Integer32,
+            isisD13SysMaxLSPGenInt
+                Integer32,
+            isisD13SysPollESHelloRate
+                Unsigned16TC,
+            isisD13SysWaitTime
+                Unsigned16TC,
+            isisD13SysAdminState
+                AdminState,
+            isisD13SysLogAdjacencyChanges
+                TruthValue,
+            isisD13SysNextCircIndex
+                TestAndIncr,
+            isisD13SysL2toL1Leaking
+                TruthValue,
+            isisD13SysMaxAge
+                Unsigned16TC,
+            isisD13SysReceiveLSPBufferSize
+                Unsigned16TC,
+            isisD13SysExistState
+                RowStatus
+        }
+
+    isisD13SysInstance OBJECT-TYPE
+        SYNTAX Integer32 (1..10000)
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The unique identifier of the Integrated IS-IS
+             instance to which this row corresponds.
+             This object follows the index behavior."
+    ::= { isisD13SysEntry 1 }
+
+    isisD13SysVersion OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+
+
+
+            "The version number of the IS-IS protocol which this
+             instance implements."
+        REFERENCE "{ISIS.aoi version (1)}"
+        DEFVAL { "1" }
+    ::= { isisD13SysEntry 2 }
+
+    isisD13SysType OBJECT-TYPE
+        SYNTAX INTEGER
+            {
+                level1IS (1),
+                level2IS (2),
+                level1L2IS (3)
+            }
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "The type of this instance of the Integrated
+             IS-IS protocol. This object follows the
+             replaceOnlyWhileDisabled behavior."
+        REFERENCE "{ISIS.aoi iSType (2)}"
+        DEFVAL { level1L2IS }
+    ::= { isisD13SysEntry 3 }
+
+    isisD13SysID OBJECT-TYPE
+        SYNTAX SystemID
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "The ID for this instance of the Integrated IS-IS
+             protocol. This value is appended to each of the
+             area addresses to form the Network Entity Titles.
+             The derivation of a value for this object is
+             implementation-specific.  Some implementations may
+             automatically assign values and not permit an
+             SNMP write, while others may require the value
+             to be set manually."
+        REFERENCE "{ISIS.aoi systemId (119)}"
+    ::= { isisD13SysEntry 4 }
+
+    isisD13SysMaxPathSplits OBJECT-TYPE
+        SYNTAX Integer32 (1..32)
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "Maximum number of paths with equal routing metric value
+             which it is permitted to split between. This object
+             follows the replaceOnlyWhileDisabled behavior."
+        REFERENCE "{ISIS.aoi maximumPathSplits (3)}"
+
+
+
+        DEFVAL { 2 }
+    ::= { isisD13SysEntry 5 }
+
+    isisD13SysMaxLSPGenInt OBJECT-TYPE
+        SYNTAX Integer32 (1..65235)
+        UNITS "seconds"
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "Maximum interval, in seconds, between generated LSPs
+             by this instance of the protocol. This object follows
+             the resettingTimer behavior.
+             Should be at least 300 seconds less than isisD13SysMaxAge."
+        REFERENCE "{ISIS.aoi maximumLSPGenerationInterval (6)}"
+        DEFVAL { 900 }
+    ::= { isisD13SysEntry 6 }
+
+    isisD13SysPollESHelloRate OBJECT-TYPE
+        SYNTAX Unsigned16TC (1..65535)
+        UNITS "seconds"
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "The value, in seconds, to be used for the suggested ES
+             configuration timer in ISH PDUs when soliciting the ES
+             configuration."
+        REFERENCE "{ISIS.aoi pollESHelloRate (13)}"
+        DEFVAL { 50 }
+    ::= { isisD13SysEntry 7 }
+
+    isisD13SysWaitTime OBJECT-TYPE
+        SYNTAX Unsigned16TC (1..65535)
+        UNITS "seconds"
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "Number of seconds to delay in waiting state before
+             entering on state. This object follows the resettingTimer
+             behavior."
+        REFERENCE "{ISIS.aoi waitingTime (15)}"
+        DEFVAL { 60 }
+    ::= { isisD13SysEntry 8 }
+
+    isisD13SysAdminState OBJECT-TYPE
+        SYNTAX AdminState
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+
+
+
+            "The administrative state of this instance of the
+             Integrated IS-IS protocol. Setting this object to the
+             value 'on' when its current value is 'off' enables operation
+             of this instance of the Integrated IS-IS protocol."
+        DEFVAL { off }
+    ::= { isisD13SysEntry 9 }
+
+    isisD13SysLogAdjacencyChanges OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "If true, causes IS-IS to generate a log message when an
+             IS-IS adjacency changes state (up or down)."
+        DEFVAL { false }
+    ::= { isisD13SysEntry 10 }
+
+    isisD13SysNextCircIndex OBJECT-TYPE
+        SYNTAX TestAndIncr
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This object is used to assign values to
+             isisD13CircIndex as described in 'Textual
+            

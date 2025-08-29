@@ -1,0 +1,1206 @@
+-- ******************************************************************
+-- CISCO-MMODAL-CONTACT-APPS-MIB.my:
+-- Cisco Multi-Modal Contact Apps MIB file.
+--   
+-- July 2008, Prasad Velagaleti
+--   
+-- Copyright (c) 2007-2008 by Cisco Systems Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+CISCO-MMODAL-CONTACT-APPS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    Integer32,
+    Gauge32,
+    Unsigned32,
+    Counter64,
+    Counter32
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    NOTIFICATION-GROUP,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    CounterBasedGauge64
+        FROM HCNUM-TC
+    TEXTUAL-CONVENTION,
+    DateAndTime,
+    TruthValue
+        FROM SNMPv2-TC
+    InetAddressType,
+    InetAddressDNS,
+    InetAddress
+        FROM INET-ADDRESS-MIB
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    CiscoURLString
+        FROM CISCO-TC
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoMmodalContactAppsMIB MODULE-IDENTITY
+    LAST-UPDATED    "200807070000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems Customer Service
+
+            Postal: 
+            170 W Tasman Drive
+            San Jose, CA  95134 USA
+            Tel: +1 800 553-NETS
+            E-mail: cs-cuea@cisco.com"
+    DESCRIPTION
+        "The Cisco Unified Multi-Modal Contact Applications (MMCA) platform is
+        a highly scalable, modular, extensible, open and secure platform for 
+        providing contact center applications. The Cisco Unified Expert Advisor
+        (CUEA) is implemented on this platform.
+              The Cisco Unified Expert Advisor application is deployed on 
+        multiple devices that form a cluster, where each device could be 
+        classified as 'Runtime' or 'Reporting'. Each device hosts a set of  
+        services and each service performs a specific task. Not all services 
+        will be running on every device. 
+              The CISCO-MMODAL-CONTACT-APPS-MIB  defines the instrumentation of 
+        the services present in the Cisco Unified Expert Advisor. The MIB 
+        mainly consists of the run-time statistics of each service and also 
+        defines a Notification format. It also defines various groups of 
+        objects that are not specific to a service.
+
+        DEFINITION OF TERMS AND ACRONYMS
+
+        ACD        Automatic Call Distributor
+        ACMI       Advanced Contact Management Interface.  The interface
+                   used by the ICM to talk to generic peripherals. Also
+                   known as GED-188
+        Agent      An Agent, also known as Expert Advisor, is a person in the 
+                   enterprise who is capable of handling calls from CUEA
+        AQ         Assignment Queue
+        Assignment 
+        Queue      Assignment Queues allow Cisco Unified ICM to route call 
+                   requests to groups of expert advisors. Various experts may 
+                   qualify for various assignment queues based on the 
+                   assignment queue membership rules, and they then log in 
+                   or out of, as well as change their availability with respect 
+                   to those assignment queues. An expert advisor who is 
+                   available on a given assignment queue is able 
+                   to be considered by the Work Assigner to receive calls 
+                   according to the assignment queue's selection strategy.
+        Attribute
+        Definition Attributes Definitions are used by assignment queues and 
+                   expert advisors. Attributes are defined by CUEA 
+                   administrators and assigned to assignment queues and 
+                   expert advisors. Expert advisors are routed call 
+                   requests if the expert advisor's skills and attributes 
+                   match those of the Assignment Queue.          
+        B2BUA      Back to back user agent
+        CM         Contact Manager       
+        Contact    A Contact is the internal object that represents an internal
+                   call.  The Contact is created when the call arrives at 
+                   CUEA, and does not terminate until the caller disconnects                            
+        CTI        Computer Telephony Integration        
+        CTI-OS     Computer Telephony Integration - Object Server 
+        CUEA       Cisco Unified Expert Advisor
+        CUCM       Cisco Unified Communications manager
+        CUPS       Cisco Unified Presence server
+        CVP        Customer Voice Portal
+        DNIS       Dialed Number Identification service
+        ERS        Enterprise Routing Services.  The ERS Peripheral Gateway is a 
+                   generic interface for the ICM to connect to an ACD. 
+                   It exposes the ACMI protocol  
+        GED188     The ICM CTI Server/Client interface
+                   specification
+        ICM        Intelligent Contact Management
+        ICMGW      Intelligent Contact Management Gateway
+        ICMPG      ICM Peripheral Gateway
+        IM         Instant Messaging
+        JVM        Java Virtual Machine
+        MMCA       Multi Modal Contact Applications
+        MPA        Media Platform adapter
+        MPI        Media Platform Interface
+        PG         Peripheral Gateway. The Peripheral Gateway is how the
+                   ICM talks to any ACD.
+        PIM        Peripheral Information Manager. The PIM is a  
+                   component of the ICM Peripheral Gateway that handles 
+                   the ACD specific communication.
+        RA         Reporting Adapter
+        RDA        Resource Desktop adapter
+        RDI        Resource desktop interface 
+        RM         Resource Manager
+        RS         Reporting subsystem
+        Selection 
+        Strategy   The strategy by which the Work Assigner should assign 
+                   Expert Advisors to contacts.         
+        SIP        Session Initiation Protocol
+        Skills     Skills are classifications for expert advisor 
+                   abilities, general knowledge, and expertise.  Skills may 
+                   be defined by Expert Advisor administrators, and then 
+                   assigned to individual experts.  An expert may have 
+                   multiple skills, and a competency level from 1 to 100 
+                   in each.         
+        SIMPLE     SIP for Instant Messaging and Presence
+                   Leveraging Extensions
+        WA         Work Assigner."
+    REVISION        "200807070000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 664 }
+
+
+
+-- *******************************************************************
+-- Textual Conventions
+-- *******************************************************************
+
+CmmcaIndex ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "An arbitrary value which uniquely identifies a service.
+        The value should be a small positive integer; index values for
+        different services are not necessarily contiguous."
+    SYNTAX          Unsigned32 (1..4294967295)
+
+CmmcaServiceType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention is used to identify the type of service.
+        The Cisco Unified Expert Advisor includes one or but probably 
+        multiple, of the following services. 
+
+        'cm':       Contact Manager:  The Contact manager    
+                    service is responsible for the handling of call
+                    requests and maintaining contact state. CM uses     
+                    BRE to help direct call flow decision making.  
+                    The major services that the CM interfaces with are
+                    the Work Assigner (WA), Media Platform Interface 
+                    (MPA), Knowledge Broker (KB), the ICM Gateway (GW),
+                    and Business Rules Execution Engine (BRE).
+        'rm':       Resource Manager: The Resource Manager (RM) is 
+                    responsible for maintaining the state of assignable
+                    resources, e.g. agents. The RM interfaces to the 
+                    Work Assigner, Media Platform Interface, Resource 
+                    Desktop Adapter and Business Rules Engine.
+        'wa':       Work assigner: The Work Asssigner is responsible 
+                    for matching Contacts that need Resources with 
+                    Resources that need Contacts. 
+        'mpa':      Media Platform Adapter: The Media Platform 
+                    Adapter is a generic interface to various switching
+                    and call control platforms. Removes inconsistencies
+                    and normalizes messages before sending them. It is
+                    an SIP Back to Back user Agent, providing basic third
+                    party call control and end point functions to its
+                    clients(RM,CM,RDA).
+        'bre':      Business Rules Engine: The BRE allows        
+                    customers to define how the system will behave and 
+                    then execute scripts or business rules at runtime.      
+        'icmgw':    ICM Gateway : The ICM Gateway talks to the 
+                    ERS PG of ICM over the GED-188 (ACMI) protocol. It 
+                    sends agent state information to the ICM so that 
+                    the ICM knows whether or not to route calls.
+        'rda':      Resource Desktop Adapter: This service is used by  
+                    RM to communicate to the user interface of the 
+                    Resource(Agent). It provides a normalized interface
+                    (RDI) to the RM that removes differences between 
+                    communicating to different types of desktops or 
+                    Resources viz;CTI-OS, Presence, WebBased desktops or
+                    Traditional/occasional agents.
+        'ra':       Reporting Adapter: RAs listen to event streams 
+                    that are produced by runtime components. They then 
+                    take those events, convert them as appropriate (for
+                    example, converting them to a particular version of
+                    a schema or applying a security policy of what data
+                    can be sent to the reporting database) and then 
+                    send a new message to the Cisco MMCA Reporting 
+                    Subsystem.
+        'rs':       Reporting Subsystem: The RS is responsible for 
+                    writing data into the reporting database. It 
+                    receives messages from various Reporting Adapters 
+                    and converts them into db writes."
+    SYNTAX          INTEGER  {
+                        cm(1), -- Contact Manager
+                        rm(2), -- Resource Manager
+                        wa(3), -- Work Assigner
+                        mpa(4), -- Media Platform Adapter
+                        bre(5), -- Business Rule Engine
+                        icmgw(6), -- ICMGW
+                        rda(7), -- Resource Desktop Adapter
+                        ra(8), -- Reporting Adapter
+                        rs(9) -- Reporting Subsystem                        
+                    }
+
+CmmcaServiceStatus ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention is used to identify the run status of a Cisco
+        Unified Expert Advisor service. The value shown is the result of 
+        evaluating the current run status of each of the individual elements 
+        associated with the service.
+
+        'disabled'          The service has not yet begun to start
+                            up.
+
+        'starting'          The service is in initialization
+                            procedure, configuring and licensing, not
+                            accepting connections yet.
+
+        'inService'         The service is up and running optimally,
+                            accepting connections at full QoS (if
+                            applicable).
+
+        'inServiceWarning'  The service is running sub-optimally,
+                            possibly due to poor QoS or a threshold
+                            reached; see transition reason for
+                            explanation.
+
+        'inServiceCritical' The service is running but very near to
+                            failure, similar to 'inServiceWarning'
+                            but much more dire.
+
+        'partialService'    The service is no longer accepting new
+                            calls but finishes processing active calls
+                            (may be due to a loss of a dependency/
+                            connectivity, or a shutdown request).
+
+        'outOfService'      The service is no longer accepting new calls  
+                            and is down for some reason. It can still be
+                            brought in service.
+
+        'stopping'          The service no longer accepts new
+                            connections, lets current connections
+                            terminate gracefully.
+
+        'stopped'           The service has shut down and is not
+                            processing any more calls.  The process
+                            itself is terminating (doing memory
+                            cleanup, saving settings, shutting down
+                            threads, etc.).
+
+        'unknown'           The status of the mmca service is unknown
+                            to the SNMP agent either because the link
+                            between the agent and the application has
+                            been broken or the agent is in the midst
+                            of refreshing service status.  (A refresh
+                            typically occurs after an agent restart
+                            due to configuration changes)."
+    SYNTAX          INTEGER  {
+                        disabled(1),
+                        starting(2),
+                        inService(3),
+                        inServiceWarning(4),
+                        inServiceCritical(5),
+                        partialService(6),
+                        outOfService(7),
+                        stopping(8),
+                        stopped(9),
+                        unknown(10)
+                    }
+
+CmmcaNextNodeStatus ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention is used to identify the link status of a
+        neighbouring node with a CUEA Device.
+
+        'unknown'           The status of the link is unknown
+                            to the SNMP agent either because the link
+                            between the agent and the application has
+                            been broken or the agent is in the midst
+                            of refreshing link status.  (A refresh
+                            typically occurs after an agent restart
+                            due to configuration changes.)
+
+        'available'         The connection between the neighbouring node
+                            and CUEA device is up and available.
+
+        'unavailable'       The connection between the neighbouring node
+                            and CUEA device is down and unavailable."
+    SYNTAX          INTEGER  {
+                        unknown(1),
+                        available(2),
+                        unavailable(3)
+                    }
+
+CmmcaConditionStatus ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention is used to specify the severity of a specific
+        system condition raised by CUEA or services in it.
+        CUEA can run with certain system conditions raised. 
+        The overall system condition status of the application is 
+        specified by CmmcaSystemConditionStatus.
+
+        conditionWarn(1)    : This severity level indicates a warning that
+                              something is not right, however the application 
+                              is still functioning, but the condition may be 
+                              indicative of problem that may become more 
+                              serious later.
+
+        conditionCritical(2): This serverity indicates a condition 
+                              where the application is not functioning 
+                              properly."
+    SYNTAX          INTEGER  {
+                        conditionWarn(1),
+                        conditionCritical(2)
+                    }
+
+CmmcaSystemConditionStatus ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention is used to specify the overall System Condition
+        status of CUEA application. CUEA application can run with
+        certain conditions raised with severity specified by 
+        CmmcaConditionStatus.
+
+        statusNormal(1) :  No Conditions have been raised, everything 
+                           is working as intended. This condition can be
+                           considered as 'Green' status, where everything
+                           is working as normal.
+        statusWarning(2):  The application is currently operating, however at
+                           least one condition with CmmcaConditionStatus : 
+                           conditionWarn(1) severity has been raised but no 
+                           condition with CmmcaConditionStatus : 
+                           conditionCritical(2) severity has been raised. 
+                           This status can be considered 'Yellow' where the 
+                           application or service is operating, however some 
+                           condition has been detected that could  become more 
+                           serious later (low memory, disk space a problem, 
+                           can't connect to other members of a cluster, etc.)
+        statusCritical(3): The application or service is not functioning as 
+                           intended. One or more conditions with 
+                           CmmcaConditionStatus : conditionCritical(2) severity 
+                           have been raised. This status can be considered 'Red' 
+                           where the application or service is not functioning 
+                           as designed. There is some problem  such as not being
+                           able to connect to ICM or CUPS or the message bus."
+    SYNTAX          INTEGER  {
+                        statusNormal(1),
+                        statusWarning(2),
+                        statusCritical(3)
+                    }
+
+CmmcaSeverityLevel ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention is used to specify the severity level
+        of an event. The severity levels are
+
+        'emergency':        This severity level event indicates that a
+                            devastating failure has occurred; the
+                            system or service is unusable.  Immediate
+                            operator intervention is required.  
+
+        'alert':            This severity level event indicates that a
+                            devastating failure is imminent that will
+                            render the system unusable.  Immediate
+                            operator attention is necessary.
+
+        'critical':         This severity level event indicates that a
+                            service impacting failure is likely to
+                            occur soon; an error has occurred that
+                            was not appropriately handled by the
+                            system.  Operator attention is needed as
+                            soon as possible.
+
+        'error':            This severity level event indicates that the system 
+                            has experienced a temporary impairment or an error 
+                            that was appropriately handled by the system.                            
+
+        'warning':          This severity level event may be a precursor to an 
+                            error occurrence.  An operator should review the 
+                            event soon to determine if action is needed.
+
+        'notice':           This severity level event contains health or
+                            operational state information that may be
+                            pertinent to the health of the system but
+                            does not require the attention of the
+                            administrator at this time.
+
+        'informational':    This severity level event contains interesting
+                            system-level information that is valuable
+                            to an administrator, however, the event
+                            itself does not indicate a failure or
+                            impairment condition.
+
+        'debug':            This severity level event provides supplemental
+                            information that may be beneficial toward
+                            diagnosing or resolving a problem but does
+                            not in itself provide operational health
+                            status."
+    SYNTAX          INTEGER  {
+                        emergency(1),
+                        alert(2),
+                        critical(3),
+                        error(4),
+                        warning(5),
+                        notice(6),
+                        informational(7),
+                        debug(8)
+                    }
+-- *******************************************************************
+-- MIB Objects
+-- *******************************************************************
+
+ciscoMmodalContactAppsMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIB 0 }
+
+ciscoMmodalContactAppsMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIB 1 }
+
+ciscoMmodalContactAppsMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIB 2 }
+
+cmmcaGeneralInfo  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 1 }
+
+cmmcaLicenseInfo  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 2 }
+
+cmmcaThreadPool  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 3 }
+
+cmmcaRuntimeInfo  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 4 }
+
+cmmcaServices  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 5 }
+
+cmmcaServiceInfo  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 6 }
+
+cmmcaNotificationInfo  OBJECT IDENTIFIER
+    ::= { ciscoMmodalContactAppsMIBObjects 7 }
+
+
+-- ******************************************************************
+-- cmmcaNotificationInfo group
+-- ******************************************************************
+
+cmmcaEventMessageId OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event message ID is the unique notification message
+        identifier that was assigned by the CUEA application.
+        This identifier is unique for each different notification but
+        consistent for each instance of the same notification." 
+    ::= { cmmcaNotificationInfo 1 }
+
+cmmcaEventHostName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event host name object specifies the host name or the
+        fully qualified domain name of the CUEA server from which 
+        this event originated." 
+    ::= { cmmcaNotificationInfo 2 }
+
+cmmcaEventAppName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event application name object specifies the
+        service-specific name of the functional service that
+        generated this notification. This name will vary, both in
+        content and in format, based on the service that generated the
+        notification.  For example, the name for the first CM service may 
+        be CUEA_CM1 while the third MPA service name may be CUEA_MPA3.  By
+        convention, the application version number shall appear 
+        in the application name as well, thus the second CM service application
+        name for Cisco Unified Expert Advisor version 1.0 will be CUEA_1_0_CM2." 
+    ::= { cmmcaNotificationInfo 3 }
+
+cmmcaEventMessageName OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event message name object specifies the service-specific
+        name of the Expert Advisor service notification message.  This name will
+        vary, both in content and in format, based on the event itself. 
+        The object value is used to group and correlate similar
+        notifications." 
+    ::= { cmmcaNotificationInfo 4 }
+
+cmmcaEventState OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        raise(1),
+                        clear(2)
+                    }
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event state object identifies the state (not to be
+        confused with severity) of the notification and potentially
+        the current state of the functional component that generated
+        the notification.  The possible states are:
+
+        'raise':    A raise state identifies a notification received
+                    as a result of a health-impacting condition, such
+                    as a process failure.  A subsequent clear state
+                    notification will follow when the error condition
+                    is resolved.
+
+        'clear':    The clear state indicates that the condition
+                    which generated a previous raise notification has
+                    been resolved." 
+    ::= { cmmcaNotificationInfo 5 }
+
+cmmcaEventSeverity OBJECT-TYPE
+    SYNTAX          CmmcaSeverityLevel
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event severity object indicates the severity level of
+        this notification.  The severity levels are:
+
+        'emergency':        The notification indicates that a
+                            devastating failure has occurred; the
+                            system or service is unusable.  Immediate
+                            operator intervention is required.  
+
+        'alert':            The notification indicates that a
+                            devastating failure is imminent that will
+                            render the system unusable.  Immediate
+                            operator attention is necessary.
+
+        'critical':         The notification indicates that a
+                            service impacting failure is likely to
+                            occur soon; an error has occurred that
+                            was not appropriately handled by the
+                            system.  Operator attention is needed as
+                            soon as possible.
+
+        'error':            The notification contains important
+                            operational state information and may
+                            indicate that the system has experienced
+                            a temporary impairment or an error that
+                            was appropriately handled by the system.
+                            An operator should review the notification
+                            soon to determine if action is needed.
+
+        'warning':          The notification contains important
+                            operational state information that may be
+                            a precursor to an error occurrence.  An
+                            operator should review the notification
+                            soon to determine if action is needed.
+
+        'notice':           The notification contains health or
+                            operational state information that may be
+                            pertinent to the health of the system but
+                            does not require the attention of the
+                            administrator at this time.
+
+        'informational':    The notification contains interesting
+                            system-level information that is valuable
+                            to an administrator, however, the event
+                            itself does not indicate a failure or
+                            impairment condition.
+
+        'debug':            The notification provides supplemental
+                            information that may be beneficial toward
+                            diagnosing or resolving a problem but does
+                            not in itself provide operational health
+                            status." 
+    ::= { cmmcaNotificationInfo 6 }
+
+cmmcaEventTimestamp OBJECT-TYPE
+    SYNTAX          DateAndTime
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event time stamp object specifies the date and time that
+        the notification was generated on the originating device." 
+    ::= { cmmcaNotificationInfo 7 }
+
+cmmcaEventText OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      accessible-for-notify
+    STATUS          current
+    DESCRIPTION
+        "The event text is the full text of the notification.  This
+        text includes a description of the event that was generated,
+        component state information and potentially a brief
+        description of administrative action that may be necessary
+        to correct the condition that caused the event to occur." 
+    ::= { cmmcaNotificationInfo 8 }
+-- ******************************************************************
+-- Cisco Rm Table
+-- ******************************************************************
+
+cmmcaRmTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CmmcaRmEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table describes the Resource Manager (RM) Service
+        instances configured on this Device. The Resource Manager (RM) is
+        responsible for maintaining the state of assignable resources,
+        e.g. agents. The RM interfaces to the Work Assigner, Media
+        Platform Interface, Resource Desktop Adapter and Business Rules
+        Engine.  Resource state is a function of information obtained
+        from the actual resource and a rule set. Each RM only
+        participates with in a single routing domain, and therefore only
+        talks to a single Work Assigner.  Each RM is also tied to a
+        single MPA, and one or more RDAs that are dedicated to the RM. 
+        The BRE can be shared with other components (other RMs, and
+        other CMs) 
+                  This  table has a sparse dependent relationship with
+        the cmmcaServiceTable and hence uses the index of that table."
+    ::= { cmmcaServiceInfo 1 }
+
+cmmcaRmEntry OBJECT-TYPE
+    SYNTAX          CmmcaRmEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Each entry represents a configured RM service on the
+        Device. The index in cmmcaServiceTable indexes each entry."
+    INDEX           { cmmcaServiceIndex } 
+    ::= { cmmcaRmTable 1 }
+
+CmmcaRmEntry ::= SEQUENCE {
+        cmmcaRmRtAgentsLoggedIn     Gauge32,
+        cmmcaRmRtAgentsOnCalls      Gauge32,
+        cmmcaRmRtAgentsReserved     Gauge32,
+        cmmcaRmRtAgentsWrapUp       Gauge32,
+        cmmcaRmRtAgentsReady        Gauge32,
+        cmmcaRmRtAgentsNoQueue      Gauge32,
+        cmmcaRmAggNumOffersAccept   Counter64,
+        cmmcaRmIntNumOffersAccept   Gauge32,
+        cmmcaRmAggNumOffersReject   Counter64,
+        cmmcaRmIntNumOffersReject   Gauge32,
+        cmmcaRmAggNumOffersTimedOut Counter64,
+        cmmcaRmIntNumOffersTimedOut Gauge32
+}
+
+cmmcaRmRtAgentsLoggedIn OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "agents"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The Real Time indicator of the number of agents currently
+        logged in." 
+    ::= { cmmcaRmEntry 1 }
+
+cmmcaRmRtAgentsOnCalls OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "agents"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real Time indicator of the number of agents currently on
+        calls." 
+    ::= { cmmcaRmEntry 2 }
+
+cmmcaRmRtAgentsReserved OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "agents"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real Time indicator of the number of agents currently in
+        the reserved state." 
+    ::= { cmmcaRmEntry 3 }
+
+cmmcaRmRtAgentsWrapUp OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "agents"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real Time indicator of the number of agents currently
+        wrapping up a call." 
+    ::= { cmmcaRmEntry 4 }
+
+cmmcaRmRtAgentsReady OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "agents"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real Time indicator of the number of agents currently in
+        the ready state." 
+    ::= { cmmcaRmEntry 5 }
+
+cmmcaRmRtAgentsNoQueue OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "agents"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real Time indicator of the number of agents currently
+        unallocated in any queue (most likely a configuration error)." 
+    ::= { cmmcaRmEntry 6 }
+
+cmmcaRmAggNumOffersAccept OBJECT-TYPE
+    SYNTAX          Counter64
+    UNITS           "offers"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of offers accepted since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaRmEntry 7 }
+
+cmmcaRmIntNumOffersAccept OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "offers"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of offers accepted over the last interval specified by the
+        corresponding cmmcaServiceIntPeriod in cmmcaServiceTable." 
+    ::= { cmmcaRmEntry 8 }
+
+cmmcaRmAggNumOffersReject OBJECT-TYPE
+    SYNTAX          Counter64
+    UNITS           "offers"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of offers rejected since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaRmEntry 9 }
+
+cmmcaRmIntNumOffersReject OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "offers"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of offers rejected over the last interval specified by the
+        corresponding cmmcaServiceIntPeriod in cmmcaServiceTable." 
+    ::= { cmmcaRmEntry 10 }
+
+cmmcaRmAggNumOffersTimedOut OBJECT-TYPE
+    SYNTAX          Counter64
+    UNITS           "offers"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of offers that timed out since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaRmEntry 11 }
+
+cmmcaRmIntNumOffersTimedOut OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "offers"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of offers that timed out over the last interval specified
+        by the corresponding cmmcaServiceIntPeriod in cmmcaServiceTable." 
+    ::= { cmmcaRmEntry 12 }
+ 
+
+-- ******************************************************************
+-- Cisco Cm Table
+-- ******************************************************************
+
+cmmcaCmTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CmmcaCmEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table describes CM instances configured on this Device. The
+        Contact Manager (CM) service is responsible for the handling of
+        call requests and maintaining contact state. Instances may load
+        share as well as support different types of contacts. This
+        service is a critical funnel point to the rest of the system. CM
+        uses BRE to help direct call flow decision making. The CM must
+        be able to transparently scale and provide for fault tolerance.
+        This is best modeled as the CM receiving work from a virtual
+        queue. 
+            The CM only participates within a single routing domain, and
+        therefore only talks to a single Work Assigner.  Each CM is also
+        tied to a single MPA.  The BRE used by the CM can be shared
+        among components (both CMs and RMs).
+             This table has a sparse dependent relationship with the
+        cmmcaServiceTable and hence uses its index."
+    ::= { cmmcaServiceInfo 2 }
+
+cmmcaCmEntry OBJECT-TYPE
+    SYNTAX          CmmcaCmEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Each Entry represents a configured CM service.
+        The index in cmmcaServiceTable indexes each entry."
+    INDEX           { cmmcaServiceIndex } 
+    ::= { cmmcaCmTable 1 }
+
+CmmcaCmEntry ::= SEQUENCE {
+        cmmcaCmRtNumActiveCalls         Gauge32,
+        cmmcaCmRtNumCallTrying          Gauge32,
+        cmmcaCmRtNumCallRingBack        Gauge32,
+        cmmcaCmRtNumCallConnecting      Gauge32,
+        cmmcaCmRtNumCallConnected       Gauge32,
+        cmmcaCmRtNumCallInitial         Gauge32,
+        cmmcaCmAggNumCallArrivals       Counter64,
+        cmmcaCmIntNumCallArrivals       Gauge32,
+        cmmcaCmRtNumCallRejecting       Gauge32,
+        cmmcaCmRtNumCallTransferring    Gauge32,
+        cmmcaCmRtNumCallTerminating     Gauge32,
+        cmmcaCmAggAvgCallDurationTime   Gauge32,
+        cmmcaCmIntAvgCallDurationTime   Gauge32,
+        cmmcaCmAggMaxCallDurationTime   Integer32,
+        cmmcaCmIntMaxCallDurationTime   Integer32,
+        cmmcaCmAggMaxCallDurationTimeDt DateAndTime,
+        cmmcaCmIntMaxCallDurationTimeDt DateAndTime,
+        cmmcaCmAggAvgCallInQueueTime    Gauge32,
+        cmmcaCmIntAvgCallInQueueTime    Gauge32,
+        cmmcaCmAggMaxCallInQueueTime    Integer32,
+        cmmcaCmIntMaxCallInQueueTime    Integer32,
+        cmmcaCmAggMaxCallInQueueTimeDt  DateAndTime,
+        cmmcaCmIntMaxCallInQueueTimeDt  DateAndTime,
+        cmmcaCmAggAvgCallArrivalRate    Gauge32,
+        cmmcaCmAggMaxCallArrivalRate    Integer32,
+        cmmcaCmAggMaxCallArrivalRateDt  DateAndTime,
+        cmmcaCmIntAvgCallArrivalRate    Gauge32
+}
+
+cmmcaCmRtNumActiveCalls OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of active calls." 
+    ::= { cmmcaCmEntry 1 }
+
+cmmcaCmRtNumCallTrying OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls where a contact
+        is created; BRE script is started." 
+    ::= { cmmcaCmEntry 2 }
+
+cmmcaCmRtNumCallRingBack OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls which are
+        currently receiving ringback." 
+    ::= { cmmcaCmEntry 3 }
+
+cmmcaCmRtNumCallConnecting OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls where a resource
+        has been identified selected and the call is in the process of
+        being connected." 
+    ::= { cmmcaCmEntry 4 }
+
+cmmcaCmRtNumCallConnected OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls in which a
+        contact is connected to one or more participant (e.g.,
+        self-service, agents, conference)." 
+    ::= { cmmcaCmEntry 5 }
+
+cmmcaCmRtNumCallInitial OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls in which a
+        contact is in initial state." 
+    ::= { cmmcaCmEntry 6 }
+
+cmmcaCmAggNumCallArrivals OBJECT-TYPE
+    SYNTAX          Counter64
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Number of new calls which arrived at the Contact Manager since
+        application start time specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 7 }
+
+cmmcaCmIntNumCallArrivals OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Number of new calls which arrived at the Contact Manager over
+        the last interval specified by the corresponding cmmcaServiceIntPeriod 
+        in cmmcaServiceTable." 
+    ::= { cmmcaCmEntry 8 }
+
+cmmcaCmRtNumCallRejecting OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls which could not
+        be accepted and processed (e.g. due to invalid call, lack of
+        system resources or licenses, or no agent available) and are
+        currently in the process of being rejected." 
+    ::= { cmmcaCmEntry 9 }
+
+cmmcaCmRtNumCallTransferring OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls in which
+        participant changes are currently in progress (e.g.,participant
+        adds/removes like conferencing, redirecting or transferring)." 
+    ::= { cmmcaCmEntry 10 }
+
+cmmcaCmRtNumCallTerminating OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The real time indicator of the number of calls which are
+        currently terminating because all parties but one have
+        disconnected." 
+    ::= { cmmcaCmEntry 11 }
+
+cmmcaCmAggAvgCallDurationTime OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The average call handling time since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 12 }
+
+cmmcaCmIntAvgCallDurationTime OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The average call handling time over the last interval specified
+        by the corresponding cmmcaServiceIntPeriod in
+        cmmcaServiceTable." 
+    ::= { cmmcaCmEntry 13 }
+
+cmmcaCmAggMaxCallDurationTime OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum call handling time since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 14 }
+
+cmmcaCmIntMaxCallDurationTime OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum call handling time over the last interval specified
+        by the corresponding cmmcaServiceIntPeriod in
+        cmmcaServiceTable." 
+    ::= { cmmcaCmEntry 15 }
+
+cmmcaCmAggMaxCallDurationTimeDt OBJECT-TYPE
+    SYNTAX          DateAndTime
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The timestamp when the maximum call duration time since
+        application start time, cmmcaStartTime, has occurred." 
+    ::= { cmmcaCmEntry 16 }
+
+cmmcaCmIntMaxCallDurationTimeDt OBJECT-TYPE
+    SYNTAX          DateAndTime
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The timestamp of when the maximum call duration time over the
+        last interval, specified by the corresponding cmmcaServiceIntPeriod in 
+        cmmcaServiceTable, occurred." 
+    ::= { cmmcaCmEntry 17 }
+
+cmmcaCmAggAvgCallInQueueTime OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The average call time in queue since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 18 }
+
+cmmcaCmIntAvgCallInQueueTime OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The average call time in queue over the last interval specified
+        by the corresponding cmmcaServiceIntPeriod in
+        cmmcaServiceTable." 
+    ::= { cmmcaCmEntry 19 }
+
+cmmcaCmAggMaxCallInQueueTime OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum call time in queue since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 20 }
+
+cmmcaCmIntMaxCallInQueueTime OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum call time in queue over the last interval specified
+        by the corresponding cmmcaServiceIntPeriod in
+        cmmcaServiceTable." 
+    ::= { cmmcaCmEntry 21 }
+
+cmmcaCmAggMaxCallInQueueTimeDt OBJECT-TYPE
+    SYNTAX          DateAndTime
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The timestamp of when the maximum call time in queue since
+        application start(cmmcaStartTime), occurred." 
+    ::= { cmmcaCmEntry 22 }
+
+cmmcaCmIntMaxCallInQueueTimeDt OBJECT-TYPE
+    SYNTAX          DateAndTime
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The timestamp of when the maximum call time in queue over the
+        last interval, specified by the corresponding cmmcaServiceIntPeriod in 
+        cmmcaServiceTable, occurred." 
+    ::= { cmmcaCmEntry 23 }
+
+cmmcaCmAggAvgCallArrivalRate OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls per minute"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The average call arrival rate since application start time
+        specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 24 }
+
+cmmcaCmAggMaxCallArrivalRate OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "calls per minute"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum of interval average call arrival rate, displayed by
+        cmmcaCmIntAvgCallArrivalRate, since application start time, 
+        specified by cmmcaStartTime." 
+    ::= { cmmcaCmEntry 25 }
+
+cmmcaCmAggMaxCallArrivalRateDt OBJECT-TYPE
+    SYNTAX          DateAndTime
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The timestamp of when the maximum call arrival rate since application
+        start (cmmcaStartTime), occurred." 
+    ::= { cmmcaCmEntry 26 }
+
+cmmcaCmIntAvgCallArrivalRate OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "calls per minute"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The average rate of calls over the last interval specified
+        by the corresponding cmmcaServiceIntPeriod in cmmcaServiceTable." 
+    ::= { cmmcaCmEntry 27 }
+ 
+
+-- ******************************************************************
+-- Cisco Rda Table
+-- ******************************************************************
+
+cmmcaRdaTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CmmcaRdaEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists all Resource Desktop Adapter services
+        configured on this Device.  The Resource Desktop Adapter (RDA) is
+        used by the RM to communicate to the user interface of the
+        Resource (or Agent).  This component provides a normalized
+        interface (RDI-Resource desktop interface) to the Resource
+        Manager that removes the differences between communicating to
+        different types of desktops (such as CTIOS, Presence, Web Based,
+        etc) or Resources (such as occasional or traditional agents). 
+        This type of communication typically includes requests like:
+
+        -  Log In or Log Out a resource from the desktop
+        -  Set the presence state of the desktop to a particular
+           state
+        -  Show a precall message to the resource
+        -  Offer a task to the resource and get a response
+
+        Each RDA is tied to a single Resource Manager, but each
+        Resource Manager may talk to many RDAs.
+
+           This table has a sparse dependent relationship with
+        cmmcaServiceTable and hence uses its index."
+    ::= { cmmcaServiceInfo 3 }
+
+cmmcaRdaEntry OBJECT-TYPE
+    SYNTAX          CmmcaRdaEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Each entry represents a configured RDA service. The cmmcaServiceTable
+        index is used to index each entry in this table."
+    INDEX           { cmmcaServiceIndex } 
+    ::= { cmmcaRdaTable 1 }
+
+CmmcaRdaEntry ::= SEQUENCE {
+        cmmcaRdaAggNumMsgProc                        Counter64,
+        cmmcaRdaIntNumMsgProc                        CounterBasedGauge64,
+        cmmcaRdaAggNumSuccessPresenceNotifications   Counter64,
+        cmmcaRdaIntNumSuccessPresenceNotifications   CounterBasedGauge64,
+        cmmcaRdaRtNumActiveClients                   Gauge32,
+        cmmcaRdaRtNumOutStandingOfferTasks           Gauge32,
+        cmmcaRdaAggNumUnSuccessPresenceNotifications Counter64,
+        cmmcaRdaIntNumUnSuccessPresenceNotifications CounterBasedGauge64,
+        cmmcaRdaRtNumInactiveClients                 Gauge32
+}
+
+cmmcaRdaAggNumMsgProc OBJECT-TYPE
+    SYNTAX          Counter64
+    UNITS           "messages"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESC

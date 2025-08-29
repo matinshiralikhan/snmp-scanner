@@ -1,0 +1,181 @@
+
+-- *****************************************************************************
+-- Juniper-PROFILE-MIB
+--
+-- Juniper Networks Enterprise MIB
+--   Profile MIB
+--
+-- Copyright (c) 1999 Redstone Communications, Inc.
+-- Copyright (c) 2000, 2001 Unisphere Networks, Inc.
+-- Copyright (c) 2002, 2003 Juniper Networks, Inc.
+--   All Rights Reserved.
+-- *****************************************************************************
+
+Juniper-PROFILE-MIB  DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Unsigned32
+        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION, DisplayString, RowStatus
+        FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF
+    InterfaceIndex
+        FROM IF-MIB
+    juniMibs
+        FROM Juniper-MIBs;
+
+juniProfileMIB  MODULE-IDENTITY
+    LAST-UPDATED "200301312118Z"  -- 31-Jan-03 04:18 PM EST
+    ORGANIZATION "Juniper Networks, Inc."
+    CONTACT-INFO
+        "       Juniper Networks, Inc.
+        Postal: 10 Technology Park Drive
+                Westford, MA  01886-3146
+                USA
+        Tel:    +1 978 589 5800
+        Email:  mib@Juniper.net"
+    DESCRIPTION
+        "The Profile MIB for the Juniper Networks enterprise."
+    -- Revision History
+    REVISION    "200301312118Z"  -- 31-Jan-03 04:18 PM EST  - JUNOSe 5.1
+    DESCRIPTION
+        "Added atm1483(11) to JuniProfileIfEncaps TEXTUAL-CONVENTION.
+         Added support for range indexing of profile assignments."
+    REVISION    "200301312103Z"  -- 31-Jan-03 04:03 PM EST  - JUNOSe 5.0
+    DESCRIPTION
+        "Replaced Unisphere names with Juniper names."
+    REVISION    "200211192047Z"  -- 19-Nov-02 03:47 PM EST  - JUNOSe 4.0
+    DESCRIPTION
+        "Added bridgedEthernet(19) to JuniProfileIfEncaps TEXTUAL-CONVENTION."
+    REVISION    "200104041250Z"  -- 04-Apr-01 08:50 AM EDT  - JUNOSe 3.0
+    DESCRIPTION
+        "Added ppp(1), pppoe(17) and any(127) to JuniProfileIfEncaps
+        TEXTUAL-CONVENTION."
+    REVISION    "200004200000Z"  -- 20-Apr-00               - JUNOSe 2.0
+    DESCRIPTION
+        "Added juniProfAssignIfTable, juniProfToIfMapTable to configure and
+        report assignments of profiles to interface/encapsulation pairs."
+    REVISION      "9906010000Z"  --  1-Jun-99               - JUNOSe 1.1
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { juniMibs 25 }
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Textual conventions
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+JuniProfileIfEncaps ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Encapsulated protocol type.  The 'any' value is a wildcard value.  The
+        DESCRIPTION clause for an object having this syntax must describe how
+        the 'any' value applies, if at all."
+    SYNTAX      INTEGER {
+                    ip(0),
+                    ppp(1),
+                    atm1483(11),
+                    pppoe(17),
+                    bridgedEthernet(19),
+                    any(127) }
+
+JuniProfileRangeId ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "An application-specific identifier used to distinguish multiple profile
+        assignments on a given interface/encapsulation pair.  Not all interface
+        applications support this capability.
+
+        The semantics of the identifier are governed by the interface
+        application on which a profile is assigned.  For example, the ATM AAL5
+        application defines the semantics for range identifiers used in profile
+        assignments on ATM AAL5 interfaces; and might choose to associate range
+        identifiers with distinct VPI/VCI ranges.
+
+        The value zero is reserved for use as the range identifier value for
+        profile assignments on interfaces that do not support more than one
+        assignment per encapsulation."
+    SYNTAX      Unsigned32
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Managed object groups
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniProfileObjects                OBJECT IDENTIFIER ::= {juniProfileMIB 1}
+
+-- Functional groups
+juniProfileName                   OBJECT IDENTIFIER ::= {juniProfileObjects 1}
+juniProfileAssign                 OBJECT IDENTIFIER ::= {juniProfileObjects 2}
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Managed objects for Profile Names
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniProfileNameTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniProfileNameEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The entries in this table provide mappings of configuration profile
+        names to local integer identifiers for those profiles.  These integers
+        are used as indexes into other MIB tables containing profile
+        configuration parameters associated with the same profile name."
+    ::= { juniProfileName 1 }
+
+juniProfileNameEntry OBJECT-TYPE
+    SYNTAX      JuniProfileNameEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A mapping of a profile name to an integer identifier for that name."
+    INDEX     { IMPLIED juniProfileNameName }
+    ::= { juniProfileNameTable 1 }
+
+JuniProfileNameEntry ::= SEQUENCE {
+    juniProfileNameName               DisplayString,
+    juniProfileNameRowStatus          RowStatus,
+    juniProfileNameId                 Unsigned32 }
+
+juniProfileNameName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(1..80))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The profile name uniquely identifying this entry."
+    ::= { juniProfileNameEntry 1 }
+
+juniProfileNameRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Controls creation/deletion of entries in this table.  Only the values
+        'createAndGo' and 'destroy' may be SET."
+    ::= { juniProfileNameEntry 2 }
+
+juniProfileNameId OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The integer identifier associated with this profile name.
+
+        This value of this identifier is assigned by the device when an entry in
+        this table is created."
+    ::= { juniProfileNameEntry 3 }
+
+
+juniProfileIdTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniProfileIdEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Provides inverse mapping of profile IDs to profile names."
+    ::= { juniProfileName 2 }
+
+juniProfileIdEntry OBJECT-TYPE
+    SYNTAX      JuniProfileIdEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A mapping of an integer identifier to a profile name."

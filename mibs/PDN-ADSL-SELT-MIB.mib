@@ -1,0 +1,217 @@
+-- ===============================================================
+-- Copyright (C) 2005 Paradyne Corporation.
+-- ===============================================================
+
+PDN-ADSL-SELT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32, Unsigned32
+        FROM SNMPv2-SMI
+    OBJECT-GROUP, MODULE-COMPLIANCE
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    ifIndex
+        FROM IF-MIB
+    pdn-interfaces
+        FROM PDN-HEADER-MIB;
+        
+pdnAdslSeltMIB MODULE-IDENTITY
+    LAST-UPDATED "200403280000Z"  -- March 28, 2005
+    ORGANIZATION "Paradyne Networks
+                  MIB Working Group
+                  Other information about group editing the MIB"
+    CONTACT-INFO "Paradyne Networks, Inc.
+                  8545 126th Avenue North
+                  Largo, FL 33733
+                  www.paradyne.com
+        
+                  General Comments to: mibwg_team@paradyne.com
+
+                  Editors
+                      Jesus Pinto,
+                      Clay Sikes"
+
+    DESCRIPTION
+        "This MIB module defines a portion of the management information base
+         (MIB) for managing configuration and monitoring results of SELT
+         (Single Ended Line Test) tests over ADSL interfaces.
+
+         At the time this MIB was defined, the IETF ADSL MIB Working does 
+         not have any work on the 'standard' MIBs planned and/or has not produced 
+         a schedule to address G.SELT needs. As a result, these objects may 
+         be a `temporary' solution until MIBs/Objects are defined
+         meet the needs of ADSL SELT testing.
+
+         =====================================================================
+         ==                                                                 ==
+         ==            Copyright (C) 2005 Paradyne Corporation.             ==
+         ==                                                                 ==
+         ====================================================================="
+
+    REVISION "200503280000Z"  -- March 28, 2005
+    DESCRIPTION "Added clearResults(4) to pdnAdslSeltCmd to allow an entry in 
+                 the pdnAdslSeltLcTable or the pdnAdslSeltLnfTable to be removed.
+                 Added resultsCleared(5) to pdnAdslSeltStatus to indicate that
+                 clearResults(4) have been executed."
+
+    REVISION "200503100000Z"  -- March 10, 2005
+    DESCRIPTION "Added notStarted(4) to pdnAdslSeltStatus.  This solves the
+                 problem of what to return when the pdnAdslSeltTable is walked
+                 prior to a test being run on an interface."
+
+    REVISION "200412020000Z"  -- Dec 02, 2004
+    DESCRIPTION "Initial release."
+
+
+::=  { pdn-interfaces 31 }
+  
+--
+-- Define groups for Notifications, MIB Objects, Accessible for 
+-- Notifications (AFNs), and Conformance.
+-- These may just be place holders.
+--
+pdnAdslSeltNotifications OBJECT IDENTIFIER ::= { pdnAdslSeltMIB 0 }
+pdnAdslSeltObjects       OBJECT IDENTIFIER ::= { pdnAdslSeltMIB 1 }
+pdnAdslSeltAFNs          OBJECT IDENTIFIER ::= { pdnAdslSeltMIB 2 } 
+pdnAdslSeltConformance   OBJECT IDENTIFIER ::= { pdnAdslSeltMIB 3 }
+
+
+-- =============================================================================
+-- ==                  Textual Conventions                                    ==
+-- =============================================================================
+
+PdnSeltTypes  ::= TEXTUAL-CONVENTION
+	STATUS	 current
+	DESCRIPTION
+  	  "This textual convention defines the SELT test types
+           available for configuration."
+
+	SYNTAX	INTEGER {
+		  loopCharacterization  (1), -- Loop Characterization
+		  loopNoiseFloor        (2)  -- Loop noise floor
+		}
+
+-- =============================================================================
+-- ==                  MIB Objects                                            ==
+-- =============================================================================
+
+pdnAdslSeltWireSize OBJECT-TYPE
+    SYNTAX      INTEGER {	
+		 awg         (1), -- AWG
+		 metric      (2), -- Metric
+		 metricJapan (3)  -- Metric Japan
+		}
+	       
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "This object permits the selection of the metric unit
+                 to be used when reporting SELT test results.
+                 (i.e for AWG results are in feet and for 
+                 metric/metricJapan results are in meters).
+
+                 This configuration parameter applies to all the SELT
+                 tests run in the device.
+                "
+    ::= { pdnAdslSeltObjects 1 }
+
+
+-- =================================================
+-- == G.Selt (Single Ended Line Test) Configuration
+-- ==
+-- == This section defines the tables requires to
+-- == support the SELT feature in the system.
+-- ==
+-- == For now, we require Loop Characterization and
+-- == Loop Noise Floor Measurement Tests. Both tests
+-- == types can be started/stopped via a common table
+-- == described below 
+--
+-- ================================================
+pdnAdslSeltTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF PdnAdslSeltEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "This table allows initiation/termination of 
+	         SELT Tests."
+    ::= { pdnAdslSeltObjects 2 }
+
+pdnAdslSeltEntry     OBJECT-TYPE
+    SYNTAX      PdnAdslSeltEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "Each entry represents an instance of a SELT test
+                 currently running or ever run (since last system reset)
+                 on an ADSL interface.
+
+		 There should be entries in this table for every
+                 active running tests and test that are in the process
+                 of being stopped or have terminated already.
+
+                 There should be no entries for ADSL interfaces that
+                 have not run a test since last since reset; thus,
+                 the agent should return NO_SUCH_NAME for those cases.
+                "
+    INDEX       { ifIndex, pdnAdslSeltType }
+    ::= { pdnAdslSeltTable 1 }
+
+PdnAdslSeltEntry ::=
+    SEQUENCE {
+        pdnAdslSeltType                PdnSeltTypes,
+        pdnAdslSeltCmd                 INTEGER,
+        pdnAdslSeltStatus              INTEGER,
+        pdnAdslSeltDuration            Unsigned32,
+        pdnAdslSeltTimeLeft            Unsigned32
+    }
+
+pdnAdslSeltType OBJECT-TYPE
+    SYNTAX      PdnSeltTypes
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "This object is used to specify the SELT test type
+	         that will be initiated.
+
+		 If a SELT Test is already running on the ADSL interface,
+	         writing to this object is prohibited by the agent until
+                 the previous test is completed or terminated.
+		"
+    ::= { pdnAdslSeltEntry 1 }
+
+pdnAdslSeltCmd OBJECT-TYPE
+    SYNTAX      INTEGER {
+	            noOp         (1),  -- used when reading the object
+		    start        (2),  -- start test
+		    stop         (3),  -- stop an initiated test
+                    clearResults (4)   -- clears the results for the 
+                                       -- pdnAdslSeltType
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "This object corresponds to the list of test operations
+                 that can be performed.
+
+		 The possible values are noOp(1), start(2), stop(3), or
+                 clearResults(4).
+		 
+	         Reading this object will always return the value 'noOp (1)'.
+
+		 If SELT test is already running on an ADSL interface, 
+		 the only possible test command is 'stop (1)'.
+
+                 The clearResults(4) command clears test results by removing
+                 and entry in the pdnAdslSeltLcTable or the 
+                 pdnAdslSeltLnfTable.  After the execution of this command, 
+                 the appropriate value for pdnAdslSeltStatus would be
+                 resultsCleared(5).
+		"
+    ::= { pdnAdslSeltEntry 2 }
+
+pdnAdslSeltStatus OBJECT-TYPE
+    SYNTAX      INTEGER {
+	           inProgress        (1),
+	           stoppedInProgress (2),
+	           complete          (3),
+                   notStarted        (4),
+                   resultsCleared    (5)
+                }
+	

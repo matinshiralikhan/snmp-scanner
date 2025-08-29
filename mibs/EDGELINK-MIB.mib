@@ -1,0 +1,227 @@
+EDGELINK-MIB DEFINITIONS ::= BEGIN
+
+-- Rel 3.2 Version of ElgeLink MIB - Subject to change !!!!
+
+-- Telco EdgeLink MIB
+
+     IMPORTS
+             ObjectName, ObjectSyntax, NetworkAddress, IpAddress,
+             TimeTicks, Gauge, Counter, enterprises
+                     FROM RFC1155-SMI
+             DisplayString
+                     FROM RFC1213-MIB
+		TRAP-TYPE
+			FROM RFC-1215
+             OBJECT-TYPE
+                     FROM RFC-1212;
+
+     -- Some MIB compilers may prefer DisplayString to be defined
+     -- locally, if so remove comment delimiter below and
+     -- remove DisplayString reference above.
+     --
+     -- DisplayString ::= OCTET STRING
+
+          --
+          -- Telco Products
+          --
+          telco        OBJECT IDENTIFIER ::= { enterprises 564 }
+
+          edgeLink     OBJECT IDENTIFIER ::= { telco 101 }
+
+          elM13v1      OBJECT IDENTIFIER ::= { edgeLink 1 }
+
+          --
+          -- groups in EdgeLink M13 Mux MIB
+          --
+
+          -- DS1 Configuration Management
+          elDS1CM         OBJECT IDENTIFIER ::= { elM13v1 1 }
+
+          -- Configuration Management (CM)
+          elCM            OBJECT IDENTIFIER ::= { elM13v1 2 }
+
+          -- Configuration Management (CM), Ethernet/PPP IP Interfaces Table
+          elCMIfc         OBJECT IDENTIFIER ::= { elM13v1 3 }
+
+          -- Performance Management (PM)
+          elPM            OBJECT IDENTIFIER ::= { elM13v1 4 }
+
+          -- DS1 Performance Management (PM)
+          elDS1PM         OBJECT IDENTIFIER ::= { elM13v1 5 }
+
+          -- DS1 Performance Management (PM), Current Data Table
+          elDS1PMCur      OBJECT IDENTIFIER ::= { elM13v1 6 }
+
+          -- DS1 Performance Management (PM), Interval Data table
+          elDS1PMIvl      OBJECT IDENTIFIER ::= { elM13v1 7 }
+
+          -- DS1 Performance Management (PM), Total Data Table
+          elDS1PMTot      OBJECT IDENTIFIER ::= { elM13v1 8 }
+
+          -- Fault Management (FM)
+          elFM            OBJECT IDENTIFIER ::= { elM13v1 9 }
+
+          -- Fault Management (FM), Alarm Log Table
+          elFMAlmLog      OBJECT IDENTIFIER ::= { elM13v1 10 }
+
+          -- Fault Management (FM), Current Alarms Table
+          elFMCurAlm      OBJECT IDENTIFIER ::= { elM13v1 11 }
+
+          -- Trap Information
+	  elFMTrapFields  OBJECT IDENTIFIER ::= { elM13v1 12 }
+
+--
+-- DS1 Configuration Management (CM)Instrumentation
+-- Indexed by DS1 channel number
+--
+
+elDS1CMTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF ElDS1CMEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+           "DS1 Configuration Management table."
+    ::= { elDS1CM 1 }
+
+elDS1CMEntry OBJECT-TYPE
+    SYNTAX  ElDS1CMEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+           "DS1 Configuration Management table entry."
+    INDEX  { elDS1CMChannelNumber }
+    ::= { elDS1CMTable 1 }
+
+ElDS1CMEntry ::=
+    SEQUENCE {
+       elDS1CMChannelNumber
+          INTEGER,
+       elDS1CMLineCode
+          INTEGER,
+       elDS1CMLineBuildout
+          INTEGER,
+       elDS1CMLoopbackMode
+          INTEGER,
+       elDS1CMServiceMode
+          INTEGER,
+       elDS1CMInterfaceEquipped
+          INTEGER,
+       elDS1CMChannelName
+          DisplayString,
+       elDS1CMInputStatus
+          INTEGER,
+       elDS1CMMaskState
+          INTEGER,
+       elDS1CMInterfaceRescan
+          INTEGER
+             }
+
+elDS1CMChannelNumber OBJECT-TYPE
+    SYNTAX  INTEGER (1..28)
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+           "Table index, the DS1 channel number."
+    ::= { elDS1CMEntry 1 }
+
+elDS1CMLineCode OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ds1LineCodeAMI(0),
+               ds1LineCodeB8ZS(1)
+               }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+           "Select DS1 line code for the channel number selected 
+           by this tables index."
+    ::= { elDS1CMEntry 2 }
+
+elDS1CMLineBuildout OBJECT-TYPE
+    SYNTAX   INTEGER {
+                ds1LineBuildout0to133ft(0),
+                ds1LineBuildout133to266ft(1),
+                ds1LineBuildout266to399ft(2),
+                ds1LineBuildout399to533ft(3),
+                ds1LineBuildout533to655ft(4)
+                }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+           "Select line build-out for the DS1 line selected by this
+           tables index:, 0 to 133 ft, or 133 to 266 ft, 266 to 399 ft,
+           399 to 533 ft, or 533 to 655 ft."
+    ::= { elDS1CMEntry 3 }
+
+elDS1CMLoopbackMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ds1LpbkNone(1),
+               ds1LpbkTerminal(2),
+               ds1LpbkFacility(3),
+               ds1LpbkRemoteTerminal(4)
+               }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+           "Set the DS1 loopback mode to Line, terminal, remote, or
+            none. In M13 Mode, issuing a DS1 Remote Terminal Lpbk
+            will cause any previous Remote DS1 Terminal Lpbk(s) to be
+            Dropped."
+    ::= { elDS1CMEntry 4 }
+
+elDS1CMServiceMode OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ds1SetOutOfService(0),
+               ds1SetInService(1)
+               }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+           "Set the DS1 service mode for the channel indicated to
+           in-service or out-of-service. Certain service effecting
+           operations can not be initiated unless the DS1 channel
+           is placed out-of-service."
+    ::= { elDS1CMEntry 5 }
+
+elDS1CMInterfaceEquipped OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ds1Equipped(0),
+               ds1Unequipped(1),
+               ds1Disable(3)
+               }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+           "DS1 Interfaces may be 'equipped' or  'unequipped'. No PM
+           or FM operations will occur on an unequipped interface.
+           Access is allowed to MIB variables which correspond
+           to unequipped interfaces, although PM and FM values
+           will be zeros. When the DS1 interface is Disaled an AIS
+           will be sent on the channel."
+    ::= { elDS1CMEntry 6 }
+
+elDS1CMChannelName OBJECT-TYPE
+    SYNTAX  DisplayString 
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+           "A ChannelName can be assigned for each DS1 channel. The
+           Channel name cannot be more than 10 characters."
+    ::= { elDS1CMEntry 7 }
+
+elDS1CMInputStatus OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ds1InputPresent(0),
+               ds1NoInputpresent(1)
+               }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+           "Reports the input State of the DS1 channel indexed by 
+           Channel Number."
+    ::= { elDS1CMEntry 8 }
+
+elDS1CMMaskState OBJECT-TYPE
+    SYNTAX  INTEGER {
+               ds1InputInit(1),
+               ds1WaitingForInput(2),
+               ds1TimerRu

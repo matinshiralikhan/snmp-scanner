@@ -1,0 +1,711 @@
+-- =================================================================
+-- Copyright (c) 2010-2014 Hewlett-Packard Development Company, L.P.
+--
+-- Description: description of entity extend properties.
+-- Reference:
+-- History V3.0
+-- V1.0 Created by weixinzhe, Thursday, April 22, 2004 at 18:26:02
+-- V1.1 modified by yelinhui, add hpnicfEntityExtMacAddress
+-- V1.2 modified by panxidong, add hpnicfEntityExtErrorStatus
+-- V1.3 2004-10-12 updated by gaolong
+--      Remove BITS from IMPORTS
+-- V1.4 2005-02-25 modified by longyin
+--      Add error status stackPortBlocked(22) and stackPortFailed(23)
+--      for hpnicfEntityExtErrorStatus
+-- V1.5 2006-05-16 modified by wangsihai
+--      Add error status sensorError(81) in hpnicfEntityExtErrorStatus
+-- V1.6 2006-07-03 modified by lifengguang
+--      Add hpnicfEntityExtManuTable
+-- V1.7 2007-09-21 modified by lifengguang
+--      Add notification object hpnicfEntityExtSFPAlarmOn and hpnicfEntityExtSFPAlarmOff
+--      Add hpnicfEntityExtPowerTable
+-- V1.8 2007-11-19 modified by jinyi
+--      Add hpnicfEntityExtCpuMaxUsage
+-- V1.9 2008-02-27 modified by lifengguang
+--      Add Trap nodes: hpnicfEntityExtSFPPhony
+-- V2.0 2008-07-11 modified by lisong
+--      Add hpnicfProcessTable
+--      Add notification object hpnicfEntityInsert and hpnicfEntityRemove
+-- V2.1 2008-07-14 modified by lifengguang
+--      Add error status hardwareFaulty(91) in hpnicfEntityExtErrorStatus
+--      Add Trap nodes: hpnicfEntityExtForcedPowerOff and hpnicfEntityExtForcedPowerOn
+--      Add Trap nodes: hpnicfEntityExtFaultAlarmOn and hpnicfEntityExtFaultAlarmOff
+-- V2.2 2008-10-24 modified by lifengguang
+--      Add nodes hpnicfEntityExtLowerTemperatureThreshold and
+--      hpnicfEntityExtShutdownTemperatureThreshold in hpnicfEntityExtStateTable
+--      Add trap nodes hpnicfEntityExtResourceLack and hpnicfEntityExtResourceEnough
+--      in hpnicfEntityExtTrapsPrefix
+--      Add trap nodes hpnicfEntityExtTemperatureLower, hpnicfEntityExtTemperatureTooUp
+--      and hpnicfEntityExtTemperatureNormal in hpnicfEntityExtTrapsPrefix
+-- V2.3 2009-04-07 Added trap nodes hpnicfEntityExternalAlarmOccur and
+--      hpnicfEntityExternalAlarmRecover
+-- v2.4 2009-05-05 Added hpnicfEntityExtCpuAvgUsage, hpnicfEntityExtMemAvgUsage,
+--      hpnicfEntityExtPhyMemSize, hpnicfEntityExtMemType, hpnicfEntityExtPhyCpuFrequency,
+--      hpnicfEntityExtFirstUsedDate,
+--      hpnicfEntityExtCpuUsageThresholdRecover, hpnicfEntityExtMemUsageThresholdRecover
+-- V2.5 2010-08-09
+--      Added hpnicfEntityExtShutdownLowerTemperatureThreshold,
+--      hpnicfEntityExtCriticalLowerTemperatureThreshold,
+--      hpnicfEntityExtCritLowerTempThresholdNotification and
+--      hpnicfEntityExtTemperatureTooLow by zhanglei 06807.
+--      Added hpnicfEntityExtMemAllocatedFailed, hpnicfEntityExtECCParityAlarm,
+--      hpnicfEntityExtTrapDescription, hpnicfEntityExtECCParityAlarmStatus
+--      by zhangqingjun 02357.
+--      Modified description of hpnicfEntityExtPhyMemSize by haoyan 06611.
+-- V2.6 2010-12-06
+--      Added hpnicfEntityExtFanDirectionNotPreferred, hpnicfEntityExtFanDirectionNotAccord
+--      by lifengguang 03035.
+-- V2.7 2011-04-06
+--      Added hpnicfEntityExtSFPInvalid, hpnicfEntityExtSFPInvalidNow and
+--      hpnicfEntityExtSFPInvalidInDays by songhao 02718.
+--      Changed SYNTAX of hpnicfEntityExtMemSize and hpnicfEntityExtPhyMemSize
+--      from Integer32 to Unsigned32 by songhao 02718.
+-- V2.8 2011-08-30
+--      Added hpnicfEntityExtCpuUsageRecoverThreshold;
+--      Added hpnicfEntityExtCpuUsageRecoverThreshold to hpnicfEntityExtCpuUsageThresholdNotfication and
+--      hpnicfEntityExtCpuUsageThresholdRecover by shuaixiaojuan 04117.
+--      Added hpnicfEntityExtFirstTrapTime by duyanbing 04404.
+-- V2.9 2013-04-27
+--      Added hpnicfEntityExtMemSizeRev by fangliwen 08502.
+--      Added trap nodes hpnicfEntityExtMemUsageThresholdOverTrap and
+--      hpnicfEntityExtMemUsageThresholdRecoverTrap by fangliwen 08502.
+-- V3.0 2013-12-16
+--      Added hpnicfEntityExtCpuUsageIn1Minute and hpnicfEntityExtCpuUsageIn5Minutes
+--      by fangliwen 08502.
+-- =================================================================
+HPN-ICF-ENTITY-EXT-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        hpnicfCommon
+            FROM HPN-ICF-OID-MIB
+        OBJECT-GROUP, MODULE-COMPLIANCE, NOTIFICATION-GROUP
+            FROM SNMPv2-CONF
+        OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE, Integer32,
+        Unsigned32, Gauge32, TimeTicks
+            FROM SNMPv2-SMI
+        TEXTUAL-CONVENTION, MacAddress, DateAndTime, DisplayString
+            FROM SNMPv2-TC
+        SnmpAdminString
+            FROM SNMP-FRAMEWORK-MIB
+        entPhysicalIndex, entPhysicalName, entPhysicalDescr
+            FROM ENTITY-MIB
+        CounterBasedGauge64
+            FROM HCNUM-TC;
+
+    hpnicfEntityExtend MODULE-IDENTITY
+        LAST-UPDATED "201111260000Z"
+        ORGANIZATION
+            ""
+        CONTACT-INFO
+            ""
+        DESCRIPTION
+            "The private MIB file includes the general extent
+            information of the device."
+        ::= { hpnicfCommon 6 }
+
+    HpnicfAdminState  ::=  TEXTUAL-CONVENTION
+        STATUS            current
+        DESCRIPTION
+            "The administrative state for this object, and it is possible to
+            set the state when needed.
+            A value of locked means the resource is administratively prohibited
+            from use. A value of shuttingDown means that usage is
+            administratively limited to current instances of use.
+            A value of unlocked means the resource is not administratively
+            prohibited from use."
+        REFERENCE
+            "ITU Recommendation X.731, 'Information Technology - Open
+            Systems Interconnection - System Management: State
+            Management Function', 1992"
+        SYNTAX  INTEGER
+        {
+            notSupported(1),
+            locked(2),
+            shuttingDown(3),
+            unlocked(4)
+        }
+
+    HpnicfOperState  ::=  TEXTUAL-CONVENTION
+        STATUS            current
+        DESCRIPTION
+            " Represents the possible values of operational states.
+            A value of disabled means the resource is totally
+            inoperable. A value of enabled means the resource
+            is partially or fully operable."
+        REFERENCE
+            "ITU Recommendation X.731, 'Information Technology - Open
+            Systems Interconnection - System Management: State
+            Management Function', 1992"
+        SYNTAX  INTEGER
+        {
+            notSupported (1),
+            disabled(2),
+            enabled(3),
+            dangerous(4)
+        }
+    HpnicfAlarmStatus  ::=  TEXTUAL-CONVENTION
+        STATUS            current
+        DESCRIPTION
+            "Represents the possible values of alarm status.
+            When no bits of this attribute are set, then none of the
+            status conditions described below are present. When the
+            value of under repair is set, the resource is currently
+            being repaired.
+
+            When the value of critical is set, one or more critical
+            alarms are active against the resource. When the value of
+            major is set, one or more major alarms are active against
+            the resource. When the value of minor is set, one or more
+            minor alarms are active against the resource. When the
+            value of warning is set, one or more warning alarms are
+            active against the resource. When the value of
+            indeterminate is set, one or more  alarms of indeterminate
+            severity are active against the resource.
+            When the value of alarm outstanding is set, one or more
+            alarms is active against the resource. The fault may or may
+            not be disabling."
+            REFERENCE
+            "ITU Recommendation X.731, 'Information Technology - Open
+            Systems Interconnection - System Management: State
+            Management Function', 1992"
+        SYNTAX           BITS
+        {
+            notSupported (0),
+            underRepair(1),
+            critical(2),
+            major(3),
+            minor(4),
+            alarmOutstanding(5),
+            warning (6), -- Not defined in X.731
+            indeterminate (7) -- Not defined in X.731
+        }
+
+
+    HpnicfStandbyStatus  ::=  TEXTUAL-CONVENTION
+        STATUS            current
+        DESCRIPTION
+                " Represents the possible values of standby status.
+
+                  A value of hotStandby means the resource is not providing
+                  service, but is will be immediately able to take over the
+                  role of the resource to be backed-up, without the need for
+                  initialization activity, and will contain the same
+                  information as the resource to be backed up. A value of
+                  coldStandy means that the resource is to back-up another
+                  resource, but will not be immediately able to take over
+                  the role of a resource to be backed up, and will require
+                  some initialization activity. A value of providingService
+                  means the resource is providing service."
+        REFERENCE
+            "ITU Recommendation X.731, 'Information Technology - Open
+            Systems Interconnection - System Management: State
+            Management Function', 1992"
+        SYNTAX            INTEGER
+        {
+            notSupported (1),
+            hotStandby(2),
+            coldStandby(3),
+            providingService(4)
+        }
+
+
+    hpnicfEntityExtObjects OBJECT IDENTIFIER ::= { hpnicfEntityExtend 1 }
+
+
+--  MIB contains four groups
+
+    hpnicfEntityExtState OBJECT IDENTIFIER ::= { hpnicfEntityExtObjects 1 }
+
+    hpnicfEntityExtStateTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF HpnicfEntityExtStateEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "This table contains one row per physical entity, There is
+            always at least one row for an 'overall' physical entity.
+            The information in each row may be not include all the object
+            in this table, because of the entity need not some of the
+            information here."
+        ::= { hpnicfEntityExtState 1 }
+
+    hpnicfEntityExtStateEntry OBJECT-TYPE
+        SYNTAX HpnicfEntityExtStateEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The information about a particular physical entity."
+        INDEX { hpnicfEntityExtPhysicalIndex }
+        ::= { hpnicfEntityExtStateTable 1 }
+
+    HpnicfEntityExtStateEntry ::= SEQUENCE {
+        hpnicfEntityExtPhysicalIndex
+            Integer32,
+        hpnicfEntityExtAdminStatus
+            HpnicfAdminState,
+        hpnicfEntityExtOperStatus
+            HpnicfOperState,
+        hpnicfEntityExtStandbyStatus
+            HpnicfStandbyStatus,
+        hpnicfEntityExtAlarmLight
+            HpnicfAlarmStatus,
+        hpnicfEntityExtCpuUsage
+            Integer32,
+        hpnicfEntityExtCpuUsageThreshold
+            Integer32,
+        hpnicfEntityExtMemUsage
+            Integer32,
+        hpnicfEntityExtMemUsageThreshold
+            Integer32,
+        hpnicfEntityExtMemSize
+            Unsigned32,
+        hpnicfEntityExtUpTime
+            Integer32,
+        hpnicfEntityExtTemperature
+            Integer32,
+        hpnicfEntityExtTemperatureThreshold
+            Integer32,
+        hpnicfEntityExtVoltage
+            Integer32,
+        hpnicfEntityExtVoltageLowThreshold
+            Integer32,
+        hpnicfEntityExtVoltageHighThreshold
+            Integer32,
+        hpnicfEntityExtCriticalTemperatureThreshold
+            Integer32,
+        hpnicfEntityExtMacAddress
+            MacAddress,
+        hpnicfEntityExtErrorStatus
+            INTEGER,
+        hpnicfEntityExtCpuMaxUsage
+            Integer32,
+        hpnicfEntityExtLowerTemperatureThreshold
+            Integer32,
+        hpnicfEntityExtShutdownTemperatureThreshold
+            Integer32,
+        hpnicfEntityExtPhyMemSize
+            Unsigned32,
+        hpnicfEntityExtPhyCpuFrequency
+            Integer32,
+        hpnicfEntityExtFirstUsedDate
+            DateAndTime,
+        hpnicfEntityExtCpuAvgUsage
+            Integer32,
+        hpnicfEntityExtMemAvgUsage
+            Integer32,
+        hpnicfEntityExtMemType
+            OCTET STRING,
+        hpnicfEntityExtCriticalLowerTemperatureThreshold
+            Integer32,
+        hpnicfEntityExtShutdownLowerTemperatureThreshold
+            Integer32,
+        hpnicfEntityExtCpuUsageRecoverThreshold
+            Integer32,
+        hpnicfEntityExtMemSizeRev
+            CounterBasedGauge64,
+        hpnicfEntityExtCpuUsageIn1Minute
+            Integer32,
+        hpnicfEntityExtCpuUsageIn5Minutes
+            Integer32
+     }
+
+    hpnicfEntityExtPhysicalIndex OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS accessible-for-notify
+        STATUS current
+        DESCRIPTION
+            "The index of hpnicfEntityExtStateTable.
+            This index is identical to entPhysicalIndex in ENTITY-MIB"
+        ::= { hpnicfEntityExtStateEntry 1 }
+
+    hpnicfEntityExtAdminStatus OBJECT-TYPE
+        SYNTAX HpnicfAdminState
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The administrative state for this object."
+        ::= { hpnicfEntityExtStateEntry 2 }
+
+    hpnicfEntityExtOperStatus OBJECT-TYPE
+        SYNTAX HpnicfOperState
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The operate state for this object."
+        ::= { hpnicfEntityExtStateEntry 3 }
+
+    hpnicfEntityExtStandbyStatus OBJECT-TYPE
+        SYNTAX HpnicfStandbyStatus
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This object is used for monitoring standby status.
+            Not all entities support this object."
+        ::= { hpnicfEntityExtStateEntry 4 }
+
+    hpnicfEntityExtAlarmLight OBJECT-TYPE
+        SYNTAX HpnicfAlarmStatus
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The alarm status for this entity. It does not include
+            the severity of alarms raised on child components. In
+            this condition, there will be a alarm light on the entity,
+            the object should have the same status with it."
+        ::= { hpnicfEntityExtStateEntry 5 }
+
+    hpnicfEntityExtCpuUsage OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The CPU usage for this entity. Generally, the overall
+            CPU usage on the entity is calculated, independent of
+            the number of CPUs on the entity."
+        ::= { hpnicfEntityExtStateEntry 6 }
+
+    hpnicfEntityExtCpuUsageThreshold OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the CPU usage. When the CPU usage exceeds
+            the threshold, a notification will be sent."
+        ::= { hpnicfEntityExtStateEntry 7 }
+
+    hpnicfEntityExtMemUsage OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The memory usage for the entity. This object indicates what
+            percent of memory are used."
+        ::= { hpnicfEntityExtStateEntry 8 }
+
+    hpnicfEntityExtMemUsageThreshold OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the Memory usage, When the memory usage
+            exceeds the threshold, a notification will be sent."
+        ::= { hpnicfEntityExtStateEntry 9 }
+
+    hpnicfEntityExtMemSize OBJECT-TYPE
+        SYNTAX Unsigned32
+        UNITS "bytes"
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The size of memory for the entity.
+
+            If the amount of memory exceeds 4,294,967,295 bytes,
+            the value remains 4,294,967,295 bytes."
+        ::= { hpnicfEntityExtStateEntry 10 }
+
+    hpnicfEntityExtUpTime OBJECT-TYPE
+        SYNTAX Integer32
+        UNITS "seconds"
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The uptime for the entity. The meaning of uptime is
+            when the entity is up, and the value of the object
+            will add 1 seconds while the entity is running."
+        ::= { hpnicfEntityExtStateEntry 11 }
+
+    hpnicfEntityExtTemperature OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The temperature for the entity."
+        ::= { hpnicfEntityExtStateEntry 12 }
+
+    hpnicfEntityExtTemperatureThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the temperature. When the temperature
+            exceeds the threshold, a notification will be sent."
+        ::= { hpnicfEntityExtStateEntry 13 }
+
+    hpnicfEntityExtVoltage OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The voltage for the entity."
+        ::= { hpnicfEntityExtStateEntry 14 }
+
+    hpnicfEntityExtVoltageLowThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The low-threshold for the voltage.
+            When voltage is lower than low-threshold, a notification will be
+            sent."
+        ::= { hpnicfEntityExtStateEntry 15 }
+
+    hpnicfEntityExtVoltageHighThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The high-threshold for the voltage.
+            When voltage greater than high-threshold, a notification will be
+            sent."
+        ::= { hpnicfEntityExtStateEntry 16 }
+
+    hpnicfEntityExtCriticalTemperatureThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            " The threshold for the critical Temperature. When temperature
+            exceeds the critical temperature, a notification will be sent."
+        ::= { hpnicfEntityExtStateEntry 17 }
+
+    hpnicfEntityExtMacAddress OBJECT-TYPE
+        SYNTAX MacAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "MAC Address of the entity."
+        ::= { hpnicfEntityExtStateEntry 18 }
+
+    hpnicfEntityExtErrorStatus OBJECT-TYPE
+        SYNTAX INTEGER
+            {
+            notSupported(1),
+            normal(2),
+            postFailure(3),
+            entityAbsent(4),
+            poeError(11),
+            stackError(21),
+            stackPortBlocked(22),
+            stackPortFailed(23),
+            sfpRecvError(31),
+            sfpSendError(32),
+            sfpBothError(33),
+            fanError (41),
+            psuError(51),
+            rpsError(61),
+            moduleFaulty(71),
+            sensorError(81),
+            hardwareFaulty(91)
+            }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "Indicate the error state of this entity object. Now it only
+            supports Port, general power supply, RPS power supply and
+            board/Subcard. It may have one of these values.
+            The following four values  can be used for all kinds of entities.
+
+            notSupported(1) means this entity cannot support this function.
+            normal(2) means the statement of this entity is normal. for ports,
+            it doesn't differentiate 10M/s, 100M/s, 1000M/s, duplex and
+            half-duplex. For fan, power supply and board-Subcard, it means
+            their states are normal.
+            postFailure(3)  means the entity fails to POST.
+            entityAbsent(4) means the entity is absent now.
+
+
+            The following values is depended on the entity .
+
+            For Port entities, it may have the following  values. If its POST
+            is failure,
+            then the value of the instance will be postFailure(3), otherwise
+            the value will be normal(2).
+
+            If enable power supply over Ethernet on this port is failure,
+            the value of this instance will be poeError(11), otherwise it will
+            be normal(2).
+
+            For stack port, if it connects to another stack port normally, and
+            these two units merge into one stack, then the value of this
+            instance will be normal(2).
+            If something wrong occurs and the unit cannot merge into stack,
+            the value of this instance will be stackPortFailed(23).  If the
+            stack port forms resilient daisy chain with another stack port
+            on the other unit, the value of this instance will be
+            stackPortBlocked(22).
+
+
+            For SFP ports, if it fail to receive, the value of this instance
+            will be sfpRecvError(31), if it fail to send, the value is
+            sfpSendError(32), if it fail to send and receive, the value is
+            sfpBothError(33), otherwise it will be normal(2).
+
+            fanError(41) means that the fan stops working.
+
+            psuError(51) means that the Power Supply Unit is in the state of
+            fault.
+
+            rpsError(61) means the RPS is in the state of fault.
+
+            moduleFaulty(71) means the Module is in the state of fault.
+
+            sensorError(81) means the sensor is in the state of fault.
+
+            hardwareFaulty(91) means the hardware of specified entity is in the state of fault.
+
+            NMS must be compatible with the states which may be added
+            in the future."
+        ::= { hpnicfEntityExtStateEntry 19 }
+
+    hpnicfEntityExtCpuMaxUsage OBJECT-TYPE
+        SYNTAX Integer32(0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The maximal CPU usage for the entity in the period of time."
+        ::= { hpnicfEntityExtStateEntry 20 }
+
+    hpnicfEntityExtLowerTemperatureThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the lower Temperature. When temperature runs
+            under the threshold, a notification will be sent."
+        ::= { hpnicfEntityExtStateEntry 21 }
+
+    hpnicfEntityExtShutdownTemperatureThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the shutdown Temperature. When temperature
+            exceeds the threshold, a notification will be sent and the entity
+            will be shutdown."
+        ::= { hpnicfEntityExtStateEntry 22 }
+
+    hpnicfEntityExtPhyMemSize OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The memory size of entity. This is the physical attribute of entity."
+        ::= { hpnicfEntityExtStateEntry 23 }
+
+    hpnicfEntityExtPhyCpuFrequency OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The CPU frequency of entity. Unit of measure is MHZ."
+        ::= { hpnicfEntityExtStateEntry 24 }
+
+    hpnicfEntityExtFirstUsedDate OBJECT-TYPE
+        SYNTAX DateAndTime (SIZE(8))
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The first used date of the entity."
+        ::= { hpnicfEntityExtStateEntry 25 }
+
+    hpnicfEntityExtCpuAvgUsage OBJECT-TYPE
+        SYNTAX Integer32(0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The average CPU usage for the entity in a period of time."
+        ::= { hpnicfEntityExtStateEntry 26 }
+
+    hpnicfEntityExtMemAvgUsage OBJECT-TYPE
+        SYNTAX Integer32(0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The average memory usage for the entity in a period of time."
+        ::= { hpnicfEntityExtStateEntry 27 }
+
+    hpnicfEntityExtMemType OBJECT-TYPE
+        SYNTAX OCTET STRING(SIZE (0..64))
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The memory type of entity."
+        ::= { hpnicfEntityExtStateEntry 28 }
+
+    hpnicfEntityExtCriticalLowerTemperatureThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the critical Temperature.  When temperature
+            exceeds the critical lower temperature, a notification will be sent."
+        ::= { hpnicfEntityExtStateEntry 29 }
+
+    hpnicfEntityExtShutdownLowerTemperatureThreshold OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold for the shutdown Temperature.  When temperature
+            exceeds the lower threshold, a notification will be sent and the entity
+            will be shutdown."
+        ::= { hpnicfEntityExtStateEntry 30 }
+
+    hpnicfEntityExtCpuUsageRecoverThreshold OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The recover threshold for the CPU usage.  When the CPU usage falls down to
+            the threshold, a notification is sent.  The hpnicfEntityExtCpuUsageRecoverThreshold
+            must be less than or equal to the hpnicfEntityExtCpuUsageThreshold."
+        DEFVAL      { 100 }
+        ::= { hpnicfEntityExtStateEntry 31 }
+
+    hpnicfEntityExtMemSizeRev OBJECT-TYPE
+        SYNTAX CounterBasedGauge64
+        UNITS "bytes"
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "Size of memory space for the entity.
+
+            This node is used to replace hpnicfEntityExtMemSize."
+        ::= { hpnicfEntityExtStateEntry 32 }
+
+    hpnicfEntityExtCpuUsageIn1Minute OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The CPU usage in last one minute for this entity.
+            Generally, the overall CPU usage on the entity is
+            calculated, independent of the number of CPUs on
+            the entity."
+        ::= { hpnicfEntityExtStateEntry 33 }
+
+    hpnicfEntityExtCpuUsageIn5Minutes OBJECT-TYPE
+        SYNTAX Integer32 (0..100)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The CPU usage in last five minutes for this entity.
+            Generally, the overall CPU usage on the entity is
+            calculated, independent of the number of CPUs on
+            the entity."
+        ::= { hpnicfEntityExtStateEntry 34 }
+
+    hpnicfEntityExtManu OBJECT IDENTIFIER ::= { hpnicfEntityExtObjects 2 }
+
+    hpnicfEntityExtManuTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF HpnicfEntityExtManuEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The table about device manufacture information."
+        ::= { hpnicfEntityExtManu 1 }
+
+    hpnicfEntityExtManuEntry OBJECT-TYPE
+        SYNTAX HpnicfEntityExtManuEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+     

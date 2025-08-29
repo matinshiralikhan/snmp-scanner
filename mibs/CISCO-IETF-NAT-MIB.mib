@@ -1,0 +1,735 @@
+
+-- *****************************************************************
+-- CISCO-IETF-NAT-MIB.my:  Ciscoized version of a IETF 
+-- Network Address Translation MIB file
+--
+-- July 2001, Sudhindra Barve 
+--
+-- Copyright (c) 1999-2001 by cisco Systems, Inc.
+-- All rights reserved.
+--
+-- *****************************************************************
+-- This MIB is based on the NAT-MIB module
+-- defined in Internet Draft:
+-- http://search.ietf.org/internet-drafts/draft-ietf-nat-natmib-00.txt
+-- 
+-- The NAT-MIB is on track for becoming a
+-- standard NAT MIB with RFC status. Once the RFC MIB is
+-- available, this CISCO MIB module MAY be deprecated.
+-- 
+
+CISCO-IETF-NAT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+     MODULE-IDENTITY,
+     OBJECT-TYPE,
+     Integer32,
+     Unsigned32,
+     Gauge32,
+     Counter32,
+     TimeTicks,
+     IpAddress,
+     mib-2
+             FROM SNMPv2-SMI
+     MODULE-COMPLIANCE,
+     OBJECT-GROUP
+             FROM SNMPv2-CONF
+     TEXTUAL-CONVENTION,
+     StorageType,
+     RowStatus
+             FROM SNMPv2-TC
+     InterfaceIndex
+             FROM IF-MIB
+     SnmpAdminString
+             FROM SNMP-FRAMEWORK-MIB
+
+     ciscoExperiment
+        FROM CISCO-SMI;
+
+
+
+ciscoIetfNatMIB MODULE-IDENTITY
+     LAST-UPDATED "200103010000Z"
+     ORGANIZATION "Cisco Systems, Inc"
+     CONTACT-INFO
+        "       Cisco Systems
+                Customer Service
+
+        Postal:  170 West Tasman Drive
+                     San Jose, CA  95134
+                     USA
+
+            Tel:    +1 800 553-NETS
+
+            E-mail: cs-nat@cisco.com"
+
+     DESCRIPTION
+             "This MIB module defines the generic managed objects
+              for NAT."
+     REVISION     "200103010000Z"
+     DESCRIPTION
+             "Initial version of this MIB module."
+     ::= { ciscoExperiment 77 }
+
+ciscoNatMIBObjects OBJECT IDENTIFIER ::= { ciscoIetfNatMIB 1 }
+
+
+-- The Groups
+-- o cnatConfig - Pertaining to NAT configuration information
+-- o cnatBind - Pertaining to the NAT BINDs/sessions.
+-- o cnatStatistics - NAT statistics, other than those maintained
+--                   by the Bind and Session tables.
+
+cnatConfig OBJECT IDENTIFIER ::= { ciscoNatMIBObjects 1 }
+cnatBind OBJECT IDENTIFIER ::= { ciscoNatMIBObjects 2 }
+cnatStatistics OBJECT IDENTIFIER ::= { ciscoNatMIBObjects 3 }
+
+
+
+-- Textual Conventions
+
+NATProtocolType ::= TEXTUAL-CONVENTION
+       STATUS       current
+       DESCRIPTION
+               "A list of protocols that are affected by NAT.
+                Inclusion of values is not intended to imply that
+                those protocols need be supported."
+       SYNTAX       INTEGER {
+                        other (1), -- not specified
+                        icmp (2),
+                        udp (3),
+                        tcp (4)
+                    }
+
+
+-- The Configuration Group
+-- The NAT Generic Configuration Table
+
+cnatConfTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CnatConfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "This table specifies the configuration attributes for a
+             device supporting NAT function."
+    ::= { cnatConfig 1 }
+
+cnatConfEntry OBJECT-TYPE
+    SYNTAX      CnatConfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "Each entry in the cnatConfTable holds a set of
+             configuration parameters associated with an instance
+             of NAT.
+             Entries in the cnatConfTable are created and deleted
+             using the cnatConfStatus object."
+    INDEX   { IMPLIED cnatConfName }
+    ::= { cnatConfTable 1 }
+
+CnatConfEntry ::= SEQUENCE {
+    cnatConfName                 SnmpAdminString,
+    cnatConfServiceType          INTEGER,
+    cnatConfTimeoutIcmpIdle      Integer32,
+    cnatConfTimeoutUdpIdle       Integer32,
+    cnatConfTimeoutTcpIdle       Integer32,
+    cnatConfTimeoutTcpNeg        Integer32,
+    cnatConfTimeoutOther         Integer32,
+    cnatConfMaxBindLeaseTime     Integer32,
+    cnatConfMaxBindIdleTime      Integer32,
+    cnatConfStorageType          StorageType,
+    cnatConfStatus               RowStatus
+}
+
+cnatConfName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(1..32))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "The locally arbitrary, but unique identifier
+             associated with this cnatConfEntry."
+    ::= { cnatConfEntry 1 }
+
+cnatConfServiceType OBJECT-TYPE
+    SYNTAX  INTEGER {
+                basicNat (1),
+                napt (2),
+                bidirectionalNat (3),
+                twiceNat (4),
+                multihomedNat (5)
+            }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "An indication of the direction in which new sessions
+             are permitted and the extent of translation done within
+             the IP and transport headers."
+    ::= { cnatConfEntry 2 }
+
+cnatConfTimeoutIcmpIdle OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The interval of time for which an ICMP protocol session,
+             associated with this configuration, is allowed to remain
+             valid without any activity."
+    -- 1 minute
+    DEFVAL { 60 }
+    ::= { cnatConfEntry 3 }
+
+
+cnatConfTimeoutUdpIdle OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The interval of time for which a UDP protocol session,
+             associated with this configuration, is allowed to remain
+             valid without any activity."
+    -- 5 minutes
+    DEFVAL { 300 }
+    ::= { cnatConfEntry 4 }
+
+cnatConfTimeoutTcpIdle OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The interval of time for which a TCP protocol session,
+             associated with this configuration, is allowed to remain
+             valid without any activity. This timeout value applies
+             to a TCP session during its data transfer phase."
+    -- 24 hours
+    DEFVAL { 86400 }
+    ::= { cnatConfEntry 5 }
+
+cnatConfTimeoutTcpNeg OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The interval of time for which a TCP protocol session,
+             associated with this configuration, is allowed to remain
+             valid without any activity. This timeout value applies
+             to a TCP session during its establishment and termination
+             phases."
+    -- 1 minute
+    DEFVAL { 60 }
+    ::= { cnatConfEntry 6 }
+
+cnatConfTimeoutOther OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The interval of time for which a protocol session
+             other than ICMP, UDP and TCP, associated with this
+             configuration, is allowed to remain valid, without
+             any activity."
+    ::= { cnatConfEntry 7 }
+
+cnatConfMaxBindLeaseTime OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The maximum lease time for the BIND, associated with
+             this configuration. Unless the lease time is renewed, a
+             BIND will not be valid past the lease time. As a special
+             case, a value of 0 may be assumed to indicate no lease
+             time limit. Typically, this attribute is of relevance
+             only in conjunction with Realm-Specific-IP (RSIP)
+             operation."
+    DEFVAL { 0 }
+    ::= { cnatConfEntry 8 }
+
+cnatConfMaxBindIdleTime OBJECT-TYPE
+    SYNTAX      Integer32 (0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The maximum time, associated with this configuration,
+             to allow a dynamic BIND to remain valid with no NAT
+             session hanging off this BIND. By default for NATIVE
+             NAT maximum Idle time is 0. External agents could
+             control this parameter differently. Static Binds and
+             lease time limited BINDs are not affected by this
+             parameter."
+    DEFVAL { 0 }
+    ::= { cnatConfEntry 9 }
+
+cnatConfStorageType OBJECT-TYPE
+    SYNTAX      StorageType
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The storage type for this conceptual row."
+    REFERENCE
+            "Textual Conventions for SMIv2, Section 2."
+    DEFVAL { nonVolatile }
+    ::= { cnatConfEntry 10 }
+
+cnatConfStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The status of this conceptual row."
+    ::= { cnatConfEntry 11 }
+
+
+-- The Static Address Map Table
+
+cnatConfStaticAddrMapTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CnatConfStaticAddrMapEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "This table lists configuration for static NAT
+             entries. This table has an expansion dependent
+             relationship on the cnatConfTable. When an SNMP entity
+             deletes a conceptual row from the cnatConfTable, then
+             the corresponding entries are deleted from
+             cnatConfStaticAddrMapTable."
+    ::= { cnatConfig 2 }
+
+cnatConfStaticAddrMapEntry OBJECT-TYPE
+    SYNTAX      CnatConfStaticAddrMapEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A description of a static NAT entry. This entry
+             contributes to the static NAT table of the device."
+    INDEX   { cnatConfName, cnatConfStaticAddrMapName }
+    ::= { cnatConfStaticAddrMapTable 1 }
+
+CnatConfStaticAddrMapEntry ::= SEQUENCE {
+    cnatConfStaticAddrMapName         SnmpAdminString,
+    cnatConfStaticAddrMapType         INTEGER,
+    cnatConfStaticLocalAddrFrom       IpAddress,
+    cnatConfStaticLocalAddrTo         IpAddress,
+    cnatConfStaticLocalPortFrom       Integer32,
+    cnatConfStaticLocalPortTo         Integer32,
+    cnatConfStaticGlobalAddrFrom      IpAddress,
+    cnatConfStaticGlobalAddrTo        IpAddress,
+    cnatConfStaticGlobalPortFrom      Integer32,
+    cnatConfStaticGlobalPortTo        Integer32,
+    cnatConfStaticProtocol            BITS,
+    cnatConfStaticAddrMapStorageType  StorageType,
+    cnatConfStaticAddrMapStatus       RowStatus
+}
+
+cnatConfStaticAddrMapName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(1..32))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "An arbitrary, but unique identifier associated with this
+             cnatConfStaticAddrMapEntry. The value of this object is
+             unique across both the static address map and the dynamic
+             address map tables."
+    ::= { cnatConfStaticAddrMapEntry 1 }
+
+
+
+cnatConfStaticAddrMapType OBJECT-TYPE
+    SYNTAX  INTEGER {
+                inbound (1),
+                outbound (2),
+                both (3)
+            }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "Address (and Transport-ID) maps may be defined for both
+             inbound and outbound direction. Outbound address map
+             refers to mapping a selected set of addresses from
+             private realm to a selected set of addresses in external
+             realm; whereas inbound address map refers to mapping a
+             set of addresses from the external realm to private
+             realm."
+    ::= { cnatConfStaticAddrMapEntry 2 }
+
+cnatConfStaticLocalAddrFrom OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the first IP address of the range
+             of IP addresses mapped by this translation entry."
+    ::= { cnatConfStaticAddrMapEntry 3 }
+
+cnatConfStaticLocalAddrTo OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the last IP address of the range of
+             IP addresses mapped by this translation entry. If only
+             a single address being mapped, the value of this object
+             is equal to the value of cnatConfStaticLocalAddrFrom. The
+             number addresses in the range defined by
+             cnatConfStaticLocalAddrFrom and cnatConfStaticLocalAddrTo
+             should be equal to the number of addresses in the range
+             defined by cnatConfStaticGlobalAddrFrom and
+             cnatConfStaticGlobalAddrTo."
+    ::= { cnatConfStaticAddrMapEntry 4 }
+
+
+
+cnatConfStaticLocalPortFrom OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the first port number in the range of ports being
+             mapped. If the translation specifies a single port, then
+             the value of this object is equal to the value of
+             cnatConfStaticLocalPortTo."
+    ::= { cnatConfStaticAddrMapEntry 5 }
+
+cnatConfStaticLocalPortTo OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the last port number in the range of ports being mapped.
+             If the translation specifies a single port, then the
+             value of this object is equal to the value of
+             cnatConfStaticLocalPortFrom."
+    ::= { cnatConfStaticAddrMapEntry 6 }
+
+cnatConfStaticGlobalAddrFrom OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the first IP address of the range of
+             IP addresses being mapped to."
+    ::= { cnatConfStaticAddrMapEntry 7 }
+
+cnatConfStaticGlobalAddrTo OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the last IP address of the range of
+             IP addresses being mapped to. If only a single address is
+             being mapped to, the value of this object is equal to the
+             value of cnatConfStaticGlobalAddrFrom.The number addresses
+             in the range defined by cnatConfStaticGlobalAddrFrom and
+             cnatConfStaticGlobalAddrTo should be equal to the number
+             of addresses in the range defined by
+             cnatConfStaticLocalAddrFrom and
+             cnatConfStaticLocalAddrTo. "
+    ::= { cnatConfStaticAddrMapEntry 8 }
+
+cnatConfStaticGlobalPortFrom OBJECT-TYPE
+    SYNTAX      Integer32  (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic  NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the first port number in the range of ports being mapped
+             to. If the translation specifies a single port, then the
+             value of this object is equal to the value
+             cnatConfStaticGlobalPortTo."
+    ::= { cnatConfStaticAddrMapEntry 9 }
+
+cnatConfStaticGlobalPortTo OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic NAT, then the
+             value of this object is '0'. If this conceptual describes
+             NAPT, then the value of this object specifies the last
+             port number in the range of ports being to. If the
+             translation specifies a single port, then the value of
+             this object is equal to the value of
+             cnatConfStaticGlobalPortFrom."
+    ::= { cnatConfStaticAddrMapEntry 10 }
+
+cnatConfStaticProtocol OBJECT-TYPE
+    SYNTAX      BITS {
+                  all (0),
+                  other (1),
+                  icmp (2),
+                  udp (3),
+                  tcp (4)
+                }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies a protocol identifier. If the
+             value of this object is '0', then this basic NAT entry
+             applies to all IP traffic. If the value of this object
+             is non-zero, then this NAT entry only applies to IP
+             traffic with the specified protocol."
+    ::= { cnatConfStaticAddrMapEntry 11 }
+
+cnatConfStaticAddrMapStorageType OBJECT-TYPE
+    SYNTAX      StorageType
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The storage type for this conceptual row."
+    REFERENCE
+            "Textual Conventions for SMIv2, Section 2."
+    DEFVAL { nonVolatile }
+    ::= { cnatConfStaticAddrMapEntry 12 }
+
+cnatConfStaticAddrMapStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The status of this conceptual row.
+
+             To create a row in this table, a manager must set this
+             object to either createAndGo(4) or createAndWait(5)."
+    ::= { cnatConfStaticAddrMapEntry 13 }
+
+
+-- The Dynamic Address Map Table
+
+cnatConfDynAddrMapTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF CnatConfDynAddrMapEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "This table lists dynamic NAT entries. This table has an
+             expansion dependent relationship on the cnatConfTable.
+             When an SNMP entity deletes a conceptual row from the
+             cnatConfTable, then the corresponding entries are deleted
+             from cnatConfDynAddrMapTable."
+    ::= { cnatConfig 3 }
+
+cnatConfDynAddrMapEntry OBJECT-TYPE
+    SYNTAX      CnatConfDynAddrMapEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A description of a dynamic NAT entry. This entry
+             contributes to the dynamic NAT table of the device."
+    INDEX   { cnatConfName, cnatConfDynAddrMapName }
+    ::= { cnatConfDynAddrMapTable 1 }
+
+CnatConfDynAddrMapEntry ::= SEQUENCE {
+     cnatConfDynAddrMapName         SnmpAdminString,
+     cnatConfDynAddressMapType      INTEGER,
+     cnatConfDynLocalAddrFrom       IpAddress,
+     cnatConfDynLocalAddrTo         IpAddress,
+     cnatConfDynLocalPortFrom       Integer32,
+     cnatConfDynLocalPortTo         Integer32,
+     cnatConfDynGlobalAddrFrom      IpAddress,
+     cnatConfDynGlobalAddrTo        IpAddress,
+     cnatConfDynGlobalPortFrom      Integer32,
+     cnatConfDynGlobalPortTo        Integer32,
+     cnatConfDynProtocol            BITS,
+     cnatConfDynAddrMapStorageType  StorageType,
+     cnatConfDynAddrMapStatus       RowStatus
+}
+
+cnatConfDynAddrMapName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(1..32))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "An arbitrary, but unique identifier associated with this
+             cnatConfDynAddrMapEntry. The value of this object is
+             unique across both the static address map and the dynamic
+             address map tables."
+    ::= { cnatConfDynAddrMapEntry 1 }
+
+cnatConfDynAddressMapType OBJECT-TYPE
+    SYNTAX  INTEGER {
+                inbound (1),
+                outbound (2),
+                both (3)
+            }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "Address (and Transport-ID) maps may be defined for both
+             inbound and outbound direction. Outbound address map
+             refers to mapping a selected set of addresses from
+             private realm to a selected set of addresses in external
+             realm; whereas inbound address map refers to mapping a
+             set of addresses from the external realm to private
+             realm."
+    ::= { cnatConfDynAddrMapEntry 2 }
+
+cnatConfDynLocalAddrFrom OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the first IP address of the range
+             of IP addresses mapped by this translation entry."
+    ::= { cnatConfDynAddrMapEntry 3 }
+
+cnatConfDynLocalAddrTo OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the last IP address of the range of
+             IP addresses mapped by this translation entry."
+    ::= { cnatConfDynAddrMapEntry 4 }
+
+cnatConfDynLocalPortFrom OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the first port number in the range of ports being mapped.
+             If the translation specifies a single port, then the
+             value of this object is equal to the value of
+             cnatConfDynLocalPortTo."
+    ::= { cnatConfDynAddrMapEntry 5 }
+
+cnatConfDynLocalPortTo OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the last port number in the range of ports being mapped.
+             If the translation specifies a single port, then the
+             value of this object is equal to the value of
+             cnatConfDynLocalPortFrom."
+    ::= { cnatConfDynAddrMapEntry 6 }
+
+cnatConfDynGlobalAddrFrom OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the first IP address of the range
+             of IP addresses being mapped to."
+    ::= { cnatConfDynAddrMapEntry 7 }
+
+cnatConfDynGlobalAddrTo OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies the last IP address of the range of
+             IP addresses being mapped to."
+    ::= { cnatConfDynAddrMapEntry 8 }
+
+cnatConfDynGlobalPortFrom OBJECT-TYPE
+    SYNTAX      Integer32  (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic  NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the first port number in the range of ports being mapped
+             to. If the translation specifies a single port, then the
+             value of this object is equal to the value of
+             cnatConfDynGlobalPortTo."
+    ::= { cnatConfDynAddrMapEntry 9 }
+
+
+cnatConfDynGlobalPortTo OBJECT-TYPE
+    SYNTAX      Integer32 (0..65535)
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "If this conceptual row describes a basic NAT, then the
+             value of this object is '0'. If this conceptual row
+             describes NAPT, then the value of this object specifies
+             the last port number in the range of ports being mapped
+             to. If the translation specifies a single port, then the
+             value of this object is equal to the value of
+             cnatConfDynGlobalPortFrom."
+    ::= { cnatConfDynAddrMapEntry 10 }
+
+cnatConfDynProtocol OBJECT-TYPE
+    SYNTAX      BITS {
+                  all (0),
+                  other (1),
+                  icmp (2),
+                  udp (3),
+                  tcp (4)
+                }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "This object specifies a protocol identifier. If the
+             value of this object is '0', then this basic NAT entry
+             applies to all IP traffic. If the value of this object is
+             non-zero, then this NAT entry only applies to IP traffic
+             with the specified protocol."
+    ::= { cnatConfDynAddrMapEntry 11 }
+
+cnatConfDynAddrMapStorageType OBJECT-TYPE
+    SYNTAX      StorageType
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The storage type for this conceptual row."
+    REFERENCE
+            "Textual Conventions for SMIv2, Section 2."
+    DEFVAL { nonVolatile }
+    ::= { cnatConfDynAddrMapEntry 12 }
+
+cnatConfDynAddrMapStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The status of this conceptual row.
+
+             To create a row in this table, a manager must set this
+             object to either createAndGo(4) or createAndWait(5)."
+    ::= { cnatConfDynAddrMapEntry 13 }
+
+-- NAT Interface Table
+
+cnatInterfaceTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF CnatInterfaceEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "This table holds information regarding the interface
+             on which NAT is enabled."
+    ::= { cnatConfig 4 }
+
+cnatInterfaceEntry OBJECT-TYPE
+    SYNTAX     CnatInterfaceEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "Each entry in the NAT Interface Table holds
+             information regarding an interface on which NAT is
+             enabled."
+    INDEX   { cnatInterfaceIndex }
+    ::= { cnatInterfaceTable 1 }
+
+CnatInterfaceEntry ::= SEQUENCE {
+    cna

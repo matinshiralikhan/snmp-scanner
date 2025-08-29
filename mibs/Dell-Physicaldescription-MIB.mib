@@ -1,0 +1,349 @@
+Dell-Physicaldescription-MIB DEFINITIONS ::= BEGIN
+
+-- Version:              7.46
+-- Date:                 15-Jan-2007
+--
+-- 30-Jan-2004 Add rlPhdUnitGenParamTable
+-- 30-Jan-2004 Add rlPhdUnitEnvParamTable
+-- 24-Feb-2004 Add rlPhdStackOrderTopUnit
+-- 24-Feb-2004 Add rlPhdStackOrderBottomUnit
+-- 24-Feb-2004 Add rlPhdStackOrderPermutation
+-- 21-Apr-2005 Add rlPhdPortsTable switch description between:
+--                  rlPhdPortsModuleNumber && rlPhdPortsStackUnit due to EWS need
+-- 27-Apr-2005 Add rlStackLinkChange trap.
+-- 16-May-2005 Add rlPhdNumberOfPoeUnits
+-- 02-Jun-2005 Add field to rlPhDUnitEnvParamTable: rlPhdUnitEnvParamUpTime
+-- 25-Jul-2005 Add rlPhdPhyLedTimeout and rlPhdPhyLedStackUnit
+-- 03-Aug-2005 Remove boundary for unit number field, checked by box
+--                    this is done coz different products use different stack size
+-- 05-Sep-2005 Add rlCascadeTable
+-- 31-Oct-2005 Add rlCascadeAfterResetTable
+-- 14-Nov-2005 Change rlPhdUnitGenParamSerialNum to read-write
+-- 16-May-2006 Add field rlCascadeUnitId to rlCascadeEntry
+-- 14-Jan-2007 rlPhdModuleType was moved to a separated text file
+-- 15-Jan-2007 Devided file appolo.txt to a few files
+--             Renamed file appolo.txt to ralan-mib.mib
+-- 23-Jul-2012 IdanS: Add rlPhdUnitGenParamRegistrationDone and rlPhdUnitGenParamRegistrationSuppressed to RlPhdUnitGenParamEntry
+-- 09-Oct-2012 yahal: Add rlPhdUnitEnvParamMonitorAutoRecoveryEnable & rlPhdUnitEnvParamMonitorTemperatureStatus & rlPhdUnitEnvParamMonitorTemperatureStatus
+
+IMPORTS
+    OBJECT-TYPE, MODULE-IDENTITY, TimeTicks,
+    NOTIFICATION-TYPE                                       FROM SNMPv2-SMI
+    DisplayString, PhysAddress, RowStatus, TruthValue       FROM SNMPv2-TC
+    JackType                                                FROM MAU-MIB
+    rnd, rndNotifications                                   FROM Dell-MIB
+    RlEnvMonState                                           FROM Dell-HWENVIROMENT
+    EntitySensorStatus, EntitySensorValue                   FROM ENTITY-SENSOR-MIB
+    InterfaceIndexOrZero,ifIndex,InterfaceIndex             FROM IF-MIB
+    rndErrorDesc, rndErrorSeverity                          FROM Dell-DEVICEPARAMS-MIB;
+
+rlPhysicalDescription  MODULE-IDENTITY
+                       LAST-UPDATED "200602120000Z"
+                       ORGANIZATION "Dell"
+                       CONTACT-INFO
+                            "www.dell.com"
+                       DESCRIPTION
+                            "The private MIB module definition for physical
+                             device configuration."
+                       REVISION "200602120000Z"
+                       DESCRIPTION
+                            "Removed TRAP-TYPE from IMPORTS."
+                       REVISION "200310180000Z"
+                       DESCRIPTION
+                            "Initial version of this MIB."
+                       ::= { rnd 53 }
+
+CascadePortState ::= INTEGER {
+   error                (0),
+   init                 (1),
+   down                 (2),
+   active               (3),
+   standby              (4)
+}
+
+CascadePortSpeed ::= INTEGER {
+   port-speed-10M                     (0),
+   port-speed-100M                    (1),
+   port-speed-1G                      (2),
+   port-speed-10G                     (3),
+   port-speed-12G                     (4),
+   port-speed-2500M                   (5),
+   port-speed-5G                      (6),
+   port-speed-13600M                  (7),
+   port-speed-20G                     (8),
+   port-speed-40G                     (9),
+   port-speed-16G                     (10),
+   port-speed-15G                     (11),
+   port-speed-75G                     (12),
+   port-speed-100G                    (13),
+   unknown                            (14)
+}
+
+
+
+rlPhdMibVersion OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "MIB's version, the current version is 3.
+         1: original version
+         2: a. new tables
+                 rlPhdModuleHotSwapTable
+                 rlPhdStackOrderTable
+            b. new scalars
+                 rlPhdStackReorder
+                 rlPhdNumberOfUnits
+                 rlPhdMaxNumberOfUnits
+         3: a. new field rlPhdModuleRole of rlPhdModuleTable
+            b. new scalars
+                 rlPhdForceMasterUnit
+         4: a. new fields rlPhdModuleConnect1 and rlPhdModuleConnect2
+               of rlPhdModuleTable.
+         5: a. Prefix rlPhD were replaced by prefix rlPhd
+            b. fields rlPhdModuleConnect1 and rlPhdModuleConnect2 are
+               moved from rlPhdModuleTable to rlPhdStackTable.
+            c. new fiels rlPhdStackSofrwareVer, rlPhdStackProductID and
+               rlPhdStackMacAddr of rlPhdStackTable.
+            d. new scalars
+                 rlPhdStackReloadUnit
+            e. new scalars
+                 rlPhdStackOrderTopUnit
+                 rlPhdStackOrderBottomUnit
+                 rlPhdStackOrderPermutation"
+    ::= { rlPhysicalDescription 1 }
+
+rlPhdModuleTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF RlPhdModuleEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "For each module (board) there is an entry describing it in this
+         module"
+    ::= { rlPhysicalDescription 2 }
+
+rlPhdModuleEntry OBJECT-TYPE
+    SYNTAX      RlPhdModuleEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A entry of this table specifies a module (board)"
+    INDEX  { rlPhdModuleStackUnit, rlPhdModuleIndex}
+    ::= { rlPhdModuleTable 1 }
+
+RlPhdModuleEntry ::= SEQUENCE {
+    rlPhdModuleStackUnit     INTEGER,
+    rlPhdModuleIndex         INTEGER,
+    rlPhdModuleType          INTEGER,
+    rlPhdModuleStartingPort  INTEGER,
+    rlPhdModuleNumberOfPorts INTEGER,
+    rlPhdModuleRow           INTEGER,
+    rlPhdModuleColumn        INTEGER,
+    rlPhdModuleRole          INTEGER
+}
+
+rlPhdModuleStackUnit OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of the stack unit"
+    ::= { rlPhdModuleEntry 1 }
+
+rlPhdModuleIndex OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of the module in its stack unit"
+    ::= { rlPhdModuleEntry 2 }
+
+rlPhdModuleType OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "The index for each module type"
+    ::= { rlPhdModuleEntry 3 }
+
+rlPhdModuleStartingPort OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The minimal number of the port residing on this module."
+    ::= { rlPhdModuleEntry 4 }
+
+rlPhdModuleNumberOfPorts OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of ports residing on this module."
+    ::= { rlPhdModuleEntry 5}
+
+rlPhdModuleRow OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "On which row (the uppermost being numbered 1 and the highest row
+             number asigned to the lowest row) this module resides within the
+         chassis of its stack unit."
+    ::= { rlPhdModuleEntry 6 }
+
+rlPhdModuleColumn OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "On which column (the leftmost being numbered 1 and the highest column
+         number asigned to the rightmost column) this module resides within the
+         chassis of its stack unit."
+    ::= { rlPhdModuleEntry 7 }
+
+rlPhdModuleRole OBJECT-TYPE
+    SYNTAX INTEGER {
+        standalone(1),
+        master(2),
+        backup(3),
+        slave(4)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The module role in the stack."
+   DEFVAL { standalone }
+    ::= { rlPhdModuleEntry 8 }
+
+rlPhdPortsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF RlPhdPortsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Lists the physical or physical-related attributes of ports"
+    ::= { rlPhysicalDescription 3 }
+
+rlPhdPortsEntry OBJECT-TYPE
+    SYNTAX      RlPhdPortsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "For each port, a entry describing attributes which are either
+        physical or are derived from the features of the device hardware"
+    INDEX  { rlPhdPortsIfIndex }
+   ::= { rlPhdPortsTable 1 }
+
+RlPhdPortsEntry ::= SEQUENCE {
+    rlPhdPortsIfIndex       INTEGER,
+    rlPhdPortsIfIndexName   DisplayString(SIZE(1..20)),
+    rlPhdPortsMediaType     INTEGER,
+    rlPhdPortsStackUnit     INTEGER,
+    rlPhdPortsModuleNumber  INTEGER,
+    rlPhdPortsRow           INTEGER,
+    rlPhdPortsColumn        INTEGER,
+    rlPhdConnectorType      JackType,
+    rlPhdPortHaul           INTEGER
+
+ }
+
+rlPhdPortsIfIndex OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The L2 interface number associated with this port."
+    ::= { rlPhdPortsEntry 1 }
+
+rlPhdPortsIfIndexName OBJECT-TYPE
+    SYNTAX      DisplayString(SIZE(1..20))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "The L2 interface number associated with this port, in string format
+        based on the overall hardware architecture of the device (i.e., for
+        monolithic devices just numbers, devices composed of modules (boards,
+        cards) or stackable devices composed of monolithic units in form
+        <module /stack unit number> - <port number on current module /stack
+        unit number>, stackable devices in which each unit is composed of
+        modules
+             <stack unit number> - <module number> - <port number>"
+    ::= { rlPhdPortsEntry 2 }
+
+rlPhdPortsMediaType OBJECT-TYPE
+    SYNTAX      INTEGER {copper(1), optic-fiber(2), combo(3)}
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "The media type of this port."
+    ::= { rlPhdPortsEntry 3 }
+
+rlPhdPortsStackUnit OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "The number of the slot to which this port belongs."
+    ::= { rlPhdPortsEntry 4 }
+
+rlPhdPortsModuleNumber OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "The number of the stack unit to which this port resides in."
+    ::= { rlPhdPortsEntry 5 }
+
+rlPhdPortsRow OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "On which row (the uppermost being numbered 1 and the highest row
+        number asigned to the lowest row) this port resides within its
+        module."
+    ::= { rlPhdPortsEntry 6 }
+
+rlPhdPortsColumn OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "On which column (the leftmost being numbered 1 and the highest column
+        number asigned to the rightmost column) this this port resides within its
+        module."
+    ::= { rlPhdPortsEntry 7 }
+
+rlPhdConnectorType OBJECT-TYPE
+    SYNTAX          JackType
+    MAX-ACCESS  read-only
+    STATUS          current
+    DESCRIPTION
+       "Type of connector."
+    ::= { rlPhdPortsEntry 8 }
+
+ rlPhdPortHaul OBJECT-TYPE
+    SYNTAX  INTEGER {
+        not-relevant(1),
+               short(2),
+                long(3)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+       "Distance supported by this port."
+    ::= { rlPhdPortsEntry 9 }
+
+rlPhdStackTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF RlPhdStackEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "For each stack unit there is an entry describing it in this table"
+    ::= { rlPhysicalDescription 4 }
+
+rlPhdStackEntry OBJECT-TYPE
+    SYNTAX      RlPhdStackEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A entry of this table 

@@ -1,0 +1,167 @@
+ERI-DNX-HDS3-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	MODULE-IDENTITY, OBJECT-IDENTITY, OBJECT-TYPE, Integer32,
+	Counter32, NOTIFICATION-TYPE
+		FROM SNMPv2-SMI
+    DisplayString, TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    eriMibs
+        FROM ERI-ROOT-SMI
+    devices, PortStatus, DecisionType, FunctionSwitch, 
+    LinkPortAddress, LinkCmdStatus, trapSequence, OneByteField
+        FROM ERI-DNX-SMC-MIB;
+
+eriDNXHybridDS3MIB MODULE-IDENTITY 
+      LAST-UPDATED    "200301270000Z"
+      ORGANIZATION    "Eastern Research, Inc."
+      CONTACT-INFO
+                      "Customer Service
+                Postal: Eastern Research, Inc.
+                        225 Executive Drive
+                        Moorestown, NJ 08057
+                Phone:  +1-800-337-4374
+                Email:  support@erinc.com"
+      DESCRIPTION
+              "The ERI Enterprise MIB Module for the DNX HDS3 Device."
+
+      REVISION        "200301270000Z"
+      DESCRIPTION
+              "Nevio Poljak - eri_DnxNest MIB Rev 01.2
+               Changed status of hds3PortCfgName from obsolete to current.
+               Converted history comments to MODULE-IDENTITY REVISION format."
+
+      REVISION        "200204080000Z"
+      DESCRIPTION
+              "Nevio Poljak - Software Release 14.2
+              Converted to SMIv2 format. All 8 name fields associated with
+              HDS3 Port were made obsolete."
+
+      REVISION        "200203140000Z"
+      DESCRIPTION
+              "Nevio Poljak - Software Release 14.1
+              Removed lcv(6) and los(7) as selectable errors to Insert for the
+              DS3 Framer Status Table."
+
+      REVISION        "200201040000Z"
+      DESCRIPTION
+              "Nevio Poljak - Software Release 14.1
+              Added new E1 InterNational Bit field and GR303 Facility field
+              was made obsolete."
+
+      REVISION        "200110100000Z"
+      DESCRIPTION
+              "Nevio Poljak - Software Release 13.0
+              Added new E1 National Bit field and new Tables for DS3 Framer
+              Status Counters and LIU Diagnostics"
+
+      REVISION        "200104030000Z"
+      DESCRIPTION
+              "Nevio Poljak - Software Release 12.0
+              Added new InService-OOS commands for all links."
+
+      REVISION        "200103010000Z"
+      DESCRIPTION
+              "Nevio Poljak - Software Release 11.0
+              Added new GR-303 Facility field."
+              
+      REVISION        "200009150000Z"
+      DESCRIPTION
+              "Initial Release of this MIB. - Nevio Poljak"
+
+  	::= { eriMibs 5 }
+
+-- *************************************************************************
+-- The enterprise OID will be { iso(1) org(3) dod(6) internet(1) private(4)
+--                              enterprises(1) virent(644) eri(2) dnx (4) 
+--                              devices(2), dnxHDS3(2) }
+
+-- *************************************************************************
+-- The HDS-3 card is currently controlled via the Config or Diag groups.
+-- The Configuration branch is used to perform all HDS-3 Port and Link provisioning 
+-- functions and the Diagnostic branch is used to run tests and view 
+-- associated Statistics. 
+-- *************************************************************************
+
+dnxHDS3     OBJECT IDENTIFIER 	::= { devices 2 }
+hds3Config  OBJECT IDENTIFIER 	::= { dnxHDS3 1 }
+hds3Diag    OBJECT IDENTIFIER 	::= { dnxHDS3 2 }
+
+-- *************************************************************************
+-- The following textual conventions are used in this MIB
+-- *************************************************************************
+
+DS2GroupType ::= TEXTUAL-CONVENTION
+		STATUS  current
+        DESCRIPTION
+           "Indicates the type of DS2/G.747 group type option used on the links. 
+            VT 1.5 is used to group T1 links into 7 groups of 4 for the 28 links.
+            VT 2.0 is used to group E1 links into 7 groups of 3 for the 21 links.
+            Using the VT 2.0, links divisible by 4 are skipped over and not used."
+        SYNTAX INTEGER {
+                e1(0),
+                ds1(1)
+                }
+
+-- *************************************************************************
+-- This table is the HDS-3 Port configuration table
+
+hds3PortConfigTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF HDS3PortConfigEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "This is the HDS-3 Port Configuration table which consists
+            of an entry for each of the HDS-3 cards.  The total number of
+            entries depends on the number of HDS-3 cards in the nest.
+            This is the HDS-3 DS2/G.747 Configuration table which consists
+            of an entry for each of the HDS-3 cards.  The total number of
+            entries depends on the number of HDS-3 cards in the nest."
+        ::= { hds3Config 1 }
+
+hds3PortConfigEntry OBJECT-TYPE
+        SYNTAX HDS3PortConfigEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "The conceptual row of the HDS-3 Port Configuration table. 
+            A row in this table cannot be added or deleted, only modified."
+        INDEX { hds3PortCfgAddr }
+        ::= { hds3PortConfigTable 1 }
+
+HDS3PortConfigEntry ::=
+        SEQUENCE {
+                hds3PortCfgAddr       LinkPortAddress,	-- RO
+                hds3PortCfgResource   Integer32,        -- RO
+                hds3PortCfgName       DisplayString,
+                hds3FacilityId        DisplayString,
+                hds3EquipmentId       DisplayString,
+                hds3Location          DisplayString,
+                hds3FrameId           DisplayString,
+                hds3UnitName          DisplayString,
+                hds3PortNumber        DisplayString,
+                hds3Generator         DisplayString,
+                hds3M13OpMode         INTEGER,
+                hds3RcvLoopTiming     FunctionSwitch,
+                hds3ShortCable        DecisionType,
+                hds3M13RemLoop        INTEGER,
+                hds3FEACLoopbackReq   FunctionSwitch,
+                hds3XmtAISLocalLoop   INTEGER,
+                hds3RcvAIS            INTEGER,
+                hds3XmtAIS            INTEGER,
+                hds3DS2Group1         DS2GroupType, 
+                hds3DS2Group2         DS2GroupType,
+                hds3DS2Group3         DS2GroupType,
+                hds3DS2Group4         DS2GroupType,
+                hds3DS2Group5         DS2GroupType,
+                hds3DS2Group6         DS2GroupType,
+                hds3DS2Group7         DS2GroupType,
+                hds3CmdStatus         LinkCmdStatus
+                }
+
+hds3PortCfgAddr OBJECT-TYPE
+        SYNTAX LinkPortAddress
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This number uniquely identifies a HDS-3 T1/E1 link resource. 

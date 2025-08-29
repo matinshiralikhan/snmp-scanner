@@ -1,0 +1,165 @@
+-- 
+-- Copyright 1999 by Fore Systems, Inc. 
+-- Converted to SMIv2 rfc 2578,2579,2580 - STD 58
+--
+
+-- Copyright 1997 by Fore Systems, Inc.
+--
+-- This file contains definitions for management information for
+-- AAL5 configuration and statistics, including interface
+-- specific and connection specific tables. Objects in the interface
+-- specific table are in addition to the ifEntry maintained for
+-- every pseudo port of the AAL5 driver. The following is the mapping of the
+-- ifEntry objects into the AAL5 domain. Note that terms ingress and egress
+-- are used from the ATM domain perspective, that is ingress means path from
+-- aal5 pdus to cells (segmentation), and egress means path from cells to
+-- aal5 pdus (reassembly). Furthermore, standard object names containing
+-- 'Out' will refer to reassembly (egress), and standard object names
+-- containing 'In' will refer to segmentation (ingress)
+--
+-- ifType - value is 49 (as per rfc1573 for AAL5 interfaces)
+--
+-- ifMtu - is the same for both directions, it reflects maximum AAL5
+--       SDU size allowed over this interface
+--
+-- ifSpeed - should be set to the theoretical maximum physical
+--         segmentation/reassembly rate of the interface, expressed in
+--         bits per second (every cell is presumed to carry 53 bytes of
+--         information)              
+--
+-- ifPhysAddress - usually this interface is not addressable, so this object
+--               is set to be an octet string of zero length
+--
+-- ifAdminStatus - as per rfc1573
+--
+-- ifOperStatus - as per rfc1573, note that manipulating higher hierarchy
+--                level objects (say, netmod status) may cause this object
+--                to change its value
+--
+-- ifLastChange - system time when this interface was initialized;
+--
+-- ifOutOctets
+-- ifInOctets - total number of octets received and transmitted over
+--             this interface, atm cell headers excluded for all but
+--             OAM cells
+--
+-- ifOutUcastPkts
+-- ifInUcastPkts - total number of PDUs segmented and reassembled over
+--                this interface, OAM cells are considered to be packets
+--
+-- ifOutNUcastPkts
+-- ifInNUcastPkts - these objects when requested return 0
+--
+-- ifOutDiscards - total number of PDUs discarded over this interface
+--               in egress direction, which is an aggregate of discards due
+--               to different reassembly errors - i.e. length errors, crc
+--               errors, oversized pdus
+--
+-- ifInDiscards - total number of AAL5 PDUs discarded over this
+--               interface in ingress direction, for instance due to
+--               exceeding maximum pdu size 
+--
+-- ifOutErrors - will return the same value as ifOutDiscards
+--
+-- ifOutUnknownProtos - will always be returned as 0
+--
+-- ifInErrors - will return the same value as ifInDiscards
+--
+-- ifInQLen - not supported
+--
+-- ifSpecific - not supported
+--
+-- IMPORTANT: This MIB requires a subset of RFC 1573 MIB, namely interface
+--              table entry
+--
+--    LIST ALL IMPLEMENTATION ISSUES HERE
+--   
+--
+------------------------------------------------------------------------------
+
+
+Fore-aal5-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+          Integer32, Counter32,
+          OBJECT-TYPE, 
+          MODULE-IDENTITY                   FROM SNMPv2-SMI
+          InterfaceIndex                    FROM IF-MIB
+          frameInternetworking              FROM Fore-Common-MIB;
+
+      aal5 MODULE-IDENTITY
+          LAST-UPDATED    "9706100906Z"
+          ORGANIZATION    "FORE"
+          CONTACT-INFO    "
+                  Postal: FORE Systems Inc.
+                          1000 FORE Drive
+                          Warrendale, PA 15086-7502
+                  Tel:    +1 724 742 6900
+                  Email:  nm_mibs@fore.com
+                  Web:    http://www.fore.com"
+          DESCRIPTION
+             "This MIB module defines the FORE Systems AAL5 and EPD/PPD
+              management interface of the Mercury netmod (FUNI FR/ATM
+              interworking )"
+      ::= { frameInternetworking 5 }
+
+
+------------------------------------------------------------------
+
+-- AAL5 Virtual Channel Connection Performance Statistics Group
+--
+-- This group contains the AAL5 performance statistics of a VCC at the
+-- SAR interface
+    aal5VccTable                            OBJECT-TYPE 
+         SYNTAX                             SEQUENCE OF Aal5VccEntry
+         MAX-ACCESS                         not-accessible
+         STATUS                             current
+         DESCRIPTION
+         "This table contains AAL5 VCC performance parameters."
+         ::= { aal5 1 }
+
+    aal5VccEntry                            OBJECT-TYPE 
+         SYNTAX                             Aal5VccEntry 
+         MAX-ACCESS                         not-accessible
+         STATUS                             current
+         DESCRIPTION
+         "This list contains the AAL5 VCC performance parameters. Entries in
+          this table are indexed by ifIndex assigned to this interface and
+          vpi/vci pairs assigned to this connection by either provisioning
+          or signalling. Since this entry is associated with the
+          netmod/fabric interface, indexes are fabric VPI/VCI and fabric
+          service if index"
+         INDEX { aal5VccAtmFabServiceIfIndex, aal5VccFabVpi, aal5VccFabVci }
+         ::= { aal5VccTable 1 }
+
+         Aal5VccEntry ::= SEQUENCE {
+              aal5VccAtmFabServiceIfIndex         InterfaceIndex,
+              aal5VccFabVpi                       Integer32,
+              aal5VccFabVci                       Integer32,
+              aal5VccCrcErrs                      Counter32,
+              aal5VccSarTimeOuts                  Counter32,
+              aal5VccOverSizedPDUs                Counter32,
+              aal5VccLengthErrPDUs                Counter32,
+              aal5VccCPIErrs                      Counter32,
+              aal5VccInPDUs                       Counter32,
+              aal5VccOutPDUs                      Counter32,
+              aal5VccInOctets                     Counter32,
+              aal5VccOutOctets                    Counter32
+              } 
+
+    aal5VccAtmFabServiceIfIndex             OBJECT-TYPE 
+         SYNTAX                             InterfaceIndex 
+         MAX-ACCESS                         read-only
+         STATUS                             current
+         DESCRIPTION "ifIndex assigned to this interface."
+         ::= { aal5VccEntry 1 }
+
+    aal5VccFabVpi                           OBJECT-TYPE 
+         SYNTAX                             Integer32 
+         MAX-ACCESS                         read-only
+         STATUS                             current
+         DESCRIPTION "vpi assigned to this interface."
+         ::= { aal5VccEntry 2 }
+
+    aal5VccFabVci                           OBJECT-TYPE 
+         SYN

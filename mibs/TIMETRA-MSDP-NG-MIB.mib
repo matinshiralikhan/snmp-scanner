@@ -1,0 +1,1424 @@
+-- TIMETRA Multicast Source Discovery Protocol Management Information Base
+
+TIMETRA-MSDP-NG-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+    Unsigned32, Gauge32, Counter32, Integer32
+        FROM SNMPv2-SMI
+
+    MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+
+    RowStatus, TruthValue, TimeInterval, TimeStamp
+        FROM SNMPv2-TC
+
+    timetraSRMIBModules, tmnxSRObjs, tmnxSRNotifyPrefix,
+    tmnxSRConfs
+        FROM TIMETRA-GLOBAL-MIB
+
+    TPolicyStatementNameOrEmpty,TmnxAdminState,
+    TNamedItem, TNamedItemOrEmpty
+        FROM TIMETRA-TC-MIB
+
+    InetAddressType, InetAddress, InetAddressPrefixLength
+        FROM INET-ADDRESS-MIB
+        
+     vRtrID
+        FROM TIMETRA-VRTR-MIB;
+
+timetraMsdpNgMIBModule   MODULE-IDENTITY
+        LAST-UPDATED    "201601010000Z"
+        ORGANIZATION    "Nokia"
+        CONTACT-INFO    
+            "Nokia SROS Support
+             Web: http://www.nokia.com"
+        DESCRIPTION
+        "This is the SNMP MIB module to manage and provision MSDP
+         protocol on Nokia SROS equipment. The Multicast Source Discovery 
+         Protocol (MSDP) is used to connect multicast routing domains. It 
+         typically runs on the same router as the Protocol Independent 
+         Multicast (PIM) sparse-mode rendezvous point (RP). Each MSDP 
+         router establishes adjacencies with internal and external MSDP 
+         peers similar to the Border Gateway Protocol (BGP). These peer 
+         routers inform each other about active sources within the domain.
+         When they detect active sources, the routers can send PIM 
+         sparse-mode explicit join messages to the active source.
+
+         Copyright 2014-2016 Nokia. All rights reserved.
+         Reproduction of this document is authorized on the condition that
+         the foregoing copyright notice is included.
+
+         This SNMP MIB module (Specification) embodies Nokia's
+         proprietary intellectual property.  Nokia retains
+         all title and ownership in the Specification, including any
+         revisions.
+
+         Nokia grants all interested parties a non-exclusive
+         license to use and distribute an unmodified copy of this
+         Specification in connection with management of Nokia
+         products, and without fee, provided this copyright notice and
+         license appear on all copies.
+
+         This Specification is supplied 'as is', and Nokia
+         makes no warranty, either express or implied, as to the use,
+         operation, condition, or performance of the Specification."
+
+--
+--  Revision History
+--
+        REVISION                 "201601010000Z"
+        DESCRIPTION              "Rev 14.0               1 Jan 2016 00:00
+                                  14.0 release of the TIMETRA-MSDP-MIB."
+
+        REVISION                 "201411010000Z"
+        DESCRIPTION              "Rev 0.1                1 Nov 2014 00:00
+                                  Initial version of the TIMETRA-MSDP-MIB."
+
+        ::= { timetraSRMIBModules 104 }
+
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--  Nokia 7xx0 SR series multicast source distribution protocol objects
+--
+
+tmnxMsdpNgObjects             OBJECT IDENTIFIER ::= { tmnxSRObjs 104 }
+tmnxMsdpNgGlobals             OBJECT IDENTIFIER ::= { tmnxMsdpNgObjects 1 }
+tmnxMsdpNgConformance       OBJECT IDENTIFIER ::= { tmnxSRConfs 104 }
+tmnxMsdpNgCompliances OBJECT IDENTIFIER ::= { tmnxMsdpNgConformance 1 }
+tmnxMsdpNgGroups       OBJECT IDENTIFIER ::= { tmnxMsdpNgConformance 2 }
+
+tmnxMsdpNgNotifyPrefix OBJECT IDENTIFIER ::= { tmnxSRNotifyPrefix 104 }
+    tmnxMsdpNgNotifications OBJECT IDENTIFIER ::= { tmnxMsdpNgNotifyPrefix 0 }
+
+-- ------------------------------------------------
+-- mib objects
+-- ------------------------------------------------
+
+--
+-- The PIM-NG General Table
+--
+tmnxMsdpNgGeneralTableLstChanged OBJECT-TYPE
+    SYNTAX       TimeStamp
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgGeneralTableLstChanged indicates the sysUpTime
+         at the time of the last modification of an entry in the
+         tmnxMsdpNgGeneralTable.
+
+         If no changes were made to the table since the last re-initialization
+         of the local network management subsystem, then this object
+         contains a zero value."
+    ::= { tmnxMsdpNgGlobals 1 }
+
+tmnxMsdpNgGeneralTable   OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxMsdpNgGeneralEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxMsdpNgGeneralTable contains objects for general control and
+         management of the MSDP protocol instance within a virtual router."
+    ::= { tmnxMsdpNgObjects 2 }
+
+tmnxMsdpNgGeneralEntry   OBJECT-TYPE
+    SYNTAX      TmnxMsdpNgGeneralEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents an instance of the MSDP protocol running
+         within a virtual router.  Entries in this table cannot be 
+         created and deleted via SNMP SET operations."
+    INDEX { vRtrID }
+    ::= { tmnxMsdpNgGeneralTable 1 }
+
+TmnxMsdpNgGeneralEntry ::= SEQUENCE {
+         tmnxMsdpNgMaxActiveSources             Integer32,
+         tmnxMsdpNgMsgRcvRate                   Unsigned32,
+         tmnxMsdpNgMsgRcvRateTime               Unsigned32,
+         tmnxMsdpNgMsgRcvRateThd                Gauge32,
+         tmnxMsdpNgDataEncapsulation            TruthValue,
+         tmnxMsdpNgAdminState                   TmnxAdminState,
+         tmnxMsdpNgExportPolicy1                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgExportPolicy2                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgExportPolicy3                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgExportPolicy4                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgExportPolicy5                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgImportPolicy1                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgImportPolicy2                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgImportPolicy3                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgImportPolicy4                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgImportPolicy5                TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgLocalAddressType             InetAddressType,
+         tmnxMsdpNgLocalAddress                 InetAddress,
+         tmnxMsdpNgStatusPeerCount              Gauge32,
+         tmnxMsdpNgStatusPeersEstablished       Gauge32,
+         tmnxMsdpNgStatusSACount                Gauge32,
+         tmnxMsdpNgStatusLastTimeUp             TimeStamp,
+         tmnxMsdpNgStatusActSrcLimExceed        Counter32,
+         tmnxMsdpNgRpfLookupSequence            INTEGER,
+         tmnxMsdpNgSACacheLifetime              Unsigned32,
+         tmnxMsdpNgSARejectExportPolicy         Counter32,
+         tmnxMsdpNgSARejectImportPolicy         Counter32
+         }
+
+tmnxMsdpNgMaxActiveSources OBJECT-TYPE
+    SYNTAX     Integer32  (-1|0..1000000)
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgMaxActiveSources specifies the maximum 
+       number of source active messages that will be accepted by MSDP. This
+       effectively controls the number of source active messages that can 
+       be stored on the system. 
+
+       By default, no limit is placed on the number of source active 
+       messages and this is specified by the value '-1'.  A value of
+       '0' means that no source active messages will be accepted."
+    DEFVAL { -1 }
+    ::= { tmnxMsdpNgGeneralEntry 1 }
+
+tmnxMsdpNgMsgRcvRate OBJECT-TYPE
+    SYNTAX     Unsigned32 (0|10..10000)
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgMsgRcvRate specifies the  number of  MSDP 
+       messages (including source active messages) that are read from the
+       TCP session per tmnxMsdpNgMsgRcvRateTime seconds.
+
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value '0'.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgMsgRcvRateThd
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until
+       tmnxMsdpNgMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgGeneralEntry 2 }
+
+tmnxMsdpNgMsgRcvRateTime OBJECT-TYPE
+    SYNTAX     Unsigned32 (0|1..600)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgMsgRcvRateTime specifies the time in seconds 
+       that together with tmnxMsdpNgMsgRcvRate defines the number of  MSDP 
+       messages (including source active messages) that are read from the
+       TCP session within the configured number of seconds.
+
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value '0'.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgMsgRcvRateThd
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until 
+       tmnxMsdpNgMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgGeneralEntry 3 }
+
+tmnxMsdpNgMsgRcvRateThd OBJECT-TYPE
+    SYNTAX     Gauge32 (0|1..1000000)
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgMsgRcvRateThd specifies the number of 
+       MSDP messages that can be processed before tmnxMsdpNgMsgRcvRate is 
+       set. This is useful during system startup and initialization. 
+
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value '0'.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgMsgRcvRateThd
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until
+       tmnxMsdpNgMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgGeneralEntry 4 }
+
+tmnxMsdpNgDataEncapsulation OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgDataEncapsulation is used to configure a 
+       rendezvous point (RP) using MSDP to encapsulate multicast data 
+       received in MSDP register messages inside forwarded MSDP 
+       source-active messages.
+
+       By default data encapsulation is enabled."
+    DEFVAL { true }
+    ::= { tmnxMsdpNgGeneralEntry 5 }
+
+tmnxMsdpNgAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgAdminState specifies the desired administrative
+       state for MSDP. When MSDP is 'outOfService' the operational state of
+       MSDP as well as the operational state of other entities under it, 
+       like peer or peer group is also disabled."
+    DEFVAL { inService }
+    ::= { tmnxMsdpNgGeneralEntry 6 }
+
+tmnxMsdpNgExportPolicy1 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgExportPolicy1 specifies the first export policy to
+       export Source Active (SA) state from the SA list into MSDP.  
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 7 }
+
+tmnxMsdpNgExportPolicy2 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgExportPolicy2 specifies the second export policy 
+       to export Source Active (SA) state from the SA list into MSDP.  
+       
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 8 }
+
+tmnxMsdpNgExportPolicy3 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgExportPolicy3 specifies the third export policy to 
+       export Source Active (SA) state from the SA list into MSDP.  
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 9 }
+
+tmnxMsdpNgExportPolicy4 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgExportPolicy4 specifies the fourth export policy 
+       to export Source Active (SA) state from the SA list into MSDP.  
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 10 }
+
+tmnxMsdpNgExportPolicy5 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgExportPolicy5 specifies the fifth export policy to 
+       export Source Active (SA) state from the SA list into MSDP.  
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 11 }
+
+tmnxMsdpNgImportPolicy1 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgImportPolicy1 specifies the first import policy to 
+       import Source Active (SA) state from the SA list into MSDP.
+
+       By default no import policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 12 }
+
+tmnxMsdpNgImportPolicy2 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgImportPolicy2 specifies the second import policy  
+       to import Source Active (SA) state from the SA list into MSDP.
+
+       By default no import policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 13 }
+
+tmnxMsdpNgImportPolicy3 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgImportPolicy3 specifies the third import policy to 
+       import Source Active (SA) state from the SA list into MSDP. 
+
+       By default no import policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 14 }
+
+tmnxMsdpNgImportPolicy4 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgImportPolicy4 specifies the fourth import policy 
+       to import Source Active (SA) state from the SA list into MSDP.   
+
+       By default no import policies are applied and all SA entries are 
+       announced."    
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 15 }
+
+tmnxMsdpNgImportPolicy5 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgImportPolicy5 specifies the fifth import policy to 
+       import Source Active (SA) state from the SA list into MSDP.
+
+       By default no import policies are applied and all SA entries are 
+       announced."    
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 16 }
+
+tmnxMsdpNgLocalAddressType OBJECT-TYPE
+     SYNTAX     InetAddressType
+     MAX-ACCESS read-write
+     STATUS     current
+     DESCRIPTION
+       "The value of tmnxMsdpNgLocalAddressType specifies the type of
+        tmnxMsdpNgLocalAddress."
+     DEFVAL { unknown }  
+     ::= { tmnxMsdpNgGeneralEntry 17 }   
+
+tmnxMsdpNgLocalAddress OBJECT-TYPE
+    SYNTAX     InetAddress(SIZE (0|4|16))
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgLocalAddress is used to configure the local 
+       end of a MSDP session. In order for MSDP to function at least one 
+       peer must be configured.  When configuring a peer, the local end 
+       of the MSDP session must be configured.  This address is used to 
+       validate incoming connections to the peer and to establish 
+       connections to the remote peer.
+      
+       By default no local address is configured."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgGeneralEntry 18 }
+
+tmnxMsdpNgStatusPeerCount   OBJECT-TYPE
+   SYNTAX       Gauge32
+   MAX-ACCESS   read-only
+   STATUS       current
+   DESCRIPTION
+       "The value of tmnxMsdpNgStatusPeerCount indicates the number  
+        of configured peers."
+   ::= { tmnxMsdpNgGeneralEntry 19 }
+
+tmnxMsdpNgStatusPeersEstablished   OBJECT-TYPE
+   SYNTAX       Gauge32
+   MAX-ACCESS   read-only
+   STATUS       current
+   DESCRIPTION
+       "The value of tmnxMsdpNgStatusPeersEstablished indicates the number  
+        of peers in established state."
+   ::= { tmnxMsdpNgGeneralEntry 20 }
+
+tmnxMsdpNgStatusSACount   OBJECT-TYPE
+   SYNTAX       Gauge32
+   MAX-ACCESS   read-only
+   STATUS       current
+   DESCRIPTION
+       "The value of tmnxMsdpNgStatusSACount indicates the number of source
+        active configured in cache."
+   ::= { tmnxMsdpNgGeneralEntry 21 }
+
+tmnxMsdpNgStatusLastTimeUp OBJECT-TYPE
+    SYNTAX       TimeStamp
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgStatusLastTimeUp indicates the last time the 
+         protocol was enabled."
+    ::= { tmnxMsdpNgGeneralEntry 22 }
+
+tmnxMsdpNgStatusActSrcLimExceed OBJECT-TYPE
+    SYNTAX       Counter32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgStatusActSrcLimExceed indicates the number
+         of times the global active source limit has been exceeded."
+    ::= { tmnxMsdpNgGeneralEntry 23 }
+
+tmnxMsdpNgRpfLookupSequence OBJECT-TYPE
+    SYNTAX      INTEGER {
+                          mucastRouteTable (0),
+                          ucastRouteTable (1),
+                          both (2)
+                }
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "tmnxMsdpNgRpfLookupSequence is used to configure the sequence of 
+        route tables that MSDP uses for finding a Reverse Path Forwarding(RPF)
+        interface for a particular multicast route.
+
+        'mucastRouteTable' is the unicast route table to be used only by 
+        multicast protocols(MSDP) which will contain routes submitted by 
+        multi-protocol BGP, ISIS and OSPF. 
+
+        'ucastRouteTable' is the regular unicast route table which will contain
+        routes submitted by all the unicast routing protocols. By default, 
+        only the 'ucastRouteTable' is looked up by MSDP for calculating RPF 
+        interface towards the source/rendezvous point. However the operator can
+        specify the following:
+        a) Use unicast route table only
+        b) Use multicast unicast route table only or
+        c) Use both the route tables.
+
+        In case of (c), MSDP will always lookup first in the 'mucastRouteTable'
+        and if there is a route, it will use it. If MSDP does not find a 
+        route in the first lookup, it will try to find it in the 
+        'ucastRouteTable'."
+    DEFVAL { ucastRouteTable }
+    ::= { tmnxMsdpNgGeneralEntry 24 }
+
+tmnxMsdpNgSACacheLifetime OBJECT-TYPE
+    SYNTAX     Unsigned32 (90..600)
+    UNITS      "seconds"
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+       "The value of tmnxMsdpNgSACacheLifetime specifies lifetime given to 
+        SA cache entries in seconds when created or refreshed. 
+
+        This object does not measure time per se; instead, it is the
+        delta from the time at which an SA message is received at
+        which it should be expired if not refreshed. (i.e., it is
+        the value of tmnxMsdpNgSAExpiryTime immediately after
+        receiving an SA message applying to that row.)"
+    DEFVAL { 90 }
+    ::= { tmnxMsdpNgGeneralEntry 25 }
+
+tmnxMsdpNgSARejectExportPolicy OBJECT-TYPE
+    SYNTAX       Counter32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgSARejectExportPolicy indicates number of 
+         SA messages that were not sent due to export policy."
+    ::= { tmnxMsdpNgGeneralEntry 26 }
+
+tmnxMsdpNgSARejectImportPolicy OBJECT-TYPE
+    SYNTAX       Counter32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgSARejectImportPolicy indicates number of 
+         SA messages that were rejected due to import policy."
+    ::= { tmnxMsdpNgGeneralEntry 27 }
+
+--
+-- The MSDP Peer table
+--
+tmnxMsdpNgPeerTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF TmnxMsdpNgPeerEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "The tmnxMsdpNgPeerTable table provides information on the properties 
+       of a MSDP peer."
+    ::= { tmnxMsdpNgObjects 3 }
+
+tmnxMsdpNgPeerEntry OBJECT-TYPE
+    SYNTAX     TmnxMsdpNgPeerEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "tmnxMsdpNgPeerEntry represents a row entry in tmnxMsdpNgPeerTable for a
+       MSDP peer.
+
+       Entries can be created and deleted via SNMP SET operations through 
+       tmnxMsdpNgPeerRowStatus. "
+    INDEX    {
+                vRtrID,
+                tmnxMsdpNgPeerAddressType, 
+                tmnxMsdpNgPeerAddress 
+             }
+    ::= { tmnxMsdpNgPeerTable 1 }
+
+TmnxMsdpNgPeerEntry ::= SEQUENCE {
+         tmnxMsdpNgPeerAddressType              InetAddressType,
+         tmnxMsdpNgPeerAddress                  InetAddress,
+         tmnxMsdpNgPeerRowStatus                RowStatus,
+         tmnxMsdpNgPeerMaxActiveSources         Integer32, 
+         tmnxMsdpNgPeerMsgRcvRate               Unsigned32,
+         tmnxMsdpNgPeerMsgRcvRateTime           Unsigned32,
+         tmnxMsdpNgPeerMsgRcvRateThd            Gauge32,
+         tmnxMsdpNgPeerAuthKey                  OCTET STRING,
+         tmnxMsdpNgPeerAuthKeyEncrypted         TruthValue,
+         tmnxMsdpNgPeerDefaultPeer              TruthValue,
+         tmnxMsdpNgPeerAdminState               TmnxAdminState,
+         tmnxMsdpNgPeerExportPolicy1            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerExportPolicy2            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerExportPolicy3            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerExportPolicy4            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerExportPolicy5            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerImportPolicy1            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerImportPolicy2            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerImportPolicy3            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerImportPolicy4            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerImportPolicy5            TPolicyStatementNameOrEmpty,
+         tmnxMsdpNgPeerLocalAddressType         InetAddressType,
+         tmnxMsdpNgPeerLocalAddress             InetAddress,
+         tmnxMsdpNgPeerState                    INTEGER,
+         tmnxMsdpNgPeerLastUpOrDown             TimeStamp,
+         tmnxMsdpNgPeerConRetry                 Counter32,
+         tmnxMsdpNgPeerStateTimer               Unsigned32,
+         tmnxMsdpNgPeerTimeout                  Unsigned32,
+         tmnxMsdpNgPeerSAAccepted               Gauge32,
+         tmnxMsdpNgPeerSARx                     Gauge32,
+         tmnxMsdpNgPeerLastASLimit              TimeStamp,
+         tmnxMsdpNgPeerOperLclAddrType          InetAddressType,
+         tmnxMsdpNgPeerOperLclAddr              InetAddress              
+         }
+
+tmnxMsdpNgPeerAddressType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerAddressType indicates the type of 
+       tmnxMsdpNgPeerAddress."
+    ::= { tmnxMsdpNgPeerEntry 1 }    
+
+tmnxMsdpNgPeerAddress OBJECT-TYPE
+    SYNTAX     InetAddress(SIZE (0|4|16))
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerAddress indicates the address of the MSDP 
+       peer."
+    ::= { tmnxMsdpNgPeerEntry 2 }    
+
+tmnxMsdpNgPeerRowStatus  OBJECT-TYPE
+    SYNTAX     RowStatus
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "tmnxMsdpNgPeerRowStatus is the object used for creating and deleting 
+       row entries in this table."
+    ::= { tmnxMsdpNgPeerEntry 3 }        
+
+tmnxMsdpNgPeerMaxActiveSources OBJECT-TYPE
+    SYNTAX     Integer32  (-1|0..1000000)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerMaxActiveSources specifies the maximum 
+       number of source active messages that will be accepted by MSDP.  
+       This effectively controls the number of active sources that
+       can be stored on the system. 
+
+       By default, no limit is placed on the number of source active 
+       messages and this is specified by the value '-1'.  A value of
+       0 means that no source active messages will be accepted."
+    DEFVAL { -1 }
+    ::= { tmnxMsdpNgPeerEntry 4 }
+
+tmnxMsdpNgPeerMsgRcvRate OBJECT-TYPE
+    SYNTAX     Unsigned32 (0|10..10000)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerMsgRcvRate specifies the  number of  MSDP
+       messages (including source active messages) that are read from the
+       TCP session per tmnxMsdpNgPeerMsgRcvRateTime seconds.
+      
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value 0.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgPeerMsgRcvRateThd 
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until 
+       tmnxMsdpNgPeerMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgPeerEntry 5 }
+
+tmnxMsdpNgPeerMsgRcvRateTime OBJECT-TYPE
+    SYNTAX     Unsigned32 (0|1..600)
+    UNITS      "seconds"
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerMsgRcvRateTime specifies the time in seconds
+       that together with tmnxMsdpNgPeerMsgRcvRate defines the number of 
+       MSDP messages (including source active messages) that are read from
+       the TCP session within the configured number of seconds.
+
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value 0.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgPeerMsgRcvRateThd
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until 
+       tmnxMsdpNgPeerMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgPeerEntry 6 }
+
+tmnxMsdpNgPeerMsgRcvRateThd OBJECT-TYPE
+    SYNTAX     Gauge32 (0|1..1000000)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerMsgRcvRateThd specifies the number of 
+       MSDP messages that can be processed before tmnxMsdpNgPeerMsgRcvRate is 
+       set.  This is useful during system startup and initialization. 
+
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value 0.
+
+       Once the number of MSDP packets defined in 
+       tmnxMsdpNgPeerMsgRcvRateThd have been processed the rate of all 
+       other MSDP packets is rate limited by no longer accepting messages
+       from the TCP session until tmnxMsdpNgPeerMsgRcvRateTime seconds have 
+       elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgPeerEntry 7 }
+    
+tmnxMsdpNgPeerAuthKey OBJECT-TYPE 
+    SYNTAX      OCTET STRING (SIZE (0..256)) 
+    MAX-ACCESS  read-create 
+    STATUS      current 
+    DESCRIPTION 
+      "The value of tmnxMsdpNgPeerAuthKey specifies the authentication 
+       key to be used for a specific MSDP peering session.  Authentication 
+       is done using the MD-5 message based digest protocol.  Authentication 
+       cannot be configured globally and can be applied per peer only.  
+       The authentication key can be any combination of letters or numbers.
+       Note that the string may contain embedded nulls.
+
+       By default, all MSDP messages are accepted and the MD5 signature 
+       option authentication key is disabled"
+    DEFVAL { ''H }    
+    ::= { tmnxMsdpNgPeerEntry 8 } 
+
+tmnxMsdpNgPeerAuthKeyEncrypted  OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+      "When the value of tmnxMsdpNgPeerAuthKeyEncrypted is 'true', the
+       password specified by tmnxMsdpNgPeerAuthKey is in the encrypted
+       form.
+
+       When the value of tmnxMsdpNgPeerAuthKeyEncrypted is 'false', the
+       password specified by tmnxMsdpNgPeerAuthKey is in plain text.
+
+       tmnxMsdpNgPeerAuthKey and tmnxMsdpNgPeerAuthKeyEncrypted, which indicates
+       whether or not the password string is encrypted, must be set
+       together in the same SNMP request PDU or else the set request
+       will fail with an inconsistentValue error."
+    DEFVAL { true }
+    ::= { tmnxMsdpNgPeerEntry 9 }
+
+tmnxMsdpNgPeerDefaultPeer OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerDefaultPeer is used to configure a peer as
+       the default Msdp peer due to which all source-active messages 
+       from the peer will be accepted without the usual 
+       peer-reverse-path-forwarding (RPF) check."           
+    DEFVAL { false }
+    ::= { tmnxMsdpNgPeerEntry 10 }
+
+tmnxMsdpNgPeerAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerAdminState specifies the desired administrative
+       state for a MSDP peer. When a MSDP peer is 'outOfService' the 
+       operational state of MSDP as well as the operational state of other
+       entities under it, like peer group is also disabled.  
+
+       By default, the state of a MSDP peer is 'inService'."
+    DEFVAL { inService }
+    ::= { tmnxMsdpNgPeerEntry 11 }
+
+tmnxMsdpNgPeerExportPolicy1 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerExportPolicy1 specifies the export policy 
+       to export Source Active (SA) state from the SA list into MSDP.  
+       A maximum of five policy names can be specified. 
+       tmnxMsdpNgPeerExportPolicy1 specifies policy number 1 at the protocol
+       level. 
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 12 }
+
+tmnxMsdpNgPeerExportPolicy2 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerExportPolicy2 specifies the export policy 
+       to export Source Active (SA) state from the SA list into MSDP.  
+       tmnxMsdpNgPeerExportPolicy2 specifies policy number 2 at the protocol
+       level. 
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 13 }
+
+tmnxMsdpNgPeerExportPolicy3 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerExportPolicy3 specifies the export policy 
+       to export Source Active (SA) state from the SA list into MSDP.  
+       tmnxMsdpNgPeerExportPolicy3 specifies policy number 3 at the protocol 
+       level. 
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 14 }
+
+tmnxMsdpNgPeerExportPolicy4 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerExportPolicy4 specifies the export policy 
+       to export Source Active (SA) state from the SA list into MSDP.  
+       tmnxMsdpNgPeerExportPolicy4 specifies policy number 4 at the protocol
+       level. 
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 15 }
+
+tmnxMsdpNgPeerExportPolicy5 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerExportPolicy5 specifies the export policy 
+       to export Source Active (SA) state from the SA list into MSDP. 
+       tmnxMsdpNgPeerExportPolicy1 specifies policy number 5 at the protocol
+       level. 
+
+       By default no export policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 16 }
+
+tmnxMsdpNgPeerImportPolicy1 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerImportPolicy1 specifies the import policy 
+       to import Source Active (SA) state from the SA list into MSDP.  A 
+       maximum of five policy names can be specified.  
+       tmnxMsdpNgPeerImportPolicy1 specifies policy number 1 at the protocol
+       level. 
+
+       By default no import policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 17 }
+
+tmnxMsdpNgPeerImportPolicy2 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerImportPolicy2 specifies the import policy
+       to import Source Active (SA) state from the SA list into MSDP. 
+       tmnxMsdpNgPeerImportPolicy2 specifies policy number 2 at the protocol
+       level. 
+
+       By default no import policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 18 }
+
+tmnxMsdpNgPeerImportPolicy3 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerImportPolicy3 specifies the import policy 
+       to import Source Active (SA) state from the SA list into MSDP.  
+       tmnxMsdpNgPeerImportPolicy3 specifies policy number 3 at the protocol
+       level. 
+
+       By default no import policies are applied and all SA entries are 
+       announced."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 19 }
+
+tmnxMsdpNgPeerImportPolicy4 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerImportPolicy4 specifies the import policy 
+       to import Source Active (SA) state from the SA list into MSDP.  
+       tmnxMsdpNgPeerImportPolicy4 specifies policy number 4 at the protocol
+       level. 
+
+       By default no import policies are applied and all SA entries are 
+       announced."    
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 20 }
+
+tmnxMsdpNgPeerImportPolicy5 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerImportPolicy5 specifies the import policy 
+       to import Source Active (SA) state from the SA list into MSDP.  
+       tmnxMsdpNgPeerImportPolicy5 specifies policy number 5 at the protocol
+       level. 
+
+       By default no import policies are applied and all SA entries are 
+       announced."  
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 21 }
+
+tmnxMsdpNgPeerLocalAddressType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerLocalAddressType is used to configure the 
+       type of tmnxMsdpNgPeerLocalAddress."
+    DEFVAL { unknown }     
+    ::= { tmnxMsdpNgPeerEntry 22 }
+
+tmnxMsdpNgPeerLocalAddress OBJECT-TYPE
+    SYNTAX     InetAddress(SIZE (0|4|16))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerLocalAddress is used to configure the 
+       local end of a MSDP session. In order for MSDP to function at least
+       one peer must be configured.  When configuring a peer,  the local 
+       end of the MSDP session must be configured.  This address is used 
+       to validate incoming connections to the peer and to establish 
+       connections to the remote peer.
+       
+       By default no local address is configured."
+    DEFVAL { ''H }  -- the empty string
+    ::= { tmnxMsdpNgPeerEntry 23 }
+
+tmnxMsdpNgPeerState OBJECT-TYPE
+    SYNTAX       INTEGER {
+                   listen (0),
+                   established (1),
+                   inactive (2),
+                   disabled (3),
+                   connecting (4)
+                 }
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerState indicates the status of the 
+         connection."
+    ::= { tmnxMsdpNgPeerEntry 24 }
+
+tmnxMsdpNgPeerLastUpOrDown OBJECT-TYPE
+    SYNTAX       TimeStamp
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerLastUpOrDown indicates the time at 
+         which the most recent peer-state change occurred."
+    ::= { tmnxMsdpNgPeerEntry 25 }
+
+tmnxMsdpNgPeerConRetry OBJECT-TYPE
+    SYNTAX       Counter32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerConRetry indicates number 
+         of peer connection retry attempts."
+    ::= { tmnxMsdpNgPeerEntry 26 }
+
+tmnxMsdpNgPeerStateTimer OBJECT-TYPE
+    SYNTAX       Unsigned32
+    UNITS        "seconds"
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerStateTimer indicates the 
+         number of seconds to wait before another message is sent to
+         a peer."
+    ::= { tmnxMsdpNgPeerEntry 27 }
+
+tmnxMsdpNgPeerTimeout OBJECT-TYPE
+    SYNTAX       Unsigned32
+    UNITS        "seconds"
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerTimeout indicates the number 
+         of seconds to wait for a response from the peer before declaring 
+         the peer unavailable."
+    ::= { tmnxMsdpNgPeerEntry 28 }
+
+tmnxMsdpNgPeerSAAccepted OBJECT-TYPE
+    SYNTAX       Gauge32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerSAAccepted indicates the number of 
+         entries in the source-active cache accepted from the peer."
+    ::= { tmnxMsdpNgPeerEntry 29 }
+
+tmnxMsdpNgPeerSARx OBJECT-TYPE
+    SYNTAX       Gauge32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerSARx indicates the number of 
+         entries in the source-active cache received by the peer."
+    ::= { tmnxMsdpNgPeerEntry 30 }
+
+tmnxMsdpNgPeerLastASLimit OBJECT-TYPE
+    SYNTAX       TimeStamp
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerLastASLimit indicates the time
+         that the last active source limit was triggered."
+    ::= { tmnxMsdpNgPeerEntry 31 }
+
+tmnxMsdpNgPeerOperLclAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerOperLclAddrType indicates the address type of 
+       tmnxMsdpNgPeerOperLclAddr."    
+    ::= { tmnxMsdpNgPeerEntry 32 }
+
+tmnxMsdpNgPeerOperLclAddr OBJECT-TYPE
+    SYNTAX     InetAddress(SIZE (0|4|16))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerOperLclAddr indicates the operational value of 
+       the local address."
+    ::= { tmnxMsdpNgPeerEntry 33 }
+
+--
+-- The MSDP Peer Group table
+--
+
+tmnxMsdpNgPeerGroupTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF TmnxMsdpNgPeerGroupEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "The tmnxMsdpNgPeerGroupTable provides a listing of all MSDP Peer 
+       Groups."
+    ::= { tmnxMsdpNgObjects 4 }
+
+tmnxMsdpNgPeerGroupEntry OBJECT-TYPE
+    SYNTAX     TmnxMsdpNgPeerGroupEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "tmnxMsdpNgPeerGroupEntry represents a MSDP Peer Group. Entries can be
+       created and deleted via SNMP SET operations."
+    INDEX   { 
+                vRtrID,
+                tmnxMsdpNgPeerGroupName
+            }
+    ::= { tmnxMsdpNgPeerGroupTable 1 }
+
+TmnxMsdpNgPeerGroupEntry ::= SEQUENCE {
+        tmnxMsdpNgPeerGroupName                 TNamedItem,
+        tmnxMsdpNgPeerGroupRowStatus            RowStatus,
+        tmnxMsdpNgPeerGroupMsgRcvRate           Unsigned32,
+        tmnxMsdpNgPeerGrpMsgRcvRateTime         Unsigned32,
+        tmnxMsdpNgPeerGroupMsgRcvRateThd        Gauge32,
+        tmnxMsdpNgPeerGroupAdminState           TmnxAdminState,
+        tmnxMsdpNgPeerGroupExportPolicy1        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupExportPolicy2        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupExportPolicy3        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupExportPolicy4        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupExportPolicy5        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupImportPolicy1        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupImportPolicy2        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupImportPolicy3        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupImportPolicy4        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupImportPolicy5        TPolicyStatementNameOrEmpty,
+        tmnxMsdpNgPeerGroupLocalAddrType        InetAddressType,
+        tmnxMsdpNgPeerGroupLocalAddress         InetAddress,
+        tmnxMsdpNgPeerGroupMode                 INTEGER,
+        tmnxMsdpNgPeerGroupMaxActSources        Integer32,
+        tmnxMsdpNgPeerGroupActMsgsExMax         Counter32,
+        tmnxMsdpNgPeerGrpSARejExpPolicy         Counter32,
+        tmnxMsdpNgPeerGrpSARejImpPolicy         Counter32
+   }
+
+tmnxMsdpNgPeerGroupName OBJECT-TYPE
+    SYNTAX     TNamedItem
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerGroupName indicates the peer group name."
+    ::= { tmnxMsdpNgPeerGroupEntry 1 }
+
+tmnxMsdpNgPeerGroupRowStatus  OBJECT-TYPE
+    SYNTAX     RowStatus
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "tmnxMsdpNgPeerGroupRowStatus is the object used for creating and deleting 
+       row entries in this table."
+    ::= { tmnxMsdpNgPeerGroupEntry 2 }      
+    
+tmnxMsdpNgPeerGroupMsgRcvRate OBJECT-TYPE
+    SYNTAX     Unsigned32 (0|10..10000)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupMsgRcvRate specifies the  number of 
+       MSDP messages (including source active messages) that are read from
+       the TCP session per tmnxMsdpNgMsgRcvRateTime seconds
+
+       By default, no MSDP messages are read from the TCP session 
+       and this is specified by the value 0.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgMsgRcvRateThd
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until 
+       tmnxMsdpNgMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgPeerGroupEntry 3 }
+
+tmnxMsdpNgPeerGrpMsgRcvRateTime OBJECT-TYPE
+    SYNTAX     Unsigned32 (0|1..600)
+    UNITS      "seconds"
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGrpMsgRcvRateTime specifies the maximum 
+       number of source active messages that will be accepted by MSDP.
+       This effectively controls the number of source active messages that can be
+       stored on the system. By default, no MSDP messages are read from the
+       TCP session and this is specified by the value 0.
+
+       Once the number of MSDP packets defined in 
+       tmnxMsdpNgPeerGroupMsgRcvRateThd have been processed the rate of all 
+       other MSDP packets is rate limited by no longer accepting messages 
+       from the TCP session until tmnxMsdpNgPeerGrpMsgRcvRateTime seconds have 
+       elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgPeerGroupEntry 4 }
+
+tmnxMsdpNgPeerGroupMsgRcvRateThd OBJECT-TYPE
+    SYNTAX     Gauge32 (0|1..1000000)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupMsgRcvRateThd specifies the 
+       number of MSDP messages that can be processed before 
+       tmnxMsdpNgPeerGroupMsgRcvRate is set.  This is useful during system 
+       startup and initialization. 
+
+       By default, no MSDP messages are read from the TCP session and this
+       is specified by the value 0.
+
+       Once the number of MSDP packets defined in tmnxMsdpNgPeerGroupMsgRcvRateThd 
+       have been processed the rate of all other MSDP packets is rate 
+       limited by no longer accepting messages from the TCP session until
+       tmnxMsdpNgPeerGrpMsgRcvRateTime seconds have elapsed."
+    DEFVAL { 0 }
+    ::= { tmnxMsdpNgPeerGroupEntry 5 }
+
+tmnxMsdpNgPeerGroupAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupAdminState specifies the desired 
+       administrative state for a MSDP peer group. When 
+       tmnxMsdpNgPeerGroupAdminState is 'outOfService' the 
+       operational state of the MSDP peer group as well as the operational
+       state of other entities under it, like other peers is also disabled.  
+
+       By default, the state of a MSDP peer group is 'inService'."
+    DEFVAL { inService }
+    ::= { tmnxMsdpNgPeerGroupEntry 6 }
+
+tmnxMsdpNgPeerGroupExportPolicy1 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupExportPolicy1 specifies the export
+       policy number 1 at peer group level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 7 }
+
+tmnxMsdpNgPeerGroupExportPolicy2 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupExportPolicy2 specifies the export
+       policy number 2 at peer group protocol level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 8 }
+
+tmnxMsdpNgPeerGroupExportPolicy3 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupExportPolicy3 specifies the export 
+       policy number 3 at peer group protocol level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 9 }
+
+tmnxMsdpNgPeerGroupExportPolicy4 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupExportPolicy4 specifies the export 
+       policy number 4 at peer group protocol level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 10}
+
+tmnxMsdpNgPeerGroupExportPolicy5 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupExportPolicy5 specifies the export 
+       policy number 5 at peer group protocol level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 11 }
+
+tmnxMsdpNgPeerGroupImportPolicy1 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupImportPolicy1 specifies the import 
+       policy number 1  at peer group level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 12 }
+
+tmnxMsdpNgPeerGroupImportPolicy2 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupImportPolicy2 specifies the import 
+       policy number 2 at peer group level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 13 }
+
+tmnxMsdpNgPeerGroupImportPolicy3 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupImportPolicy3 specifies the import 
+       policy number 3 at peer group level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 14 }
+
+tmnxMsdpNgPeerGroupImportPolicy4 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupImportPolicy4 specifies the import 
+       policy number 4 at peer group level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 15 }
+
+tmnxMsdpNgPeerGroupImportPolicy5 OBJECT-TYPE
+    SYNTAX     TPolicyStatementNameOrEmpty
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupImportPolicy5 specifies the import 
+       policy number 5 at peer group level."
+    DEFVAL { ''H }   -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 16 }
+
+tmnxMsdpNgPeerGroupLocalAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupLocalAddrType is used to configure the 
+       type of tmnxMsdpNgPeerGroupLocalAddress."
+    DEFVAL { unknown }
+    ::= { tmnxMsdpNgPeerGroupEntry 17 }
+
+tmnxMsdpNgPeerGroupLocalAddress OBJECT-TYPE
+    SYNTAX     InetAddress(SIZE (0|4|16))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupLocalAddress is used to configure the 
+       local end of a MSDP session. In order for MSDP to function at least
+       one peer must be configured.  When configuring a peer,  the local 
+       end of the MSDP session must be configured.  This address is used 
+       to validate incoming connections to the peer and to establish 
+       connections to the remote peer.
+       
+       By default no local address is configured."
+    DEFVAL { ''H }  -- the empty string
+    ::= { tmnxMsdpNgPeerGroupEntry 18 }
+
+tmnxMsdpNgPeerGroupMode  OBJECT-TYPE
+    SYNTAX     INTEGER{
+                      standard (1),
+                      mesh-group (2)
+                      }                     
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupMode is used to configure groups of 
+       peers in a full mesh topology.
+  
+       MSDP peers can be grouped in a full-mesh topology that prevents
+       excessive flooding of source-active messages to neighboring peers. 
+       When operating in meshed mode, source-active messages received from
+       a mesh group member are always accepted but are not flooded to other
+       members of the same mesh group.  As a result, these source-active 
+       messages are only flooded to non-mesh group peers or members of 
+       other mesh groups.
+
+       By default 'standard' (non-meshed) mode is used."
+    DEFVAL { standard }
+    ::= { tmnxMsdpNgPeerGroupEntry 19}
+
+tmnxMsdpNgPeerGroupMaxActSources OBJECT-TYPE
+    SYNTAX     Integer32  (-1|0..1000000)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupMaxActSources specifies the 
+       maximum number of source active messages that will be accepted by 
+       this MSDP peer group.  This effectively controls the number of 
+       active sources that can be stored on the system. 
+
+       By default, no limit is placed on the number of source active
+       messages and this is specified by the value '-1'.  A value of
+       0 means that no source active messages will be accepted."
+    DEFVAL { -1 }
+    ::= { tmnxMsdpNgPeerGroupEntry 20 }
+
+tmnxMsdpNgPeerGroupActMsgsExMax OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+      "The value of tmnxMsdpNgPeerGroupActMsgsExMax indicates the number of 
+       source active messages received from this group that exceeded the 
+       established maximum number."
+    ::= { tmnxMsdpNgPeerGroupEntry 21 }
+
+tmnxMsdpNgPeerGrpSARejExpPolicy OBJECT-TYPE
+    SYNTAX       Counter32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerGrpSARejExpPolicy indicates the number of 
+         source active messages received from this group that were were not
+         sent due to export policy."
+    ::= { tmnxMsdpNgPeerGroupEntry 22 }
+
+tmnxMsdpNgPeerGrpSARejImpPolicy OBJECT-TYPE
+    SYNTAX       Counter32
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "The value of tmnxMsdpNgPeerGrpSARejImpPolicy indicates the number of 
+         source active messages received from this group that were rejected
+         due to import policy."
+    ::= { tmnxMsdpNgPeerGroupEntry 23 }
+
+
+tmnxMsdpNgPeerGrpPeerTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF TmnxMsdpNgPeerGrpPeerEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "The tmnxMsdpNgPeerGrpPeerTable table provides a listing of all 
+       peers under MSDP Peer Groups."
+    ::= { tmnxMsdpNgObjects 5 }
+
+tmnxMsdpNgPeerGrpPeerEntry OBJECT-TYPE
+    SYNTAX     TmnxMsdpNgPeerGrpPeerEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+      "An entry representing a peer in an MSDP Peer Group.
+       Entries can be created and deleted via SNMP SET operations."
+    INDEX   { 
+                vRtrID,
+                tmnxMsdpNgPeerGroupName, 
+                tmnxMsdpNgPeerGrpPeerAddressType, 
+                tmnxMsdpNgPeerGrpPeerAddress 
+            }
+    ::= { tmnxMsdpNgPeerGrpPeerTable 1 }
+
+TmnxMsdpNgPeerGrpPeerEntry ::= SEQUENCE {
+       tmnxMsdpNgPeerGrpPeerAddressType         InetAddressType,
+       tmnxMsdpNgPeerGrpPeerAddress             InetAddress,
+       tmnxMsdpNgPeerGrpPeerRowStatus           RowStatus,
+       tmnxMsdpNgPeerGrpPeerMaxActSrcs          Integer32, 
+       tmnxMsdpNgPeerGrpPeerMsgRcvRt            Unsigned32,
+       tmnxMsdpNgPeerGrpPeerMsgRxRtTime         Unsigned32,
+       tmnxMsdpNgPeerGrpPeerMsgRcvRtThd         Gauge32,
+       tmnxMsdpNgPeerGrpPeerAuthKey             OCTET STRING,
+       tmnxMsdpNgPeerGrpPeerAKeyEncrypt         TruthValue,
+       tmnxMsdpNgPeerGrpPeerDefaultPeer         TruthValue,
+       tmnxMsdpNgPeerGrpPeerAdminState          TmnxAdminState,
+       tmnxMsdpNgPeerGrpPeerExportPlcy1         TPolicyStatementNameOrEmpty,
+       tmnxMsdpNgPeerGrpPeerExportPlcy2         TPolicyStatementNameOrEmpty,
+       tmnxMsdpNgPeerGrpPeerExportPlcy3         TPolicyStatementNameOrEmpty,
+       tmnxMsdpNgPeerGrpPeerExportPlcy4         TPolicyStatementNameOrEmpty,
+       tmnxMsdpNgPeerGrpPeerExportPlcy5         TPolicyStatementNameOrEmpty,
+       tmnxMsdpNgPeerGrpPeerImportPlcy1         TPolicyStatementNameOrEmpty,
+       tmnxMsdpNgPee

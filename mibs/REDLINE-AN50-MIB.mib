@@ -1,0 +1,376 @@
+-- *****************************************************************
+-- Redline AN-50 MIB
+-- ECO Rev 1.00
+-- ECO Rev 1.0x
+-- Copyright (c) 2006 by Redline Communications, Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+REDLINE-AN50-MIB DEFINITIONS ::= BEGIN
+ 
+IMPORTS
+
+        IpAddress, Counter, TimeTicks, enterprises  FROM RFC1155-SMI
+        OBJECT-TYPE  FROM RFC-1212
+        TRAP-TYPE    FROM RFC-1215
+	  an50pmpLastModifiedCID,
+	  an50pmpLastMissedSsMacAddress,
+	  an50pmpLastRegisteredSsMacAddress  FROM REDLINE-AN50-PMP-V1-MIB;
+
+
+--      ORGANIZATION "Redline Communications, Inc."
+
+--      postal:  Redline Communications Inc.
+--              302 Town Centre Suite 100
+--              Markham Ontario L3R 0E8
+--              Canada
+--      phone:     +1 905 479-8344
+--      DESCRIPTION "This MIB contains Redline-defined AN-50 attributes."
+
+--      LAST-UPDATED "200307240930Z"
+--      Author: Sinisa Djurkic
+--      DESCRIPTION "New variables for PMP project intoduced."
+
+--      REVISION "200307110930Z"
+--      Author: Sinisa Djurkic
+--      DESCRIPTION "Introduced OIDs for the AN30 application."
+
+--      REVISION "200301080930Z"
+--      Author: Sinisa Djurkic
+--      DESCRIPTION "New AN-50 terminology and new powersupply trap introduced."
+
+--      REVISION  "200212121145Z"
+--      Author: Sinisa Djurkic
+--      Appreciation: Aurel Picu, Alex Parvulescu
+--      DESCRIPTION "Added scalars for front plate and chassis."
+
+--      REVISION    "200211030000Z"
+--      Author: Sinisa Djurkic
+--      Appreciation: Aurel Picu
+--      DESCRIPTION "Added scalars from mib-II interface tree."
+
+--      REVISION    "200210210000Z"
+--      Author: Sinisa Djurkic
+--      Appreciation: Aurel Picu, Claude Daniel Ndjouou
+--      DESCRIPTION "MIB overhauled, complete V1 conversion."
+
+--      REVISION    "200204090000Z"
+--      Primary Author: Claude Daniel Ndjouou, Ioan Cautil
+--      DESCRIPTION "Initial version of this MIB module."
+
+--      REVISION    "200308200000Z"
+--      Author: Bogdan Moldoveanu
+--      DESCRIPTION "Added an50GenChannelAutoScan and the trap an50ModifiedIDTrap."
+
+--      REVISION    "200401070000Z"
+--      Author: Bogdan Moldoveanu
+--      DESCRIPTION "Added an50WrlsDFSAction an50WrlsAntennaGain,an50WrlsATPEnabled and trap an50pmpRegistrationMissed "
+
+--      REVISION    "200401080000Z"
+--      Author: Bogdan Moldoveanu
+--      DESCRIPTION "Added trap an50pmpRegistrationSuccessful "
+
+--      REVISION    "200401270000Z"
+--      Author: Bogdan Moldoveanu
+--      DESCRIPTION "Added trap an50DFSEvent"
+
+--      REVISION    "200408040000Z"
+--      Author: Ioan Cautil
+--      DESCRIPTION "Completed descriptions of mib nodes"
+
+--      REVISION    "200601160000Z"
+--      Author: Mark Fairclough c/o Radu Morus
+--      DESCRIPTION "Added an50etherMgmVid and an50etherLben OIDs"
+
+-- Registration of object identifiers
+redline         OBJECT IDENTIFIER ::= { enterprises 10728 }
+redlineProducts OBJECT IDENTIFIER ::= { redline 1 }
+redlineMgmt     OBJECT IDENTIFIER ::= { redline 2 }
+redlineAn50     OBJECT IDENTIFIER ::= { redlineMgmt 16} 
+an50General     OBJECT IDENTIFIER ::= { redlineAn50 1 }
+an50Config      OBJECT IDENTIFIER ::= { redlineAn50 2 }
+an50Pm          OBJECT IDENTIFIER ::= { redlineAn50 3 }
+an50Trap        OBJECT IDENTIFIER ::= { redlineAn50 4 }
+an50LinkPmp     OBJECT IDENTIFIER ::= { redlineAn50 5 }
+
+an50GenUBR OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "Indicates the system's current uncoded burst rate. With 
+	   adaptive modulation enabled, this rate may change over time,
+         depending on the prevailing propagation conditions. "
+        ::= { an50General 1 }
+
+an50GenRFLink OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			notConnected(1), -- remote terminal not connected
+			connected(2)     -- remote terminal connected
+			}
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "connected(2) indicates  the  terminal  is  communicating  
+		 properly  to  the remote terminal. 
+             notConnected(1) indicates there is no communication with 
+		 the remote terminal."
+        ::= { an50General 2 }
+
+an50GenFrequency OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "The frequency which represents the operating channel of the link. 
+		The system can be configured to operate over 9 distinct channels."
+        ::= { an50General 3 }
+
+an50GenAllignmentMode OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			voltage (1), -- antenna alignment is done with voltage
+			buzzer (2)   -- antenna alignment is done with buzzer
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "Specifies if the antenna alignment is done with buzzer or voltage."
+        ::= { an50General 4 }
+
+an50GenEncryptionEnabled OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			no (1), -- encryption not enabled
+			yes (2) -- encryption enabled
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "Specifies if encryption is enabled or not."
+        ::= { an50General 5 }
+
+an50GenFlowControlEnabled OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			no (1), -- flow control is not enabled 
+			yes (2) -- flow control is enabled 
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "This attribute specifies if flow control is enabled or not."
+        ::= { an50General 6 }
+
+an50GenHttpAccessEnabled OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			no (1), -- Http access is not enabled 
+			yes (2) -- Http access is enabled 
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "This attribute specifies if Http Access is enabled or not."
+        ::= { an50General 7 }
+
+an50GenTelnetAccessEnabled OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			no (1), -- Telnet access is not enabled 
+			yes (2) -- Telnet access is enabled 
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "This attribute specifies if Telnet Access is enabled or not."
+        ::= { an50General 8 }
+
+an50GenTelnetPort OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "This attribute specifies the Telnet port number."
+        ::= { an50General 9 }
+
+an50GenOptionsKey OBJECT-TYPE
+        SYNTAX  OCTET STRING
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "This attribute specifies the Product Options Key."
+        ::= { an50General 10 }
+
+an50GenResetDevice OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			donothing(1), -- do not reset the AN50 terminal
+			reset(2)      -- reset the AN50 terminal
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "reset(2) indicates to reset the AN50 terminal.
+		 donothing(1) indicates do not reset AN50 terminal."
+        ::= { an50General 11 }
+
+an50GenFault OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			off (1),    -- fault LED status off
+			on (2),     -- fault LED status on
+			unknown (3) -- fault LED status unknown
+			}
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "The attribute specifies the Fault LED status of the terminal."
+        ::= { an50General 12 }
+
+an50GenTxPower OBJECT-TYPE
+        SYNTAX  INTEGER (-20 .. 20)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the actual Tx Power of the AN-50 Node in ?"
+        ::= { an50General 13 }
+
+an50GenRegisteredStations OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the actual number of configured links."
+        ::= { an50General 14 }
+
+an50GenRegisteredConnections OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the actual number of configured connections."
+        ::= { an50General 15 }
+
+an50GenActiveWirelessLinks OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the actual number of provisioned links."
+        ::= { an50General 16 }
+
+an50GenChannelAutoScan OBJECT-TYPE
+	  SYNTAX  INTEGER { 
+			no (1), -- Auto-Scanning disabled
+			yes (2) -- Auto-Scanning enabled
+			}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the Auto-Scanning feature for the channel."
+        ::= { an50General 17 }
+
+an50GenIduType OBJECT-TYPE
+	  SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the Indoor Unit Type."
+        ::= { an50General 18 }
+
+an50GenOduType OBJECT-TYPE
+	  SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+        "This object specifies the Outdoor Unit Type."
+        ::= { an50General 19 }
+
+--
+--  Ethernet Configuration Group
+--
+
+an50ConfigEther  	OBJECT IDENTIFIER ::= { an50Config 1 }
+
+an50EtherMacAddress OBJECT-TYPE
+        SYNTAX  OCTET STRING
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "This object specifies the Ethernet MAC address of the local terminal." 
+        ::= { an50ConfigEther 1 }
+
+an50EtherGateway OBJECT-TYPE
+        SYNTAX      IpAddress
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "The IP Gateway of the AN-50 This field is used to specify 
+		 the IP address of the gateway which
+             the AN-50 is communicating through the core network."
+        ::= { an50ConfigEther 2 }
+
+an50EtherPortStatus OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			down (1),   -- Ethernet Port down
+			up (2),     -- Ethernet Port up
+			unknown (3) -- Ethernet Port status unknown
+			}
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "The attribute specifies the status of the Ethernet Port of the AN50."
+        ::= { an50ConfigEther 3 }
+
+an50EtherIP OBJECT-TYPE
+        SYNTAX  IpAddress
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "The IP address of the AN-50. The default address from the factory
+		 is 192.168.25.2. For the initial set-up, the terminal should not
+		 be connected to the Internet network, i.e. the host computer should
+		 be connected directly to the terminal Ethernet port, to  avoid  address
+		 conflicts with other devices in a public network. Once the IP address
+		 has been set, the terminal can be connected to  the  core  network,  
+		 where  it  can  receive  either static  or  dynamic addressing (DHCP) 
+		 in future configuration updates." 
+        ::= { an50ConfigEther 4 }
+
+an50EtherMask OBJECT-TYPE
+        SYNTAX    IpAddress
+        ACCESS    read-write
+        STATUS    mandatory
+        DESCRIPTION
+            "The IP Subnet Mask of the AN-50. The value is typically set 
+		 to 255.255.255.0 (Class C subnet), which prevents certain 
+		 local devices from going out into the wireless network."
+        ::= { an50ConfigEther 5 }
+
+an50Ether100 OBJECT-TYPE
+        SYNTAX  INTEGER { 
+			s10Mbs (1),  -- 100 Mb/s Ethernet LED status off
+			s100Mbs (2), -- 100 Mb/s Ethernet LED status on
+			unknown (3)  -- 100 Mb/s Ethernet LED status unknown
+			}
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "This object specifies the 100 Mb/s Ethernet LED status of the AN50."
+        ::= { an50ConfigEther 6 }
+
+an50EtherFd OBJECT-TYPE
+        SYNTAX  INTEGER { 
+		halfDuplex (1), -- Ethernet FullDuplex LED status off
+		fullDuplex (2), -- Ethernet FullDuplex LED status on
+		unknown (3)     -- Ethernet FullDuplex LED status unknown
+		}
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "The object specifies the Ethernet FullDuplex LED status of the AN50."
+        ::= { an50ConfigEther 7 }
+
+an50EtherMgmVidEn OBJECT-TYPE
+        SYNTAX  INTEGER {  no (1), yes (2) }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+            "The attribute specifies the Ethernet Management Vlan Enabled Status of the AN50."
+        ::= { an50ConfigEther 8 }
+
+an50EtherMgmVid OBJECT-TY

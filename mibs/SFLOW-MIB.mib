@@ -1,0 +1,284 @@
+SFLOW-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+      
+      MODULE-IDENTITY, OBJECT-TYPE, Integer32, enterprises 
+              FROM SNMPv2-SMI
+      TEXTUAL-CONVENTION
+              FROM SNMPv2-TC
+      SnmpAdminString
+              FROM SNMP-FRAMEWORK-MIB
+      OwnerString
+              FROM RMON-MIB
+      InetAddressType, InetAddress
+              FROM INET-ADDRESS-MIB
+      MODULE-COMPLIANCE, OBJECT-GROUP
+              FROM SNMPv2-CONF;
+
+      sFlowMIB  MODULE-IDENTITY 
+        LAST-UPDATED "200309240000Z"   -- September 24, 2003
+        ORGANIZATION "sFlow.org"
+        CONTACT-INFO
+               "Peter Phaal
+                sFlow.org
+                http://www.sflow.org/
+
+                Tel:  +1-415-283-3260
+                Email: peter.phaal@sflow.org"
+
+        DESCRIPTION
+                "The MIB module for managing the generation and transportation
+                 of sFlow data records."
+
+        --
+        -- Revision History
+        --
+
+        REVISION    "200310180000Z"     -- November 18, 2003
+        DESCRIPTION
+                "Version 1.3 (draft 5)
+
+                 Allow set to SFlowReceiver if it doesn't change
+                 value."
+
+        REVISION    "200309240000Z"     --  September 24, 2003
+        DESCRIPTION
+                "Version 1.3 (draft 4)
+
+                 Default value of sFlowRcvrAddress should be '00000000' h.
+                 Default value of sFlowCpReceiver should be 0."
+
+        REVISION    "200304080000Z"     --  April 8, 2003
+        DESCRIPTION
+                "Version 1.3 (draft 3)
+
+                 Clarify semantics of counter polling interval, 
+                 sFlowCpInterval."
+
+        REVISION    "200209170000Z"     -- September 17, 2002
+        DESCRIPTION
+                "Version 1.3 (draft 2)
+
+                 Adds support for multiple sFlow samplers per sFlowDataSource.
+                 Moved to sflow.org enterprise number.
+                 Splits flow sampling, counter polling and receiver 
+                 specification into separate tables."
+
+        REVISION    "200107310000Z"     -- July 31, 2001 
+        DESCRIPTION 
+                "Version 1.2
+
+                 Brings MIB into SMI v2 compliance."
+
+        REVISION    "200105010000Z"      -- May 1, 2001
+        DESCRIPTION
+                 "Version 1.1
+
+                  Adds sfDatagramVersion."
+
+        ::= { enterprises sflow(14706) 1 }
+
+      sFlowAgent OBJECT IDENTIFIER ::= { sFlowMIB 1 }
+
+      SFlowDataSource ::= TEXTUAL-CONVENTION
+              STATUS      current
+              DESCRIPTION
+                "Identifies a source of sFlow data.
+
+                The following data source types are currently defined:
+
+                - ifIndex.<I>
+                SFlowDataSources of this traditional form are called
+                'port-based'. Ideally the sampling entity will perform 
+                sampling on all flows originating from or destined to 
+                the specified interface. However, if the switch architecture 
+                only allows input or output sampling then the sampling agent 
+                is permitted to only sample input flows input or output flows. 
+                Each packet must only be considered once for sampling, 
+                irrespective of the number of ports it will be forwarded to.
+                Note: Port 0 is used to indicate that all ports on the device
+                      are represented by a single data source.
+                      - sFlowFsPacketSamplingRate applies to all ports on the
+                        device capable of packet sampling.
+
+                - smonVlanDataSource.<V>
+                An SFlowDataSource of this form refers to a 'Packet-based VLAN'
+                and is called a 'VLAN-based' dataSource. <V> is the VLAN
+                ID as defined by the IEEE 802.1Q standard. The
+                value is between 1 and 4094 inclusive, and it represents
+                an 802.1Q VLAN-ID with global scope within a given
+                bridged domain.
+                Sampling is performed on all packets received that are part
+                of the specified VLAN (no matter which port they arrived on).
+                Each packet will only be considered once for sampling,
+                irrespective of the number of ports it will be forwarded to.
+                
+                - entPhysicalEntry.<N>
+                An SFlowDataSource of this form refers to a physical entity 
+                within the agent (e.g. entPhysicalClass = backplane(4)) and 
+                is called an 'entity-based' dataSource. Sampling is performed 
+                on all packets entering the resource (e.g. If the backplane 
+                is being sampled, all packets transmitted onto the backplane 
+                will be considered as single candidates for sampling 
+                irrespective of the number of ports they ultimately reach).
+
+                Note: Since each SFlowDataSource operates independently a 
+                      packet that crosses multiple DataSources may generate 
+                      multiple flow records."
+              SYNTAX      OBJECT IDENTIFIER
+
+      SFlowInstance ::= TEXTUAL-CONVENTION
+              STATUS      current
+              DESCRIPTION
+                "If more than one sFlow sampler is available for this
+                 SFlowDataSource then individual samplers are distinguished
+                 using the SFlowInstance variable. The value of 
+                 SFlowInstance ranges from 1..n where n is the number of
+                 samplers associated with this SFlowDataSource.
+
+                 Note: Each sFlow sampler instance must operate
+                       independently of all other instances. Setting
+                       an attribute of one sampler must not alter the
+                       the behavior and settings of other sampler
+                       instances."
+              SYNTAX      Integer32 (1..65535)
+
+      SFlowReceiver ::= TEXTUAL-CONVENTION
+              STATUS       current
+              DESCRIPTION
+                "Identify the sFlow receiver associated with this resource.
+
+                 A value of zero indicates that this resource is available.
+                 If non-zero the value must correspond to a valid, active 
+                 sFlowRcvrIndex.
+
+                 If the value is currently zero it may be set to any
+                 active entry in the sFlowRcvrTable. If the value is
+                 not zero then a set to anything other than zero or
+                 its current value will result in an SNMP error (bad value).
+
+                 Setting to zero frees the resource and returns all the
+                 values in this entry to their default values.
+
+                 If an entry in the sFlowRcvrTable expires, either
+                 because the sFlowRcvrOwner is set to the empty
+                 string or because the sFlowRcvrTimeout reaches zero, then
+                 the agent must mark all associated resources as available
+                 (by setting the associated SFlowReceiver entry to zero)
+                 and all values in these records must be restored to their
+                 default values.
+
+                 This mechanism provides no enforcement and relies on the
+                 cooperation of management entities in order to ensure that
+                 competition for a resource is fairly resolved. A management
+                 entity should not make any changes to a resource
+                 without first aquiring it by successfully writing its
+                 sFlowRcvrIndex value as the SFlowReceiver for the resource."
+              SYNTAX       Integer32
+      
+      sFlowVersion OBJECT-TYPE
+              SYNTAX      SnmpAdminString
+              MAX-ACCESS  read-only
+              STATUS      current
+              DESCRIPTION
+                "Uniquely identifies the version and implementation of this MIB.
+                 The version string must have the following structure:
+                    <MIB Version>;<Organization>;<Software Revision>
+                 where:
+                    <MIB Version>  must be '1.3', the version of this MIB.
+                    <Organization> the name of the organization responsible
+                                     for the agent implementation.
+                    <Revision>     the specific software build of this agent.
+
+                 As an example, the string '1.3;InMon Corp.;2.1.1' indicates
+                 that this agent implements version '1.2' of the SFLOW MIB, that
+                 it was developed by 'InMon Corp.' and that the software build
+                 is '2.1.1'.
+
+                 The MIB Version will change with each revision of the SFLOW
+                 MIB.
+
+                 Management entities must check the MIB Version and not attempt
+                 to manage agents with MIB Versions greater than that for which
+                 they were designed.
+
+                 Note: The sFlow Datagram Format has an independent version
+                       number which may change independently from <MIB Version>.
+                       <MIB Version> applies to the structure and semantics of
+                       the SFLOW MIB only."
+              DEFVAL { "1.3;;" }
+              ::= { sFlowAgent 1 }
+
+      sFlowAgentAddressType OBJECT-TYPE
+              SYNTAX      InetAddressType
+              MAX-ACCESS  read-only
+              STATUS      current
+              DESCRIPTION
+                "The address type of the address associated with this agent.
+                 Only ipv4 and ipv6 types are supported."
+              ::= { sFlowAgent 2 }
+
+      sFlowAgentAddress OBJECT-TYPE
+              SYNTAX      InetAddress
+              MAX-ACCESS  read-only
+              STATUS      current
+              DESCRIPTION
+                "The IP address associated with this agent. In the case of a
+                 multi-homed agent, this should be the loopback address of the
+                 agent. The sFlowAgent address must provide SNMP connectivity
+                 to the agent. The address should be an invariant that does not
+                 change as interfaces are reconfigured, enabled, disabled,
+                 added or removed. A manager should be able to use the 
+                 sFlowAgentAddress as a unique key that will identify this
+                 agent over extended periods of time so that a history can
+                 be maintained."
+             ::= { sFlowAgent 3 }   
+
+      -- 
+      -- Receiver Table
+      --
+
+      sFlowRcvrTable OBJECT-TYPE
+              SYNTAX      SEQUENCE OF SFlowRcvrEntry
+              MAX-ACCESS  not-accessible
+              STATUS      current
+              DESCRIPTION
+                "A table of the receivers of sFlow information."
+              ::= { sFlowAgent 4 }
+
+      sFlowRcvrEntry OBJECT-TYPE
+              SYNTAX      SFlowRcvrEntry
+              MAX-ACCESS  not-accessible
+              STATUS      current
+              DESCRIPTION
+                "Attributes of an sFlow Receiver."
+              INDEX { sFlowRcvrIndex }
+              ::= { sFlowRcvrTable 1 }
+
+      SFlowRcvrEntry ::= SEQUENCE {
+              sFlowRcvrIndex                    Integer32,
+              sFlowRcvrOwner                    OwnerString,
+              sFlowRcvrTimeout                  Integer32,
+              sFlowRcvrMaximumDatagramSize      Integer32,
+              sFlowRcvrAddressType              InetAddressType,
+              sFlowRcvrAddress                  InetAddress,
+              sFlowRcvrPort                     Integer32,
+              sFlowRcvrDatagramVersion          Integer32
+      }
+
+      sFlowRcvrIndex OBJECT-TYPE
+              SYNTAX      Integer32 (1..65535)
+              MAX-ACCESS  not-accessible
+              STATUS      current
+              DESCRIPTION
+                "Index into sFlowReceiverTable."
+              ::= { sFlowRcvrEntry 1 }
+
+      sFlowRcvrOwner OBJECT-TYPE
+              SYNTAX      OwnerString
+              MAX-ACCESS  read-write
+              STATUS      current
+              DESCRIPTION
+                "The entity making use of this sFlowRcvrTable entry. The empty
+                 string indicates that the entry is currently unclaimed.
+                 An entity wishing to claim an sFlowRcvrT

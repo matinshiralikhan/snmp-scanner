@@ -1,0 +1,303 @@
+IEEE8021-CFM-MIB DEFINITIONS ::= BEGIN
+
+-- ******************************************************************
+-- IEEE 802.1Q(TM) CFM MIB
+-- ******************************************************************
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    Integer32, Counter32,
+    Unsigned32               FROM SNMPv2-SMI    -- [RFC2578]
+    TEXTUAL-CONVENTION,
+    TimeInterval,
+    TimeStamp, RowStatus,
+    TruthValue, MacAddress,
+    TDomain, TAddress        FROM SNMPv2-TC     -- [RFC2579]
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP       FROM SNMPv2-CONF   -- [RFC2580]
+    InterfaceIndex,
+    InterfaceIndexOrZero     FROM IF-MIB        -- [RFC2863]
+    LldpChassisId,
+    LldpChassisIdSubtype,
+    LldpPortId,
+    LldpPortIdSubtype        FROM LLDP-MIB      -- [IEEE Std 802.1AB-2005]
+    VlanIdOrNone, VlanId     FROM Q-BRIDGE-MIB  -- [RFC4363]
+    ieee802dot1mibs,
+    IEEE8021VlanIndex        FROM IEEE8021-TC-MIB
+   ;
+
+ieee8021CfmMib   MODULE-IDENTITY
+    LAST-UPDATED "201806280000Z" -- June 28, 2018
+    ORGANIZATION "IEEE 802.1 Working Group"
+    CONTACT-INFO
+       "WG-URL:   http://www.ieee802.org/1/
+        WG-EMail: stds-802-1-L@ieee.org 
+
+        Contact:  IEEE 802.1 Working Group Chair
+           Postal: C/O IEEE 802.1 Working Group
+                   IEEE Standards Association
+                   445 Hoes Lane
+                   Piscataway
+                   NJ 08854
+                   USA
+           E-mail: STDS-802-1-L@IEEE.ORG
+       "
+   DESCRIPTION 
+      "Connectivity Fault Management module.
+
+       Unless otherwise indicated, the references in this MIB
+       module are to IEEE Std 802.1Q.
+
+       Copyright (C) IEEE (2018).
+       This version of this MIB module is part of IEEE Syd 802.1Q;
+       see the draft itself for full legal notices."
+
+    REVISION "201806280000Z" -- June 28, 2018
+    DESCRIPTION
+            "Published as part of IEEE Std 802.1Q-2018.
+            Cross references updated and corrected."
+            
+    REVISION "201412150000Z" -- December 15, 2014
+    
+    DESCRIPTION
+            "Published as part of IEEE Std 802.1Q 2014 revision.
+            Cross references updated and corrected."
+            
+    REVISION     "201102270000Z" -- February 27, 2011
+    DESCRIPTION
+         "Addition of support for ICC format and minor edits
+         as part of 2011 revision of IEEE Std 802.1Q."
+          
+   REVISION       "200811180000Z" -- November 18, 2008
+   DESCRIPTION
+
+      "Added new columns to the dot1agCfmMepTable to support new
+       MEP functionality required for PBB-TE support.  Modified
+       dot1agCfmMepDbTable to support new functionality requried
+       for PBB-TE.  Modified conformance clauses to indicate objects
+       needed for PBB-TE support."
+
+   REVISION       "200810150000Z" -- October 15, 2008
+   DESCRIPTION 
+      "The IEEE8021-CFM-MIB Module was originally included in IEEE 
+       Std 802.1ag-2007. Some objects in this module are deprecated  
+       and replaced by objects in the IEEE8021-CFM-V2-MIB module
+       defined in IEEE Std 802.1ap.
+
+       This revision is included in IEEE Std 802.1ap."
+
+   REVISION       "200706100000Z"    -- 06/10/2007 00:00GMT
+   DESCRIPTION 
+      "Included in IEEE Std 802.1ag-2007."
+
+    ::= { ieee802dot1mibs  8 }
+
+dot1agNotifications      OBJECT IDENTIFIER ::= { ieee8021CfmMib 0 }
+dot1agMIBObjects         OBJECT IDENTIFIER ::= { ieee8021CfmMib 1 }
+dot1agCfmConformance     OBJECT IDENTIFIER ::= { ieee8021CfmMib 2 }
+
+-- ******************************************************************
+-- Groups in the CFM MIB Module
+-- ******************************************************************
+dot1agCfmStack           OBJECT IDENTIFIER ::= { dot1agMIBObjects 1 }
+dot1agCfmDefaultMd       OBJECT IDENTIFIER ::= { dot1agMIBObjects 2 }
+dot1agCfmVlan            OBJECT IDENTIFIER ::= { dot1agMIBObjects 3 }
+dot1agCfmConfigErrorList OBJECT IDENTIFIER ::= { dot1agMIBObjects 4 }
+dot1agCfmMd              OBJECT IDENTIFIER ::= { dot1agMIBObjects 5 }
+dot1agCfmMa              OBJECT IDENTIFIER ::= { dot1agMIBObjects 6 }
+dot1agCfmMep             OBJECT IDENTIFIER ::= { dot1agMIBObjects 7 }
+
+-- ******************************************************************
+-- Textual conventions
+-- ******************************************************************
+
+Dot1agCfmMaintDomainNameType ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "A value that represents a type (and thereby the format)
+        of a Dot1agCfmMaintDomainName.  The value can be one of
+        the following:
+
+
+        ieeeReserved(0)   Reserved for definition by IEEE 802.1
+                          recommend to not use zero unless
+                          absolutely needed.
+        none(1)           No format specified, usually because
+                          there is not (yet) a Maintenance
+                          Domain Name. In this case, a zero
+                          length OCTET STRING for the Domain
+                          Name field is acceptable.
+        dnsLikeName(2)    Domain Name like string, globally unique
+                          text string derived from a DNS name.
+        macAddrAndUint(3) MAC address + 2-octet (unsigned) integer.
+        charString(4)     RFC2579 DisplayString, except that the
+                          character codes 0-31 (decimal) are not
+                          used.
+        ieeeReserved(xx)  Reserved for definition by IEEE 802.1
+                          xx values can be [5..31] and [96..255]
+        ituReserved(xx)   Reserved for definition by  ITU-T Y.1731
+                          xx values range from [32..63]
+        ietfReserved(xx)  Reserved for definition by IETF.  xx values range
+                          from [64..95].
+
+        To support future extensions, the Dot1agCfmMaintDomainNameType
+        textual convention SHOULD NOT be subtyped in object type
+        definitions.  It MAY be subtyped in compliance statements in
+        order to require only a subset of these address types for a
+        compliant implementation.
+
+        Implementations MUST ensure that Dot1agCfmMaintDomainNameType
+        objects and any dependent objects (e.g.,
+        Dot1agCfmMaintDomainName objects) are consistent.  An
+        inconsistentValue error MUST be generated if an attempt to
+        change an Dot1agCfmMaintDomainNameType object would, for
+        example, lead to an undefined Dot1agCfmMaintDomainName value.
+        In particular,
+        Dot1agCfmMaintDomainNameType/Dot1agCfmMaintDomainName pairs
+        MUST be changed together if the nameType changes.
+       "
+    REFERENCE
+       "21.6.5, Table 21-18"
+    SYNTAX      INTEGER {
+                  none              (1),
+                  dnsLikeName       (2),
+                  macAddressAndUint (3),
+                  charString        (4)
+                }
+
+Dot1agCfmMaintDomainName ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "Denotes a generic Maintenance Domain Name.
+
+        A Dot1agCfmMaintDomainName value is always interpreted within
+        the context of a Dot1agCfmMaintDomainNameType value.  Every
+        usage of the Dot1agCfmMaintDomainName textual convention is
+        required to specify the Dot1agCfmMaintDomainNameType object
+        that provides the context.  It is suggested that the
+        Dot1agCfmMaintDomainNameType object be logically registered
+        before the object(s) that use the Dot1agCfmMaintDomainName
+        textual convention, if they appear in the same logical row.
+
+        The value of a Dot1agCfmMaintDomainName object MUST always
+        be consistent with the value of the associated
+        Dot1agCfmMaintDomainNameType object. Attempts to set
+        an Dot1agCfmMaintDomainName object to a value inconsistent
+        with the associated Dot1agCfmMaintDomainNameType MUST fail
+        with an inconsistentValue error.
+
+        When this textual convention is used as the syntax of an
+        index object, there may be issues with the limit of 128
+        sub-identifiers specified in SMIv2, IETF STD 58.  In this
+        case, the object definition MUST include a 'SIZE' clause
+        to limit the number of potential instance sub-identifiers;
+        otherwise the applicable constraints MUST be stated in
+        the appropriate conceptual row DESCRIPTION clauses, or
+        in the surrounding documentation if there is no single
+        DESCRIPTION clause that is appropriate.
+
+        A value of none(1) in the associated
+        Dot1agCfmMaintDomainNameType object means that no Maintenance
+        Domain name is present, and the contents of the
+        Dot1agCfmMaintDomainName object are meaningless.
+
+        See the DESCRIPTION of the Dot1agCfmMaintAssocNameType
+        TEXTUAL-CONVENTION for a discussion of the length limits on
+        the Maintenance Domain name and Maintenance Association name.
+       "
+    REFERENCE
+         "21.6.5"
+    SYNTAX      OCTET STRING (SIZE(1..43))
+
+Dot1agCfmMaintAssocNameType ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "A value that represents a type (and thereby the format)
+        of a Dot1agCfmMaintAssocName.  The value can be one of
+        the following:
+
+        ieeeReserved(0)   Reserved for definition by IEEE 802.1
+                          recommend to not use zero unless
+                          absolutely needed.
+        primaryVid(1)     Primary VLAN ID.
+                          12 bits represented in a 2-octet integer:
+                          - least significant 4 bits of the first
+                            byte contains the most significant 
+                            4 bits of the 12 bits primary VID
+                          - second byte contains the least
+                            significant 8 bits of the primary VID
+
+                                 0 1 2 3 4 5 6 7 8
+                                 +-+-+-+-+-+-+-+-+
+                                 |0 0 0 0| (MSB) |
+                                 +-+-+-+-+-+-+-+-+
+                                 |  VID   LSB    |
+                                 +-+-+-+-+-+-+-+-+
+
+        charString(2)     RFC2579 DisplayString, except that the
+                          character codes 0-31 (decimal) are not
+                          used. (1..45) octets
+        unsignedInt16 (3) 2-octet integer/big endian
+        rfc2685VpnId(4)   RFC 2685 VPN ID
+                          3 octet VPN authority Organizationally
+                          Unique Identifier (OUI) or Company Identifier (CID)
+                          followed by 4 octet VPN index identifying VPN
+                          according to the OUI or CID:
+
+                                 0 1 2 3 4 5 6 7 8
+                                 +-+-+-+-+-+-+-+-+
+                                 |VPN OUI/CID MSB|
+                                 +-+-+-+-+-+-+-+-+
+                                 |VPN OUI/CID    |
+                                 +-+-+-+-+-+-+-+-+
+                                 |VPN OUI/CID LSB|
+                                 +-+-+-+-+-+-+-+-+
+                                 |VPN Index (MSB)|
+                                 +-+-+-+-+-+-+-+-+
+                                 |  VPN Index    |
+                                 +-+-+-+-+-+-+-+-+
+                                 |  VPN Index    |
+                                 +-+-+-+-+-+-+-+-+
+                                 |VPN Index (LSB)|
+                                 +-+-+-+-+-+-+-+-+
+
+        ieeeReserved(xx)  Reserved for definition by IEEE 802.1
+                          xx values can be [5..31] and [96..255]
+        iccFormat(32)     ICC-based format as specified in ITU-T Y.1731
+        ituReserved(xx)   Reserved for definition by  ITU-T Y.1731
+                          xx values range from [33..63]
+        ietfReserved(xx)  Reserved for definition by IETF
+                          xx values range from [64..95]
+
+        To support future extensions, the Dot1agCfmMaintAssocNameType
+        textual convention SHOULD NOT be subtyped in object type
+        definitions.  It MAY be subtyped in compliance statements in
+        order to require only a subset of these address types for a
+        compliant implementation.
+
+        Implementations MUST ensure that Dot1agCfmMaintAssocNameType
+        objects and any dependent objects (e.g.,
+        Dot1agCfmMaintAssocName objects) are consistent.  An
+        inconsistentValue error MUST be generated if an attempt to
+        change an Dot1agCfmMaintAssocNameType object would, for
+        example, lead to an undefined Dot1agCfmMaintAssocName value.
+        In particular,
+        Dot1agCfmMaintAssocNameType/Dot1agCfmMaintAssocName pairs
+        MUST be changed together if the nameType changes.
+
+        The Maintenance Domain name and Maintenance Association name,
+        when put together into the CCM PDU, MUST total 48 octets or
+        less.  If the Dot1agCfmMaintDomainNameType object contains
+        none(1), then the Dot1agCfmMaintAssocName object MUST be
+        45 octets or less in length.  Otherwise, the length of
+        the Dot1agCfmMaintDomainName object plus the length of the
+        Dot1agCfmMaintAssocName object, added together, MUST total
+        less than or equal to 44 octets.
+       " 
+    REFERENCE
+       "21.6.5.4, Table 21-19"
+    SYNTAX      INTEGER {
+                  primaryVid

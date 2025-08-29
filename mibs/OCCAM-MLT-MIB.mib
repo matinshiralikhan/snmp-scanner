@@ -1,0 +1,421 @@
+
+OCCAM-MLT-MIB	DEFINITIONS ::= BEGIN
+	IMPORTS
+		occamGenericMonitorModules
+			FROM OCCAM-REG-MODULE
+		TEXTUAL-CONVENTION
+			FROM SNMPv2-TC
+		MODULE-IDENTITY, OBJECT-TYPE, OBJECT-IDENTITY, 
+                Integer32, NOTIFICATION-TYPE
+			FROM SNMPv2-SMI;
+		
+	occamMltMib	MODULE-IDENTITY
+		LAST-UPDATED	"200104271051Z"
+		ORGANIZATION	"Occam Networks"
+		CONTACT-INFO	"email support@occamnetworks.com"
+		DESCRIPTION
+				"This mib module describes objects used 
+				to perform Metallic Line Testing on customer	
+				access lines and to provide results."
+		
+		REVISION	"200104271051Z"
+		DESCRIPTION	"Reformatted certain text"
+	 
+		REVISION	"200704170000Z"
+		DESCRIPTION	"replace kOhm with Ohm in DC resistance 
+                                UNITS"
+                
+		REVISION	"200702220000Z"
+		DESCRIPTION	"remove DISPLAY-HINT"
+			 
+		REVISION	"200609261000Z"
+		DESCRIPTION	"Removed Gr909 from fuse test result names"
+			
+		REVISION	"200602220135Z"
+		DESCRIPTION     "Initial version."
+		::=  {  occamGenericMonitorModules  3  }
+
+-- TEXTUAL-CONVENTIONS --
+
+	MltTestType ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+                        "A selection value for requesting or forcing
+                        a test. A requested test will only run if the
+                        port is not in use. A forced test will 
+                        immediately shut the port and run the test."
+		SYNTAX 	                INTEGER  { request ( 1 ) , 
+                                        force ( 2 ) } 
+
+	MltTestStatus ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+			"An indication of test status:
+                        none = no test has been requested.
+                        mltbusy = another port is currently being tested. 
+                        complete = the last requested test has completed.
+                        portInUse = the last requested port is in use, 
+                        the test was not run. Rerunning the test as 
+                        'forced' will shut the port and run the test.
+			inProgress = the last requested test is still 
+                        running. mltError = the mlt program reported an 
+                        error and aborted the test.Check the mltErrorText
+                        object.
+			mltNotResponding = the mlt program didn't return
+                        a result."
+		SYNTAX 			INTEGER  { 
+                                        none ( 1 ) , 
+                                        mltBusy ( 2 ), 
+                                        complete ( 3 ) ,
+                                        portInUse ( 4 ) , 
+                                        inProgress ( 5 ), 
+                                        mltError ( 6 ), 
+                                        mltNotResponding ( 7 ) }
+
+        MltTestIdentifier ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+			"An mlt test selection value."
+		SYNTAX 			INTEGER  { 
+                                        statusSuite ( 1 ) , 
+                                        mltSuite ( 2 ) , 
+                                        activeModeVoltages ( 3 ) , 
+                                        highImpedanceModeVoltages ( 4 ) , 
+                                        dcResistance ( 5 ) , 
+                                        capacitance ( 6 ) , 
+                                        loopDetect ( 7 ) , 
+                                        loopLength ( 8 ) } 
+
+	MltTestHookState ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+			"An mlt test hook state value."
+		SYNTAX 			INTEGER  { 
+                                        onhook ( 1 ) , 
+                                        offhook ( 2 ), 
+                                        notAvailable ( 3 ) } 
+
+	MltTestPassFail ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+			"An mlt test pass/fail value."
+		SYNTAX 			INTEGER  { 
+                                        pass ( 1 ) , 
+                                        fail ( 2 ), 
+                                        notAvailable ( 3 ) } 
+		
+	MltTestRingerResult ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+			"An mlt ringer test result value."
+		SYNTAX 			INTEGER  { 
+                                        pass ( 1 ) , 
+                                        fail ( 2 ), 
+                                        notAvailable ( 3 ), 
+                                        low ( 4 )  }
+
+        MltTestYesNo ::= TEXTUAL-CONVENTION 
+		STATUS			current
+		DESCRIPTION
+			"An mlt test pass/fail value."
+		SYNTAX 			INTEGER  { 
+                                        yes ( 1 ) , 
+                                        no ( 2 ), 
+                                        notAvailable ( 3 ) } 
+
+-- The Metallic Loop Test Configuration group
+
+	mltTestConfig	OBJECT IDENTIFIER
+		::=  {  occamMltMib  1  }
+
+
+-- The Metallic Loop Test Status group
+
+	mltTestStatus	OBJECT IDENTIFIER
+		::=  {  occamMltMib  2  }
+
+
+-- The Metallic Loop Test Results group
+
+	mltTestResults	OBJECT IDENTIFIER
+		::=  {  occamMltMib  3  }
+		
+-- The Metallic Loop Test Notifications group
+		
+	mltTestNotifications	OBJECT IDENTIFIER
+		::=  {  occamMltMib  4  }
+
+
+-- Objects of the MLT Configuration group
+
+	mltTestIdentifier	OBJECT-TYPE	
+		SYNTAX			MltTestIdentifier
+		MAX-ACCESS		read-write
+		STATUS			current
+		DESCRIPTION
+			"Selects the mlt test to be run.
+			Setting this value starts a test.
+			 
+			This is a required parameter.
+			 
+                        Approximate expected test durations are as 
+                        follows:
+			 
+			 statusSuite 			1 second
+			 mltSuite 			1 minute
+			 activeModeVoltages		3 seconds
+			 highImpedanceModeVoltages	9 seconds
+			 dcResistance			18 seconds
+			 capacitance			18 seconds
+			 loopDetect			9 seconds
+			 loopLength			9 seconds."
+		::=  {  mltTestConfig  1  }
+
+	mltTestType	OBJECT-TYPE	
+		SYNTAX			MltTestType
+		MAX-ACCESS		read-write
+		STATUS			current
+		DESCRIPTION
+			"Selects if a test is requested (only run if port
+                        is not in use) or forced.
+			This is an optional parameter. If not specified, 
+                        the request option is used."
+		::=  {  mltTestConfig  2  }
+
+	mltTestPort	OBJECT-TYPE	
+		SYNTAX			Integer32  ( 1 .. 48  ) 
+		MAX-ACCESS		read-write
+		STATUS			current
+		DESCRIPTION
+			"Selects voice channel on which test will be run.
+			 This is a required parameter."
+		::=  {  mltTestConfig  3  }
+
+	mltDcResistanceRange	OBJECT-TYPE	
+		SYNTAX			Integer32  ( 0 .. 3  ) 
+		MAX-ACCESS		read-write
+		STATUS			current
+		DESCRIPTION
+			"Selects DC Resistance range value.
+                        This is an optional paramater. Default is 0
+                        (auto mode)."
+		::=  {  mltTestConfig  4  }
+
+	mltLoopLengthMultiplier	OBJECT-TYPE	
+		SYNTAX			Integer32  ( 10 .. 200  ) 
+		MAX-ACCESS		read-write
+		STATUS			current
+		DESCRIPTION
+			"Selects loop length multiplier in nf. This is an
+                        optional parameter. If not specified an internal
+                        default value of 83nF/mile is used."
+		::=  {  mltTestConfig  5  }
+
+     mltLoopDetectThreshold	OBJECT-TYPE	
+		SYNTAX			Integer32  ( 5 .. 200  ) 
+		MAX-ACCESS		read-write
+		STATUS			current
+		DESCRIPTION
+			"Selects the detection threshold in nF. 
+			 This is an optional parameter. If not supplied,
+                         a loop detection threshold of 10nF is used."
+		::=  {  mltTestConfig  6  }
+
+
+-- Objects of the MLT Test Status group
+
+	mltLastTestStatus	OBJECT-TYPE	
+		SYNTAX			MltTestStatus
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates the status of the last run mlt test.
+                        Given that the various mlt tests take several
+                        seconds to 1 1/2 minutes to run, it is suggested
+                        that status polls be spaced 10-20 seconds apart. 
+                        Additionally, a monitoring application could 
+                        wait for the testComplete notification."
+		::=  {  mltTestStatus  1  }
+		
+	mltErrorText		OBJECT-TYPE
+		SYNTAX			OCTET STRING
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates the textual error in the case of an
+                        aborted test."
+		::= { mltTestStatus 2 }
+
+
+-- Objects of the MLT Test Results group
+
+-- mlt status results table
+	mltStatusResultsTable	OBJECT-TYPE
+		SYNTAX		SEQUENCE  OF  MltStatusResultsEntry
+		MAX-ACCESS	not-accessible
+		STATUS		current
+		DESCRIPTION
+			"This table provides result of the status test
+                        suite."
+		::=  { mltTestResults  1 }
+
+	mltStatusResultsEntry	OBJECT-TYPE
+		SYNTAX		MltStatusResultsEntry
+		MAX-ACCESS	not-accessible
+		STATUS		current
+		DESCRIPTION
+			"Entry holding information about results
+			of status suite tests.
+
+                        Note that a numerical result value of -999 means 
+                        that there was an error of some sort and the 
+                        value could not be measured."
+		INDEX		{  mltTestPort  }
+		::=  { mltStatusResultsTable 1 }
+
+	MltStatusResultsEntry  ::=  SEQUENCE {
+		mltStatusAlarm  OCTET STRING,
+		mltStatusHookState  MltTestHookState,
+		mltStatusTransversalCurrent  Integer32,
+		mltStatusLongitudinalCurrent  Integer32,
+		mltStatusTipVoltage  Integer32,
+		mltStatusRingVoltage  Integer32,
+		mltStatusTipRingVoltage  Integer32,
+		mltStatusVdd  Integer32
+		}
+
+
+	mltStatusAlarm	OBJECT-TYPE	
+		SYNTAX			OCTET STRING
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates GNK and/or OTEMP alarms active when
+                        status test was run."
+		::=  {  mltStatusResultsEntry  1  }
+
+
+	mltStatusHookState	OBJECT-TYPE	
+		SYNTAX			MltTestHookState
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates line hook state when status test was 
+                        run."
+		::=  {  mltStatusResultsEntry  2  }
+
+
+	mltStatusTransversalCurrent	OBJECT-TYPE	
+		SYNTAX			Integer32
+		UNITS			"0.1 mA"
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates transversal current when status test
+                        was run."
+		::=  {  mltStatusResultsEntry  3  }
+
+
+	mltStatusLongitudinalCurrent	OBJECT-TYPE	
+		SYNTAX			Integer32
+		UNITS			"0.1 mA"
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates Longitudinal current when status test
+                        was run."
+		::=  {  mltStatusResultsEntry  4  }
+
+
+	mltStatusTipVoltage	OBJECT-TYPE	
+		SYNTAX			Integer32
+		UNITS			"0.1 V"
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates tip voltage when status test was run."
+		::=  {  mltStatusResultsEntry  5  }
+
+
+	mltStatusRingVoltage	OBJECT-TYPE	
+		SYNTAX			Integer32
+		UNITS			"0.1 V"
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates ring voltage when status test was run."
+		::=  {  mltStatusResultsEntry  6  }
+		
+	mltStatusTipRingVoltage	OBJECT-TYPE	
+		SYNTAX			Integer32
+		UNITS			"0.1 V"
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates tip-ring voltage when status test was
+                        run."
+		::=  {  mltStatusResultsEntry  7  }
+
+
+	mltStatusVdd	OBJECT-TYPE	
+		SYNTAX			Integer32
+		UNITS			"0.1 V"
+		MAX-ACCESS		read-only
+		STATUS			current
+		DESCRIPTION
+			"Indicates Vdd when status test was run."
+		::=  {  mltStatusResultsEntry  8  }
+	
+-- mlt test results table	
+	mltTestResultsTable	OBJECT-TYPE
+		SYNTAX		SEQUENCE  OF  MltTestResultsEntry
+		MAX-ACCESS	not-accessible
+		STATUS		current
+		DESCRIPTION
+			"This table provides result of the mlt test suite.
+			Note that a numerical result value of -999 means 
+                        that there was an error of some sort and the 
+                        value could not be measured.
+			Also, a resistance value of 9999 means that the 
+                        result was greater than 1000 kOhms, but the exact
+                        value could not be measured."
+		::=  { mltTestResults  2 }
+
+	mltTestResultsEntry	OBJECT-TYPE
+		SYNTAX		MltTestResultsEntry
+		MAX-ACCESS	not-accessible
+		STATUS		current
+		DESCRIPTION
+			"Entry holding information about results
+			of mlt suite tests."
+		INDEX		{  mltTestPort  }
+		::=  { mltTestResultsTable 1 }
+
+	MltTestResultsEntry  ::=  SEQUENCE {
+		mltTestAlarm  OCTET STRING,
+		mltTestHookState  MltTestHookState,
+		mltTestVdd  Integer32,
+		mltTestActiveModeVoltagesVdctr  Integer32,
+		mltTestActiveModeVoltagesVdctg  Integer32,
+		mltTestActiveModeVoltagesVdcrg  Integer32,
+		mltTestActiveModeVoltagesVactr  Integer32,
+		mltTestActiveModeVoltagesVactg  Integer32,
+		mltTestActiveModeVoltagesVacrg  Integer32,
+		mltTestHighImpedanceModeVoltagesVdctr  Integer32,
+		mltTestHighImpedanceModeVoltagesVdctg  Integer32,
+		mltTestHighImpedanceModeVoltagesVdcrg  Integer32,
+		mltTestHighImpedanceModeVoltagesVactr  Integer32,
+		mltTestHighImpedanceModeVoltagesVactg  Integer32,
+		mltTestHighImpedanceModeVoltagesVacrg  Integer32,
+		mltTestDcCurrentsItransversal  Integer32,
+		mltTestDcCurrentsIlongitudinal  Integer32,
+		mltTestDcCurrentsItip  Integer32,
+		mltTestDcCurrentsIring  Integer32,
+		mltTestCapacitanceCeqtr  Integer32,
+		mltTestCapacitanceCeqtg  Integer32,
+		mltTestCapacitanceCeqrg  Integer32,
+		mltTestResistanceRtr  Integer32,
+		mltTestResistanceRtg  Integer32,
+		mltTestResistanceRrg  Integer32,
+		mltTestGr909HazardousPotentialTestResult MltTestPassFail,
+		mltTestGr909ForeignEm

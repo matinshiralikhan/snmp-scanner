@@ -1,0 +1,2470 @@
+-- ********************************************************************
+-- CISCO-FIREPOWER-MIB.my
+-- 
+-- Cisco Firepower MIB Module
+-- 
+-- Copyright (c) 2005-2022 Cisco Systems, Inc. All rights reserved.
+-- ********************************************************************
+
+CISCO-FIREPOWER-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+        Unsigned32,
+        Counter32,
+        OBJECT-TYPE,
+        MODULE-IDENTITY,
+        NOTIFICATION-TYPE
+                FROM SNMPv2-SMI
+        MODULE-COMPLIANCE,
+        OBJECT-GROUP,
+        NOTIFICATION-GROUP
+                FROM SNMPv2-CONF
+        SnmpAdminString
+                FROM SNMP-FRAMEWORK-MIB
+        RowPointer,                
+        DateAndTime,
+        TEXTUAL-CONVENTION
+                FROM SNMPv2-TC
+        ciscoMgmt
+                FROM CISCO-SMI;
+
+ciscoFirepowerMIB MODULE-IDENTITY
+        LAST-UPDATED  "201001290000Z" 
+        ORGANIZATION  "Cisco"
+        CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 West Tasman Drive
+            San Jose, CA  95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: firepower-mibs@cisco.com"
+      DESCRIPTION
+         "This MIB module defines the managed objects for
+         Firepower (FPR) Manager.
+                
+         Cisco FPR Manager provides centralized management
+         capabilities, creates a unified management domain, and
+         serves as the central nervous system for Cisco Firepower.
+         
+         FPR configuration is comprised of operational and
+         administrative settings. The data is organized hierarchically
+         in a tree structure, starts from the top (root) and contains
+         children and parent nodes. Each node in the tree is a managed
+         object and each object in Firepower has a unique Distinguished
+         Name (DN) that describes the object and its place in the tree.
+         Every managed object is also identified through a
+         CfprManagedObjectId of type integer.
+         
+         Managed objects are abstractions of real world resources,
+         they represent the physical and logical components of Firepower,
+         for example, switch, chassis, blades, and so on. Properties on
+         the Managed Objects (MO) are characterized as configurations
+         and operations.
+         Configuration Policies are the majority of the policies in the
+         system and are used to describe configurations of different
+         components of Firepower. Policies determine how the system
+         behaves under specific circumstances. Certain MOs are not
+         created by users, but are automatically created by Firepower,
+         power supply objects and fan objects are examples of
+         automatically created MOs.
+         "
+      REVISION "201001290000Z" 
+      DESCRIPTION
+         "Initial version of this MIB module."
+  ::= { ciscoMgmt 826 }
+
+-- *********************************************************************
+-- Textual Conventions
+-- *********************************************************************
+
+CfprManagedObjectId ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "d"
+        STATUS current
+        DESCRIPTION
+            "A unique identifier for this managed object.
+            Objects in FPR Manager are stored in a Management
+            Information Tree (MIT). The MIT is a repository of all
+            Managed Object (MO) instances, indexed by their
+            Distinguished Name (DN).
+            The MIT somewhat resembles a file structure - going from
+            main folder to the next lowest folder, and so on, until
+            the full path to a MO is established.
+            
+            Every object in FPR Manager has two unique identifiers:
+            1) A distinguished name (DN). A DN provides a
+            fully-qualified path from the top of the object tree.
+            It is built as an ordered sequence of relative names
+            separated by the '/' character.
+            The DN is used to identify objects in the XML API.
+            
+            2) A CfprManagedObjectId, which is an integer uniquely
+            identifying an object. 
+            The CfprManagedObjectId is used to identify objects and
+            traverse tables when using the SNMP protocol. 
+            
+            For example, an object representing a network adaptor
+            on a blade might be identified with its DN set
+            to 'sys/chassis-5/blade-2/adaptor-1' and its
+            CfprManagedObjectId set to '13203'."
+        SYNTAX         Unsigned32
+
+CfprManagedObjectDn ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+            "An immutable property of all Managed Objects (MO) that
+            provides a fully qualified and unambiguous name for the MO.
+            A DN provides a fully-qualified path from the top of the
+            object tree.
+            It is built as an ordered sequence of relative names
+            separated by the '/' character.
+            
+            For example, an object representing a network adaptor
+            on a blade might be identified with its DN set
+            to 'sys/chassis-5/blade-2/adaptor-1'.
+            "
+        SYNTAX         OCTET STRING
+
+-- Faults per Managed Object:
+-- The information below is organized as follows:
+-- MO Name
+    -- List of DNs under which the MO can be instantiated in the MIT
+        -- List of faults that can be instantiated for this MO
+
+-- pki:TpAutoImport
+    -- sys/pki-ext/tpAutoImport-
+        -- fltPkiTpAutoImportTp-auto-import-failure
+        -- fltPkiTpAutoImportTp-auto-import-attempt
+
+-- fabric:Vlan
+    -- fabric/eth-estc/[id]/net-[name]
+    -- fabric/eth-estc/net-[name]
+    -- fabric/lan/[id]/net-[name]
+    -- fabric/lan/net-[name]
+        -- fltFabricVlanVlanConflictPermit
+        -- fltFabricVlanMisconfigured-mcast-policy
+        -- fltFabricVlanPrimaryVlanMissingForIsolated
+        -- fltFabricVlanPrimaryVlanMissingForCommunity
+        -- fltFabricVlanMismatch-a
+        -- fltFabricVlanMismatch-b
+        -- fltFabricVlanErrorAssocPrimary
+
+-- fabric:EpMgr
+    -- fabric/[id]
+        -- fltFabricEpMgrEpTransModeFail
+        -- fsmStFailFabricEpMgrConfigure:ApplyConfig
+        -- fsmStFailFabricEpMgrConfigure:ApplyPhysical
+        -- fsmStFailFabricEpMgrConfigure:ValidateConfiguration
+        -- fsmStFailFabricEpMgrConfigure:WaitOnPhys
+        -- fsmRmtErrFabricEpMgrConfigure:ApplyConfig
+        -- fsmRmtErrFabricEpMgrConfigure:ApplyPhysical
+        -- fsmRmtErrFabricEpMgrConfigure:ValidateConfiguration
+        -- fsmRmtErrFabricEpMgrConfigure:WaitOnPhys
+        -- fsmFailFabricEpMgrConfigure
+
+-- sm:Hotfix
+    -- sec-svc/slot-[slotId]/app-inst-[appName]/hotfix-[version]
+    -- sec-svc/slot-[slotId]/app-inst-[appName]-[identifier]/hotfix-[version]
+        -- fltSmHotfixHotfixInstallFailed
+        -- fltSmHotfixHotfixError
+
+-- qosclass:Definition
+    -- fabric/lan/classes
+        -- fsmStFailQosclassDefinitionConfigGlobalQoS:SetLocal
+        -- fsmStFailQosclassDefinitionConfigGlobalQoS:SetPeer
+        -- fsmRmtErrQosclassDefinitionConfigGlobalQoS:SetLocal
+        -- fsmRmtErrQosclassDefinitionConfigGlobalQoS:SetPeer
+        -- fsmFailQosclassDefinitionConfigGlobalQoS
+
+-- sw:VlanPortNs
+    -- sys/switch-[id]/vlan-port-ns
+        -- fltSwVlanPortNsResourceStatus
+        -- fltSwVlanPortNsVLANCompNotSupport
+        -- fltSwVlanPortNsResourceStatusWarning
+
+-- sm:HwCrypto
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/hwCrypto
+    -- sec-svc/slot-[slotId]/app-inst-[appName]-[identifier]/hwCrypto
+        -- fltSmHwCryptoHwCryptoNotOperable
+
+-- sm:ConfigIssue
+    -- sec-svc/ld-[name]/config-issue-[moKey]
+        -- fltSmConfigIssueLogicalDeviceConfigError
+
+-- firmware:System
+    -- sys/fw-system
+        -- fsmStFailFirmwareSystemDeploy:ActivateIOM
+        -- fsmStFailFirmwareSystemDeploy:ActivateLocalFI
+        -- fsmStFailFirmwareSystemDeploy:ActivateMgmtExt
+        -- fsmStFailFirmwareSystemDeploy:ActivateRemoteFI
+        -- fsmStFailFirmwareSystemDeploy:ActivateFPRM
+        -- fsmStFailFirmwareSystemDeploy:DebundlePort
+        -- fsmStFailFirmwareSystemDeploy:PollActivateOfIOM
+        -- fsmStFailFirmwareSystemDeploy:PollActivateOfLocalFI
+        -- fsmStFailFirmwareSystemDeploy:PollActivateOfMgmtExt
+        -- fsmStFailFirmwareSystemDeploy:PollActivateOfRemoteFI
+        -- fsmStFailFirmwareSystemDeploy:PollActivateOfFPRM
+        -- fsmStFailFirmwareSystemDeploy:PollDebundlePort
+        -- fsmStFailFirmwareSystemDeploy:PollUpdateOfIOM
+        -- fsmStFailFirmwareSystemDeploy:ResolveDistributable
+        -- fsmStFailFirmwareSystemDeploy:ResolveDistributableNames
+        -- fsmStFailFirmwareSystemDeploy:ResolveImages
+        -- fsmStFailFirmwareSystemDeploy:UpdateIOM
+        -- fsmStFailFirmwareSystemDeploy:ValidatePlatformPack
+        -- fsmStFailFirmwareSystemDeploy:WaitForDeploy
+        -- fsmStFailFirmwareSystemDeploy:WaitForUserAck
+        -- fsmStFailFirmwareSystemApplyCatalogPack:ActivateCatalog
+        -- fsmStFailFirmwareSystemApplyCatalogPack:ResolveDistributable
+        -- fsmStFailFirmwareSystemApplyCatalogPack:ResolveDistributableNames
+        -- fsmStFailFirmwareSystemApplyCatalogPack:ResolveImages
+        -- fsmRmtErrFirmwareSystemDeploy:ActivateIOM
+        -- fsmRmtErrFirmwareSystemDeploy:ActivateLocalFI
+        -- fsmRmtErrFirmwareSystemDeploy:ActivateMgmtExt
+        -- fsmRmtErrFirmwareSystemDeploy:ActivateRemoteFI
+        -- fsmRmtErrFirmwareSystemDeploy:ActivateFPRM
+        -- fsmRmtErrFirmwareSystemDeploy:DebundlePort
+        -- fsmRmtErrFirmwareSystemDeploy:PollActivateOfIOM
+        -- fsmRmtErrFirmwareSystemDeploy:PollActivateOfLocalFI
+        -- fsmRmtErrFirmwareSystemDeploy:PollActivateOfMgmtExt
+        -- fsmRmtErrFirmwareSystemDeploy:PollActivateOfRemoteFI
+        -- fsmRmtErrFirmwareSystemDeploy:PollActivateOfFPRM
+        -- fsmRmtErrFirmwareSystemDeploy:PollDebundlePort
+        -- fsmRmtErrFirmwareSystemDeploy:PollUpdateOfIOM
+        -- fsmRmtErrFirmwareSystemDeploy:ResolveDistributable
+        -- fsmRmtErrFirmwareSystemDeploy:ResolveDistributableNames
+        -- fsmRmtErrFirmwareSystemDeploy:ResolveImages
+        -- fsmRmtErrFirmwareSystemDeploy:UpdateIOM
+        -- fsmRmtErrFirmwareSystemDeploy:ValidatePlatformPack
+        -- fsmRmtErrFirmwareSystemDeploy:WaitForDeploy
+        -- fsmRmtErrFirmwareSystemDeploy:WaitForUserAck
+        -- fsmRmtErrFirmwareSystemApplyCatalogPack:ActivateCatalog
+        -- fsmRmtErrFirmwareSystemApplyCatalogPack:ResolveDistributable
+        -- fsmRmtErrFirmwareSystemApplyCatalogPack:ResolveDistributableNames
+        -- fsmRmtErrFirmwareSystemApplyCatalogPack:ResolveImages
+        -- fsmFailFirmwareSystemDeploy
+        -- fsmFailFirmwareSystemApplyCatalogPack
+
+-- compute:ServerDiscPolicy
+    -- org-[name]/server-discovery
+        -- fsmStFailComputeServerDiscPolicyResolveScrubPolicy:Resolve
+        -- fsmRmtErrComputeServerDiscPolicyResolveScrubPolicy:Resolve
+        -- fsmFailComputeServerDiscPolicyResolveScrubPolicy
+
+-- network:OperLevel
+    -- sys/switch-[id]/oper-level
+        -- fltNetworkOperLevelExtraprimaryvlans
+        -- fltNetworkOperLevelExtrasecondaryvlans
+
+-- firmware:Updatable
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/bios/fw-updatable
+    -- sys/rack-unit-[id]/ext-board-[id]/bios/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/bios/fw-updatable
+    -- sys/rack-unit-[id]/bios/fw-updatable
+    -- sys/chassis-[id]/epmfpga-[slot]/fw-updatable
+    -- sys/chassis-[id]/fpga/fw-updatable
+    -- sys/chassis-[id]/rommon/fw-updatable
+    -- sys/chassis-[id]/Ssd/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/fw-updatable
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/fw-updatable
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/fw-updatable
+    -- sys/rack-unit-[id]/boardController/mgmt/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/fw-updatable
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/fw-updatable
+    -- sys/rack-unit-[id]/mgmt/fw-updatable
+    -- sys/fex-[id]/mgmt/fw-updatable
+    -- sys/chassis-[id]/slot-[id]/mgmt/fw-updatable
+    -- sys/fex-[id]/slot-[id]/mgmt/fw-updatable
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/fw-updatable
+    -- sys/switch-[id]/mgmt/fw-updatable
+    -- sys/mgmt/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/os-ctrl/fw-updatable
+    -- sys/chassis-[id]/blade-[slotId]/os-ctrl/fw-updatable
+    -- sys/rack-unit-[id]/os-ctrl/fw-updatable
+    -- sys/os-ctrl/fw-updatable
+        -- fltFirmwareUpdatableImageUnusable
+
+-- power:Budget
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/budget
+    -- sys/rack-unit-[id]/ext-board-[id]/budget
+    -- sys/chassis-[id]/blade-[slotId]/budget
+    -- sys/rack-unit-[id]/budget
+    -- sys/chassis-[id]/budget
+        -- fltPowerBudgetPowerBudgetCmcProblem
+        -- fltPowerBudgetPowerBudgetBmcProblem
+        -- fltPowerBudgetPowerBudgetDiscFail
+        -- fltPowerBudgetPowerCapReachedCommit
+        -- fltPowerBudgetChassisPsuInsufficient
+        -- fltPowerBudgetTStateTransition
+        -- fltPowerBudgetChassisPsuMixedMode
+
+-- capability:MgmtExtension
+    -- capabilities/ep/mgmt-ext
+        -- fsmStFailCapabilityMgmtExtensionActivateMgmtExt:ApplyCatalog
+        -- fsmStFailCapabilityMgmtExtensionActivateMgmtExt:CopyRemote
+        -- fsmStFailCapabilityMgmtExtensionActivateMgmtExt:EvaluateStatus
+        -- fsmStFailCapabilityMgmtExtensionActivateMgmtExt:RescanImages
+        -- fsmStFailCapabilityMgmtExtensionActivateMgmtExt:UnpackLocal
+        -- fsmRmtErrCapabilityMgmtExtensionActivateMgmtExt:ApplyCatalog
+        -- fsmRmtErrCapabilityMgmtExtensionActivateMgmtExt:CopyRemote
+        -- fsmRmtErrCapabilityMgmtExtensionActivateMgmtExt:EvaluateStatus
+        -- fsmRmtErrCapabilityMgmtExtensionActivateMgmtExt:RescanImages
+        -- fsmRmtErrCapabilityMgmtExtensionActivateMgmtExt:UnpackLocal
+        -- fsmFailCapabilityMgmtExtensionActivateMgmtExt
+
+-- stats:CollectionPolicy
+    -- stats/coll-policy-[name]
+        -- fsmStFailStatsCollectionPolicyUpdateEp:SetEpA
+        -- fsmStFailStatsCollectionPolicyUpdateEp:SetEpB
+        -- fsmRmtErrStatsCollectionPolicyUpdateEp:SetEpA
+        -- fsmRmtErrStatsCollectionPolicyUpdateEp:SetEpB
+        -- fsmFailStatsCollectionPolicyUpdateEp
+
+-- sm:ExternalPortLink
+    -- sec-svc/ld-[name]/ext-portlink-[name]
+        -- fltSmExternalPortLinkConflictConfig
+
+-- dcx:Ns
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/dcxns-[switchId]
+    -- sys/rack-unit-[id]/adaptor-[id]/dcxns-[switchId]
+        -- fltDcxNsFailed
+
+-- extvmm:Ep
+    -- sys/extvm-mgmt
+        -- fsmStFailExtvmmEpClusterRole:SetLocal
+        -- fsmStFailExtvmmEpClusterRole:SetPeer
+        -- fsmRmtErrExtvmmEpClusterRole:SetLocal
+        -- fsmRmtErrExtvmmEpClusterRole:SetPeer
+        -- fsmFailExtvmmEpClusterRole
+
+-- sw:EthMon
+    -- sys/switch-[id]/lanmon-eth/mon-[name]
+        -- fsmStFailSwEthMonDeploy:UpdateEthMon
+        -- fsmRmtErrSwEthMonDeploy:UpdateEthMon
+        -- fsmFailSwEthMonDeploy
+
+-- aaa:UserRole
+    -- sys/ldap-ext/ldapgroup-[name]/role-[name]
+    -- sys/user-ext/remoteuser-[name]/role-[name]
+    -- sys/user-ext/user-[name]/role-[name]
+        -- fltAaaUserRoleUserRoleNotDeployed
+
+-- equipment:FanModule
+    -- sys/rack-unit-[id]/fan-module-[tray]-[id]
+    -- sys/chassis-[id]/fan-module-[tray]-[id]
+    -- sys/switch-[id]/fan-module-[tray]-[id]
+        -- fltEquipmentFanModuleMissing
+        -- fltEquipmentFanModuleThermalThresholdNonCritical
+        -- fltEquipmentFanModuleThermalThresholdCritical
+        -- fltEquipmentFanModuleThermalThresholdNonRecoverable
+        -- fltEquipmentFanModuleIdentity
+        -- fltEquipmentFanModuleDegraded
+        -- fltEquipmentFanModuleInoperable
+
+-- sm:LicenseFile
+    -- sec-svc/lic-[name]
+        -- fsmStFailSmLicenseFileDelete:Local
+        -- fsmRmtErrSmLicenseFileDelete:Local
+        -- fsmFailSmLicenseFileDelete
+
+-- storage:FlexFlashDrive
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-flexflash-[id]/card-[slotNumber]/drive-[name]
+    -- sys/rack-unit-[id]/board/storage-flexflash-[id]/card-[slotNumber]/drive-[name]
+        -- fltStorageFlexFlashDriveUnhealthy
+
+-- fabric:PIoEp
+        -- fltFabricPIoEpErrorMisconfigured
+
+-- memory:Array
+    -- sys/chassis-[id]/blade-[slotId]/board/memarray-[id]
+    -- sys/rack-unit-[id]/board/memarray-[id]
+        -- fltMemoryArrayVoltageThresholdNonCritical
+        -- fltMemoryArrayVoltageThresholdCritical
+        -- fltMemoryArrayVoltageThresholdNonRecoverable
+        -- fltMemoryArrayServer-bad-memorry
+
+-- ippool:Pool
+    -- fabric/lan/network-sets/ip-pool-[name]
+    -- org-[name]/ip-pool-[name]
+        -- fltIppoolPoolEmpty
+
+-- extvmm:NetworkSets
+    -- fabric/lan/network-sets
+        -- fsmStFailExtvmmNetworkSetsDeploy:Local
+        -- fsmStFailExtvmmNetworkSetsDeploy:Peer
+        -- fsmRmtErrExtvmmNetworkSetsDeploy:Local
+        -- fsmRmtErrExtvmmNetworkSetsDeploy:Peer
+        -- fsmFailExtvmmNetworkSetsDeploy
+
+-- nfs:MountInst
+    -- sys/switch-[id]/nfs-mount-inst-[name]
+        -- fsmStFailNfsMountInstMount:MountLocal
+        -- fsmStFailNfsMountInstMount:MountPeer
+        -- fsmStFailNfsMountInstMount:RegisterClient
+        -- fsmStFailNfsMountInstMount:VerifyRegistration
+        -- fsmStFailNfsMountInstUnmount:UnmountLocal
+        -- fsmStFailNfsMountInstUnmount:UnmountPeer
+        -- fsmRmtErrNfsMountInstMount:MountLocal
+        -- fsmRmtErrNfsMountInstMount:MountPeer
+        -- fsmRmtErrNfsMountInstMount:RegisterClient
+        -- fsmRmtErrNfsMountInstMount:VerifyRegistration
+        -- fsmRmtErrNfsMountInstUnmount:UnmountLocal
+        -- fsmRmtErrNfsMountInstUnmount:UnmountPeer
+        -- fsmFailNfsMountInstMount
+        -- fsmFailNfsMountInstUnmount
+
+-- equipment:SwitchCard
+    -- sys/switch-[id]/slot-[id]
+        -- fltEquipmentSwitchCardAct2LiteFail
+
+-- epqos:DefinitionDelTask
+    -- org-[name]/ep-qos-deletion-[defIntId]
+        -- fsmStFailEpqosDefinitionDelTaskRemove:Local
+        -- fsmStFailEpqosDefinitionDelTaskRemove:Peer
+        -- fsmRmtErrEpqosDefinitionDelTaskRemove:Local
+        -- fsmRmtErrEpqosDefinitionDelTaskRemove:Peer
+        -- fsmFailEpqosDefinitionDelTaskRemove
+
+-- firmware:PlatformPack
+    -- org-[name]/fw-platform-pack-[name]
+        -- fltFirmwarePlatformPackBundleVersionMissing
+        -- fsmStFailFirmwarePlatformPackPlatformVersion:Restore
+        -- fsmStFailFirmwarePlatformPackPlatformVersion:WaitForReady
+        -- fsmRmtErrFirmwarePlatformPackPlatformVersion:Restore
+        -- fsmRmtErrFirmwarePlatformPackPlatformVersion:WaitForReady
+        -- fsmFailFirmwarePlatformPackPlatformVersion
+
+-- adaptor:HostFcIf
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-fc-[id]
+    -- sys/rack-unit-[id]/adaptor-[id]/host-fc-[id]
+        -- fsmStFailAdaptorHostFcIfResetFcPersBinding:ExecuteLocal
+        -- fsmStFailAdaptorHostFcIfResetFcPersBinding:ExecutePeer
+        -- fsmStFailAdaptorHostFcIfCircuitReset:DisableA
+        -- fsmStFailAdaptorHostFcIfCircuitReset:DisableB
+        -- fsmStFailAdaptorHostFcIfCircuitReset:EnableA
+        -- fsmStFailAdaptorHostFcIfCircuitReset:EnableB
+        -- fsmRmtErrAdaptorHostFcIfResetFcPersBinding:ExecuteLocal
+        -- fsmRmtErrAdaptorHostFcIfResetFcPersBinding:ExecutePeer
+        -- fsmRmtErrAdaptorHostFcIfCircuitReset:DisableA
+        -- fsmRmtErrAdaptorHostFcIfCircuitReset:DisableB
+        -- fsmRmtErrAdaptorHostFcIfCircuitReset:EnableA
+        -- fsmRmtErrAdaptorHostFcIfCircuitReset:EnableB
+        -- fsmFailAdaptorHostFcIfResetFcPersBinding
+        -- fsmFailAdaptorHostFcIfCircuitReset
+
+-- storage:VirtualDrive
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-[type]-[id]/vd-[id]
+    -- sys/rack-unit-[id]/board/storage-[type]-[id]/vd-[id]
+        -- fltStorageVirtualDriveInoperable
+        -- fltStorageVirtualDriveDegraded
+        -- fltStorageVirtualDriveReconstructionFailed
+        -- fltStorageVirtualDriveConsistencyCheckFailed
+
+-- vnic:EtherIf
+    -- fabric/lan/network-sets/fabric-network-[name]/fabric-network-def-[name]/vm-network-def-[name]/if-[name]
+    -- org-[name]/tier-[name]/ls-[name]/if-[name]
+    -- org-[name]/ls-[name]/if-[name]
+    -- org-[name]/tier-[name]/ls-[name]/ether-[name]/if-[name]
+    -- org-[name]/ls-[name]/ether-[name]/if-[name]
+    -- org-[name]/lan-conn-pol-[name]/ether-[name]/if-[name]
+    -- org-[name]/tier-[name]/ls-[name]/ipc-[name]/if-[name]
+    -- org-[name]/ls-[name]/ipc-[name]/if-[name]
+    -- org-[name]/lan-conn-templ-[name]/if-[name]
+    -- fabric/lan/profiles/vnic-[name]/if-[name]
+        -- fltVnicEtherIfVlanAccessFault
+        -- fltVnicEtherIfVlanUnresolvable
+        -- fltVnicEtherIfInvalidVlan
+        -- fltVnicEtherIfRemoteVlanUnresolvable
+
+-- pool:Element
+        -- fltPoolElementDuplicatedAssigned
+
+-- license:Instance
+    -- sys/license/feature-[name]-[vendor]-[version]/inst-[scope]
+        -- fsmStFailLicenseInstanceUpdateFlexlm:Local
+        -- fsmStFailLicenseInstanceUpdateFlexlm:Remote
+        -- fsmRmtErrLicenseInstanceUpdateFlexlm:Local
+        -- fsmRmtErrLicenseInstanceUpdateFlexlm:Remote
+        -- fsmFailLicenseInstanceUpdateFlexlm
+
+-- firmware:Status
+    -- sys/chassis-[id]/blade-[slotId]/fw-status
+    -- sys/rack-unit-[id]/fw-status
+    -- sys/chassis-[id]/slot-[id]/fw-status
+    -- sys/fex-[id]/slot-[id]/fw-status
+    -- sys/switch-[id]/fw-status
+    -- sys/fw-status
+        -- fltFirmwareStatusCimcFirmwareMismatch
+        -- fltFirmwareStatusPldFirmwareMismatch
+
+-- sd:AppLduLink
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/ldu-[slotId]/app-ldulink-[name]-[endpoint1AppInstId]-[endpoint2AppInstId]
+    -- sys-secsvc/ld-[name]/ldu-[slotId]/app-ldulink-[name]-[endpoint1AppInstId]-[endpoint2AppInstId]
+        -- fltSdAppLduLinkAppLduLinkEndpoint1VnicConfigFail
+        -- fltSdAppLduLinkAppLduLinkEndpoint2VnicConfigFail
+
+-- adaptor:HostEthIf
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-eth-[id]
+    -- sys/rack-unit-[id]/adaptor-[id]/host-eth-[id]
+        -- fltAdaptorHostEthIfMisConnect
+        -- fltAdaptorHostEthIfMissing
+        -- fsmStFailAdaptorHostEthIfCircuitReset:DisableA
+        -- fsmStFailAdaptorHostEthIfCircuitReset:DisableB
+        -- fsmStFailAdaptorHostEthIfCircuitReset:EnableA
+        -- fsmStFailAdaptorHostEthIfCircuitReset:EnableB
+        -- fsmRmtErrAdaptorHostEthIfCircuitReset:DisableA
+        -- fsmRmtErrAdaptorHostEthIfCircuitReset:DisableB
+        -- fsmRmtErrAdaptorHostEthIfCircuitReset:EnableA
+        -- fsmRmtErrAdaptorHostEthIfCircuitReset:EnableB
+        -- fsmFailAdaptorHostEthIfCircuitReset
+
+-- ipsec:Ep
+    -- sys/ipsec-ext
+        -- fsmStFailIpsecEpUpdateEp:ApplyConfig
+        -- fsmRmtErrIpsecEpUpdateEp:ApplyConfig
+        -- fsmFailIpsecEpUpdateEp
+
+-- sw:UtilityDomain
+    -- sys/switch-[id]/utility-eth
+        -- fsmStFailSwUtilityDomainDeploy:UpdateConnectivity
+        -- fsmRmtErrSwUtilityDomainDeploy:UpdateConnectivity
+        -- fsmFailSwUtilityDomainDeploy
+
+-- aaa:Org
+    -- sys/user-ext/locale-[name]/org-[name]
+        -- fltAaaOrgLocaleOrgNotPresent
+
+-- sm:UnsignedCspLicense
+    -- sec-svc/unsigned-csp-license
+        -- fltSmUnsignedCspLicenseUnsignedCSPLicenseInstalled
+        -- fsmStFailSmUnsignedCspLicenseDeploy:OnBlades
+        -- fsmStFailSmUnsignedCspLicenseDeploy:OnChassis
+        -- fsmStFailSmUnsignedCspLicenseDeploy:RebootSystem
+        -- fsmStFailSmUnsignedCspLicenseDeploy:WaitForCompletion
+        -- fsmStFailSmUnsignedCspLicenseDeploy:WaitForReady
+        -- fsmRmtErrSmUnsignedCspLicenseDeploy:OnBlades
+        -- fsmRmtErrSmUnsignedCspLicenseDeploy:OnChassis
+        -- fsmRmtErrSmUnsignedCspLicenseDeploy:RebootSystem
+        -- fsmRmtErrSmUnsignedCspLicenseDeploy:WaitForCompletion
+        -- fsmRmtErrSmUnsignedCspLicenseDeploy:WaitForReady
+        -- fsmFailSmUnsignedCspLicenseDeploy
+
+-- mgmt:PmonEntry
+    -- sys/mgmt-entity-[id]/[name]
+        -- fltMgmtPmonEntryFPRM process failure
+
+-- sysdebug:LogControlEp
+    -- sys/sysdebug/logcontrol
+        -- fsmStFailSysdebugLogControlEpLogControlPersist:Local
+        -- fsmStFailSysdebugLogControlEpLogControlPersist:Peer
+        -- fsmRmtErrSysdebugLogControlEpLogControlPersist:Local
+        -- fsmRmtErrSysdebugLogControlEpLogControlPersist:Peer
+        -- fsmFailSysdebugLogControlEpLogControlPersist
+
+-- license:Downloader
+    -- sys/license/dnld-[fileName]
+        -- fsmStFailLicenseDownloaderDownload:CopyRemote
+        -- fsmStFailLicenseDownloaderDownload:DeleteLocal
+        -- fsmStFailLicenseDownloaderDownload:DeleteRemote
+        -- fsmStFailLicenseDownloaderDownload:Local
+        -- fsmStFailLicenseDownloaderDownload:ValidateLocal
+        -- fsmStFailLicenseDownloaderDownload:ValidateRemote
+        -- fsmRmtErrLicenseDownloaderDownload:CopyRemote
+        -- fsmRmtErrLicenseDownloaderDownload:DeleteLocal
+        -- fsmRmtErrLicenseDownloaderDownload:DeleteRemote
+        -- fsmRmtErrLicenseDownloaderDownload:Local
+        -- fsmRmtErrLicenseDownloaderDownload:ValidateLocal
+        -- fsmRmtErrLicenseDownloaderDownload:ValidateRemote
+        -- fsmFailLicenseDownloaderDownload
+
+-- comm:Snmp
+    -- sys/svc-ext/snmp-svc
+        -- fltCommSnmpSyscontactEmpty
+
+-- sm:LogicalDevice
+    -- sec-svc/ld-[name]
+        -- fltSmLogicalDeviceIncompleteConfig
+        -- fltSmLogicalDeviceLogicalDeviceError
+        -- fsmStFailSmLogicalDeviceConfigure:ApplyConfig
+        -- fsmStFailSmLogicalDeviceConfigure:AutoConfig
+        -- fsmStFailSmLogicalDeviceConfigure:CheckConfigIssues
+        -- fsmStFailSmLogicalDeviceConfigure:ResolvePolicy
+        -- fsmStFailSmLogicalDeviceConfigure:ValidateLDConfig
+        -- fsmRmtErrSmLogicalDeviceConfigure:ApplyConfig
+        -- fsmRmtErrSmLogicalDeviceConfigure:AutoConfig
+        -- fsmRmtErrSmLogicalDeviceConfigure:CheckConfigIssues
+        -- fsmRmtErrSmLogicalDeviceConfigure:ResolvePolicy
+        -- fsmRmtErrSmLogicalDeviceConfigure:ValidateLDConfig
+        -- fsmFailSmLogicalDeviceConfigure
+
+-- equipment:Chassis
+    -- sys/chassis-[id]
+        -- fltEquipmentChassisUnsupportedConnectivity
+        -- fltEquipmentChassisUnacknowledged
+        -- fltEquipmentChassisIdentity
+        -- fltEquipmentChassisPowerProblem
+        -- fltEquipmentChassisThermalThresholdCritical
+        -- fltEquipmentChassisThermalThresholdNonRecoverable
+        -- fltEquipmentChassisInoperable
+        -- fltEquipmentChassisIdentity-unestablishable
+        -- fltEquipmentChassisSeeprom-inoperable
+        -- fltEquipmentChassisInvalid-fru
+        -- fsmStFailEquipmentChassisRemoveChassis:DisableEndPoint
+        -- fsmStFailEquipmentChassisRemoveChassis:UnIdentifyLocal
+        -- fsmStFailEquipmentChassisRemoveChassis:UnIdentifyPeer
+        -- fsmStFailEquipmentChassisRemoveChassis:Wait
+        -- fsmStFailEquipmentChassisRemoveChassis:decomission
+        -- fsmStFailEquipmentChassisPsuPolicyConfig:Execute
+        -- fsmStFailEquipmentChassisPowerCap:Config
+        -- fsmStFailEquipmentChassisDynamicReallocation:Config
+        -- fsmStFailEquipmentChassisShutdownChassis:ApplyShutdown
+        -- fsmStFailEquipmentChassisShutdownChassis:DebundlePort
+        -- fsmStFailEquipmentChassisShutdownChassis:PollDebundlePort
+        -- fsmStFailEquipmentChassisShutdownChassis:ShutdownBlade
+        -- fsmStFailEquipmentChassisShutdownChassis:WaitForBladeShutdown
+        -- fsmStFailEquipmentChassisRebootChassis:ApplyReboot
+        -- fsmStFailEquipmentChassisRebootChassis:DebundlePort
+        -- fsmStFailEquipmentChassisRebootChassis:PollDebundlePort
+        -- fsmStFailEquipmentChassisRebootChassis:ShutdownBlade
+        -- fsmStFailEquipmentChassisRebootChassis:WaitForBladeShutdown
+        -- fsmRmtErrEquipmentChassisRemoveChassis:DisableEndPoint
+        -- fsmRmtErrEquipmentChassisRemoveChassis:UnIdentifyLocal
+        -- fsmRmtErrEquipmentChassisRemoveChassis:UnIdentifyPeer
+        -- fsmRmtErrEquipmentChassisRemoveChassis:Wait
+        -- fsmRmtErrEquipmentChassisRemoveChassis:decomission
+        -- fsmRmtErrEquipmentChassisPsuPolicyConfig:Execute
+        -- fsmRmtErrEquipmentChassisPowerCap:Config
+        -- fsmRmtErrEquipmentChassisDynamicReallocation:Config
+        -- fsmRmtErrEquipmentChassisShutdownChassis:ApplyShutdown
+        -- fsmRmtErrEquipmentChassisShutdownChassis:DebundlePort
+        -- fsmRmtErrEquipmentChassisShutdownChassis:PollDebundlePort
+        -- fsmRmtErrEquipmentChassisShutdownChassis:ShutdownBlade
+        -- fsmRmtErrEquipmentChassisShutdownChassis:WaitForBladeShutdown
+        -- fsmRmtErrEquipmentChassisRebootChassis:ApplyReboot
+        -- fsmRmtErrEquipmentChassisRebootChassis:DebundlePort
+        -- fsmRmtErrEquipmentChassisRebootChassis:PollDebundlePort
+        -- fsmRmtErrEquipmentChassisRebootChassis:ShutdownBlade
+        -- fsmRmtErrEquipmentChassisRebootChassis:WaitForBladeShutdown
+        -- fsmFailEquipmentChassisRemoveChassis
+        -- fsmFailEquipmentChassisPsuPolicyConfig
+        -- fsmFailEquipmentChassisPowerCap
+        -- fsmFailEquipmentChassisDynamicReallocation
+        -- fsmFailEquipmentChassisShutdownChassis
+        -- fsmFailEquipmentChassisRebootChassis
+
+-- power:Policy
+    -- org-[name]/power-policy-[name]
+        -- fltPowerPolicyPowerPolicyApplicationFail
+
+-- extvmm:SwitchDelTask
+    -- sys/extvm-mgmt/vsw-deltask-[swIntId]
+        -- fsmStFailExtvmmSwitchDelTaskRemoveProvider:RemoveLocal
+        -- fsmRmtErrExtvmmSwitchDelTaskRemoveProvider:RemoveLocal
+        -- fsmFailExtvmmSwitchDelTaskRemoveProvider
+
+-- equipment:IOCardBase
+        -- fsmStFailEquipmentIOCardBaseFePresence:CheckLicense
+        -- fsmStFailEquipmentIOCardBaseFePresence:ConfigChassisId
+        -- fsmStFailEquipmentIOCardBaseFePresence:Identify
+        -- fsmStFailEquipmentIOCardBaseFeConn:ConfigureEndPoint
+        -- fsmStFailEquipmentIOCardBaseFeConn:ConfigureSwMgmtEndPoint
+        -- fsmStFailEquipmentIOCardBaseFeConn:ConfigureVifNs
+        -- fsmStFailEquipmentIOCardBaseFeConn:DiscoverChassis
+        -- fsmStFailEquipmentIOCardBaseFeConn:EnableChassis
+        -- fsmStFailEquipmentIOCardBaseFeConn:ResetBlades
+        -- fsmRmtErrEquipmentIOCardBaseFePresence:CheckLicense
+        -- fsmRmtErrEquipmentIOCardBaseFePresence:ConfigChassisId
+        -- fsmRmtErrEquipmentIOCardBaseFePresence:Identify
+        -- fsmRmtErrEquipmentIOCardBaseFeConn:ConfigureEndPoint
+        -- fsmRmtErrEquipmentIOCardBaseFeConn:ConfigureSwMgmtEndPoint
+        -- fsmRmtErrEquipmentIOCardBaseFeConn:ConfigureVifNs
+        -- fsmRmtErrEquipmentIOCardBaseFeConn:DiscoverChassis
+        -- fsmRmtErrEquipmentIOCardBaseFeConn:EnableChassis
+        -- fsmRmtErrEquipmentIOCardBaseFeConn:ResetBlades
+        -- fsmFailEquipmentIOCardBaseFePresence
+        -- fsmFailEquipmentIOCardBaseFeConn
+
+-- storage:MezzFlashLife
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-[type]-[id]/flash-life-
+    -- sys/rack-unit-[id]/board/storage-[type]-[id]/flash-life-
+        -- fltStorageMezzFlashLifeConfiguration-error
+        -- fltStorageMezzFlashLifeDegraded
+
+-- pki:KeyRing
+    -- sys/pki-ext/keyring-[name]
+        -- fltPkiKeyRingStatus
+        -- fltPkiKeyRingKeyRingNotDeployed
+        -- fltPkiKeyRingModulus
+        -- fltPkiKeyRingEc
+
+-- adaptor:HostIf
+        -- fltAdaptorHostIfLink-down
+
+-- sysfile:Mutation
+    -- sys/corefiles/file-[name]|[switchId]/mutation
+    -- sys/corefiles/mutation
+        -- fsmStFailSysfileMutationSingle:Execute
+        -- fsmStFailSysfileMutationGlobal:Local
+        -- fsmStFailSysfileMutationGlobal:Peer
+        -- fsmRmtErrSysfileMutationSingle:Execute
+        -- fsmRmtErrSysfileMutationGlobal:Local
+        -- fsmRmtErrSysfileMutationGlobal:Peer
+        -- fsmFailSysfileMutationSingle
+        -- fsmFailSysfileMutationGlobal
+
+-- pki:Ep
+    -- sys/pki-ext
+        -- fsmStFailPkiEpUpdateEp:PostSetKeyRingLocal
+        -- fsmStFailPkiEpUpdateEp:PostSetKeyRingPeer
+        -- fsmStFailPkiEpUpdateEp:SetKeyRingLocal
+        -- fsmStFailPkiEpUpdateEp:SetKeyRingPeer
+        -- fsmRmtErrPkiEpUpdateEp:PostSetKeyRingLocal
+        -- fsmRmtErrPkiEpUpdateEp:PostSetKeyRingPeer
+        -- fsmRmtErrPkiEpUpdateEp:SetKeyRingLocal
+        -- fsmRmtErrPkiEpUpdateEp:SetKeyRingPeer
+        -- fsmFailPkiEpUpdateEp
+
+-- fabric:VlanGroupReq
+    -- org-[name]/vlan-group-req-[name]
+        -- fltFabricVlanGroupReqVlanGroupPermitUnresolved
+
+-- lsmaint:MaintPolicy
+    -- org-[name]/maint-[name]
+        -- fltLsmaintMaintPolicyUnresolvableScheduler
+
+-- firmware:ActivateIssue
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-eth-[id]/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/adaptor-[id]/host-eth-[id]/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-fc-[id]/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/adaptor-[id]/host-fc-[id]/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/bios/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/ext-board-[id]/bios/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/bios/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/bios/fw-[deployment]/activation-issue
+    -- capabilities/fw-[deployment]/activation-issue
+    -- capabilities/ep/mgmt-ext/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/epmfpga-[slot]/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/fpga/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/rommon/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/Ssd/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/board/graphics-card-[id]/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/board/graphics-card-[id]/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/boardController/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/fex-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/slot-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/fex-[id]/slot-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/switch-[id]/mgmt/fw-[deployment]/activation-issue
+    -- sys/mgmt/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/os-ctrl/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/os-ctrl/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/os-ctrl/fw-[deployment]/activation-issue
+    -- sys/os-ctrl/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-[type]-[id]/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/board/storage-[type]-[id]/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-flexflash-[id]/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/board/storage-flexflash-[id]/fw-[deployment]/activation-issue
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-[type]-[id]/disk-[id]/fw-[deployment]/activation-issue
+    -- sys/rack-unit-[id]/board/storage-[type]-[id]/disk-[id]/fw-[deployment]/activation-issue
+        -- fltFirmwareActivateIssueImageVersionMismatch
+
+-- firmware:PackItem
+    -- org-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+    -- org-[name]/fw-catalog-pack-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+    -- org-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+    -- org-[name]/fw-infra-pack-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+    -- org-[name]/fw-platform-pack-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+    -- org-[name]/fw-host-pack-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+    -- org-[name]/fw-mgmt-pack-[name]/pack-image-[hwVendor]|[hwModel]|[type]
+        -- fltFirmwarePackItemImageMissing
+
+-- equipment:SwitchIOCard
+    -- sys/chassis-[id]/sw-slot-[id]
+        -- fltEquipmentSwitchIOCardRemoved
+        -- fltEquipmentSwitchIOCardThermalProblem
+        -- fltEquipmentSwitchIOCardThermalThresholdNonCritical
+        -- fltEquipmentSwitchIOCardThermalThresholdCritical
+        -- fltEquipmentSwitchIOCardThermalThresholdNonRecoverable
+        -- fltEquipmentSwitchIOCardIdentity
+        -- fltEquipmentSwitchIOCardCpuThermalThresholdCritical
+
+-- sysdebug:Core
+    -- sys/corefiles/file-[name]|[switchId]
+        -- fsmStFailSysdebugCoreDownload:CopyPrimary
+        -- fsmStFailSysdebugCoreDownload:CopySub
+        -- fsmStFailSysdebugCoreDownload:DeletePrimary
+        -- fsmStFailSysdebugCoreDownload:DeleteSub
+        -- fsmRmtErrSysdebugCoreDownload:CopyPrimary
+        -- fsmRmtErrSysdebugCoreDownload:CopySub
+        -- fsmRmtErrSysdebugCoreDownload:DeletePrimary
+        -- fsmRmtErrSysdebugCoreDownload:DeleteSub
+        -- fsmFailSysdebugCoreDownload
+
+-- fabric:SanCloud
+    -- fabric/san
+        -- fsmStFailFabricSanCloudSwitchMode:SwConfigLocal
+        -- fsmStFailFabricSanCloudSwitchMode:SwConfigPeer
+        -- fsmRmtErrFabricSanCloudSwitchMode:SwConfigLocal
+        -- fsmRmtErrFabricSanCloudSwitchMode:SwConfigPeer
+        -- fsmFailFabricSanCloudSwitchMode
+
+-- storage:FlexFlashVirtualDrive
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-flexflash-[id]/vd-[id]
+    -- sys/rack-unit-[id]/board/storage-flexflash-[id]/vd-[id]
+        -- fltStorageFlexFlashVirtualDriveDegraded
+        -- fltStorageFlexFlashVirtualDriveInoperable
+
+-- sysdebug:ManualCoreFileExportTarget
+    -- sys/corefiles/file-[name]|[switchId]/export-to-[hostname]
+        -- fsmStFailSysdebugManualCoreFileExportTargetExport:Execute
+        -- fsmRmtErrSysdebugManualCoreFileExportTargetExport:Execute
+        -- fsmFailSysdebugManualCoreFileExportTargetExport
+
+-- vm:Vif
+    -- vmm/computeEp-[uuid]/nic-[name]/sw-[phSwitchId]vif-[vifId]
+    -- vmm/hv-[uuid]/nic-[name]/sw-[phSwitchId]vif-[vifId]
+    -- vmm/vm-[uuid]/nic-[name]/sw-[phSwitchId]vif-[vifId]
+        -- fltVmVifLinkState
+
+-- sm:SecSvc
+    -- sec-svc
+        -- fltSmSecSvcSwitchConfigFail
+
+-- firmware:Downloader
+    -- sys/fw-catalogue/dnld-[fileName]
+    -- sys/pki-ext/tp-[name]/certrevoke/dnld-[fileName]
+    -- sys/pki-ext/tpAutoImport-/dnld-[fileName]
+        -- fsmStFailFirmwareDownloaderDownload:CopyRemote
+        -- fsmStFailFirmwareDownloaderDownload:DeleteLocal
+        -- fsmStFailFirmwareDownloaderDownload:Local
+        -- fsmStFailFirmwareDownloaderDownload:UnpackLocal
+        -- fsmRmtErrFirmwareDownloaderDownload:CopyRemote
+        -- fsmRmtErrFirmwareDownloaderDownload:DeleteLocal
+        -- fsmRmtErrFirmwareDownloaderDownload:Local
+        -- fsmRmtErrFirmwareDownloaderDownload:UnpackLocal
+        -- fsmFailFirmwareDownloaderDownload
+
+-- sd:Slot
+    -- sys-secsvc/slot-[slotId]
+        -- fsmStFailSdSlotChangePlatformLogLevel:SendCommand
+        -- fsmStFailSdSlotFormatDisk:CheckBladeReadiness
+        -- fsmStFailSdSlotFormatDisk:DecommissionBlade
+        -- fsmStFailSdSlotFormatDisk:ResetBladePower
+        -- fsmStFailSdSlotFormatDisk:StartDiskFormat
+        -- fsmStFailSdSlotFormatDisk:WaitForDiskFormatComplete
+        -- fsmStFailSdSlotFormatDisk:WaitForDiskFormatSecureComplete
+        -- fsmStFailSdSlotFormatDisk:WaitforDecommissionComplete
+        -- fsmStFailSdSlotSynchTimeZone:UpdateTimeZone
+        -- fsmRmtErrSdSlotChangePlatformLogLevel:SendCommand
+        -- fsmRmtErrSdSlotFormatDisk:CheckBladeReadiness
+        -- fsmRmtErrSdSlotFormatDisk:DecommissionBlade
+        -- fsmRmtErrSdSlotFormatDisk:ResetBladePower
+        -- fsmRmtErrSdSlotFormatDisk:StartDiskFormat
+        -- fsmRmtErrSdSlotFormatDisk:WaitForDiskFormatComplete
+        -- fsmRmtErrSdSlotFormatDisk:WaitForDiskFormatSecureComplete
+        -- fsmRmtErrSdSlotFormatDisk:WaitforDecommissionComplete
+        -- fsmRmtErrSdSlotSynchTimeZone:UpdateTimeZone
+        -- fsmFailSdSlotChangePlatformLogLevel
+        -- fsmFailSdSlotFormatDisk
+        -- fsmFailSdSlotSynchTimeZone
+
+-- fabric:Mon
+        -- fltFabricMonSpanConfigFail
+
+-- fabric:DceSwSrvPcEp
+    -- fabric/server/sw-[id]/pc-[portId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/server/sw-[id]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/server/sw-[id]/pc-[portId]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/eth-estc/[id]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/eth-estc/[id]/pc-[portId]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/lan/[id]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/lan/[id]/pc-[portId]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/lanmon/[id]/eth-mon-[name]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/san/[id]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+    -- fabric/san/[id]/fcoesanpc-[portId]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]-port-[portId]
+        -- fltFabricDceSwSrvPcEpDown
+
+-- sd:PortsBundle
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/ports-bundle
+        -- fsmStFailSdPortsBundleBundleDataPorts:ConfigureLinks
+        -- fsmStFailSdPortsBundleBundleDataPorts:SendBundleStatus
+        -- fsmStFailSdPortsBundleBundleDataPorts:UpdateBundleStatus
+        -- fsmStFailSdPortsBundleBundleDataPorts:WaitForConfigCompletion
+        -- fsmRmtErrSdPortsBundleBundleDataPorts:ConfigureLinks
+        -- fsmRmtErrSdPortsBundleBundleDataPorts:SendBundleStatus
+        -- fsmRmtErrSdPortsBundleBundleDataPorts:UpdateBundleStatus
+        -- fsmRmtErrSdPortsBundleBundleDataPorts:WaitForConfigCompletion
+        -- fsmFailSdPortsBundleBundleDataPorts
+
+-- ls:Issues
+    -- org-[name]/tier-[name]/ls-[name]/config-issue
+    -- org-[name]/ls-[name]/config-issue
+        -- fltLsIssuesIscsi-config-failed
+        -- fltLsIssuesKvmPolicyUnsupported
+
+-- fabric:ComputeSlotEp
+    -- fabric/server/chassis-[chassisId]/slot-[slotId]
+        -- fltFabricComputeSlotEpMisplacedInChassisSlot
+        -- fltFabricComputeSlotEpServerIdentificationProblem
+        -- fltFabricComputeSlotEpBladeDecommissionFail
+        -- fsmStFailFabricComputeSlotEpIdentify:ExecuteLocal
+        -- fsmStFailFabricComputeSlotEpIdentify:ExecutePeer
+        -- fsmRmtErrFabricComputeSlotEpIdentify:ExecuteLocal
+        -- fsmRmtErrFabricComputeSlotEpIdentify:ExecutePeer
+        -- fsmFailFabricComputeSlotEpIdentify
+
+-- comm:Telemetry
+    -- sys/svc-ext/telemetry
+        -- fltCommTelemetryTelemetryRegistrationFailed
+        -- fltCommTelemetryTelemetryUnregistrationFailed
+        -- fltCommTelemetryTelemetryGetDataFailed
+        -- fltCommTelemetryTelemetrySendDataFailed
+        -- fsmStFailCommTelemetryDataExchSeq:GetTelemetryData
+        -- fsmStFailCommTelemetryDataExchSeq:RegisterforTelemetry
+        -- fsmStFailCommTelemetryDataExchSeq:SendTelemetryData
+        -- fsmStFailCommTelemetryEnableDisableTelemetry:SendChassisConfig
+        -- fsmStFailCommTelemetryEnableDisableTelemetry:UnRegister
+        -- fsmRmtErrCommTelemetryDataExchSeq:GetTelemetryData
+        -- fsmRmtErrCommTelemetryDataExchSeq:RegisterforTelemetry
+        -- fsmRmtErrCommTelemetryDataExchSeq:SendTelemetryData
+        -- fsmRmtErrCommTelemetryEnableDisableTelemetry:SendChassisConfig
+        -- fsmRmtErrCommTelemetryEnableDisableTelemetry:UnRegister
+        -- fsmFailCommTelemetryDataExchSeq
+        -- fsmFailCommTelemetryEnableDisableTelemetry
+
+-- extmgmt:ArpTargets
+    -- sys/extmgmt-intf-monitor-policy/arp-target-policy
+        -- fltExtmgmtArpTargetsArpTargetsNotValid
+
+-- equipment:BeaconLed
+    -- sys/chassis-[id]/blade-[slotId]/beacon
+    -- sys/rack-unit-[id]/beacon
+    -- sys/chassis-[id]/beacon
+    -- sys/rack-unit-[id]/fan-module-[tray]-[id]/beacon
+    -- sys/chassis-[id]/fan-module-[tray]-[id]/beacon
+    -- sys/switch-[id]/fan-module-[tray]-[id]/beacon
+    -- sys/fex-[id]/beacon
+    -- sys/chassis-[id]/slot-[id]/beacon
+    -- sys/fex-[id]/slot-[id]/beacon
+    -- sys/rack-unit-[id]/psu-[id]/beacon
+    -- sys/chassis-[id]/psu-[id]/beacon
+    -- sys/fex-[id]/psu-[id]/beacon
+    -- sys/switch-[id]/psu-[id]/beacon
+    -- sys/switch-[id]/slot-[id]/beacon
+        -- fsmStFailEquipmentBeaconLedIlluminate:ExecuteA
+        -- fsmStFailEquipmentBeaconLedIlluminate:ExecuteB
+        -- fsmRmtErrEquipmentBeaconLedIlluminate:ExecuteA
+        -- fsmRmtErrEquipmentBeaconLedIlluminate:ExecuteB
+        -- fsmFailEquipmentBeaconLedIlluminate
+
+-- fabric:LanPinGroup
+    -- fabric/lan/lan-pin-group-[name]
+        -- fltFabricLanPinGroupEmpty
+
+-- vnic:Profile
+    -- fabric/lan/profiles/vnic-[name]
+        -- fltVnicProfileProfileConfigIncorrect
+
+-- aaa:UserEp
+    -- sys/user-ext
+        -- fltAaaUserEpPasswordEncryptionKeyNotSet
+        -- fsmStFailAaaUserEpUpdateUserEp:SetUserLocal
+        -- fsmStFailAaaUserEpUpdateUserEp:SetUserPeer
+        -- fsmRmtErrAaaUserEpUpdateUserEp:SetUserLocal
+        -- fsmRmtErrAaaUserEpUpdateUserEp:SetUserPeer
+        -- fsmFailAaaUserEpUpdateUserEp
+
+-- extpol:Provider
+    -- extpol/reg/providers/prov-[type]
+        -- fsmStFailExtpolProviderReportConfigImport:Report
+        -- fsmRmtErrExtpolProviderReportConfigImport:Report
+        -- fsmFailExtpolProviderReportConfigImport
+
+-- ether:FtwPortPair
+    -- sys/switch-[id]/fail-to-wire/ftw-port-[slotId]-[aggrPortId]-[portId]-port-[peerSlotId]-[peerAggrPortId]-[peerPortId]
+        -- fltEtherFtwPortPairBypass
+        -- fltEtherFtwPortPairPhyBypass
+        -- fltEtherFtwPortPairPhyBypassErr
+        -- fsmStFailEtherFtwPortPairConfigFtw:Configure
+        -- fsmRmtErrEtherFtwPortPairConfigFtw:Configure
+        -- fsmFailEtherFtwPortPairConfigFtw
+
+-- application:Downloader
+    -- sys/app-catalogue/dnld-[fileName]
+        -- fsmStFailApplicationDownloaderDownload:Local
+        -- fsmStFailApplicationDownloaderDownload:UnpackLocal
+        -- fsmStFailApplicationDownloaderDownload:Verify
+        -- fsmRmtErrApplicationDownloaderDownload:Local
+        -- fsmRmtErrApplicationDownloaderDownload:UnpackLocal
+        -- fsmRmtErrApplicationDownloaderDownload:Verify
+        -- fsmFailApplicationDownloaderDownload
+
+-- fabric:VlanReq
+    -- org-[name]/vlan-req-[name]
+        -- fltFabricVlanReqVlanPermitUnresolved
+
+-- sw:Vlan
+    -- sys/chassis-[id]/blade-[slotId]/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/fex-[id]/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/boardController/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/fex-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/slot-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/fex-[id]/slot-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/switch-[id]/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/mgmt/fabric-[switchId]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/fex-[id]/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/boardController/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/rack-unit-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/fex-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/slot-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/fex-[id]/slot-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/switch-[id]/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/mgmt/fabric-[switchId]/path-[id]/vc-[id]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/vc-[id]/vlan-[id]
+    -- sys/switch-[id]/border-eth/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/access-eth/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-eth/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-fc/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/phys/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/ssp-lanmon-eth/ssp-mon-session[name]/slot-[slotId]-aggr-port-[aggrPortId]/ethestc-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-eth/pc-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/pc-[portId]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/pc-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-eth/vlan-[id]
+    -- sys/tbh/border-eth/vlan-[id]
+    -- sys/switch-[id]/border-eth/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/access-eth/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-eth/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-fc/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/phys/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/ssp-lanmon-eth/ssp-mon-session[name]/slot-[slotId]-aggr-port-[aggrPortId]/ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-eth/pc-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/pc-[portId]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/pc-[portId]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/vlan-[id]
+    -- sys/switch-[id]/border-fc/vlan-[id]
+    -- sys/switch-[id]/border-fc/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/access-eth/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-eth/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/tbh/border-eth/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/lanmon-eth/mon-[name]/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-fc/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/phys/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/ssp-lanmon-eth/ssp-mon-session[name]/slot-[slotId]-aggr-port-[aggrPortId]/fcoesan-ep-slot-[slotId]port-[portId]/vlan-[id]
+    -- sys/switch-[id]/border-fc/fcoesan-pc-[portId]/vlan-[id]
+    -- fabric/lan/profiles/vnic-[name]/vlan-[id]
+        -- fltSwVlanExtrasecondaryvlansperprimary
+
+-- fabric:PooledVlan
+    -- fabric/lan/[id]/net-group-[name]/net-[name]
+    -- fabric/lan/net-group-[name]/net-[name]
+        -- fltFabricPooledVlanNamedVlanUnresolved
+
+-- sysdebug:MemoryOverall
+    -- sys/sysdebug/mem-overall/mem-usage
+        -- fltSysdebugMemoryOverallHighSystemMemoryUsage
+
+-- license:File
+    -- sys/license/file-[scope]:[id]
+        -- fsmStFailLicenseFileInstall:Local
+        -- fsmStFailLicenseFileInstall:Remote
+        -- fsmStFailLicenseFileClear:Local
+        -- fsmStFailLicenseFileClear:Remote
+        -- fsmRmtErrLicenseFileInstall:Local
+        -- fsmRmtErrLicenseFileInstall:Remote
+        -- fsmRmtErrLicenseFileClear:Local
+        -- fsmRmtErrLicenseFileClear:Remote
+        -- fsmFailLicenseFileInstall
+        -- fsmFailLicenseFileClear
+
+-- vnic:ProfileSet
+    -- fabric/lan/profiles
+        -- fsmStFailVnicProfileSetDeploy:Local
+        -- fsmStFailVnicProfileSetDeploy:Peer
+        -- fsmStFailVnicProfileSetDeployAlias:Local
+        -- fsmStFailVnicProfileSetDeployAlias:Peer
+        -- fsmRmtErrVnicProfileSetDeploy:Local
+        -- fsmRmtErrVnicProfileSetDeploy:Peer
+        -- fsmRmtErrVnicProfileSetDeployAlias:Local
+        -- fsmRmtErrVnicProfileSetDeployAlias:Peer
+        -- fsmFailVnicProfileSetDeploy
+        -- fsmFailVnicProfileSetDeployAlias
+
+-- memory:BufferUnit
+    -- sys/chassis-[id]/blade-[slotId]/board/sensor-unit-[id]
+    -- sys/rack-unit-[id]/board/sensor-unit-[id]
+        -- fltMemoryBufferUnitThermalThresholdNonCritical
+        -- fltMemoryBufferUnitThermalThresholdCritical
+        -- fltMemoryBufferUnitThermalThresholdNonRecoverable
+
+-- sm:Error
+    -- sec-svc/slot-[slotId]/app-inst-[appName]/error-[moKey]
+    -- sec-svc/slot-[slotId]/app-inst-[appName]-[identifier]/error-[moKey]
+        -- fltSmErrorError0
+        -- fltSmErrorError1
+
+-- fabric:VnetEpSyncEp
+    -- extpol/reg/providers/prov-[type]/syncEp
+        -- fsmStFailFabricVnetEpSyncEpPushVnetEpDeletion:Sync
+        -- fsmRmtErrFabricVnetEpSyncEpPushVnetEpDeletion:Sync
+        -- fsmFailFabricVnetEpSyncEpPushVnetEpDeletion
+
+-- compute:ABoard
+        -- fltComputeABoardThermalProblem
+        -- fltComputeABoardPowerUsageProblem
+        -- fltComputeABoardMotherBoardVoltageThresholdUpperNonRecoverable
+        -- fltComputeABoardMotherBoardVoltageThresholdLowerNonRecoverable
+        -- fltComputeABoardMotherBoardVoltageUpperThresholdCritical
+        -- fltComputeABoardMotherBoardVoltageLowerThresholdCritical
+
+-- equipment:LocatorLed
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/locator-led
+    -- sys/rack-unit-[id]/ext-board-[id]/locator-led
+    -- sys/chassis-[id]/blade-[slotId]/locator-led
+    -- sys/rack-unit-[id]/locator-led
+    -- sys/chassis-[id]/locator-led
+    -- sys/rack-unit-[id]/fan-module-[tray]-[id]/locator-led
+    -- sys/chassis-[id]/fan-module-[tray]-[id]/locator-led
+    -- sys/switch-[id]/fan-module-[tray]-[id]/locator-led
+    -- sys/fex-[id]/locator-led
+    -- sys/chassis-[id]/slot-[id]/locator-led
+    -- sys/fex-[id]/slot-[id]/locator-led
+    -- sys/rack-unit-[id]/psu-[id]/locator-led
+    -- sys/chassis-[id]/psu-[id]/locator-led
+    -- sys/fex-[id]/psu-[id]/locator-led
+    -- sys/switch-[id]/psu-[id]/locator-led
+    -- sys/switch-[id]/locator-led
+        -- fsmStFailEquipmentLocatorLedSetLocatorLed:Execute
+        -- fsmStFailEquipmentLocatorLedSetFeLocatorLed:Execute
+        -- fsmStFailEquipmentLocatorLedSetFiLocatorLed:Execute
+        -- fsmRmtErrEquipmentLocatorLedSetLocatorLed:Execute
+        -- fsmRmtErrEquipmentLocatorLedSetFeLocatorLed:Execute
+        -- fsmRmtErrEquipmentLocatorLedSetFiLocatorLed:Execute
+        -- fsmFailEquipmentLocatorLedSetLocatorLed
+        -- fsmFailEquipmentLocatorLedSetFeLocatorLed
+        -- fsmFailEquipmentLocatorLedSetFiLocatorLed
+
+-- mgmt:IPv6IfAddr
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-eth-[id]/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/rack-unit-[id]/adaptor-[id]/host-eth-[id]/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/rack-unit-[id]/boardController/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/rack-unit-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/fex-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/slot-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/fex-[id]/slot-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/switch-[id]/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/mgmt/if-[id]/ifConfig-ipv6/if-ipv6
+    -- sys/switch-[id]/ifConfig-ipv6/if-ipv6
+        -- fsmStFailMgmtIPv6IfAddrSwMgmtOobIpv6IfConfig:Switch
+        -- fsmRmtErrMgmtIPv6IfAddrSwMgmtOobIpv6IfConfig:Switch
+        -- fsmFailMgmtIPv6IfAddrSwMgmtOobIpv6IfConfig
+
+-- equipment:Psu
+    -- sys/rack-unit-[id]/psu-[id]
+    -- sys/chassis-[id]/psu-[id]
+    -- sys/fex-[id]/psu-[id]
+    -- sys/switch-[id]/psu-[id]
+        -- fltEquipmentPsuPowerSupplyProblem
+        -- fltEquipmentPsuInoperable
+        -- fltEquipmentPsuMissing
+        -- fltEquipmentPsuThermalThresholdNonCritical
+        -- fltEquipmentPsuThermalThresholdCritical
+        -- fltEquipmentPsuThermalThresholdNonRecoverable
+        -- fltEquipmentPsuVoltageThresholdNonCritical
+        -- fltEquipmentPsuVoltageThresholdCritical
+        -- fltEquipmentPsuVoltageThresholdNonRecoverable
+        -- fltEquipmentPsuPerfThresholdNonCritical
+        -- fltEquipmentPsuPerfThresholdCritical
+        -- fltEquipmentPsuPerfThresholdNonRecoverable
+        -- fltEquipmentPsuIdentity
+        -- fltEquipmentPsuOffline
+        -- fltEquipmentPsuPowerSupplyShutdown
+        -- fltEquipmentPsuPowerThreshold
+        -- fltEquipmentPsuInputError
+
+-- network:Element
+    -- sys/switch-[id]
+        -- fltNetworkElementInoperable
+        -- fltNetworkElementInventoryFailed
+        -- fltNetworkElementThermalThresholdCritical
+        -- fltNetworkElementRemoved
+        -- fltNetworkElementMemoryerror
+        -- fltNetworkElementSamconfig
+
+-- equipment:Tpm
+    -- sys/chassis-[id]/blade-[slotId]/board/Tpm-[id]
+    -- sys/rack-unit-[id]/board/Tpm-[id]
+        -- fltEquipmentTpmSlaveTpm
+
+-- compute:RackUnit
+    -- sys/rack-unit-[id]
+        -- fsmStFailComputeRackUnitDiscover:BiosPostCompletion
+        -- fsmStFailComputeRackUnitDiscover:BladePowerOff
+        -- fsmStFailComputeRackUnitDiscover:BmcConfigPnuOS
+        -- fsmStFailComputeRackUnitDiscover:BmcConfigureConnLocal
+        -- fsmStFailComputeRackUnitDiscover:BmcConfigureConnPeer
+        -- fsmStFailComputeRackUnitDiscover:BmcInventory
+        -- fsmStFailComputeRackUnitDiscover:BmcPreconfigPnuOSLocal
+        -- fsmStFailComputeRackUnitDiscover:BmcPreconfigPnuOSPeer
+        -- fsmStFailComputeRackUnitDiscover:BmcPresence
+        -- fsmStFailComputeRackUnitDiscover:BmcShutdownDiscovered
+        -- fsmStFailComputeRackUnitDiscover:BmcUnconfigPnuOS
+        -- fsmStFailComputeRackUnitDiscover:BootPnuos
+        -- fsmStFailComputeRackUnitDiscover:BootWait
+        -- fsmStFailComputeRackUnitDiscover:ConfigDiscoveryMode
+        -- fsmStFailComputeRackUnitDiscover:ConfigFlexFlashScrub
+        -- fsmStFailComputeRackUnitDiscover:ConfigNivMode
+        -- fsmStFailComputeRackUnitDiscover:ConfigUserAccess
+        -- fsmStFailComputeRackUnitDiscover:HandlePooling
+        -- fsmStFailComputeRackUnitDiscover:NicConfigPnuOSLocal
+        -- fsmStFailComputeRackUnitDiscover:NicConfigPnuOSPeer
+        -- fsmStFailComputeRackUnitDiscover:NicInventoryLocal
+        -- fsmStFailComputeRackUnitDiscover:NicInventoryPeer
+        -- fsmStFailComputeRackUnitDiscover:OobStorageInventory
+        -- fsmStFailComputeRackUnitDiscover:PnuOSCatalog
+        -- fsmStFailComputeRackUnitDiscover:PnuOSConnStatus
+        -- fsmStFailComputeRackUnitDiscover:PnuOSConnectivity
+        -- fsmStFailComputeRackUnitDiscover:PnuOSIdent
+        -- fsmStFailComputeRackUnitDiscover:PnuOSInventory
+        -- fsmStFailComputeRackUnitDiscover:PnuOSPolicy
+        -- fsmStFailComputeRackUnitDiscover:PnuOSScrub
+        -- fsmStFailComputeRackUnitDiscover:PnuOSSelfTest
+        -- fsmStFailComputeRackUnitDiscover:PreSanitize
+        -- fsmStFailComputeRackUnitDiscover:ReadSmbios
+        -- fsmStFailComputeRackUnitDiscover:Sanitize
+        -- fsmStFailComputeRackUnitDiscover:SolRedirectDisable
+        -- fsmStFailComputeRackUnitDiscover:SolRedirectEnable
+        -- fsmStFailComputeRackUnitDiscover:SwConfigPnuOSLocal
+        -- fsmStFailComputeRackUnitDiscover:SwConfigPnuOSPeer
+        -- fsmStFailComputeRackUnitDiscover:SwConfigPortNivLocal
+        -- fsmStFailComputeRackUnitDiscover:SwConfigPortNivPeer
+        -- fsmStFailComputeRackUnitDiscover:SwConfigureConnLocal
+        -- fsmStFailComputeRackUnitDiscover:SwConfigureConnPeer
+        -- fsmStFailComputeRackUnitDiscover:SwPnuOSConnectivityLocal
+        -- fsmStFailComputeRackUnitDiscover:SwPnuOSConnectivityPeer
+        -- fsmStFailComputeRackUnitDiscover:SwUnconfigPortNivLocal
+        -- fsmStFailComputeRackUnitDiscover:SwUnconfigPortNivPeer
+        -- fsmStFailComputeRackUnitDiscover:UnconfigCimcVMedia
+        -- fsmStFailComputeRackUnitDiscover:UnconfigExtMgmtGw
+        -- fsmStFailComputeRackUnitDiscover:UnconfigExtMgmtRules
+        -- fsmStFailComputeRackUnitDiscover:hagConnect
+        -- fsmStFailComputeRackUnitDiscover:hagDisconnect
+        -- fsmStFailComputeRackUnitDiscover:serialDebugConnect
+        -- fsmStFailComputeRackUnitDiscover:serialDebugDisconnect
+        -- fsmStFailComputeRackUnitDiscover:waitForConnReady
+        -- fsmStFailComputeRackUnitOffline:CleanupLocal
+        -- fsmStFailComputeRackUnitOffline:CleanupPeer
+        -- fsmStFailComputeRackUnitOffline:SwUnconfigureLocal
+        -- fsmStFailComputeRackUnitOffline:SwUnconfigurePeer
+        -- fsmStFailComputeRackUnitAdapterReset:DeassertResetBypass
+        -- fsmStFailComputeRackUnitAdapterReset:PowerCycle
+        -- fsmStFailComputeRackUnitAdapterReset:PreSanitize
+        -- fsmStFailComputeRackUnitAdapterReset:Sanitize
+        -- fsmStFailComputeRackUnitCreateDhcpEntry:ExecuteLocal
+        -- fsmStFailComputeRackUnitCreateDhcpEntry:ExecutePeer
+        -- fsmRmtErrComputeRackUnitDiscover:BiosPostCompletion
+        -- fsmRmtErrComputeRackUnitDiscover:BladePowerOff
+        -- fsmRmtErrComputeRackUnitDiscover:BmcConfigPnuOS
+        -- fsmRmtErrComputeRackUnitDiscover:BmcConfigureConnLocal
+        -- fsmRmtErrComputeRackUnitDiscover:BmcConfigureConnPeer
+        -- fsmRmtErrComputeRackUnitDiscover:BmcInventory
+        -- fsmRmtErrComputeRackUnitDiscover:BmcPreconfigPnuOSLocal
+        -- fsmRmtErrComputeRackUnitDiscover:BmcPreconfigPnuOSPeer
+        -- fsmRmtErrComputeRackUnitDiscover:BmcPresence
+        -- fsmRmtErrComputeRackUnitDiscover:BmcShutdownDiscovered
+        -- fsmRmtErrComputeRackUnitDiscover:BmcUnconfigPnuOS
+        -- fsmRmtErrComputeRackUnitDiscover:BootPnuos
+        -- fsmRmtErrComputeRackUnitDiscover:BootWait
+        -- fsmRmtErrComputeRackUnitDiscover:ConfigDiscoveryMode
+        -- fsmRmtErrComputeRackUnitDiscover:ConfigFlexFlashScrub
+        -- fsmRmtErrComputeRackUnitDiscover:ConfigNivMode
+        -- fsmRmtErrComputeRackUnitDiscover:ConfigUserAccess
+        -- fsmRmtErrComputeRackUnitDiscover:HandlePooling
+        -- fsmRmtErrComputeRackUnitDiscover:NicConfigPnuOSLocal
+        -- fsmRmtErrComputeRackUnitDiscover:NicConfigPnuOSPeer
+        -- fsmRmtErrComputeRackUnitDiscover:NicInventoryLocal
+        -- fsmRmtErrComputeRackUnitDiscover:NicInventoryPeer
+        -- fsmRmtErrComputeRackUnitDiscover:OobStorageInventory
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSCatalog
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSConnStatus
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSConnectivity
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSIdent
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSInventory
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSPolicy
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSScrub
+        -- fsmRmtErrComputeRackUnitDiscover:PnuOSSelfTest
+        -- fsmRmtErrComputeRackUnitDiscover:PreSanitize
+        -- fsmRmtErrComputeRackUnitDiscover:ReadSmbios
+        -- fsmRmtErrComputeRackUnitDiscover:Sanitize
+        -- fsmRmtErrComputeRackUnitDiscover:SolRedirectDisable
+        -- fsmRmtErrComputeRackUnitDiscover:SolRedirectEnable
+        -- fsmRmtErrComputeRackUnitDiscover:SwConfigPnuOSLocal
+        -- fsmRmtErrComputeRackUnitDiscover:SwConfigPnuOSPeer
+        -- fsmRmtErrComputeRackUnitDiscover:SwConfigPortNivLocal
+        -- fsmRmtErrComputeRackUnitDiscover:SwConfigPortNivPeer
+        -- fsmRmtErrComputeRackUnitDiscover:SwConfigureConnLocal
+        -- fsmRmtErrComputeRackUnitDiscover:SwConfigureConnPeer
+        -- fsmRmtErrComputeRackUnitDiscover:SwPnuOSConnectivityLocal
+        -- fsmRmtErrComputeRackUnitDiscover:SwPnuOSConnectivityPeer
+        -- fsmRmtErrComputeRackUnitDiscover:SwUnconfigPortNivLocal
+        -- fsmRmtErrComputeRackUnitDiscover:SwUnconfigPortNivPeer
+        -- fsmRmtErrComputeRackUnitDiscover:UnconfigCimcVMedia
+        -- fsmRmtErrComputeRackUnitDiscover:UnconfigExtMgmtGw
+        -- fsmRmtErrComputeRackUnitDiscover:UnconfigExtMgmtRules
+        -- fsmRmtErrComputeRackUnitDiscover:hagConnect
+        -- fsmRmtErrComputeRackUnitDiscover:hagDisconnect
+        -- fsmRmtErrComputeRackUnitDiscover:serialDebugConnect
+        -- fsmRmtErrComputeRackUnitDiscover:serialDebugDisconnect
+        -- fsmRmtErrComputeRackUnitDiscover:waitForConnReady
+        -- fsmRmtErrComputeRackUnitOffline:CleanupLocal
+        -- fsmRmtErrComputeRackUnitOffline:CleanupPeer
+        -- fsmRmtErrComputeRackUnitOffline:SwUnconfigureLocal
+        -- fsmRmtErrComputeRackUnitOffline:SwUnconfigurePeer
+        -- fsmRmtErrComputeRackUnitAdapterReset:DeassertResetBypass
+        -- fsmRmtErrComputeRackUnitAdapterReset:PowerCycle
+        -- fsmRmtErrComputeRackUnitAdapterReset:PreSanitize
+        -- fsmRmtErrComputeRackUnitAdapterReset:Sanitize
+        -- fsmRmtErrComputeRackUnitCreateDhcpEntry:ExecuteLocal
+        -- fsmRmtErrComputeRackUnitCreateDhcpEntry:ExecutePeer
+        -- fsmFailComputeRackUnitDiscover
+        -- fsmFailComputeRackUnitOffline
+        -- fsmFailComputeRackUnitAdapterReset
+        -- fsmFailComputeRackUnitCreateDhcpEntry
+
+-- sd:AppInstSettingsTask
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/app-inst-sett
+        -- fsmStFailSdAppInstSettingsTaskSendAppInstSettings:UpdateSettings
+        -- fsmRmtErrSdAppInstSettingsTaskSendAppInstSettings:UpdateSettings
+        -- fsmFailSdAppInstSettingsTaskSendAppInstSettings
+
+-- ipsec:Authority
+    -- sys/ipsec-ext/author-[tpName]
+        -- fltIpsecAuthorityIpsecAuthorInvalidTp
+
+-- pki:TP
+    -- sys/pki-ext/tp-[name]
+        -- fltPkiTPStatus
+
+-- firmware:Image
+    -- sys/fw-catalogue/image-[name]
+    -- sys/fw-catalogue/distrib-[name]/image-[name]
+        -- fsmStFailFirmwareImageDelete:Local
+        -- fsmStFailFirmwareImageDelete:Remote
+        -- fsmRmtErrFirmwareImageDelete:Local
+        -- fsmRmtErrFirmwareImageDelete:Remote
+        -- fsmFailFirmwareImageDelete
+
+-- comm:SnmpUser
+    -- sys/svc-ext/snmp-svc/snmpv3-user-[name]
+        -- fltCommSnmpUserSnmpUserNotDeployed
+
+-- license:SmartConfig
+    -- sys/license/license-config-[operation]
+        -- fsmStFailLicenseSmartConfigSetConfig:Local
+        -- fsmRmtErrLicenseSmartConfigSetConfig:Local
+        -- fsmFailLicenseSmartConfigSetConfig
+
+-- vnic:IScsi
+    -- org-[name]/tier-[name]/ls-[name]/iscsi-[name]
+    -- org-[name]/ls-[name]/iscsi-[name]
+        -- fltVnicIScsiConfig-failed
+
+-- extvmm:Provider
+    -- sys/extvm-mgmt/vm-[name]
+        -- fsmStFailExtvmmProviderConfig:GetVersion
+        -- fsmStFailExtvmmProviderConfig:SetLocal
+        -- fsmStFailExtvmmProviderConfig:SetPeer
+        -- fsmRmtErrExtvmmProviderConfig:GetVersion
+        -- fsmRmtErrExtvmmProviderConfig:SetLocal
+        -- fsmRmtErrExtvmmProviderConfig:SetPeer
+        -- fsmFailExtvmmProviderConfig
+
+-- sd:AppAttributeCtrl
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/app-attribute-ctrl
+        -- fsmStFailSdAppAttributeCtrlGetAppAttributes:GetAttributes
+        -- fsmRmtErrSdAppAttributeCtrlGetAppAttributes:GetAttributes
+        -- fsmFailSdAppAttributeCtrlGetAppAttributes
+
+-- compute:Physical
+        -- fltComputePhysicalInsufficientlyEquipped
+        -- fltComputePhysicalIdentityUnestablishable
+        -- fltComputePhysicalPowerProblem
+        -- fltComputePhysicalThermalProblem
+        -- fltComputePhysicalBiosPostTimeout
+        -- fltComputePhysicalDiscoveryFailed
+        -- fltComputePhysicalAssociationFailed
+        -- fltComputePhysicalInoperable
+        -- fltComputePhysicalUnassignedMissing
+        -- fltComputePhysicalAssignedMissing
+        -- fltComputePhysicalUnidentified
+        -- fltComputePhysicalUnassignedInaccessible
+        -- fltComputePhysicalAssignedInaccessible
+        -- fltComputePhysicalPost-failure
+        -- fltComputePhysicalDisassociationFailed
+        -- fltComputePhysicalNetworkMisconfigured
+        -- fltComputePhysicalAdapterMismatch
+        -- fsmStFailComputePhysicalAssociate:ActivateBios
+        -- fsmStFailComputePhysicalAssociate:BiosImgUpdate
+        -- fsmStFailComputePhysicalAssociate:BiosPostCompletion
+        -- fsmStFailComputePhysicalAssociate:BladePowerOff
+        -- fsmStFailComputePhysicalAssociate:BmcConfigPnuOS
+        -- fsmStFailComputePhysicalAssociate:BmcPreconfigPnuOSLocal
+        -- fsmStFailComputePhysicalAssociate:BmcPreconfigPnuOSPeer
+        -- fsmStFailComputePhysicalAssociate:BmcUnconfigPnuOS
+        -- fsmStFailComputePhysicalAssociate:BootHost
+        -- fsmStFailComputePhysicalAssociate:BootPnuos
+        -- fsmStFailComputePhysicalAssociate:BootWait
+        -- fsmStFailComputePhysicalAssociate:CheckPowerAvailability
+        -- fsmStFailComputePhysicalAssociate:ClearBiosUpdate
+        -- fsmStFailComputePhysicalAssociate:ConfigCimcVMedia
+        -- fsmStFailComputePhysicalAssociate:ConfigExtMgmtGw
+        -- fsmStFailComputePhysicalAssociate:ConfigExtMgmtRules
+        -- fsmStFailComputePhysicalAssociate:ConfigFlexFlash
+        -- fsmStFailComputePhysicalAssociate:ConfigSoL
+        -- fsmStFailComputePhysicalAssociate:ConfigUserAccess
+        -- fsmStFailComputePhysicalAssociate:ConfigUuid
+        -- fsmStFailComputePhysicalAssociate:DeassertResetBypass
+        -- fsmStFailComputePhysicalAssociate:DeleteCurlDownloadedImages
+        -- fsmStFailComputePhysicalAssociate:GraphicsImageUpdate
+        -- fsmStFailComputePhysicalAssociate:HbaImgUpdate
+        -- fsmStFailComputePhysicalAssociate:HostOSConfig
+        -- fsmStFailComputePhysicalAssociate:HostOSIdent
+        -- fsmStFailComputePhysicalAssociate:HostOSPolicy
+        -- fsmStFailComputePhysicalAssociate:HostOSValidate
+        -- fsmStFailComputePhysicalAssociate:LocalDiskFwUpdate
+        -- fsmStFailComputePhysicalAssociate:MarkAdapterForReboot
+        -- fsmStFailComputePhysicalAssociate:NicConfigHostOSLocal
+        -- fsmStFailComputePhysicalAssociate:NicConfigHostOSPeer
+        -- fsmStFailComputePhysicalAssociate:NicConfigPnuOSLocal
+        -- fsmStFailComputePhysicalAssociate:NicConfigPnuOSPeer
+        -- fsmStFailComputePhysicalAssociate:NicConfigServiceInfraLocal
+        -- fsmStFailComputePhysicalAssociate:NicConfigServiceInfraPeer
+        -- fsmStFailComputePhysicalAssociate:NicImgUpdate
+        -- fsmStFailComputePhysicalAssociate:NicUnconfigPnuOSLocal
+        -- fsmStFailComputePhysicalAssociate:NicUnconfigPnuOSPeer
+        -- fsmStFailComputePhysicalAssociate:OobStorageInventory
+        -- fsmStFailComputePhysicalAssociate:PnuOSCatalog
+        -- fsmStFailComputePhysicalAssociate:PnuOSConfig
+        -- fsmStFailComputePhysicalAssociate:PnuOSIdent
+        -- fsmStFailComputePhysicalAssociate:PnuOSInventory
+        -- fsmStFailComputePhysicalAssociate:PnuOSLocalDiskConfig
+        -- fsmStFailComputePhysicalAssociate:PnuOSPolicy
+        -- fsmStFailComputePhysicalAssociate:PnuOSSelfTest
+        -- fsmStFailComputePhysicalAssociate:PnuOSUnloadDrivers
+        -- fsmStFailComputePhysicalAssociate:PnuOSValidate
+        -- fsmStFailComputePhysicalAssociate:PollBiosActivateStatus
+        -- fsmStFailComputePhysicalAssociate:PollBiosUpdateStatus
+        -- fsmStFailComputePhysicalAssociate:PollBoardCtrlUpdateStatus
+        -- fsmStFailComputePhysicalAssociate:PollClearBiosUpdateStatus
+        -- fsmStFailComputePhysicalAssociate:PowerDeployWait
+        -- fsmStFailComputePhysicalAssociate:PowerOn
+        -- fsmStFailComputePhysicalAssociate:PowerOnPreConfig
+        -- fsmStFailComputePhysicalAssociate:PreSanitize
+        -- fsmStFailComputePhysicalAssociate:PrepareForBoot
+        -- fsmStFailComputePhysicalAssociate:PrepareKeyFile
+        -- fsmStFailComputePhysicalAssociate:Sanitize
+        -- fsmStFailComputePhysicalAssociate:SolRedirectDisable
+        -- fsmStFailComputePhysicalAssociate:SolRedirectEnable
+        -- fsmStFailComputePhysicalAssociate:StorageCtlrImgUpdate
+        -- fsmStFailComputePhysicalAssociate:SwConfigHostOSLocal
+        -- fsmStFailComputePhysicalAssociate:SwConfigHostOSPeer
+        -- fsmStFailComputePhysicalAssociate:SwConfigPnuOSLocal
+        -- fsmStFailComputePhysicalAssociate:SwConfigPnuOSPeer
+        -- fsmStFailComputePhysicalAssociate:SwConfigPortNivLocal
+        -- fsmStFailComputePhysicalAssociate:SwConfigPortNivPeer
+        -- fsmStFailComputePhysicalAssociate:SwConfigServiceInfraLocal
+        -- fsmStFailComputePhysicalAssociate:SwConfigServiceInfraPeer
+        -- fsmStFailComputePhysicalAssociate:SwUnconfigPnuOSLocal
+        -- fsmStFailComputePhysicalAssociate:SwUnconfigPnuOSPeer
+        -- fsmStFailComputePhysicalAssociate:SyncPowerState
+        -- fsmStFailComputePhysicalAssociate:UnconfigCimcVMedia
+        -- fsmStFailComputePhysicalAssociate:UnconfigExtMgmtGw
+        -- fsmStFailComputePhysicalAssociate:UnconfigExtMgmtRules
+        -- fsmStFailComputePhysicalAssociate:UpdateBiosRequest
+        -- fsmStFailComputePhysicalAssociate:UpdateBoardCtrlRequest
+        -- fsmStFailComputePhysicalAssociate:VerifyFcZoneConfig
+        -- fsmStFailComputePhysicalAssociate:activateAdaptorNwFwLocal
+        -- fsmStFailComputePhysicalAssociate:activateAdaptorNwFwPeer
+        -- fsmStFailComputePhysicalAssociate:activateIBMCFw
+        -- fsmStFailComputePhysicalAssociate:copyRemote
+        -- fsmStFailComputePhysicalAssociate:downloadImages
+        -- fsmStFailComputePhysicalAssociate:hagHostOSConnect
+        -- fsmStFailComputePhysicalAssociate:hagPnuOSConnect
+        -- fsmStFailComputePhysicalAssociate:hagPnuOSDisconnect
+        -- fsmStFailComputePhysicalAssociate:resetIBMC
+        -- fsmStFailComputePhysicalAssociate:serialDebugPnuOSConnect
+        -- fsmStFailComputePhysicalAssociate:serialDebugPnuOSDisconnect
+        -- fsmStFailComputePhysicalAssociate:sspUpdateHostPreBoot
+        -- fsmStFailComputePhysicalAssociate:updateAdaptorNwFwLocal
+        -- fsmStFailComputePhysicalAssociate:updateAdaptorNwFwPeer
+        -- fsmStFailComputePhysicalAssociate:updateIBMCFw
+        -- fsmStFailComputePhysicalAssociate:updateSspOsSoftware
+        -- fsmStFailComputePhysicalAssociate:waitForAdaptorNwFwUpdateLocal
+        -- fsmStFailComputePhysicalAssociate:waitForAdaptorNwFwUpdatePeer
+        -- fsmStFailComputePhysicalAssociate:waitForIBMCFwUpdate
+        -- fsmStFailComputePhysicalAssociate:waitForSspOsUpdateComplete
+        -- fsmStFailComputePhysicalDisassociate:BiosPostCompletion
+        -- fsmStFailComputePhysicalDisassociate:BmcConfigPnuOS
+        -- fsmStFailComputePhysicalDisassociate:BmcPreconfigPnuOSLocal
+        -- fsmStFailComputePhysicalDisassociate:BmcPreconfigPnuOSPeer
+        -- fsmStFailComputePhysicalDisassociate:BmcUnconfigPnuOS
+        -- fsmStFailComputePhysicalDisassociate:BootPnuos
+        -- fsmStFailComputePhysicalDisassociate:BootWait
+        -- fsmStFailComputePhysicalDisassociate:CheckPowerAvailability
+        -- fsmStFailComputePhysicalDisassociate:ConfigBios
+        -- fsmStFailComputePhysicalDisassociate:ConfigFlexFlashScrub
+        -- fsmStFailComputePhysicalDisassociate:ConfigKvmMgmtDefaultSetting
+        -- fsmStFailComputePhysicalDisassociate:ConfigUserAccess
+        -- fsmStFailComputePhysicalDisassociate:DeassertResetBypass
+        -- fsmStFailComputePhysicalDisassociate:HandlePooling
+        -- fsmStFailComputePhysicalDisassociate:NicConfigPnuOSLocal
+        -- fsmStFailComputePhysicalDisassociate:NicConfigPnuOSPeer
+        -- fsmStFailComputePhysicalDisassociate:NicUnconfigHostOSLocal
+        -- fsmStFailComputePhysicalDisassociate:NicUnconfigHostOSPeer
+        -- fsmStFailComputePhysicalDisassociate:NicUnconfigPnuOSLocal
+        -- fsmStFailComputePhysicalDisassociate:NicUnconfigPnuOSPeer
+        -- fsmStFailComputePhysicalDisassociate:NicUnconfigServiceInfraLocal
+        -- fsmStFailComputePhysicalDisassociate:NicUnconfigServiceInfraPeer
+        -- fsmStFailComputePhysicalDisassociate:PnuOSCatalog
+        -- fsmStFailComputePhysicalDisassociate:PnuOSIdent
+        -- fsmStFailComputePhysicalDisassociate:PnuOSPolicy
+        -- fsmStFailComputePhysicalDisassociate:PnuOSScrub
+        -- fsmStFailComputePhysicalDisassociate:PnuOSSelfTest
+        -- fsmStFailComputePhysicalDisassociate:PnuOSUnconfig
+        -- fsmStFailComputePhysicalDisassociate:PnuOSValidate
+        -- fsmStFailComputePhysicalDisassociate:PowerDeployWait
+        -- fsmStFailComputePhysicalDisassociate:PowerOn
+        -- fsmStFailComputePhysicalDisassociate:PreSanitize
+        -- fsmStFailComputePhysicalDisassociate:ResetSecureBootConfig
+        -- fsmStFailComputePhysicalDisassociate:Sanitize
+        -- fsmStFailComputePhysicalDisassociate:Shutdown
+        -- fsmStFailComputePhysicalDisassociate:SolRedirectDisable
+        -- fsmStFailComputePhysicalDisassociate:SolRedirectEnable
+        -- fsmStFailComputePhysicalDisassociate:SwConfigPnuOSLocal
+        -- fsmStFailComputePhysicalDisassociate:SwConfigPnuOSPeer
+        -- fsmStFailComputePhysicalDisassociate:SwConfigPortNivLocal
+        -- fsmStFailComputePhysicalDisassociate:SwConfigPortNivPeer
+        -- fsmStFailComputePhysicalDisassociate:SwUnconfigHostOSLocal
+        -- fsmStFailComputePhysicalDisassociate:SwUnconfigHostOSPeer
+        -- fsmStFailComputePhysicalDisassociate:SwUnconfigPnuOSLocal
+        -- fsmStFailComputePhysicalDisassociate:SwUnconfigPnuOSPeer
+        -- fsmStFailComputePhysicalDisassociate:UnconfigBios
+        -- fsmStFailComputePhysicalDisassociate:UnconfigCimcVMedia
+        -- fsmStFailComputePhysicalDisassociate:UnconfigExtMgmtGw
+        -- fsmStFailComputePhysicalDisassociate:UnconfigExtMgmtRules
+        -- fsmStFailComputePhysicalDisassociate:UnconfigFlexFlash
+        -- fsmStFailComputePhysicalDisassociate:UnconfigSoL
+        -- fsmStFailComputePhysicalDisassociate:UnconfigUuid
+        -- fsmStFailComputePhysicalDisassociate:VerifyFcZoneConfig
+        -- fsmStFailComputePhysicalDisassociate:hagPnuOSConnect
+        -- fsmStFailComputePhysicalDisassociate:hagPnuOSDisconnect
+        -- fsmStFailComputePhysicalDisassociate:serialDebugPnuOSConnect
+        -- fsmStFailComputePhysicalDisassociate:serialDebugPnuOSDisconnect
+        -- fsmStFailComputePhysicalPowerCap:Config
+        -- fsmStFailComputePhysicalDecommission:CleanupCIMC
+        -- fsmStFailComputePhysicalDecommission:CleanupPortConfigLocal
+        -- fsmStFailComputePhysicalDecommission:CleanupPortConfigPeer
+        -- fsmStFailComputePhysicalDecommission:Execute
+        -- fsmStFailComputePhysicalDecommission:StopVMediaLocal
+        -- fsmStFailComputePhysicalDecommission:StopVMediaPeer
+        -- fsmStFailComputePhysicalDecommission:UnconfigExtMgmtGw
+        -- fsmStFailComputePhysicalDecommission:UnconfigExtMgmtRules
+        -- fsmStFailComputePhysicalSoftShutdown:Execute
+        -- fsmStFailComputePhysicalHardShutdown:Execute
+        -- fsmStFailComputePhysicalTurnup:Execute
+        -- fsmStFailComputePhysicalPowercycle:Execute
+        -- fsmStFailComputePhysicalPowercycle:PreSanitize
+        -- fsmStFailComputePhysicalPowercycle:Sanitize
+        -- fsmStFailComputePhysicalHardreset:Execute
+        -- fsmStFailComputePhysicalHardreset:PreSanitize
+        -- fsmStFailComputePhysicalHardreset:Sanitize
+        -- fsmStFailComputePhysicalSoftreset:Execute
+        -- fsmStFailComputePhysicalSoftreset:PreSanitize
+        -- fsmStFailComputePhysicalSoftreset:Sanitize
+        -- fsmStFailComputePhysicalSwConnUpd:A
+        -- fsmStFailComputePhysicalSwConnUpd:B
+        -- fsmStFailComputePhysicalBiosRecovery:Cleanup
+        -- fsmStFailComputePhysicalBiosRecovery:PreSanitize
+        -- fsmStFailComputePhysicalBiosRecovery:Reset
+        -- fsmStFailComputePhysicalBiosRecovery:Sanitize
+        -- fsmStFailComputePhysicalBiosRecovery:SetupVmediaLocal
+        -- fsmStFailComputePhysicalBiosRecovery:SetupVmediaPeer
+        -- fsmStFailComputePhysicalBiosRecovery:Shutdown
+        -- fsmStFailComputePhysicalBiosRecovery:Start
+        -- fsmStFailComputePhysicalBiosRecovery:StopVMediaLocal
+        -- fsmStFailComputePhysicalBiosRecovery:StopVMediaPeer
+        -- fsmStFailComputePhysicalBiosRecovery:TeardownVmediaLocal
+        -- fsmStFailComputePhysicalBiosRecovery:TeardownVmediaPeer
+        -- fsmStFailComputePhysicalBiosRecovery:Wait
+        -- fsmStFailComputePhysicalCmosReset:BladePowerOn
+        -- fsmStFailComputePhysicalCmosReset:Execute
+        -- fsmStFailComputePhysicalCmosReset:PreSanitize
+        -- fsmStFailComputePhysicalCmosReset:ReconfigBios
+        -- fsmStFailComputePhysicalCmosReset:ReconfigUuid
+        -- fsmStFailComputePhysicalCmosReset:Sanitize
+        -- fsmStFailComputePhysicalResetBmc:Execute
+        -- fsmStFailComputePhysicalUpdateExtUsers:Deploy
+        -- fsmStFailComputePhysicalUpdateAdaptor:CheckPowerAvailability
+        -- fsmStFailComputePhysicalUpdateAdaptor:PollUpdateStatusLocal
+        -- fsmStFailComputePhysicalUpdateAdaptor:PollUpdateStatusPeer
+        -- fsmStFailComputePhysicalUpdateAdaptor:PowerDeployWait
+        -- fsmStFailComputePhysicalUpdateAdaptor:PowerOff
+        -- fsmStFailComputePhysicalUpdateAdaptor:PowerOn
+        -- fsmStFailComputePhysicalUpdateAdaptor:UpdateRequestLocal
+        -- fsmStFailComputePhysicalUpdateAdaptor:UpdateRequestPeer
+        -- fsmStFailComputePhysicalActivateAdaptor:ActivateLocal
+        -- fsmStFailComputePhysicalActivateAdaptor:ActivatePeer
+        -- fsmStFailComputePhysicalActivateAdaptor:CheckPowerAvailability
+        -- fsmStFailComputePhysicalActivateAdaptor:DeassertResetBypass
+        -- fsmStFailComputePhysicalActivateAdaptor:PowerDeployWait
+        -- fsmStFailComputePhysicalActivateAdaptor:PowerOn
+        -- fsmStFailComputePhysicalActivateAdaptor:Reset
+        -- fsmStFailComputePhysicalConfigSoL:Execute
+        -- fsmStFailComputePhysicalUnconfigSoL:Execute
+        -- fsmStFailComputePhysicalDiagnosticInterrupt:Execute
+        -- fsmStFailComputePhysicalResetKvm:Execute
+        -- fsmStFailComputePhysicalUpdateBIOS:Clear
+        -- fsmStFailComputePhysicalUpdateBIOS:PollClearStatus
+        -- fsmStFailComputePhysicalUpdateBIOS:PollUpdateStatus
+        -- fsmStFailComputePhysicalUpdateBIOS:UpdateRequest
+        -- fsmStFailComputePhysicalActivateBIOS:Activate
+        -- fsmStFailComputePhysicalActivateBIOS:Clear
+        -- fsmStFailComputePhysicalActivateBIOS:PollActivateStatus
+        -- fsmStFailComputePhysicalActivateBIOS:PollClearStatus
+        -- fsmStFailComputePhysicalActivateBIOS:PowerOff
+        -- fsmStFailComputePhysicalActivateBIOS:PowerOn
+        -- fsmStFailComputePhysicalActivateBIOS:UpdateTokens
+        -- fsmStFailComputePhysicalResetIpmi:Execute
+        -- fsmStFailComputePhysicalFwUpgrade:ActivateBios
+        -- fsmStFailComputePhysicalFwUpgrade:BiosImgUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:BiosPostCompletion
+        -- fsmStFailComputePhysicalFwUpgrade:BladePowerOff
+        -- fsmStFailComputePhysicalFwUpgrade:BmcConfigPnuOS
+        -- fsmStFailComputePhysicalFwUpgrade:BmcPreconfigPnuOSLocal
+        -- fsmStFailComputePhysicalFwUpgrade:BmcPreconfigPnuOSPeer
+        -- fsmStFailComputePhysicalFwUpgrade:BmcUnconfigPnuOS
+        -- fsmStFailComputePhysicalFwUpgrade:BootPnuos
+        -- fsmStFailComputePhysicalFwUpgrade:BootWait
+        -- fsmStFailComputePhysicalFwUpgrade:CheckPowerAvailability
+        -- fsmStFailComputePhysicalFwUpgrade:ClearBiosUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:DeassertResetBypass
+        -- fsmStFailComputePhysicalFwUpgrade:DeleteCurlDownloadedImages
+        -- fsmStFailComputePhysicalFwUpgrade:GraphicsImageUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:HbaImgUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:LocalDiskFwUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:NicConfigPnuOSLocal
+        -- fsmStFailComputePhysicalFwUpgrade:NicConfigPnuOSPeer
+        -- fsmStFailComputePhysicalFwUpgrade:NicImgUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:NicUnconfigPnuOSLocal
+        -- fsmStFailComputePhysicalFwUpgrade:NicUnconfigPnuOSPeer
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSCatalog
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSConfig
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSIdent
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSInventory
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSPolicy
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSSelfTest
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSUnloadDrivers
+        -- fsmStFailComputePhysicalFwUpgrade:PnuOSValidate
+        -- fsmStFailComputePhysicalFwUpgrade:PollBiosActivateStatus
+        -- fsmStFailComputePhysicalFwUpgrade:PollBiosUpdateStatus
+        -- fsmStFailComputePhysicalFwUpgrade:PollBoardCtrlUpdateStatus
+        -- fsmStFailComputePhysicalFwUpgrade:PollClearBiosUpdateStatus
+        -- fsmStFailComputePhysicalFwUpgrade:PowerDeployWait
+        -- fsmStFailComputePhysicalFwUpgrade:PowerOn
+        -- fsmStFailComputePhysicalFwUpgrade:PreSanitize
+        -- fsmStFailComputePhysicalFwUpgrade:Sanitize
+        -- fsmStFailComputePhysicalFwUpgrade:Shutdown
+        -- fsmStFailComputePhysicalFwUpgrade:SolRedirectDisable
+        -- fsmStFailComputePhysicalFwUpgrade:SolRedirectEnable
+        -- fsmStFailComputePhysicalFwUpgrade:StorageCtlrImgUpdate
+        -- fsmStFailComputePhysicalFwUpgrade:SwConfigPnuOSLocal
+        -- fsmStFailComputePhysicalFwUpgrade:SwConfigPnuOSPeer
+        -- fsmStFailComputePhysicalFwUpgrade:SwConfigPortNivLocal
+        -- fsmStFailComputePhysicalFwUpgrade:SwConfigPortNivPeer
+        -- fsmStFailComputePhysicalFwUpgrade:SwUnconfigPnuOSLocal
+        -- fsmStFailComputePhysicalFwUpgrade:SwUnconfigPnuOSPeer
+        -- fsmStFailComputePhysicalFwUpgrade:UnconfigCimcVMedia
+        -- fsmStFailComputePhysicalFwUpgrade:UnconfigExtMgmtGw
+        -- fsmStFailComputePhysicalFwUpgrade:UnconfigExtMgmtRules
+        -- fsmStFailComputePhysicalFwUpgrade:UpdateBiosRequest
+        -- fsmStFailComputePhysicalFwUpgrade:UpdateBoardCtrlRequest
+        -- fsmStFailComputePhysicalFwUpgrade:activateAdaptorNwFwLocal
+        -- fsmStFailComputePhysicalFwUpgrade:activateAdaptorNwFwPeer
+        -- fsmStFailComputePhysicalFwUpgrade:activateIBMCFw
+        -- fsmStFailComputePhysicalFwUpgrade:copyRemote
+        -- fsmStFailComputePhysicalFwUpgrade:downloadImages
+        -- fsmStFailComputePhysicalFwUpgrade:hagPnuOSConnect
+        -- fsmStFailComputePhysicalFwUpgrade:hagPnuOSDisconnect
+        -- fsmStFailComputePhysicalFwUpgrade:resetIBMC
+        -- fsmStFailComputePhysicalFwUpgrade:serialDebugPnuOSConnect
+        -- fsmStFailComputePhysicalFwUpgrade:serialDebugPnuOSDisconnect
+        -- fsmStFailComputePhysicalFwUpgrade:updateAdaptorNwFwLocal
+        -- fsmStFailComputePhysicalFwUpgrade:updateAdaptorNwFwPeer
+        -- fsmStFailComputePhysicalFwUpgrade:updateIBMCFw
+        -- fsmStFailComputePhysicalFwUpgrade:waitForAdaptorNwFwUpdateLocal
+        -- fsmStFailComputePhysicalFwUpgrade:waitForAdaptorNwFwUpdatePeer
+        -- fsmStFailComputePhysicalFwUpgrade:waitForIBMCFwUpdate
+        -- fsmStFailComputePhysicalCimcSessionDelete:Execute
+        -- fsmStFailComputePhysicalUpdateBoardController:PollUpdateStatus
+        -- fsmStFailComputePhysicalUpdateBoardController:PrepareForUpdate
+        -- fsmStFailComputePhysicalUpdateBoardController:ServerPowerOff
+        -- fsmStFailComputePhysicalUpdateBoardController:ServerPowerOn
+        -- fsmStFailComputePhysicalUpdateBoardController:UpdateRequest
+        -- fsmStFailComputePhysicalConfigBoard:ConfigMemoryPolicy
+        -- fsmStFailComputePhysicalResetMemoryErrors:Execute
+        -- fsmStFailComputePhysicalServiceInfraDeploy:NicConfigLocal
+        -- fsmStFailComputePhysicalServiceInfraDeploy:NicConfigPeer
+        -- fsmStFailComputePhysicalServiceInfraDeploy:SwConfigLocal
+        -- fsmStFailComputePhysicalServiceInfraDeploy:SwConfigPeer
+        -- fsmStFailComputePhysicalServiceInfraWithdraw:NicUnConfigLocal
+        -- fsmStFailComputePhysicalServiceInfraWithdraw:NicUnConfigPeer
+        -- fsmStFailComputePhysicalServiceInfraWithdraw:SwUnConfigLocal
+        -- fsmStFailComputePhysicalServiceInfraWithdraw:SwUnConfigPeer
+        -- fsmStFailComputePhysicalFlashController:UpdateFlashLife
+        -- fsmStFailComputePhysicalEnableCimcSecureBoot:Activate
+        -- fsmStFailComputePhysicalEnableCimcSecureBoot:PollUpdateStatus
+        -- fsmStFailComputePhysicalEnableCimcSecureBoot:Reset
+        -- fsmStFailComputePhysicalEnableCimcSecureBoot:UpdateRequest
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:CheckPowerAvailability
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:PollUpdateStatusLocal
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:PollUpdateStatusPeer
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:PowerDeployWait
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:PowerOff
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:PowerOn
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:UpdateRequestLocal
+        -- fsmStFailComputePhysicalUpdateAdaptorBoot:UpdateRequestPeer
+        -- fsmStFailComputePhysicalHardPowercycle:Execute
+        -- fsmRmtErrComputePhysicalAssociate:ActivateBios
+        -- fsmRmtErrComputePhysicalAssociate:BiosImgUpdate
+        -- fsmRmtErrComputePhysicalAssociate:BiosPostCompletion
+        -- fsmRmtErrComputePhysicalAssociate:BladePowerOff
+        -- fsmRmtErrComputePhysicalAssociate:BmcConfigPnuOS
+        -- fsmRmtErrComputePhysicalAssociate:BmcPreconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:BmcPreconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:BmcUnconfigPnuOS
+        -- fsmRmtErrComputePhysicalAssociate:BootHost
+        -- fsmRmtErrComputePhysicalAssociate:BootPnuos
+        -- fsmRmtErrComputePhysicalAssociate:BootWait
+        -- fsmRmtErrComputePhysicalAssociate:CheckPowerAvailability
+        -- fsmRmtErrComputePhysicalAssociate:ClearBiosUpdate
+        -- fsmRmtErrComputePhysicalAssociate:ConfigCimcVMedia
+        -- fsmRmtErrComputePhysicalAssociate:ConfigExtMgmtGw
+        -- fsmRmtErrComputePhysicalAssociate:ConfigExtMgmtRules
+        -- fsmRmtErrComputePhysicalAssociate:ConfigFlexFlash
+        -- fsmRmtErrComputePhysicalAssociate:ConfigSoL
+        -- fsmRmtErrComputePhysicalAssociate:ConfigUserAccess
+        -- fsmRmtErrComputePhysicalAssociate:ConfigUuid
+        -- fsmRmtErrComputePhysicalAssociate:DeassertResetBypass
+        -- fsmRmtErrComputePhysicalAssociate:DeleteCurlDownloadedImages
+        -- fsmRmtErrComputePhysicalAssociate:GraphicsImageUpdate
+        -- fsmRmtErrComputePhysicalAssociate:HbaImgUpdate
+        -- fsmRmtErrComputePhysicalAssociate:HostOSConfig
+        -- fsmRmtErrComputePhysicalAssociate:HostOSIdent
+        -- fsmRmtErrComputePhysicalAssociate:HostOSPolicy
+        -- fsmRmtErrComputePhysicalAssociate:HostOSValidate
+        -- fsmRmtErrComputePhysicalAssociate:LocalDiskFwUpdate
+        -- fsmRmtErrComputePhysicalAssociate:MarkAdapterForReboot
+        -- fsmRmtErrComputePhysicalAssociate:NicConfigHostOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:NicConfigHostOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:NicConfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:NicConfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:NicConfigServiceInfraLocal
+        -- fsmRmtErrComputePhysicalAssociate:NicConfigServiceInfraPeer
+        -- fsmRmtErrComputePhysicalAssociate:NicImgUpdate
+        -- fsmRmtErrComputePhysicalAssociate:NicUnconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:NicUnconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:OobStorageInventory
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSCatalog
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSConfig
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSIdent
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSInventory
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSLocalDiskConfig
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSPolicy
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSSelfTest
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSUnloadDrivers
+        -- fsmRmtErrComputePhysicalAssociate:PnuOSValidate
+        -- fsmRmtErrComputePhysicalAssociate:PollBiosActivateStatus
+        -- fsmRmtErrComputePhysicalAssociate:PollBiosUpdateStatus
+        -- fsmRmtErrComputePhysicalAssociate:PollBoardCtrlUpdateStatus
+        -- fsmRmtErrComputePhysicalAssociate:PollClearBiosUpdateStatus
+        -- fsmRmtErrComputePhysicalAssociate:PowerDeployWait
+        -- fsmRmtErrComputePhysicalAssociate:PowerOn
+        -- fsmRmtErrComputePhysicalAssociate:PowerOnPreConfig
+        -- fsmRmtErrComputePhysicalAssociate:PreSanitize
+        -- fsmRmtErrComputePhysicalAssociate:PrepareForBoot
+        -- fsmRmtErrComputePhysicalAssociate:PrepareKeyFile
+        -- fsmRmtErrComputePhysicalAssociate:Sanitize
+        -- fsmRmtErrComputePhysicalAssociate:SolRedirectDisable
+        -- fsmRmtErrComputePhysicalAssociate:SolRedirectEnable
+        -- fsmRmtErrComputePhysicalAssociate:StorageCtlrImgUpdate
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigHostOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigHostOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigPortNivLocal
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigPortNivPeer
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigServiceInfraLocal
+        -- fsmRmtErrComputePhysicalAssociate:SwConfigServiceInfraPeer
+        -- fsmRmtErrComputePhysicalAssociate:SwUnconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalAssociate:SwUnconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalAssociate:SyncPowerState
+        -- fsmRmtErrComputePhysicalAssociate:UnconfigCimcVMedia
+        -- fsmRmtErrComputePhysicalAssociate:UnconfigExtMgmtGw
+        -- fsmRmtErrComputePhysicalAssociate:UnconfigExtMgmtRules
+        -- fsmRmtErrComputePhysicalAssociate:UpdateBiosRequest
+        -- fsmRmtErrComputePhysicalAssociate:UpdateBoardCtrlRequest
+        -- fsmRmtErrComputePhysicalAssociate:VerifyFcZoneConfig
+        -- fsmRmtErrComputePhysicalAssociate:activateAdaptorNwFwLocal
+        -- fsmRmtErrComputePhysicalAssociate:activateAdaptorNwFwPeer
+        -- fsmRmtErrComputePhysicalAssociate:activateIBMCFw
+        -- fsmRmtErrComputePhysicalAssociate:copyRemote
+        -- fsmRmtErrComputePhysicalAssociate:downloadImages
+        -- fsmRmtErrComputePhysicalAssociate:hagHostOSConnect
+        -- fsmRmtErrComputePhysicalAssociate:hagPnuOSConnect
+        -- fsmRmtErrComputePhysicalAssociate:hagPnuOSDisconnect
+        -- fsmRmtErrComputePhysicalAssociate:resetIBMC
+        -- fsmRmtErrComputePhysicalAssociate:serialDebugPnuOSConnect
+        -- fsmRmtErrComputePhysicalAssociate:serialDebugPnuOSDisconnect
+        -- fsmRmtErrComputePhysicalAssociate:sspUpdateHostPreBoot
+        -- fsmRmtErrComputePhysicalAssociate:updateAdaptorNwFwLocal
+        -- fsmRmtErrComputePhysicalAssociate:updateAdaptorNwFwPeer
+        -- fsmRmtErrComputePhysicalAssociate:updateIBMCFw
+        -- fsmRmtErrComputePhysicalAssociate:updateSspOsSoftware
+        -- fsmRmtErrComputePhysicalAssociate:waitForAdaptorNwFwUpdateLocal
+        -- fsmRmtErrComputePhysicalAssociate:waitForAdaptorNwFwUpdatePeer
+        -- fsmRmtErrComputePhysicalAssociate:waitForIBMCFwUpdate
+        -- fsmRmtErrComputePhysicalAssociate:waitForSspOsUpdateComplete
+        -- fsmRmtErrComputePhysicalDisassociate:BiosPostCompletion
+        -- fsmRmtErrComputePhysicalDisassociate:BmcConfigPnuOS
+        -- fsmRmtErrComputePhysicalDisassociate:BmcPreconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:BmcPreconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:BmcUnconfigPnuOS
+        -- fsmRmtErrComputePhysicalDisassociate:BootPnuos
+        -- fsmRmtErrComputePhysicalDisassociate:BootWait
+        -- fsmRmtErrComputePhysicalDisassociate:CheckPowerAvailability
+        -- fsmRmtErrComputePhysicalDisassociate:ConfigBios
+        -- fsmRmtErrComputePhysicalDisassociate:ConfigFlexFlashScrub
+        -- fsmRmtErrComputePhysicalDisassociate:ConfigKvmMgmtDefaultSetting
+        -- fsmRmtErrComputePhysicalDisassociate:ConfigUserAccess
+        -- fsmRmtErrComputePhysicalDisassociate:DeassertResetBypass
+        -- fsmRmtErrComputePhysicalDisassociate:HandlePooling
+        -- fsmRmtErrComputePhysicalDisassociate:NicConfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:NicConfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:NicUnconfigHostOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:NicUnconfigHostOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:NicUnconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:NicUnconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:NicUnconfigServiceInfraLocal
+        -- fsmRmtErrComputePhysicalDisassociate:NicUnconfigServiceInfraPeer
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSCatalog
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSIdent
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSPolicy
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSScrub
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSSelfTest
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSUnconfig
+        -- fsmRmtErrComputePhysicalDisassociate:PnuOSValidate
+        -- fsmRmtErrComputePhysicalDisassociate:PowerDeployWait
+        -- fsmRmtErrComputePhysicalDisassociate:PowerOn
+        -- fsmRmtErrComputePhysicalDisassociate:PreSanitize
+        -- fsmRmtErrComputePhysicalDisassociate:ResetSecureBootConfig
+        -- fsmRmtErrComputePhysicalDisassociate:Sanitize
+        -- fsmRmtErrComputePhysicalDisassociate:Shutdown
+        -- fsmRmtErrComputePhysicalDisassociate:SolRedirectDisable
+        -- fsmRmtErrComputePhysicalDisassociate:SolRedirectEnable
+        -- fsmRmtErrComputePhysicalDisassociate:SwConfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:SwConfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:SwConfigPortNivLocal
+        -- fsmRmtErrComputePhysicalDisassociate:SwConfigPortNivPeer
+        -- fsmRmtErrComputePhysicalDisassociate:SwUnconfigHostOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:SwUnconfigHostOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:SwUnconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalDisassociate:SwUnconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigBios
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigCimcVMedia
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigExtMgmtGw
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigExtMgmtRules
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigFlexFlash
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigSoL
+        -- fsmRmtErrComputePhysicalDisassociate:UnconfigUuid
+        -- fsmRmtErrComputePhysicalDisassociate:VerifyFcZoneConfig
+        -- fsmRmtErrComputePhysicalDisassociate:hagPnuOSConnect
+        -- fsmRmtErrComputePhysicalDisassociate:hagPnuOSDisconnect
+        -- fsmRmtErrComputePhysicalDisassociate:serialDebugPnuOSConnect
+        -- fsmRmtErrComputePhysicalDisassociate:serialDebugPnuOSDisconnect
+        -- fsmRmtErrComputePhysicalPowerCap:Config
+        -- fsmRmtErrComputePhysicalDecommission:CleanupCIMC
+        -- fsmRmtErrComputePhysicalDecommission:CleanupPortConfigLocal
+        -- fsmRmtErrComputePhysicalDecommission:CleanupPortConfigPeer
+        -- fsmRmtErrComputePhysicalDecommission:Execute
+        -- fsmRmtErrComputePhysicalDecommission:StopVMediaLocal
+        -- fsmRmtErrComputePhysicalDecommission:StopVMediaPeer
+        -- fsmRmtErrComputePhysicalDecommission:UnconfigExtMgmtGw
+        -- fsmRmtErrComputePhysicalDecommission:UnconfigExtMgmtRules
+        -- fsmRmtErrComputePhysicalSoftShutdown:Execute
+        -- fsmRmtErrComputePhysicalHardShutdown:Execute
+        -- fsmRmtErrComputePhysicalTurnup:Execute
+        -- fsmRmtErrComputePhysicalPowercycle:Execute
+        -- fsmRmtErrComputePhysicalPowercycle:PreSanitize
+        -- fsmRmtErrComputePhysicalPowercycle:Sanitize
+        -- fsmRmtErrComputePhysicalHardreset:Execute
+        -- fsmRmtErrComputePhysicalHardreset:PreSanitize
+        -- fsmRmtErrComputePhysicalHardreset:Sanitize
+        -- fsmRmtErrComputePhysicalSoftreset:Execute
+        -- fsmRmtErrComputePhysicalSoftreset:PreSanitize
+        -- fsmRmtErrComputePhysicalSoftreset:Sanitize
+        -- fsmRmtErrComputePhysicalSwConnUpd:A
+        -- fsmRmtErrComputePhysicalSwConnUpd:B
+        -- fsmRmtErrComputePhysicalBiosRecovery:Cleanup
+        -- fsmRmtErrComputePhysicalBiosRecovery:PreSanitize
+        -- fsmRmtErrComputePhysicalBiosRecovery:Reset
+        -- fsmRmtErrComputePhysicalBiosRecovery:Sanitize
+        -- fsmRmtErrComputePhysicalBiosRecovery:SetupVmediaLocal
+        -- fsmRmtErrComputePhysicalBiosRecovery:SetupVmediaPeer
+        -- fsmRmtErrComputePhysicalBiosRecovery:Shutdown
+        -- fsmRmtErrComputePhysicalBiosRecovery:Start
+        -- fsmRmtErrComputePhysicalBiosRecovery:StopVMediaLocal
+        -- fsmRmtErrComputePhysicalBiosRecovery:StopVMediaPeer
+        -- fsmRmtErrComputePhysicalBiosRecovery:TeardownVmediaLocal
+        -- fsmRmtErrComputePhysicalBiosRecovery:TeardownVmediaPeer
+        -- fsmRmtErrComputePhysicalBiosRecovery:Wait
+        -- fsmRmtErrComputePhysicalCmosReset:BladePowerOn
+        -- fsmRmtErrComputePhysicalCmosReset:Execute
+        -- fsmRmtErrComputePhysicalCmosReset:PreSanitize
+        -- fsmRmtErrComputePhysicalCmosReset:ReconfigBios
+        -- fsmRmtErrComputePhysicalCmosReset:ReconfigUuid
+        -- fsmRmtErrComputePhysicalCmosReset:Sanitize
+        -- fsmRmtErrComputePhysicalResetBmc:Execute
+        -- fsmRmtErrComputePhysicalUpdateExtUsers:Deploy
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:CheckPowerAvailability
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:PollUpdateStatusLocal
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:PollUpdateStatusPeer
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:PowerDeployWait
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:PowerOff
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:PowerOn
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:UpdateRequestLocal
+        -- fsmRmtErrComputePhysicalUpdateAdaptor:UpdateRequestPeer
+        -- fsmRmtErrComputePhysicalActivateAdaptor:ActivateLocal
+        -- fsmRmtErrComputePhysicalActivateAdaptor:ActivatePeer
+        -- fsmRmtErrComputePhysicalActivateAdaptor:CheckPowerAvailability
+        -- fsmRmtErrComputePhysicalActivateAdaptor:DeassertResetBypass
+        -- fsmRmtErrComputePhysicalActivateAdaptor:PowerDeployWait
+        -- fsmRmtErrComputePhysicalActivateAdaptor:PowerOn
+        -- fsmRmtErrComputePhysicalActivateAdaptor:Reset
+        -- fsmRmtErrComputePhysicalConfigSoL:Execute
+        -- fsmRmtErrComputePhysicalUnconfigSoL:Execute
+        -- fsmRmtErrComputePhysicalDiagnosticInterrupt:Execute
+        -- fsmRmtErrComputePhysicalResetKvm:Execute
+        -- fsmRmtErrComputePhysicalUpdateBIOS:Clear
+        -- fsmRmtErrComputePhysicalUpdateBIOS:PollClearStatus
+        -- fsmRmtErrComputePhysicalUpdateBIOS:PollUpdateStatus
+        -- fsmRmtErrComputePhysicalUpdateBIOS:UpdateRequest
+        -- fsmRmtErrComputePhysicalActivateBIOS:Activate
+        -- fsmRmtErrComputePhysicalActivateBIOS:Clear
+        -- fsmRmtErrComputePhysicalActivateBIOS:PollActivateStatus
+        -- fsmRmtErrComputePhysicalActivateBIOS:PollClearStatus
+        -- fsmRmtErrComputePhysicalActivateBIOS:PowerOff
+        -- fsmRmtErrComputePhysicalActivateBIOS:PowerOn
+        -- fsmRmtErrComputePhysicalActivateBIOS:UpdateTokens
+        -- fsmRmtErrComputePhysicalResetIpmi:Execute
+        -- fsmRmtErrComputePhysicalFwUpgrade:ActivateBios
+        -- fsmRmtErrComputePhysicalFwUpgrade:BiosImgUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:BiosPostCompletion
+        -- fsmRmtErrComputePhysicalFwUpgrade:BladePowerOff
+        -- fsmRmtErrComputePhysicalFwUpgrade:BmcConfigPnuOS
+        -- fsmRmtErrComputePhysicalFwUpgrade:BmcPreconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:BmcPreconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:BmcUnconfigPnuOS
+        -- fsmRmtErrComputePhysicalFwUpgrade:BootPnuos
+        -- fsmRmtErrComputePhysicalFwUpgrade:BootWait
+        -- fsmRmtErrComputePhysicalFwUpgrade:CheckPowerAvailability
+        -- fsmRmtErrComputePhysicalFwUpgrade:ClearBiosUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:DeassertResetBypass
+        -- fsmRmtErrComputePhysicalFwUpgrade:DeleteCurlDownloadedImages
+        -- fsmRmtErrComputePhysicalFwUpgrade:GraphicsImageUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:HbaImgUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:LocalDiskFwUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:NicConfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:NicConfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:NicImgUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:NicUnconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:NicUnconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSCatalog
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSConfig
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSIdent
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSInventory
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSPolicy
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSSelfTest
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSUnloadDrivers
+        -- fsmRmtErrComputePhysicalFwUpgrade:PnuOSValidate
+        -- fsmRmtErrComputePhysicalFwUpgrade:PollBiosActivateStatus
+        -- fsmRmtErrComputePhysicalFwUpgrade:PollBiosUpdateStatus
+        -- fsmRmtErrComputePhysicalFwUpgrade:PollBoardCtrlUpdateStatus
+        -- fsmRmtErrComputePhysicalFwUpgrade:PollClearBiosUpdateStatus
+        -- fsmRmtErrComputePhysicalFwUpgrade:PowerDeployWait
+        -- fsmRmtErrComputePhysicalFwUpgrade:PowerOn
+        -- fsmRmtErrComputePhysicalFwUpgrade:PreSanitize
+        -- fsmRmtErrComputePhysicalFwUpgrade:Sanitize
+        -- fsmRmtErrComputePhysicalFwUpgrade:Shutdown
+        -- fsmRmtErrComputePhysicalFwUpgrade:SolRedirectDisable
+        -- fsmRmtErrComputePhysicalFwUpgrade:SolRedirectEnable
+        -- fsmRmtErrComputePhysicalFwUpgrade:StorageCtlrImgUpdate
+        -- fsmRmtErrComputePhysicalFwUpgrade:SwConfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:SwConfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:SwConfigPortNivLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:SwConfigPortNivPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:SwUnconfigPnuOSLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:SwUnconfigPnuOSPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:UnconfigCimcVMedia
+        -- fsmRmtErrComputePhysicalFwUpgrade:UnconfigExtMgmtGw
+        -- fsmRmtErrComputePhysicalFwUpgrade:UnconfigExtMgmtRules
+        -- fsmRmtErrComputePhysicalFwUpgrade:UpdateBiosRequest
+        -- fsmRmtErrComputePhysicalFwUpgrade:UpdateBoardCtrlRequest
+        -- fsmRmtErrComputePhysicalFwUpgrade:activateAdaptorNwFwLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:activateAdaptorNwFwPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:activateIBMCFw
+        -- fsmRmtErrComputePhysicalFwUpgrade:copyRemote
+        -- fsmRmtErrComputePhysicalFwUpgrade:downloadImages
+        -- fsmRmtErrComputePhysicalFwUpgrade:hagPnuOSConnect
+        -- fsmRmtErrComputePhysicalFwUpgrade:hagPnuOSDisconnect
+        -- fsmRmtErrComputePhysicalFwUpgrade:resetIBMC
+        -- fsmRmtErrComputePhysicalFwUpgrade:serialDebugPnuOSConnect
+        -- fsmRmtErrComputePhysicalFwUpgrade:serialDebugPnuOSDisconnect
+        -- fsmRmtErrComputePhysicalFwUpgrade:updateAdaptorNwFwLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:updateAdaptorNwFwPeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:updateIBMCFw
+        -- fsmRmtErrComputePhysicalFwUpgrade:waitForAdaptorNwFwUpdateLocal
+        -- fsmRmtErrComputePhysicalFwUpgrade:waitForAdaptorNwFwUpdatePeer
+        -- fsmRmtErrComputePhysicalFwUpgrade:waitForIBMCFwUpdate
+        -- fsmRmtErrComputePhysicalCimcSessionDelete:Execute
+        -- fsmRmtErrComputePhysicalUpdateBoardController:PollUpdateStatus
+        -- fsmRmtErrComputePhysicalUpdateBoardController:PrepareForUpdate
+        -- fsmRmtErrComputePhysicalUpdateBoardController:ServerPowerOff
+        -- fsmRmtErrComputePhysicalUpdateBoardController:ServerPowerOn
+        -- fsmRmtErrComputePhysicalUpdateBoardController:UpdateRequest
+        -- fsmRmtErrComputePhysicalConfigBoard:ConfigMemoryPolicy
+        -- fsmRmtErrComputePhysicalResetMemoryErrors:Execute
+        -- fsmRmtErrComputePhysicalServiceInfraDeploy:NicConfigLocal
+        -- fsmRmtErrComputePhysicalServiceInfraDeploy:NicConfigPeer
+        -- fsmRmtErrComputePhysicalServiceInfraDeploy:SwConfigLocal
+        -- fsmRmtErrComputePhysicalServiceInfraDeploy:SwConfigPeer
+        -- fsmRmtErrComputePhysicalServiceInfraWithdraw:NicUnConfigLocal
+        -- fsmRmtErrComputePhysicalServiceInfraWithdraw:NicUnConfigPeer
+        -- fsmRmtErrComputePhysicalServiceInfraWithdraw:SwUnConfigLocal
+        -- fsmRmtErrComputePhysicalServiceInfraWithdraw:SwUnConfigPeer
+        -- fsmRmtErrComputePhysicalFlashController:UpdateFlashLife
+        -- fsmRmtErrComputePhysicalEnableCimcSecureBoot:Activate
+        -- fsmRmtErrComputePhysicalEnableCimcSecureBoot:PollUpdateStatus
+        -- fsmRmtErrComputePhysicalEnableCimcSecureBoot:Reset
+        -- fsmRmtErrComputePhysicalEnableCimcSecureBoot:UpdateRequest
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:CheckPowerAvailability
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:PollUpdateStatusLocal
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:PollUpdateStatusPeer
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:PowerDeployWait
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:PowerOff
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:PowerOn
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:UpdateRequestLocal
+        -- fsmRmtErrComputePhysicalUpdateAdaptorBoot:UpdateRequestPeer
+        -- fsmRmtErrComputePhysicalHardPowercycle:Execute
+        -- fsmFailComputePhysicalAssociate
+        -- fsmFailComputePhysicalDisassociate
+        -- fsmFailComputePhysicalPowerCap
+        -- fsmFailComputePhysicalDecommission
+        -- fsmFailComputePhysicalSoftShutdown
+        -- fsmFailComputePhysicalHardShutdown
+        -- fsmFailComputePhysicalTurnup
+        -- fsmFailComputePhysicalPowercycle
+        -- fsmFailComputePhysicalHardreset
+        -- fsmFailComputePhysicalSoftreset
+        -- fsmFailComputePhysicalSwConnUpd
+        -- fsmFailComputePhysicalBiosRecovery
+        -- fsmFailComputePhysicalCmosReset
+        -- fsmFailComputePhysicalResetBmc
+        -- fsmFailComputePhysicalUpdateExtUsers
+        -- fsmFailComputePhysicalUpdateAdaptor
+        -- fsmFailComputePhysicalActivateAdaptor
+        -- fsmFailComputePhysicalConfigSoL
+        -- fsmFailComputePhysicalUnconfigSoL
+        -- fsmFailComputePhysicalDiagnosticInterrupt
+        -- fsmFailComputePhysicalResetKvm
+        -- fsmFailComputePhysicalUpdateBIOS
+        -- fsmFailComputePhysicalActivateBIOS
+        -- fsmFailComputePhysicalResetIpmi
+        -- fsmFailComputePhysicalFwUpgrade
+        -- fsmFailComputePhysicalCimcSessionDelete
+        -- fsmFailComputePhysicalUpdateBoardController
+        -- fsmFailComputePhysicalConfigBoard
+        -- fsmFailComputePhysicalResetMemoryErrors
+        -- fsmFailComputePhysicalServiceInfraDeploy
+        -- fsmFailComputePhysicalServiceInfraWithdraw
+        -- fsmFailComputePhysicalFlashController
+        -- fsmFailComputePhysicalEnableCimcSecureBoot
+        -- fsmFailComputePhysicalUpdateAdaptorBoot
+        -- fsmFailComputePhysicalHardPowercycle
+
+-- sd:PreAllocatedVnic
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/pre-allocated-vnic-[portType]-[mgmtSubType]
+        -- fltSdPreAllocatedVnicVnicPreAllocationFail
+
+-- storage:Initiator
+    -- org-[name]/tier-[name]/ls-[name]/grp-[name]/ini-[name]
+    -- org-[name]/ls-[name]/grp-[name]/ini-[name]
+    -- org-[name]/san-conn-pol-[name]/grp-[name]/ini-[name]
+        -- fltStorageInitiatorConfiguration-error
+
+-- compute:Board
+    -- sys/chassis-[id]/blade-[slotId]/board
+    -- sys/rack-unit-[id]/board
+        -- fltComputeBoardPowerError
+        -- fltComputeBoardCmosVoltageThresholdCritical
+        -- fltComputeBoardCmosVoltageThresholdNonRecoverable
+        -- fltComputeBoardPowerFail
+
+-- vnic:Ether
+    -- org-[name]/tier-[name]/ls-[name]/ether-[name]
+    -- org-[name]/ls-[name]/ether-[name]
+    -- org-[name]/lan-conn-pol-[name]/ether-[name]
+        -- fltVnicEtherConfig-failed
+        -- fltVnicEtherPinningMismatch
+        -- fltVnicEtherPinningMisconfig
+        -- fltVnicEtherVirtualization-conflict
+        -- fltVnicEtherVirtualization-netflow-conflict
+
+-- synthetic:FsObj
+    -- sys/file-[name]
+        -- fsmStFailSyntheticFsObjCreate:createLocal
+        -- fsmStFailSyntheticFsObjCreate:createRemote
+        -- fsmRmtErrSyntheticFsObjCreate:createLocal
+        -- fsmRmtErrSyntheticFsObjCreate:createRemote
+        -- fsmFailSyntheticFsObjCreate
+
+-- sysdebug:TechSupport
+    -- sys/tech-support-files/tech-support-[creationTS]
+        -- fsmStFailSysdebugTechSupportInitiate:Local
+        -- fsmStFailSysdebugTechSupportDeleteTechSupFile:Local
+        -- fsmStFailSysdebugTechSupportDeleteTechSupFile:peer
+        -- fsmStFailSysdebugTechSupportDownload:CopyPrimary
+        -- fsmStFailSysdebugTechSupportDownload:CopySub
+        -- fsmStFailSysdebugTechSupportDownload:DeletePrimary
+        -- fsmStFailSysdebugTechSupportDownload:DeleteSub
+        -- fsmRmtErrSysdebugTechSupportInitiate:Local
+        -- fsmRmtErrSysdebugTechSupportDeleteTechSupFile:Local
+        -- fsmRmtErrSysdebugTechSupportDeleteTechSupFile:peer
+        -- fsmRmtErrSysdebugTechSupportDownload:CopyPrimary
+        -- fsmRmtErrSysdebugTechSupportDownload:CopySub
+        -- fsmRmtErrSysdebugTechSupportDownload:DeletePrimary
+        -- fsmRmtErrSysdebugTechSupportDownload:DeleteSub
+        -- fsmFailSysdebugTechSupportInitiate
+        -- fsmFailSysdebugTechSupportDeleteTechSupFile
+        -- fsmFailSysdebugTechSupportDownload
+
+-- fabric:InternalPc
+        -- fltFabricInternalPcDown
+
+-- equipment:Xcvr
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/aggr-port-[aggrPortId]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/blade-[slotId]/diag/port-[portId]/transceiver
+    -- sys/rack-unit-[id]/diag/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/fex-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/switch-[id]/slot-[id]/[type]/port-[portId]/transceiver
+    -- sys/chassis-[id]/sw-slot-[id]/[type]/port-[portId]/transceiver
+        -- fltEquipmentXcvrNonSupportedXcvr
+
+-- macpool:Pool
+    -- org-[name]/mac-pool-[name]
+        -- fltMacpoolPoolEmpty
+
+-- firmware:BootUnit
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-eth-[id]/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/adaptor-[id]/host-eth-[id]/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-fc-[id]/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/adaptor-[id]/host-fc-[id]/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/bios/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/ext-board-[id]/bios/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/bios/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/bios/fw-boot-def/bootunit-[type]
+    -- capabilities/fw-boot-def/bootunit-[type]
+    -- capabilities/ep/mgmt-ext/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/epmfpga-[slot]/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/fpga/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/rommon/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/Ssd/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/board/graphics-card-[id]/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/board/graphics-card-[id]/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/boardController/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/fex-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/slot-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/fex-[id]/slot-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/switch-[id]/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/mgmt/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/os-ctrl/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/os-ctrl/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/os-ctrl/fw-boot-def/bootunit-[type]
+    -- sys/os-ctrl/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-[type]-[id]/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/board/storage-[type]-[id]/fw-boot-def/bootunit-[type]
+    -- sys/chassis-[id]/blade-[slotId]/board/storage-[type]-[id]/disk-[id]/fw-boot-def/bootunit-[type]
+    -- sys/rack-unit-[id]/board/storage-[type]-[id]/disk-[id]/fw-boot-def/bootunit-[type]
+        -- fltFirmwareBootUnitCantBoot
+        -- fltFirmwareBootUnitActivateStatusFailed
+        -- fltFirmwareBootUnitPowerCycleRequired
+
+-- ls:Server
+    -- org-[name]/tier-[name]/ls-[name]
+    -- org-[name]/ls-[name]
+        -- fltLsServerFailed
+        -- fltLsServerDiscoveryFailed
+        -- fltLsServerConfigFailure
+        -- fltLsServerMaintenanceFailed
+        -- fltLsServerRemoved
+        -- fltLsServerInaccessible
+        -- fltLsServerAssociationFailed
+        -- fltLsServerUnassociated
+        -- fltLsServerServer-unfulfilled
+        -- fltLsServerSvnicNotPresent
+        -- fsmStFailLsServerConfigure:AnalyzeImpact
+        -- fsmStFailLsServerConfigure:ApplyConfig
+        -- fsmStFailLsServerConfigure:ApplyDefaultIdentifiers
+        -- fsmStFailLsServerConfigure:ApplyIdentifiers
+        -- fsmStFailLsServerConfigure:ApplyPolicies
+        -- fsmStFailLsServerConfigure:ApplyTemplate
+        -- fsmStFailLsServerConfigure:CommitStorage
+        -- fsmStFailLsServerConfigure:EvaluateAssociation
+        -- fsmStFailLsServerConfigure:ProvisionStorage
+        -- fsmStFailLsServerConfigure:ResolveBootConfig
+        -- fsmStFailLsServerConfigure:ResolveDefaultIdentifiers
+        -- fsmStFailLsServerConfigure:ResolveDistributable
+        -- fsmStFailLsServerConfigure:ResolveDistributableNames
+        -- fsmStFailLsServerConfigure:ResolveIdentifiers
+        -- fsmStFailLsServerConfigure:ResolveImages
+        -- fsmStFailLsServerConfigure:ResolveNetworkPolicies
+        -- fsmStFailLsServerConfigure:ResolveNetworkTemplates
+        -- fsmStFailLsServerConfigure:ResolvePolicies
+        -- fsmStFailLsServerConfigure:ResolveSchedule
+        -- fsmStFailLsServerConfigure:ValidatePolicyOwnership
+        -- fsmStFailLsServerConfigure:WaitForAssocCompletion
+        -- fsmStFailLsServerConfigure:WaitForCommitStorage
+        -- fsmStFailLsServerConfigure:WaitForMaintPermission
+        -- fsmStFailLsServerConfigure:WaitForMaintWindow
+        -- fsmStFailLsServerConfigure:WaitForStorageProvision
+        -- fsmStFailLsServerConfigure:checkAssignedDefaultIdentifiersForDup
+        -- fsmStFailLsServerConfigure:checkAssignedIdentifiersForDup
+        -- fsmRmtErrLsServerConfigure:AnalyzeImpact
+        -- fsmRmtErrLsServerConfigure:ApplyConfig
+        -- fsmRmtErrLsServerConfigure:ApplyDefaultIdentifiers
+        -- fsmRmtErrLsServerConfigure:ApplyIdentifiers
+        -- fsmRmtErrLsServerConfigure:ApplyPolicies
+        -- fsmRmtErrLsServerConfigure:ApplyTemplate
+        -- fsmRmtErrLsServerConfigure:CommitStorage
+        -- fsmRmtErrLsServerConfigure:EvaluateAssociation
+        -- fsmRmtErrLsServerConfigure:ProvisionStorage
+        -- fsmRmtErrLsServerConfigure:ResolveBootConfig
+        -- fsmRmtErrLsServerConfigure:ResolveDefaultIdentifiers
+        -- fsmRmtErrLsServerConfigure:ResolveDistributable
+        -- fsmRmtErrLsServerConfigure:ResolveDistributableNames
+        -- fsmRmtErrLsServerConfigure:ResolveIdentifiers
+        -- fsmRmtErrLsServerConfigure:ResolveImages
+        -- fsmRmtErrLsServerConfigure:ResolveNetworkPolicies
+        -- fsmRmtErrLsServerConfigure:ResolveNetworkTemplates
+        -- fsmRmtErrLsServerConfigure:ResolvePolicies
+        -- fsmRmtErrLsServerConfigure:ResolveSchedule
+        -- fsmRmtErrLsServerConfigure:ValidatePolicyOwnership
+        -- fsmRmtErrLsServerConfigure:WaitForAssocCompletion
+        -- fsmRmtErrLsServerConfigure:WaitForCommitStorage
+        -- fsmRmtErrLsServerConfigure:WaitForMaintPermission
+        -- fsmRmtErrLsServerConfigure:WaitForMaintWindow
+        -- fsmRmtErrLsServerConfigure:WaitForStorageProvision
+        -- fsmRmtErrLsServerConfigure:checkAssignedDefaultIdentifiersForDup
+        -- fsmRmtErrLsServerConfigure:checkAssignedIdentifiersForDup
+        -- fsmFailLsServerConfigure
+
+-- sysdebug:LogExportPolicy
+    -- sys/sysdebug/log-export-policy
+        -- fsmStFailSysdebugLogExportPolicyConfigure:Local
+        -- fsmStFailSysdebugLogExportPolicyConfigure:Peer
+        -- fsmRmtErrSysdebugLogExportPolicyConfigure:Local
+        -- fsmRmtErrSysdebugLogExportPolicyConfigure:Peer
+        -- fsmFailSysdebugLogExportPolicyConfigure
+
+-- aaa:Role
+    -- sys/user-ext/role-[name]
+        -- fltAaaRoleRoleNotDeployed
+
+-- sw:AccessDomain
+    -- sys/switch-[id]/access-eth
+        -- fsmStFailSwAccessDomainDeploy:UpdateConnectivity
+        -- fsmRmtErrSwAccessDomainDeploy:UpdateConnectivity
+        -- fsmFailSwAccessDomainDeploy
+
+-- mgmt:Backup
+    -- sys/backup-[hostname]
+        -- fsmStFailMgmtBackupBackup:backupLocal
+        -- fsmStFailMgmtBackupBackup:upload
+        -- fsmRmtErrMgmtBackupBackup:backupLocal
+        -- fsmRmtErrMgmtBackupBackup:upload
+        -- fsmFailMgmtBackupBackup
+
+-- mgmt:If
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/host-eth-[id]/if-[id]
+    -- sys/rack-unit-[id]/adaptor-[id]/host-eth-[id]/if-[id]
+    -- sys/chassis-[id]/blade-[slotId]/adaptor-[id]/mgmt/if-[id]
+    -- sys/rack-unit-[id]/adaptor-[id]/mgmt/if-[id]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/boardController/mgmt/if-[id]
+    -- sys/rack-unit-[id]/ext-board-[id]/boardController/mgmt/if-[id]
+    -- sys/chassis-[id]/blade-[slotId]/boardController/mgmt/if-[id]
+    -- sys/rack-unit-[id]/boardController/mgmt/if-[id]
+    -- sys/chassis-[id]/blade-[slotId]/ext-board-[id]/mgmt/if-[id]
+    -- sys/rack-unit-[id]/ext-board-[id]/mgmt/if-[id]
+    -- sys/chassis-[id]/blade-[slotId]/mgmt/if-[id]
+    -- sys/rack-unit-[id]/mgmt/if-[id]
+    -- sys/fex-[id]/mgmt/if-[id]
+    -- sys/chassis-[id]/slot-[id]/mgmt/if-[id]
+    -- sys/fex-[id]/slot-[id]/mgmt/if-[id]
+    -- sys/chassis-[id]/sw-slot-[id]/mgmt/if-[id]
+    -- sys/switch-[id]/mgmt/if-[id]
+    -- sys/mgmt/if-[id]
+        -- fltMgmtIfMisConnect
+        -- fltMgmtIfMissing
+        -- fltMgmtIfNew
+        -- fsmStFailMgmtIfSwMgmtOobIfConfig:Switch
+        -- fsmStFailMgmtIfSwMgmtInbandIfConfig:Switch
+        -- fsmStFailMgmtIfVirtualIfConfig:Local
+        -- fsmStFailMgmtIfVirtualIfConfig:Remote
+        -- fsmStFailMgmtIfEnableVip:Local
+        -- fsmStFailMgmtIfDisableVip:Peer
+        -- fsmStFailMgmtIfEnableHA:Local
+        -- fsmRmtErrMgmtIfSwMgmtOobIfConfig:Switch
+        -- fsmRmtErrMgmtIfSwMgmtInbandIfConfig:Switch
+        -- fsmRmtErrMgmtIfVirtualIfConfig:Local
+        -- fsmRmtErrMgmtIfVirtualIfConfig:Remote
+        -- fsmRmtErrMgmtIfEnableVip:Local
+        -- fsmRmtErrMgmtIfDisableVip:Peer
+        -- fsmRmtErrMgmtIfEnableHA:Local
+        -- fsmFailMgmtIfSwMgmtOobIfConfig
+        -- fsmFailMgmtIfSwMgmtInbandIfConfig
+        -- fsmFailMgmtIfVirtualIfConfig
+        -- fsmFailMgmtIfEnableVip
+        -- fsmFailMgmtIfDisableVip
+        -- fsmFailMgmtIfEnableHA
+
+-- sm:App
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]/app-[name]-[version]
+    -- sec-svc/app-[name]-[version]
+        -- fltSmAppAppImageCorrupted
+        -- fsmStFailSmAppDelete:Local
+        -- fsmStFailSmAppVerifyApplication:CheckReadiness
+        -- fsmStFailSmAppVerifyApplication:Verify
+        -- fsmRmtErrSmAppDelete:Local
+        -- fsmRmtErrSmAppVerifyApplication:CheckReadiness
+        -- fsmRmtErrSmAppVerifyApplication:Verify
+        -- fsmFailSmAppDelete
+        -- fsmFailSmAppVerifyApplication
+
+-- sd:AppInstance
+    -- sys-secsvc/slot-[slotId]/app-inst-[appInstId]
+        -- fsmStFailSdAppInstanceInstallApplication:Install
+        -- fsmStFailSdAppInstanceInstallApplication:UpdateAppInstance
+        -- fsmStFailSdAppInstanceStartApplication:DebundlePorts
+        -- fsmStFailSdAppInstanceStartApplication:GracefulStopApp
+        -- fsmStFailSdAppInstanceStartApplication:Start
+        -- fsmStFailSdAppInstanceStartApplication:UpdateAppInstan

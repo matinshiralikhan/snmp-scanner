@@ -1,0 +1,208 @@
+-- ==================================================================
+-- Copyright (C) 2002 by H3C TECHNOLOGIES. All rights reserved.
+--
+-- Description: LAN Switch Multicast Port Management MIB
+-- Reference:
+-- Version: V1.2
+-- History:
+-- V1.0 2005-03-22 Created by Wang Xiaodong
+-- V1.1 2005-08-11 updated by Wang Xiaodong
+--      Add hh3cMPortGroupLimitReplace
+-- V1.2 2006-02-06 updated by Lv Jianning
+--      Add hh3cHostStaticJoinTable
+-- ==================================================================
+-- ==================================================================
+-- ==================================================================
+--
+-- Variables and types be imported
+--
+-- ==================================================================
+HH3C-MPM-MIB DEFINITIONS ::= BEGIN
+
+
+IMPORTS
+
+    Integer32,MODULE-IDENTITY,OBJECT-TYPE,Unsigned32,mib-2
+        FROM SNMPv2-SMI
+
+    TEXTUAL-CONVENTION,RowStatus
+        FROM SNMPv2-TC
+
+    hh3cCommon
+        FROM HH3C-OID-MIB
+
+    InetAddressType, InetAddress
+        FROM INET-ADDRESS-MIB
+
+    ifIndex
+        FROM IF-MIB;
+
+    hh3cMpm MODULE-IDENTITY
+        LAST-UPDATED "200503220000Z"
+        ORGANIZATION
+            "Hangzhou H3C Tech. Co., Ltd."
+        CONTACT-INFO
+            "Platform Team Hangzhou H3C Tech. Co., Ltd.
+            Hai-Dian District Beijing P.R. China
+            http://www.h3c.com
+            Zip:100085
+            "
+        DESCRIPTION
+            "The MPM (Multicast Port Management) MIB."
+        REVISION "200503220000Z"
+        DESCRIPTION
+            "The initial version of this MIB file."
+        ::= { hh3cCommon 51 }
+
+    EnabledStatus ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "A simple status value for the object."
+        SYNTAX     INTEGER { enabled(1), disabled(2) }
+
+
+
+-- ==================================================================
+--
+-- ======================= definition begin =========================
+--
+-- ==================================================================
+
+    hh3cMPMObject OBJECT IDENTIFIER ::= {  hh3cMpm 1  }
+
+    hh3cMPortGroupLimitMinNumber OBJECT-TYPE
+        SYNTAX  Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The lower limit of group-limit number."
+        ::= { hh3cMPMObject 1 }
+
+    hh3cMPortGroupLimitMaxNumber OBJECT-TYPE
+        SYNTAX  Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The upper limit of group-limit number."
+        ::= { hh3cMPMObject 2 }
+
+
+    hh3cMPMTable OBJECT IDENTIFIER ::= {  hh3cMpm 2  }
+
+    hh3cMPortGroupJoinTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF Hh3cMPortGroupJoinEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "A table which is used for configuring a port in a specified VLAN to join
+            a multicast group."
+        ::= { hh3cMPMTable 1 }
+
+    hh3cMPortGroupJoinEntry OBJECT-TYPE
+        SYNTAX     Hh3cMPortGroupJoinEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "An entry which is used for configuring a port in a specified VLAN to join
+            a multicast group."
+        INDEX      {
+                      ifIndex,
+                      hh3cMPortGroupJoinVlanID,
+                      hh3cMPortGroupJoinAddressType,
+                      hh3cMPortGroupJoinAddress
+                      }
+        ::= { hh3cMPortGroupJoinTable 1 }
+
+    Hh3cMPortGroupJoinEntry ::= SEQUENCE {
+        hh3cMPortGroupJoinVlanID          Integer32,
+        hh3cMPortGroupJoinAddressType     InetAddressType,
+        hh3cMPortGroupJoinAddress         InetAddress,
+        hh3cMPortGroupJoinStatus          RowStatus
+        }
+
+    hh3cMPortGroupJoinVlanID OBJECT-TYPE
+        SYNTAX     Integer32
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "An index uniquely identifying a port in a specified
+            VLAN which joined the multicast group."
+        ::= { hh3cMPortGroupJoinEntry 1 }
+
+    hh3cMPortGroupJoinAddressType OBJECT-TYPE
+        SYNTAX     InetAddressType
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Type of the multicast IP address."
+        ::= { hh3cMPortGroupJoinEntry 2 }
+
+    hh3cMPortGroupJoinAddress OBJECT-TYPE
+        SYNTAX     InetAddress
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "IP address of the group which the port belongs to,
+            and it must be a valid multicast IP address."
+        ::= { hh3cMPortGroupJoinEntry 3 }
+
+    hh3cMPortGroupJoinStatus OBJECT-TYPE
+        SYNTAX     RowStatus
+        MAX-ACCESS read-create
+        STATUS     current
+        DESCRIPTION
+            "This object is responsible for managing the creation and
+             deletion of rows, which supports 'active', 'notReady',
+             'createAndGo', 'destroy'.
+
+             Until instances of all corresponding columns are
+             appropriately configured, the value of the
+             corresponding instance of the hh3cMPortGroupJoinStatus
+             column is 'notReady'.
+
+             In particular, a newly created row cannot be actived
+             until the port belongs to the corresponding VLAN and
+             IGMP or IGMP snooping is enabled on that VLAN."
+        ::= { hh3cMPortGroupJoinEntry 4 }
+
+    hh3cMPortGroupTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF Hh3cMPortGroupEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "A table containing information about the status of a port
+             which joined a multicast group in the VLAN."
+         ::= { hh3cMPMTable 2 }
+
+    hh3cMPortGroupEntry OBJECT-TYPE
+        SYNTAX     Hh3cMPortGroupEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "An entry containing information about the status of a port
+             which joined a multicast group in the VLAN."
+        INDEX      {  ifIndex,
+                      hh3cMPortGroupVlanID,
+                      hh3cMPortGroupAddressType,
+                      hh3cMPortGroupAddress
+                   }
+        ::= { hh3cMPortGroupTable 1 }
+
+    Hh3cMPortGroupEntry ::= SEQUENCE {
+        hh3cMPortGroupVlanID          Integer32,
+        hh3cMPortGroupAddressType     InetAddressType,
+        hh3cMPortGroupAddress         InetAddress
+        }
+
+    hh3cMPortGroupVlanID OBJECT-TYPE
+        SYNTAX     Integer32
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "An index uniquely identifies that a port belongs to a specified
+            VLAN."
+        ::= { hh3cMPortGroupEntry 1 }
+
+    hh3cMPortGroupAddressType OBJECT-TYPE
+        SYNTAX     InetAddressType
+        

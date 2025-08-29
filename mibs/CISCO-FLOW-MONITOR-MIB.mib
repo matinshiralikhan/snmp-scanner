@@ -1,0 +1,1252 @@
+-- *****************************************************************
+-- CISCO-FLOW-MONITOR-MIB
+-- Definitions of managed objects describing flow monitoring.
+--   
+-- October 2008-2009 Patrick R. Gili
+--   
+-- Copyright (c) 2008-2009 by Cisco Systems Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+CISCO-FLOW-MONITOR-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    NOTIFICATION-TYPE,
+    OBJECT-IDENTITY,
+    OBJECT-TYPE,
+    Counter64,
+    Gauge32,
+    Unsigned32
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    NOTIFICATION-GROUP,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    AutonomousType,
+    RowPointer,
+    TimeStamp,
+    TruthValue
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    InetAddressType,
+    InetAddress,
+    InetPortNumber
+        FROM INET-ADDRESS-MIB
+    VlanId
+        FROM Q-BRIDGE-MIB
+    CiscoAlarmSeverity,
+    Layer2Cos
+        FROM CISCO-TC
+    ReportIntervalCount
+        FROM CISCO-REPORT-INTERVAL-TC-MIB
+    FlowMonitorIdentifier,
+    FlowIdentifier,
+    FlowPointType,
+    FlowPointIdentifier,
+    FlowMetrics,
+    FlowBitRateUnits,
+    FlowMetricValue,
+    FlowMetricScale,
+    FlowMetricPrecision,
+    FlowMonitorConditions,
+    FlowMonitorConditionsProfile,
+    FlowMonitorConditionsProfileOrZero,
+    FlowMonitorConditionIdentifier,
+    FlowMonitorAlarmGroupIdentifier,
+    FlowSetIdentifier
+        FROM CISCO-FLOW-MONITOR-TC-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoFlowMonitorMIB MODULE-IDENTITY
+    LAST-UPDATED    "200904080000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal:  170 W Tasman Drive
+            San Jose, CA 95134
+
+            Tel:  +1 800 553-NETS
+
+            E-mail:  cs-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB module defines objects that describe flow monitoring.
+        A typical application of this MIB module will facilitate
+        monitoring media flows, especially flows carrying video streams.
+        However, by no means does the definition of this MIB module
+        prevents other applications from using it.
+
+        FLOW MONITORS
+        =================
+
+        At the top level, this MIB module describes the notion of a flow
+        monitor.  A flow monitor is a hardware or software entity that
+        classifies traffic flows, collects data on conforming traffic
+        flows, and periodically computes metrics that reflect the
+        quality of the traffic flows.  Because a device can support more
+        than one flow monitor, the MIB module defines the
+        cfmFlowMonitorTable.  Consider an edge router that supports a
+        certain line card that has an integrated capability to monitor
+        video flows.  In this example, the cfmFlowMonitorTable would
+        contain a row describing each line card installed in the device.
+
+        TRAFFIC FLOWS
+        =================
+
+        At the next level, this MIB module describes the notion of a
+        traffic flow.  This MIB module uniquely identifies a traffic
+        flow using an auxiliary variable called cfmFlowId; however, an
+        implementation only has guarantee its uniqueness within the
+        scope of the flow monitor that has the responsibility for
+        monitoring the traffic flow.  Thus, we can think of the flow
+        monitor as a container for the traffic flows for which it
+        collects data and periodically computes metrics, as the figure
+        below illustrates.
+
+                                       +----------------------------+
+                                       | cfmFlowTable               |
+                                       |                            |
+        +----------------------+     +--------------------------------+
+        | cfmFlowMonitorId = 3 ----->|   +------------------------+   |
+        +----------------------+     |   | cfmFlowMonitorId = 3   |   |
+                                     |   | cfmFlowId = 101        |   |
+                                     |   +------------------------+   |
+                                     |   +------------------------+   |
+                                     |   | cfmFlowMonitorId = 3   |   |
+                                     |   | cfmFlowId = 102        |   |
+                                     |   +------------------------+   |
+                                     |       :                        |
+                                     |       :                        |
+                                     |   +------------------------+   |
+                                     |   | cfmFlowMonitorId = 3   |   |
+                                     |   | cfmFlowId = 150        |   |
+                                     |   +------------------------+   |
+                                     +--------------------------------+
+                                       |                            |
+        +----------------------+     +--------------------------------+
+        | cfmFlowMonitorId = 4 ----->|   +------------------------+   |
+        +----------------------+     |   | cfmFlowMonitorId = 4   |   |
+                                     |   | cfmFlowId = 1          |   |
+                                     |   +------------------------+   |
+                                     |   +------------------------+   |
+                                     |   | cfmFlowMonitorId = 4   |   |
+                                     |   | cfmFlowId = 2          |   |
+                                     |   +------------------------+   |
+                                     |       :                        |
+                                     |       :                        |
+                                     |   +------------------------+   |
+                                     |   | cfmFlowMonitorId = 4   |   |
+                                     |   | cfmFlowId = 150        |   |
+                                     |   +------------------------+   |
+                                     +--------------------------------+
+                                       |                            |
+                                       +----------------------------+
+
+        While the identifying of a traffic flow using this auxiliary
+        variable is convenient for the MIB module, it is does suffice
+        for an EMS/NMS trying to isolate faults in a network delivering
+        these traffic flows.  To aid an EMS/NMS in this task, this MIB
+        module defines a number of tables that provide layers of data
+        relating to a traffic flow, including:
+
+            o cfmFlowL2VlanTable - describes L2 VLAN data relating to
+                  traffic flows.
+
+            o cfmFlowIpTable - describes IP data relating to traffic
+                  flows.
+
+            o cfmFlowUdpTable - describes UDP data relating to traffic
+                  flows.
+
+            o cfmFlowTcpTable - describes TCP data relating to traffic
+                  flows.
+
+            o cfmFlowRtpTable - describes RTP data relating to traffic
+                  flows.
+
+        Each of these tables have a sparse dependent relationship on the
+        cfmFlowTable, as there exist situations when the data may not be
+        available for a traffic flow, including:
+
+            1)  The flow monitor simply may not collect the particular
+                data for the traffic flows that it has the
+                responsibility of monitoring.  For example, a flow
+                monitor may not have any concern for L2 VLAN data.
+
+            2)  The data may not apply to a traffic flow.  For example,
+                a TCP and RTP data do not apply for a UDP traffic flow.
+
+        To help an EMS/NMS navigate the data collected for a traffic
+        flow, the corresponding rows are daisy-chained using 'next
+        objects'.  An EMS/NMS starts with cfmFlowNext, which indicates a
+        reference to the row in the next table containing data related
+        to the traffic flow.  The first object contained by each of
+        these tables is a 'next object'.  Consider a RTP traffic flow
+        for which the flow monitor has collected IP, UDP, and RTP data.
+        The figure below illustrates how this MIB module daisy chains
+        this data through the relevant tables.
+
+        +-------------------------------------------+
+        | cfmFlowTable                              |
+        | +---------------------------------------+ |
+        | | cfmFlowMonitorId = 3                  | |
+        | | cfmFlowId = 42                        | |
+        | | cfmFlowNext = cfmFlowIpNext.3.42 ----------+
+        | +---------------------------------------+ |  |
+        +-------------------------------------------+  |
+                                                       |
+        +-------------------------------------------+  |
+        | cfmFlowIpTable                            |  |
+        | +---------------------------------------+ |  |
+        | | cfmFlowMonitorId = 3                  |<---+
+        | | cfmFlowId = 42                        | |
+        | | cfmFlowIpNext = cfmFlowUdpNext.3.42 -------+
+        | +---------------------------------------+ |  |
+        +-------------------------------------------+  |
+                                                       |
+        +-------------------------------------------+  |
+        | cfmFlowUdpTable                           |  |
+        | +---------------------------------------+ |  |
+        | | cfmFlowMonitorId = 3                  |<---+
+        | | cfmFlowId = 42                        | |
+        | | cfmFlowUdpNext = cfmFlowRtpNext.3.42 ------+
+        | +---------------------------------------+ |  |
+        +-------------------------------------------+  |
+                                                       |
+        +-------------------------------------------+  |
+        | cfmFlowRtpTable                           |  |
+        | +---------------------------------------+ |  |
+        | | cfmFlowMonitorId = 3                  |<---+
+        | | cfmFlowId = 42                        | |
+        | | cfmFlowRtpNext = zeroDotZero          | |
+        | +---------------------------------------+ |
+        +-------------------------------------------+
+
+        Observe that this structure simplifies the task of extending the
+        MIB module to support additional layers of data.  For example,
+        if there is a need for a device to collect data relating to the
+        MPEG-TS layer of a flow carrying a video stream, then it is as
+        simple as defining a table containing this data.  However, the
+        definition of such a table must comply with the following
+        requirements:
+
+            1)  The table must have a sparse dependent relationship on
+                the cfmFlowTable.
+
+            2)  The first object contained by the table must be a 'next
+                object' to support daisy chaining.
+
+        REPORTING FLOW METRICS
+        ==========================
+
+        At the next level, the MIB defines two tables that together form
+        the foundation for reporting metrics.  The cfmFlowMetricsTable
+        has a one-to-one dependent relationship on the cfmFlowTable, and
+        it contains data aggregate metrics and data relating to the
+        collection of metrics for the corresponding traffic flow.  A row
+        in this table also serves as a container for the historic
+        metrics computed by the corresponding flow monitor, as the
+        figure below illustrates.
+
+                                      +----------------------------+
+                                      | cfmFlowMetricsIntTable     |
+                                      |                            |
+        +----------------------+   +----------------------------------+
+        | cfmFlowMetricsEntry  |-->| +------------------------------+ |
+        |                      |   | | cfmFlowMonitorId = 3         | |
+        | cfmFlowMonitorId = 3 |   | | cfmFlowId = 101              | |
+        | cfmFlowid = 101      |   | | cfmFlowMetricsIntNumber = 1  | |
+        +----------------------+   | +------------------------------+ |
+                                   | +------------------------------+ |
+                                   | | cfmFlowMonitorId = 3         | |
+                                   | | cfmFlowId = 101              | |
+                                   | | cfmFlowMetricsIntNumber = 2  | |
+                                   | +------------------------------+ |
+                                   |     :                            |
+                                   |     :                            |
+                                   | +------------------------------+ |
+                                   | | cfmFlowMonitorId = 3         | |
+                                   | | cfmFlowId = 101              | |
+                                   | | cfmFlowMetricsIntNumber = N  | |
+                                   | +------------------------------+ |
+                                   +----------------------------------+
+                                      |                            |
+                                      +----------------------------+
+
+        The device collects data for a traffic flow over a configured
+        measurement interval, indicated by cfmFlowMetricsIntervalTime.
+        At the end of a measurement interval, the device computes
+        metrics from this data, generating a report.  An EMS/NMS can
+        access this report using the cfmFlowMetricsIntTable.
+        cfmFlowMetricsMaxInterval indicates the maximum number of
+        reports a device will save for the corresponding traffic flow,
+        while cfmFlowMetricsIntervals indicates the number of reports
+        currently saved by the device.
+
+        The cfmFlowMetricsTable and cfmFlowMetricsIntTable have the
+        intent of providing a foundation for reporting metrics for a
+        traffic flow.  Furthermore, it is the intent that additional MIB
+        modules define extensions to these tables describing specific
+        sets of metrics.  The following list provides some examples:
+
+            o CISCO-FLOW-MON-MDI-MIB - this MIB module defines
+                  extensions that describe MDI metrics defined by
+                  RFC-4445.
+
+            o CISCO-FLOW-MON-RTP-MIB - this MIB module defines
+                  extensions that describe RTP metrics defined by
+                  RFC-3550.
+
+            o CISCO-FLOW-MON-IP-CBR-MIB - this MIB module defines
+                  extension that describe IP CBR metrics.
+
+        The tables defined by these MIB modules have a sparse dependent
+        relationhip on the cfmFlowMetricsTable and
+        cfmFlowMetricsIntTable.  An EMS/NMS can determine the metrics
+        collected for a traffic flow from the corresponding instance of
+        cfmFlowMetricsCollected, which is nothing more than a bit
+        string-value for which each bit corresponds to a different set
+        of metrics.
+
+        FAULT MANAGEMENT
+        ====================
+
+        At the next level, this MIB module defines tables that describe
+        standing conditions.  A standing condition is a lasting error,
+        fault, or warning resulting from the application of a set of
+        criteria to the state of an entity.
+
+        For example, a flow monitor ceases monitoring a traffic flow
+        when it has not received any packets for that traffic flow in a
+        configured interval of time.  If flow monitor expires a
+        significantly large number of traffic flows during a measurement
+        interval, then this might signal a fault.
+
+        In this example, the 'set of criteria' is a rising threshold and
+        the 'state of an entity' is the number of traffic flows
+        expired by a flow monitor.
+
+        The cfmConditionTable describes the criteria applied to entities
+        managed by the device, specifically flow monitors and traffic
+        flows.  The table groups these criteria into 'conditions
+        profiles'.  The device periodically applies these criteria
+        to an entity and saves the results in a bit string-value
+        associated with the entity.
+
+        An EMS/NMS can monitor the most recent standing conditions for a
+        flow monitor by retrieving the corresponding instance of
+        cfmFlowMonitorConditions.  Likewise, an EMS/NMS can monitor the
+        most recent standing conditions for a traffic flow by retrieving
+        the corresponding instance of cfmFlowMetricsConditions.
+
+        It goes without saying that monitoring the standing conditions
+        for significantly large numbers of traffic flows becomes
+        problematic.  To aid an EMS/NMS in this task, this MIB module
+        defines many mechanisms.  The most basic of these mechanisms is
+        the notion of an alarm, which is simply a standing condition for
+        which the device signals changes in state.  This MIB module
+        provides for three means of signaling when the device raises or
+        clears an alarm condition:
+
+            1)  Logging - the device creates a record of the event and
+                    saves it in a historical account.
+
+            2)  syslog - the device generates a syslog message
+                    containing details of the event and sends it to one
+                    or more configured syslog server.
+
+            3)  SNMP - the device generates a SNMP notification
+                    containing details of the event and sends it to one
+                    or more configured targets.
+
+        An EMS/NMS can monitor the most recent alarm conditions for a
+        flow monitor by retrieving the corresponding instance of
+        cfmFlowMonitorAlarms.  Likewise, the EMS/NMS can monitor the
+        most recent alarm conditions for a traffic flow by retrieving
+        the corresponding instance of cfmFlowMetricsAlarms.
+
+        Additionally, the EMS/NMS can poll a summary of alarm conditions
+        maintained for each flow monitor and the traffic flows that it
+        monitors.  The following list summarizes the data contained by
+        this summary:
+
+            o cfmFlowMonitorAlarmSeverity
+            o cfmFlowMonitorAlarmCriticalCount
+            o cfmFlowMonitorAlarmMajorCount
+            o cfmFlowMonitorAlarmMinorCount
+            o cfmFlowMonitorAlarmWarningCount
+            o cfmFlowMonitorAlarmInfoCount
+
+        An EMS/NMS can also poll cfmAlarmHistoryLastId, which indicates
+        the value of the identifier assigned to the last record saved to
+        the historical account.  When it observes a change in the value
+        of this object, then it can retrieve the new records from the
+        cfmAlarmHistoryTable.
+
+        The burden of monitoring alarm conditions for sufficiently large
+        numbers of traffic flows can itself become a daunting task.
+        Thus, this MIB module defines the notion of an alarm group,
+        which represents a single alarm condition that aggregates a
+        standing condition for a set of traffic flows.  The
+        cfmAlarmGroupTable describes the alarm groups configured for a
+        device, and the cfmAlarmGroupFlowTable describes the sets of
+        flows aggregated by these alarm groups.
+
+        GLOSSARY
+        ============
+
+        Alarm Action - a method used by the device to signal changes in
+            an alarm condition.
+
+        Alarm Aggregation - a technique used to efficiently monitor the
+            same standing condition for a flow set.
+
+        Alarm Condition - a standing condition for which the device
+            signals changes in state.
+
+        Alarm Group - a flow set for which the device monitors a
+            configured standing condition, raising an alarm when a
+            configured number of flows in the flow set assert the
+            standing standing.
+
+        Alarm Severity - the relative disposition of an alarm condition
+            when raised by the device.  For example, a provider may
+            regard a flow stop alarm as having a higher severity than a
+            flow's loss fraction exceeding a configured threshold.
+
+        Flow Monitor - a hardware or software entity that classifies
+            traffic flows, collects flow data, and periodically
+            computes flow metrics.
+
+        Flow Metric - a measurement that reflects the quality of a
+            traffic flow.
+
+        Flow Point - represents the ingress or egress of a traffic flow.
+
+        Flow Set - a group of traffic flows.
+
+        Measurement Interval - the length of time over which a flow
+            monitor collects data related to a traffic flow, after which
+            the flow monitor computes flow metrics using the collected
+            data.
+
+        Standing Condition - represents a lasting error, fault, or
+            warning resulting from the application of a set of criteria
+            to the state of an entity, such as a flow monitor or traffic
+            flow.  For example, a flow monitor may assert a standing
+            condition if the number of traffic flows that expire in a
+            measurement interval exceeds a configured threshold.
+
+        Traffic Flow - a unidirectional stream of packets conforming to
+            a classifier.  For example, packets having a particular 
+            source IP address, destination IP address, protocol type,
+            source port number, and destination port number."
+    REVISION        "200904080000Z"
+    DESCRIPTION
+        "The initial version of the MIB module."
+    ::= { ciscoMgmt 692 }
+
+
+-- *********************************************************************
+-- * Top-Level Trees                                                   *
+-- *********************************************************************
+
+ciscoFlowMonitorMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoFlowMonitorMIB 0 }
+
+ciscoFlowMonitorMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoFlowMonitorMIB 1 }
+
+ciscoFlowMonitorMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoFlowMonitorMIB 2 }
+
+ciscoFlowMonitorMIBIds  OBJECT IDENTIFIER
+    ::= { ciscoFlowMonitorMIB 3 }
+
+-- *********************************************************************
+-- * Objects                                                           *
+-- *********************************************************************
+
+cfmFlowMonitors  OBJECT IDENTIFIER
+    ::= { ciscoFlowMonitorMIBObjects 1 }
+
+
+cfmFlowMonitorTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CfmFlowMonitorEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the flow monitors contained by the device."
+    ::= { cfmFlowMonitors 1 }
+
+cfmFlowMonitorEntry OBJECT-TYPE
+    SYNTAX          CfmFlowMonitorEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes a flow monitor, which represents a hardware
+        or software entity that classifies traffic flows, monitors flow
+        data, and periodically computes flow metrics.
+
+        A simple device may only support a single flow monitor, where a
+        more sophisticated device may support more than one flow
+        monitor.
+
+        A device supporting multiple flow monitors creates a row in the
+        cfmFlowMonitorTable when it recognizes the addition of a new
+        flow monitor, such as might occur upon the insertion of a
+        line card that supports flow monitoring.  Likewise, such a
+        device destroys a row in the cfmFlowMonitorTable when a flow
+        monitor has been removed."
+    INDEX           { cfmFlowMonitorId } 
+    ::= { cfmFlowMonitorTable 1 }
+
+CfmFlowMonitorEntry ::= SEQUENCE {
+        cfmFlowMonitorId                 FlowMonitorIdentifier,
+        cfmFlowMonitorDescr              SnmpAdminString,
+        cfmFlowMonitorCaps               FlowMetrics,
+        cfmFlowMonitorFlowCount          Gauge32,
+        cfmFlowMonitorConditionsProfile  FlowMonitorConditionsProfileOrZero,
+        cfmFlowMonitorConditions         FlowMonitorConditions,
+        cfmFlowMonitorAlarms             FlowMonitorConditions,
+        cfmFlowMonitorAlarmSeverity      CiscoAlarmSeverity,
+        cfmFlowMonitorAlarmCriticalCount Gauge32,
+        cfmFlowMonitorAlarmMajorCount    Gauge32,
+        cfmFlowMonitorAlarmMinorCount    Gauge32,
+        cfmFlowMonitorAlarmWarningCount  Gauge32,
+        cfmFlowMonitorAlarmInfoCount     Gauge32
+}
+
+cfmFlowMonitorId OBJECT-TYPE
+    SYNTAX          FlowMonitorIdentifier
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object indicates an arbitrary integer-value that uniquely
+        identifies the flow monitor.  Observe that the value assigned to
+        a flow monitor does not necessarily persist across restarts or
+        the
+        removal-insertion of a physical entity supporting flow
+        monitor(s)." 
+    ::= { cfmFlowMonitorEntry 1 }
+
+cfmFlowMonitorDescr OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates a human-readable description for the flow
+        monitor." 
+    ::= { cfmFlowMonitorEntry 2 }
+
+cfmFlowMonitorCaps OBJECT-TYPE
+    SYNTAX          FlowMetrics
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the capabilities of the flow monitor.
+        Specifically, the value of this column indicates a '1' for each
+        set of flow metrics the flow monitor is capable of measuring." 
+    ::= { cfmFlowMonitorEntry 3 }
+
+cfmFlowMonitorFlowCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "traffic flows"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the number of traffic flows currently
+        monitored by the flow monitor." 
+    ::= { cfmFlowMonitorEntry 4 }
+
+cfmFlowMonitorConditionsProfile OBJECT-TYPE
+    SYNTAX          FlowMonitorConditionsProfileOrZero
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the conditions profile that contains the
+        descriptions of the standing conditions monitored for the flow
+        monitor.
+
+        If the flow monitor does not have an associated conditions
+        profile, then the value of this column must be zero." 
+    ::= { cfmFlowMonitorEntry 5 }
+
+cfmFlowMonitorConditions OBJECT-TYPE
+    SYNTAX          FlowMonitorConditions
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the current standing conditions for the
+        flow monitor.
+
+        If the flow monitor does not have an associated conditions
+        profile, then the value of this column must be the null string." 
+    ::= { cfmFlowMonitorEntry 6 }
+
+cfmFlowMonitorAlarms OBJECT-TYPE
+    SYNTAX          FlowMonitorConditions
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the current alarm conditions for the flow
+        monitor.
+
+        If the flow monitor does not have an associated conditions
+        profile, then the value of this column must be the null string." 
+    ::= { cfmFlowMonitorEntry 7 }
+
+cfmFlowMonitorAlarmSeverity OBJECT-TYPE
+    SYNTAX          CiscoAlarmSeverity
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the high severity alarm condition
+        currently raised by the flow monitor and the traffic flows
+        monitored by the flow monitor.
+
+        If no alarm is raised for the flow monitor and the traffic
+        flows monitored for the flow monitor, then the value of this
+        column is 'cleared'." 
+    ::= { cfmFlowMonitorEntry 8 }
+
+cfmFlowMonitorAlarmCriticalCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "alarms"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the number of alarm conditions with a
+        critical severity currently raised for traffic flows monitored
+        by the flow monitor." 
+    ::= { cfmFlowMonitorEntry 9 }
+
+cfmFlowMonitorAlarmMajorCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "alarms"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the number of alarm conditions with a
+        major severity currently raised for traffic flows monitored by
+        the flow monitor." 
+    ::= { cfmFlowMonitorEntry 10 }
+
+cfmFlowMonitorAlarmMinorCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "alarms"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the number of alarm conditions with a
+        minor severity currently raised for traffic flows monitored by
+        the flow monitor." 
+    ::= { cfmFlowMonitorEntry 11 }
+
+cfmFlowMonitorAlarmWarningCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "alarms"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the number of alarm conditions with a
+        warning severity currently raised for traffic flows monitored by
+        the flow monitor." 
+    ::= { cfmFlowMonitorEntry 12 }
+
+cfmFlowMonitorAlarmInfoCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "alarms"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the number of alarm conditions with a
+        informational severity currently raised for traffic flows
+        monitored by the flow monitor." 
+    ::= { cfmFlowMonitorEntry 13 }
+ 
+
+
+cfmFlowMonitorTableChanged OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime the last time the
+        device created or destroyed a row in cfmFlowMonitorTable." 
+    ::= { cfmFlowMonitors 2 }
+cfmFlows  OBJECT IDENTIFIER
+    ::= { ciscoFlowMonitorMIBObjects 2 }
+
+
+cfmFlowTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CfmFlowEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the traffic flows monitored by each flow
+        monitor supported by the device.
+
+        This table has an expansion dependent relationship on the
+        cfmFlowMonitorTable, containing zero or more rows for each flow
+        monitor."
+    ::= { cfmFlows 1 }
+
+cfmFlowEntry OBJECT-TYPE
+    SYNTAX          CfmFlowEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes a traffic flow monitored by a flow monitor.
+
+        The device creates a row in the cfmFlowTable when a flow monitor
+        starts monitoring a traffic flow.  Likewise, the device
+        destroys a row in the cfmFlowTable when a traffic flow monitored
+        by a flow monitor has timed out."
+    INDEX           {
+                        cfmFlowMonitorId,
+                        cfmFlowId
+                    } 
+    ::= { cfmFlowTable 1 }
+
+CfmFlowEntry ::= SEQUENCE {
+        cfmFlowId                FlowIdentifier,
+        cfmFlowDescr             SnmpAdminString,
+        cfmFlowNext              RowPointer,
+        cfmFlowCreateTime        TimeStamp,
+        cfmFlowDiscontinuityTime TimeStamp,
+        cfmFlowExpirationTime    Unsigned32,
+        cfmFlowDirection         INTEGER,
+        cfmFlowAdminStatus       INTEGER,
+        cfmFlowOperStatus        INTEGER,
+        cfmFlowIngressType       FlowPointType,
+        cfmFlowIngress           FlowPointIdentifier,
+        cfmFlowEgressType        FlowPointType,
+        cfmFlowEgress            FlowPointIdentifier
+}
+
+cfmFlowId OBJECT-TYPE
+    SYNTAX          FlowIdentifier
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object indicates an arbitrary integer-value that uniquely
+        identifies a traffic flow in the scope of the flow monitor that
+        learned it.  Observe that the value assigned to a flow does not
+        necessarily persist across restarts or the removal-insertion of
+        a
+        physical entity supporting flow monitor(s)." 
+    ::= { cfmFlowEntry 1 }
+
+cfmFlowDescr OBJECT-TYPE
+    SYNTAX          SnmpAdminString
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates a human-readable description of the
+        traffic flow." 
+    ::= { cfmFlowEntry 2 }
+
+cfmFlowNext OBJECT-TYPE
+    SYNTAX          RowPointer
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates a reference to a row in another table
+        containing additional data relating to the traffic flow." 
+    ::= { cfmFlowEntry 3 }
+
+cfmFlowCreateTime OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime when the row was
+        created." 
+    ::= { cfmFlowEntry 4 }
+
+cfmFlowDiscontinuityTime OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime on the most
+        recent occasion at which any one or more of counters associated
+        with the traffic flow suffered a discontinuity (e.g., process
+        restart or failover event)." 
+    ::= { cfmFlowEntry 5 }
+
+cfmFlowExpirationTime OBJECT-TYPE
+    SYNTAX          Unsigned32 (0..4294967295)
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the expiration interval for the traffic
+        flow.  If the flow monitor receives no packets for the traffic
+        flow in this interval, then it expires the flow; that is, it
+        stops monitoring the traffic and removes the corresponding row
+        from the cfmFlowTable.  If this column is '0', then the traffic
+        flow was statically configured (as opposed to dynamically
+        learned) and it will never expire." 
+    ::= { cfmFlowEntry 6 }
+
+cfmFlowDirection OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        unknown(1),
+                        ingress(2),
+                        egress(3)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the direction of the traffic flow where
+        the flow monitor collects data:
+
+            'unknown'
+                The SNMP entity does not know the direction of the
+                traffic flow at the point the flow monitor collects
+                data.
+
+            'ingress'
+                The flow monitor collects data at the point where the
+                traffic flow enters the devices
+
+            'egress'
+                The flow monitor collects data at the point where the
+                traffic flow leaves the device." 
+    ::= { cfmFlowEntry 7 }
+
+cfmFlowAdminStatus OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        enabled(1),
+                        disabled(2),
+                        expire(3)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the desired state of the traffic flow:
+
+        'enabled'
+            The corresponding flow monitor is collecting data and
+            computing metrics for the traffic flow.
+
+        'disabled'
+            The corresponding flow monitor is not collecting data or
+            computing metrics for the traffic flow.  As long as a
+            traffic flow remains in this state, the flow monitor
+            will not expire the traffic flow.
+
+        'expire'
+            When this column is set to this value, it forces the
+            traffic flow to expire.  It is not possible to return this
+            value in a response to a retrieval operation."
+    DEFVAL          { enabled } 
+    ::= { cfmFlowEntry 8 }
+
+cfmFlowOperStatus OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        enabled(1),
+                        disabled(2)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the operational state of the traffic
+        flow:
+
+            'enabled'
+                The corresponding flow monitor is actively monitoring
+                the traffic flow.
+
+            'disabled'
+                The corresponding flow monitor is neither collecting
+                data, nor computing metrics for the traffic flow." 
+    ::= { cfmFlowEntry 9 }
+
+cfmFlowIngressType OBJECT-TYPE
+    SYNTAX          FlowPointType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the type of port that receives the
+        traffic for this traffic flow." 
+    ::= { cfmFlowEntry 10 }
+
+cfmFlowIngress OBJECT-TYPE
+    SYNTAX          FlowPointIdentifier
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object identifies the port that receives the traffic for
+        this
+        traffic flow." 
+    ::= { cfmFlowEntry 11 }
+
+cfmFlowEgressType OBJECT-TYPE
+    SYNTAX          FlowPointType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the type of port that transmits the
+        traffic for this traffic flow." 
+    ::= { cfmFlowEntry 12 }
+
+cfmFlowEgress OBJECT-TYPE
+    SYNTAX          FlowPointIdentifier
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object identifies the port that transmits the traffic for
+        this traffic flow." 
+    ::= { cfmFlowEntry 13 }
+ 
+
+
+cfmFlowTableChanged OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime the last time the
+        device created or destroyed a row in cfmFlowTable." 
+    ::= { cfmFlows 2 }
+
+cfmFlowL2VlanTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CfmFlowL2VlanEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table contains additional data relating to the L2 VLAN
+        carrying traffic flows monitored by flow monitors.
+
+        This table has a sparse dependent relationship on the
+        cfmFlowTable."
+    ::= { cfmFlows 3 }
+
+cfmFlowL2VlanEntry OBJECT-TYPE
+    SYNTAX          CfmFlowL2VlanEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes data relating to the L2 VLAN carrying the
+        corresponding traffic flow.
+
+        A device creates a row in the cfmFlowL2VlanTable when a flow
+        monitor has data relating to the L2 VLAN carrying a
+        corresponding traffic flow.  The device destroys a row in the
+        cfmFlowL2VlanTable when the corresponding traffic flow times
+        out."
+    INDEX           {
+                        cfmFlowMonitorId,
+                        cfmFlowId
+                    } 
+    ::= { cfmFlowL2VlanTable 1 }
+
+CfmFlowL2VlanEntry ::= SEQUENCE {
+        cfmFlowL2VlanNext RowPointer,
+        cfmFlowL2VlanId   VlanId,
+        cfmFlowL2VlanCos  Layer2Cos
+}
+
+cfmFlowL2VlanNext OBJECT-TYPE
+    SYNTAX          RowPointer
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates a reference to a row in another table
+        containing additional data relating to the corresponding traffic
+        flow." 
+    ::= { cfmFlowL2VlanEntry 1 }
+
+cfmFlowL2VlanId OBJECT-TYPE
+    SYNTAX          VlanId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the tag associated with the VLAN
+        carrying the corresponding traffic flow." 
+    ::= { cfmFlowL2VlanEntry 2 }
+
+cfmFlowL2VlanCos OBJECT-TYPE
+    SYNTAX          Layer2Cos
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the layer 2 COS assigned to the
+        corresponding traffic flow." 
+    ::= { cfmFlowL2VlanEntry 3 }
+ 
+
+
+cfmFlowL2VlanTableChanged OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime the last time the
+        device changed the cfmFlowL2VlanTable." 
+    ::= { cfmFlows 4 }
+
+cfmFlowIpTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CfmFlowIpEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table contains additional data relating to the IP carrying
+        the corresponding traffic flow.
+
+        This table has a sparse dependent relationship on the
+        cfmFlowTable."
+    ::= { cfmFlows 5 }
+
+cfmFlowIpEntry OBJECT-TYPE
+    SYNTAX          CfmFlowIpEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes data relating to the IP carrying the
+        corresponding traffic flow.
+
+        A device creates a row in the cfmFlowIpTable when the flow
+        monitor has data relating to the IP carrying the corresponding
+        traffic flow.   The device destroys a row in this table when the
+        corresponding traffic flow times out."
+    INDEX           {
+                        cfmFlowMonitorId,
+                        cfmFlowId
+                    } 
+    ::= { cfmFlowIpTable 1 }
+
+CfmFlowIpEntry ::= SEQUENCE {
+        cfmFlowIpNext         RowPointer,
+        cfmFlowIpAddrType     InetAddressType,
+        cfmFlowIpAddrSrc      InetAddress,
+        cfmFlowIpAddrDst      InetAddress,
+        cfmFlowIpValid        BITS,
+        cfmFlowIpTrafficClass Unsigned32,
+        cfmFlowIpHopLimit     Unsigned32
+}
+
+cfmFlowIpNext OBJECT-TYPE
+    SYNTAX          RowPointer
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates a reference to a row in another table
+        containing additional data relating to the corresponding traffic
+        flow." 
+    ::= { cfmFlowIpEntry 1 }
+
+cfmFlowIpAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the type of IP address indicated by the
+        corresponding instances of cfmFlowIpAddrSrc and
+        cfmFlowIpAddrDst." 
+    ::= { cfmFlowIpEntry 2 }
+
+cfmFlowIpAddrSrc OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the source IP address of the
+        corresponding traffic flow." 
+    ::= { cfmFlowIpEntry 3 }
+
+cfmFlowIpAddrDst OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the destination IP address of the
+        corresponding traffic flow." 
+    ::= { cfmFlowIpEntry 4 }
+
+cfmFlowIpValid OBJECT-TYPE
+    SYNTAX          BITS {
+                        trafficClass(0),
+                        hopLimit(1)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates whether the corresponding instances of
+        cfmFlowIpTrafficClass and cfmFlowIpHopLimit are valid." 
+    ::= { cfmFlowIpEntry 5 }
+
+cfmFlowIpTrafficClass OBJECT-TYPE
+    SYNTAX          Unsigned32 (0..255)
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the traffic class of the corresponding
+        traffic flow.
+
+        If version 4 of the IP carries the traffic flow, then the value
+        of this column corresponds to the 'Type of Service' field of the
+        IP header contained by packets in the traffic flow.
+
+        If version 6 of the IP carries the traffic flow, then the value
+        of this column corresponds to the '' field of the IP header
+        contained by packets in the traffic flow.
+
+        The value of this column is valid only if the 'trafficClass'
+        bit of the corresponding instance of cfmFlowIpValid is '1'."
+    REFERENCE
+        "J. Postel, 'Internet Protocol', RFC-791, September 1981.
+
+        J. Deering and R. Hinden, 'Internet Protocol, Version 6 (IPv6)
+        Specification', RFC-2460, December 1998." 
+    ::= { cfmFlowIpEntry 6 }
+
+cfmFlowIpHopLimit OBJECT-TYPE
+    SYNTAX          Unsigned32 (0..255)
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the hop limit of the corresponding
+        traffic flow.
+
+        If version 4 of the IP carries the traffic flow, then the value
+        of this column corresponds to the 'Time to Live' field of the IP
+        header contained by packets in the traffic flow (as observed by
+        the flow monitor).
+
+        If version 6 of the IP carries the traffic flow, then the value
+        of this column corresponds to the 'Hop Limit' field of the IP
+        header contained by packets in the traffic flow (as observed by
+        the flow monitor).
+
+        The value of this column is valid only if the 'hopLimit' bit of
+        the corresponding instance of cfmFlowIpValid is '1'."
+    REFERENCE
+        "J. Postel, 'Internet Protocol', RFC-791, September 1981.
+
+        J. Deering and R. Hinden, 'Internet Protocol, Version 6
+        (IPv6)
+        Specification', RFC-2460, December 1998." 
+    ::= { cfmFlowIpEntry 7 }
+ 
+
+
+cfmFlowIpTableChanged OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime the last time the
+        device changed the cfmFlowIpTable." 
+    ::= { cfmFlows 6 }
+
+cfmFlowUdpTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CfmFlowUdpEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table contains additional data relating to the UDP
+        carrying the corresponding traffic flow.
+
+        This table has a sparse dependent relationship on the
+        cfmFlowTable."
+    ::= { cfmFlows 7 }
+
+cfmFlowUdpEntry OBJECT-TYPE
+    SYNTAX          CfmFlowUdpEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes data relating to the UDP carrying the
+        corresponding traffic flow.
+
+        A device creates a row in the cfmFlowUdpTable when the flow
+        monitor has data relating to the UDP carrying the corresponding
+        traffic flow.  The device destroys a row in this table when the
+        corresponding traffic flow times out."
+    INDEX           {
+                        cfmFlowMonitorId,
+                        cfmFlowId
+                    } 
+    ::= { cfmFlowUdpTable 1 }
+
+CfmFlowUdpEntry ::= SEQUENCE {
+        cfmFlowUdpNext    RowPointer,
+        cfmFlowUdpPortSrc InetPortNumber,
+        cfmFlowUdpPortDst InetPortNumber
+}
+
+cfmFlowUdpNext OBJECT-TYPE
+    SYNTAX          RowPointer
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates a reference to a row in another table
+        containing additional data relating to the corresponding traffic
+        flow." 
+    ::= { cfmFlowUdpEntry 1 }
+
+cfmFlowUdpPortSrc OBJECT-TYPE
+    SYNTAX          InetPortNumber
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the source UDP port number of the
+        corresponding traffic flow." 
+    ::= { cfmFlowUdpEntry 2 }
+
+cfmFlowUdpPortDst OBJECT-TYPE
+    SYNTAX          InetPortNumber
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the destination UDP port number of the
+        corresponding traffic flow." 
+    ::= { cfmFlowUdpEntry 3 }
+ 
+
+
+cfmFlowUdpTableChanged OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the value of sysUpTime the last time the
+        device changed the cfmFlowUdpTable." 
+    ::= { cfmFlows 8 }
+
+cfmFlowTcpTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CfmFlowTcpEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table contains additional data relating to the TCP
+        carrying the corresponding traffic flow.
+
+        This table has a sparse dependent relationship on the
+        cfmFlowTable."
+    ::= { cfmFlows 9 }
+
+cfmFlowTcpEntry OBJECT-TYPE
+    SYNTAX          CfmFlowTcpEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry describes data relating to the TCP carrying the
+        corresponding traffic flow.
+
+        A device creates a row in the cfmFlowTcpTable when the flow
+        monitor has data relating to the TCP carrying the corresponding
+        traffic flow.  The device destroys a row in this table when the
+        corresponding traffic flow times out."
+    INDEX           {
+                        cfmFlowMonitorId,
+                        cfmFlowI

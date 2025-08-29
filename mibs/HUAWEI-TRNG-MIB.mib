@@ -1,0 +1,196 @@
+-- ============================================================================
+-- Copyright (C) 2013 by  HUAWEI TECHNOLOGIES. All rights reserved.
+-- Description:  The mib is used for configuring time range. 
+--               When configuring the ACL rule, if you need to specify the time 
+--               for the ACL rule to take effect, you need to run this command 
+--               to configure a time range before specifying the time. After that,
+--               you can specify the time for an ACL to take effect by referring
+--               the time range name when configuring the ACL rule.
+-- Reference:  
+-- Version: V1.01
+-- ============================================================================
+
+  HUAWEI-TRNG-MIB DEFINITIONS ::= BEGIN
+ 
+    IMPORTS     
+        TimeTicks, IpAddress, Integer32, Unsigned32, OBJECT-TYPE, MODULE-IDENTITY,
+	NOTIFICATION-TYPE
+	    FROM SNMPv2-SMI
+        OBJECT-GROUP, MODULE-COMPLIANCE     
+            FROM SNMPv2-CONF  
+        TruthValue, DateAndTime, RowStatus      
+            FROM SNMPv2-TC
+        hwDatacomm      
+            FROM HUAWEI-MIB;
+        
+        hwTRNG MODULE-IDENTITY 
+        LAST-UPDATED "201103220000Z"    
+        ORGANIZATION 
+            "Huawei Technologies Co.,Ltd."
+        CONTACT-INFO                                        
+            "Huawei Industrial Base
+             Bantian, Longgang
+             Shenzhen 518129
+             People's Republic of China
+             Website: http://www.huawei.com
+             Email: support@huawei.com
+            "                                      
+        DESCRIPTION 
+            "The mib is used for configuring time range.
+            When configuring the ACL rule, if you need to specify the time 
+            for the ACL rule to take effect, you need to run this command 
+            to configure a time range before specifying the time. After that,
+            you can specify the time for an ACL to take effect by referring
+            the time range name when configuring the ACL rule."  
+          
+        -- Revision history
+        REVISION     "201103220000Z"  
+        DESCRIPTION  "V1.01, modified the description of hwTimerangePeriodicEndTimes.
+		              modified the description of hwTrngCreateTimerangeTable, 
+                      hwTrngAbsoluteTable and hwTrngPeriodicTable .
+					  modified the errors of the MIB file.
+					  modified the description of leaves.
+					  modified the datatype definition and the format of the MIB script."
+          
+        REVISION    "200304110000Z"    
+        DESCRIPTION "V1.00, initial revision of this MIB module."         
+          
+        ::= { hwDatacomm 13 }
+  
+    -- 1.3.6.1.4.1.2011.5.25.13.1
+    hwTRNGMibObjects OBJECT IDENTIFIER ::= { hwTRNG 1 }
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.1
+    hwTrngCreateTimerangeTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF HwTrngCreateTimerangeEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Describes a time range. 
+             When configuring an ACL rule, set its effective time. To do so, configurate a time range first. 
+             After the configuration, the effective time is specified by referencing the time range 
+             when an ACL rule is being configured.
+             An ACL time range can be a relative time range and an absolute time range. 
+             The index of this table is hwTrngIndex.
+            "
+        ::= { hwTRNGMibObjects 1 }
+
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.1.1
+    hwTrngCreateTimerangeEntry OBJECT-TYPE
+        SYNTAX HwTrngCreateTimerangeEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Describes a time range. 
+             When configuring an ACL rule, set its effective time. To do so, configurate a time range first. 
+             After the configuration, the effective time is specified by referencing the time range 
+             when an ACL rule is being configured.
+             An ACL time range can be a relative time range and an absolute time range. 
+             The index of this entry is hwTrngIndex.
+            "
+        INDEX { hwTrngIndex }
+        ::= { hwTrngCreateTimerangeTable 1 }
+    
+    HwTrngCreateTimerangeEntry ::=
+        SEQUENCE { 
+          hwTrngIndex
+            Integer32,
+          hwTrngName
+            OCTET STRING,
+          hwTrngValidFlag
+            TruthValue,
+          hwTrngCreateRowStatus
+            RowStatus
+         }
+
+    -- 1.3.6.1.4.1.2011.5.25.13.1.1.1.1
+    hwTrngIndex OBJECT-TYPE
+        SYNTAX Integer32 (1..256)
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Uniquely identifies a time range.
+             Range: 1-256
+            "
+        ::= { hwTrngCreateTimerangeEntry 1 }
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.1.1.2
+    hwTrngName OBJECT-TYPE
+        SYNTAX OCTET STRING (SIZE (1..32))
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+            "Indicates the character string of a time range name. 
+             It is used to identify different time ranges. 
+             The character string consists of 1-32 characters of letters and digits. 
+             No other characters can be included.
+            "
+        ::= { hwTrngCreateTimerangeEntry 2 }
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.1.1.3
+    hwTrngValidFlag OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "Describes whether the current time range is valid, that is, 
+             whether the current time is within the specified time range. 
+             Options:
+             1. true(1)  -if the current time is within the specified time range, 
+                          the value is true(1), which indicates validity.
+             2. false(2) -if the current time is not within the specified time range, 
+                          the value is false(2), which indicates invalidity. 
+            "
+        ::= { hwTrngCreateTimerangeEntry 3 }
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.1.1.4
+    hwTrngCreateRowStatus OBJECT-TYPE
+        SYNTAX RowStatus
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION       
+            "Indicates the row status. 
+             Options:
+             1. active(1)      -when this leaf is queried, the value is fixed to active(1).
+             2. createAndGo(4) -add a time range
+             3. destroy(6)     -delete a time range
+             It is used for adding or deleting a time range. 
+             To add a time range, you must bind hwTrngName 
+             and set hwTrngCreateRowStatus to createAndGo(4). 
+             To delete a time range, set hwTrngCreateRowStatus to destroy(6). 
+             When this leaf is queried, the value is fixed to active(1).
+            "
+        ::= { hwTrngCreateTimerangeEntry 4 }
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.2
+    hwTrngAbsoluteTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF HwTrngAbsoluteEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Describes an absolute time range. 
+             An absolute time range refers to the time range without a period. 
+             The time range is active from the specified start time and date to the end time and date. 
+             Otherwise, the time range is inactive.
+             The indexes of this table are hwTrngAbsoluteNameIndex and hwTrngAbsoluteSubIndex. 
+            "
+        ::= { hwTRNGMibObjects 2 }
+    
+    -- 1.3.6.1.4.1.2011.5.25.13.1.2.1
+    hwTrngAbsoluteEntry OBJECT-TYPE
+        SYNTAX HwTrngAbsoluteEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+            "Describes an absolute time range. 
+             An absolute time range refers to the time range without a period. 
+             The time range is active from the specified start time and date to the end time and date. 
+             Otherwise, the time range is inactive.
+             The indexes of this entry are hwTrngAbsoluteNameIndex and hwTrngAbsoluteSubIndex. 
+            "
+
+        INDEX { hwTrngAbsoluteNameIndex, hwTrngAbsoluteSubIndex }
+        ::= { hwTrngAbsoluteTable 1 }
+    
+    HwTrngAbsoluteEntry ::=

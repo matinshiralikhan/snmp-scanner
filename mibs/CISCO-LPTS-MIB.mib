@@ -1,0 +1,184 @@
+-- *****************************************************************
+-- CISCO-LPTS-MIB.my
+-- Local Packet Transport Service(LPTS) MIB file
+-- March 2013, <Harish Gumaste>
+-- Copyright (c) 2013 by cisco Systems Inc.
+-- All rights reserved.
+--   
+-- *****************************************************************
+
+CISCO-LPTS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Counter64,
+    Unsigned32
+       FROM SNMPv2-SMI  
+    MODULE-COMPLIANCE, 
+    OBJECT-GROUP
+       FROM SNMPv2-CONF     
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    ciscoMgmt
+        FROM CISCO-SMI
+    SnmpAdminString           
+        FROM SNMP-FRAMEWORK-MIB;
+
+ciscoLptsMIB MODULE-IDENTITY
+    LAST-UPDATED    "201309030000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-q-lpts-dev@cisco.com"
+    DESCRIPTION
+        "The MIB module for Local Packet Transport Services(LPTS)
+        related information like the flows and the policer 
+        values related to various flows present in the system.
+        
+        The number of packets coming into the system is controlled
+        by the policer values associated with the protocol. Each
+        protocol is classified into different flows and a rate 
+        limit is associated with the flows. Policer is a numerical 
+        value controlling the number of packets entering the box.
+        
+        The flows represent individual, specific protocols.
+        Flow types also represent the degree of trust for a given 
+        packet. Ex: BGP packets coming from established session is 
+        assigned one flow, packets from configured BGP peer are
+        assigned different flow . Other BGP packets are assigned 
+        a third flow.
+        
+        Definitions:
+        LPTS		- Local Packet Transport Services.
+        			  It is a  network infrastructure
+        			  subsystem that provides a common
+        			  facility for transport of packets 
+        			  which are destined towards the router
+        			  (for-us packets), to the exact 
+        			  applications. In addtion 
+        			  to that, it also 
+        			  provides policing of for-us packets  
+        FlowType	- Represents individual, specific protocols.
+        			  Flow also represents the degree of trust
+        			  for a given packet.
+        LC			- Line Cards.
+        Policer     - Index to FlowType.
+        CurrentRate	- Number of packets allowed
+        			  into the box in PPS (Packets Per Second).
+        Type 		- Defines the scope of the flow applicable at
+        			  a specific node or Line card.
+        Precedence  - Precedence is the selection mechanism for 
+        			  a specific Type if more than one Type is 
+        			  configured for the same flow. 'local'
+        			  FlowType has higher precedence over 'global'
+        			  and 'static' FlowTypes. 'global' FlowType has
+        			  higher precedence over 'static' FlowType.
+        nodeID		- The line card for which the flow configuration 
+        			  is made."
+        			  			  
+    REVISION        "201309030000Z"
+    DESCRIPTION
+        "Latest version of this MIB module."
+    ::= { ciscoMgmt 812 }
+
+
+
+ClFlowType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "An enumeration unsigned integer which indicates the scope of
+        flow applicable at a specific node or Line Card (LC).
+        Precedence is the selection mechanism for a specific Type
+        if more than one Type is configured for the same flow.
+        When Type 'local' and 'global' are configured for the
+        same flow, then 'local' Type takes precedence. If 
+        'local' Type is not configured, then 'global' Type would
+        be applied if it is present. If neither the 'local' nor
+        the 'global' Type is configured, then the ClFlowType is
+        derived from the static configuration file which is of
+        Type 'static'."
+
+    SYNTAX          INTEGER  {
+                        static(1), -- the flow derived from a
+                        		  -- static config file.  
+                        		  -- When ClFlowType is "Static", implies 
+                                  -- neither local nor 
+                                  -- global configuration is present.
+                        global(2), -- ClFlowType is "Global" when
+                                   -- flow is
+                                   -- configured across all the 
+                                   --Linecards.
+                        local(3) -- ClFlowType is "Local" when
+                                   -- flow is
+                                   -- configured specific to Linecard.  
+                    }
+-- Textual Conventions definition will be defined before this line
+
+ciscoLptsMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoLptsMIB 0 }
+
+ciscoLptsMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoLptsMIB 1 }
+
+ciscoLptsMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoLptsMIB 2 }
+
+
+clGlobalFlowTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF ClGlobalFlowEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table respresents the flows configured globally and 
+        the configuration will be reflected across all the linecards"
+    ::= { ciscoLptsMIBObjects 1 }
+
+clGlobalFlowEntry OBJECT-TYPE
+    SYNTAX          ClGlobalFlowEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry will be added into clGlobalFlowTable
+        when LPTS flows configured without any
+        location specific details.  Similarly when the global
+        LPTS flow config is removed, then type and rate  
+        retained as per Static config file. The entries in this 
+        table can be of Type either 'global' or 'static'."
+    INDEX           { clGlobalFlowIndex } 
+    ::= { clGlobalFlowTable 1 }
+
+ClGlobalFlowEntry ::= SEQUENCE {
+        clGlobalFlowIndex    Unsigned32,
+        clGlobalFlowType     SnmpAdminString,
+        clGlobalType         ClFlowType,
+        clGlobalCurrentRate  Unsigned32
+}
+
+clGlobalFlowIndex OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..255) 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An unique value used to represent a
+        row in the clGlobalFlowTable" 
+    ::= { clGlobalFlowEntry 1 }
+
+clGlobalFlowType OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (1..80))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object indicates the flow type name 
+        associated with every flow.
+        Eg. FlowType could be BGP-Known, BGP-configured
+        BGP-default." 
+    ::= { clGlob

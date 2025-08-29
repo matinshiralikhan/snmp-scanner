@@ -1,0 +1,485 @@
+-- *********************************************************************
+-- CISCO-COMMON-ROLES-EXT-MIB.my: Common Roles Extension Mib
+--   
+-- February 2008, Mukul Chauhan
+--   
+-- Copyright (c) 2003, 2008 by Cisco Systems Inc.
+-- All rights reserved.
+--   
+-- *********************************************************************
+
+CISCO-COMMON-ROLES-EXT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Unsigned32,
+    Integer32
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    RowStatus,
+    TEXTUAL-CONVENTION,
+    TruthValue
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    ccrmConfigurationExtGroup
+        FROM CISCO-COMMON-ROLES-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoCommonRolesExtMIB MODULE-IDENTITY
+    LAST-UPDATED    "200802150000Z"
+    ORGANIZATION    "Cisco Systems Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+            Tel: +1 800 553 -NETS
+            E-mail: cs-san@cisco.com"
+    DESCRIPTION
+        "A MIB Module for managing the roles that are common
+        between access methods like Command Line Interface (CLI),
+        SNMP and XML interface. This MIB is an extension to the
+        CISCO-COMMON-ROLES-MIB, which is for managing Common
+        Roles on a device with fixed feature.
+
+        Terminology:
+
+        Commands are the basic operations that can be performed
+        on a device. For example 'show aaa *', 'clear aaa *',
+        'config t; ip arp *'.
+
+        Commands can be organized into groups called
+        Features. Features can be organized into groups called
+        Feature Groups.
+
+        The constituents of a Feature (i.e. Commands) and the 
+        constituents of a Feature Group (i.e. Features) are
+        collectively referred to as Feature Elements.
+
+        This MIB extends the CISCO-COMMON-ROLES-MIB by adding
+        the following.
+
+        Features can be organized into groups called feature groups.
+        Access privileges can be assigned to feature group(s)
+        associated with a Role.
+
+        The five access privileges (clear, config, debug, show &
+        exec) are replaced by two access privileges ('read' and
+        'readWrite'). These two privileges have no relation to the
+        replaced five privileges.
+
+        The types of objects to which access can be restricted
+        is extended to include VLANs and Interfaces.
+        
+        A device implementing this MIB need not implement
+        CISCO-COMMON-ROLES-MIB."
+    REVISION        "200802150000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 651 }
+
+
+ciscoCommonRolesExtNotifications  OBJECT IDENTIFIER
+    ::= { ciscoCommonRolesExtMIB 0 }
+
+ciscoCommonRolesExtMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoCommonRolesExtMIB 1 }
+
+ciscoCommonRolesExtMIBConformance  OBJECT IDENTIFIER
+    ::= { ciscoCommonRolesExtMIB 2 }
+
+ccreInfo  OBJECT IDENTIFIER
+    ::= { ciscoCommonRolesExtMIBObjects 1 }
+
+ccreRoleConfig  OBJECT IDENTIFIER
+    ::= { ciscoCommonRolesExtMIBObjects 2 }
+
+ccreRuleConfig  OBJECT IDENTIFIER
+    ::= { ciscoCommonRolesExtMIBObjects 3 }
+
+
+-- Textual Conventions
+
+CcreOperation ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Privileges allowed for a common role.
+
+        read      - Read opeation
+        readWrite - Read-Write operation
+
+        Note that if a privilege is not supported by an access
+        method, then it does not apply to that access method.
+
+        There privileges are not related to the privileges
+        defined in 'CommonRoleOperation'"
+    SYNTAX          INTEGER  {
+                        read(1),
+                        readWrite(2)
+                    }
+
+CcreResourceAccess ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "A User can be restricted from accessing resources, in
+        addition to being restricted from performing certain
+        operations.
+        
+        For e.g. a user assigned a role can be restricted from
+        accessing all VLANs configured on the device except VLAN
+        1 and 4, or a user can be allowed to access all VSANs
+        configured on the device except VSAN 5 and 10, or a User
+        can be allowed to access Interface 1, 5, 10, 15 and 20
+        and restricted from accessing all other interfaces.
+        
+        This Bit mask lists the types of resources to which user
+        access can be controlled.
+        
+           vsan(0) 
+                Bit value of 0 indicates that the user has access
+                to no VSANs. However a user can be selectively
+                assigned access to VSANs and each such accessible
+                VSAN will have an entry in the 'ccreRoleScopeTable'.
+                Bit value of 1 indicates that the user has access
+                to all VSANs. In this case there are no VSAN entries
+                in the 'ccreRoleScopeTable'. Setting the bit to 1
+                results in deletion of all VSAN entries from the 
+                ccreRoleScopeTable, for the role identified by
+                'ccreRoleName'.
+                
+            vlan(1)             
+                Bit value of 0 indicates that the user has access
+                to no VLANs. However a user can be selectively
+                assigned access to VLANs and each such accessible
+                VLAN will have an entry in the 'ccreRoleScopeTable'.
+                Bit value of 1 indicates that the user has access
+                to all VLANs. In this case there are no VLAN entries
+                in the 'ccreRoleScopeTable'. Setting the bit to 1
+                results in deletion of all VLAN entries from the 
+                ccreRoleScopeTable, for the role identified by
+                'ccreRoleName'.
+                        
+            interface(2)
+                Bit value of 0 indicates that the user has access
+                to no interfaces. However a user can be selectively
+                assigned access to interfaces and each such accessible
+                interface will have an entry in the 'ccreRoleScopeTable'.
+                Bit value of 1 indicates that the user has access
+                to all interfaces. In this case there are no interface
+                entries in the 'ccreRoleScopeTable'. Setting the bit to 1
+                results in deletion of all interface entries from the 
+                ccreRoleScopeTable, for the role identified by
+                'ccreRoleName'."
+    SYNTAX          BITS {
+                        vsan(0),
+                        vlan(1),
+                        interface(2)
+                    }
+-- ccreFeatureElementTable
+
+ccreFeatureElementTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CcreFeatureElementEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists all the features and feature groups
+        configured on a device.
+
+        For each feature it lists all the command(s) contained
+        in the feature.
+
+        For each feature groups it lists all the features
+        contained in the group.
+
+        A feature element is either a feature or a feature
+        group.
+
+        A device may have some predefined features which may
+        not be editable by a user. In addition, a device may
+        allow a user to define new feature group.
+
+        A device implementing this MIB need not implement the
+        objects that form a conceptual row in the
+        'commonRolesFeatureTable' table defined in the
+        CISCO-COMMON-ROLES MIB.
+
+        The entries in this table are persistent across device
+        reboots."
+    ::= { ccreInfo 1 }
+
+ccreFeatureElementEntry OBJECT-TYPE
+    SYNTAX          CcreFeatureElementEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry (conceptual row) in the ccreFeatureElementTable.
+
+        Each row in this table represents an element (command
+        or a feature) contained in a feature or a feature group.
+
+        For example a 'radius' feature that contains three
+        commands - 'radius-server', 'radius-cfs' and
+        'aaa group server radius', this table
+        will have three entries, one each for the three
+        commands.
+
+        ccreFeatureName ccreFeatureIndex ccreFeatureElementName
+        'radius'                1        'radius-server'
+        'radius'                2        'radius-cfs'
+        'radius'                3        'aaa group server radius'
+        'arp'                   1        'show arp'
+        'arp'                   2        'clear ip arp'"
+    INDEX           {
+                        ccreFeatureName,
+                        ccreFeatureElementIndex
+                    } 
+    ::= { ccreFeatureElementTable 1 }
+
+CcreFeatureElementEntry ::= SEQUENCE {
+        ccreFeatureName         SnmpAdminString,
+        ccreFeatureElementIndex Unsigned32,
+        ccreFeatureElementName  SnmpAdminString,
+        ccreFeatureElementType  INTEGER ,
+        ccreFeatureRowStatus    RowStatus
+}
+
+ccreFeatureName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (1..32))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Identifies the feature or the feature group for which
+        this entry represents an element.
+
+        This object is the same as the commonRoleFeatureName." 
+    ::= { ccreFeatureElementEntry 1 }
+
+ccreFeatureElementIndex OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..4294967295 )
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An index value for this element which uniquely
+        distinguishes it from all other elements of same
+        feature." 
+    ::= { ccreFeatureElementEntry 2 }
+
+ccreFeatureElementName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (1..32))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Name of the feature element represented by this row." 
+    ::= { ccreFeatureElementEntry 3 }
+
+ccreFeatureElementType OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        command(1),
+                        feature(2),
+                        none(3)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "An indication of the type of element represented by
+        this row.
+
+        When this field has the value 'command', this row
+        represents a command name.
+
+        When this field has the value 'feature', this row
+        represents a feature name.
+
+        This field must have the value 'none' when a
+        feature could not otherwise be represented in this
+        table because the feature does not yet have any
+        elements defined for it. When features are added to
+        an empty feature-group, the row with element type
+        'none' is still maintained in this table. Deleting this
+        row (with type as 'none') will delete the feature group
+        and all other rows representing relationship between
+        this feature group and its members.
+
+        A feature should have at least one element, whereas a
+        feature-group may have zero or more entries.
+
+        All entries in this table are persistent across device
+        reboots" 
+    ::= { ccreFeatureElementEntry 4 }
+
+ccreFeatureRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Status of this row." 
+    ::= { ccreFeatureElementEntry 5 }
+ 
+
+-- ccreRoleTable
+
+ccreRoleTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CcreRoleEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists all the common roles configured on this
+        device. Common roles are the user roles which are common
+        across SNMP and CLI.
+
+        A device implementing this MIB need not implement the
+        objects that form a conceptual row in the
+        'commonRoleTable' defined in the CISCO-COMMON-ROLES MIB.
+
+        This table and the 'commonRoleTable' table both have
+        one entry per Role defined on the device. However unlike
+        the 'commonRoleTable', this table does not contain any
+        scope restriction information. The scope restriction
+        information instead is contained in the
+        'ccreRoleScopeTable' Table.
+
+        If a device implements this this table along with
+        'commonRoleTable' a row existing in
+        'commonRoleTable' should also exist in this table and
+        vice versa.
+
+        All entries in this table are persistent across device
+        reboots."
+    ::= { ccreRoleConfig 2 }
+
+ccreRoleEntry OBJECT-TYPE
+    SYNTAX          CcreRoleEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An entry (conceptual row) in the ccreRoleTable.
+        One entry per role defined on the device."
+    INDEX           { ccreRoleName } 
+    ::= { ccreRoleTable 1 }
+
+CcreRoleEntry ::= SEQUENCE {
+        ccreRoleName            SnmpAdminString,
+        ccreRoleDescription     SnmpAdminString,
+        ccreRoleResourceAccess  CcreResourceAccess,
+        ccreRoleRowStatus       RowStatus
+}
+
+ccreRoleName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (1..16))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Name of the common role. This is same as
+        commonRoleName." 
+    ::= { ccreRoleEntry 1 }
+
+ccreRoleDescription OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..64))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Description of the common role. This is same as
+        commonRoleDescription." 
+    ::= { ccreRoleEntry 2 }
+
+ccreRoleResourceAccess OBJECT-TYPE
+    SYNTAX          CcreResourceAccess
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Defines the default access to the resources to which
+        access can be controlled.
+                        
+            vsan(0) 
+                Bit value of 0 indicates that the user has access
+                to no VSANs. However a user can be selectively
+                assigned access to VSANs and each such accessible
+                VSAN will have an entry in the 'ccreRoleScopeTable'.
+                Bit value of 1 indicates that the user has access
+                to all VSANs. In this case there are no VSAN entries
+                in the 'ccreRoleScopeTable'. Setting the bit to 1
+                results in deletion of all VSAN entries from the 
+                ccreRoleScopeTable, for the role identified by
+                'ccreRoleName'.
+                
+            vlan(1)             
+                Bit value of 0 indicates that the user has access
+                to no VLANs. However a user can be selectively
+                assigned access to VLANs and each such accessible
+                VLAN will have an entry in the 'ccreRoleScopeTable'.
+                Bit value of 1 indicates that the user has access
+                to all VLANs. In this case there are no VLAN entries
+                in the 'ccreRoleScopeTable'. Setting the bit to 1
+                results in deletion of all VLAN entries from the 
+                ccreRoleScopeTable, for the role identified by
+                'ccreRoleName'.
+                        
+            interface(2)
+                Bit value of 0 indicates that the user has access
+                to no Interfaces. However a user can be selectively
+                assigned access to interfaces and each such accessible
+                interface will have an entry in the 'ccreRoleScopeTable'.
+                Bit value of 1 indicates that the user has access
+                to all interfaces. In this case there are no interface
+                entries in the 'ccreRoleScopeTable'. Setting the bit to 1
+                results in deletion of all interface entries from the 
+                ccreRoleScopeTable, for the role identified by
+                'ccreRoleName'.
+
+        For example a role which has access to all VSANs,
+        all VLANs and no Interface will have this field set
+        as
+         - - -
+        |0|1|1|
+         - - -" 
+    ::= { ccreRoleEntry 3 }
+
+ccreRoleRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "Status of this role." 
+    ::= { ccreRoleEntry 4 }
+ 
+
+-- ccreRoleScopeTable
+
+ccreRoleScopeTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CcreRoleScopeEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table lists the resources to which a user belonging
+        to a role can access. 
+
+        A role may be restricted from accessing various
+        resources of a device. This table lists the resources
+        that a role can access.
+
+        If for a role there is no entry in this table, then
+        restriction, if any, is determined by the
+        ccrePermitAllPolicies object in the ccreRoleTable.
+
+        Each resource (VSAN, VLAN or Interface) to which a role
+        has access to, has a separate entry in the table.
+        For e.g. if a role has access to VLAN 1, 2, 6 and 7;
+        VSAN 2, 5 and 8 and interface 2/1 and 2/3, this table
+        will have 9 entries, 4 for VSANs, 3 for VLANs and 2 for
+        Interfaces.
+
+        Entries in this table can be created/deleted using
+        ccreRoleScopeRowStatus.
+
+        The table provides the same information as
+        'commonRoleScopeRestriction', 'commonRoleScope1' and
+        'commonRoleScope2' but in a different way.
+
+        The object 'commonRoleScope1' and 'c

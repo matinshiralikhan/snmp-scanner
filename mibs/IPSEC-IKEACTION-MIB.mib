@@ -1,0 +1,1243 @@
+-- extracted from draft-ietf-ipsp-ikeaction-mib-02.txt
+-- at Sat Nov 11 06:07:30 2006
+
+   IPSEC-IKEACTION-MIB DEFINITIONS ::= BEGIN
+
+
+   IMPORTS
+       MODULE-IDENTITY, OBJECT-TYPE, Integer32, Unsigned32
+                                           FROM SNMPv2-SMI
+                                                -- [rfc2578]
+
+       TEXTUAL-CONVENTION, RowStatus, TruthValue,
+       TimeStamp, StorageType, VariablePointer
+                                           FROM SNMPv2-TC
+                                                -- [rfc2579]
+
+       MODULE-COMPLIANCE, OBJECT-GROUP
+                                           FROM SNMPv2-CONF
+                                                -- [rfc2580]
+
+       SnmpAdminString
+                                           FROM SNMP-FRAMEWORK-MIB
+                                                -- [rfc3411]
+
+       InetAddressType, InetAddress, InetPortNumber
+                                           FROM INET-ADDRESS-MIB
+                                                -- [rfc4001]
+
+       spdActions, SpdIPPacketLogging, spdEndGroupInterface
+                                           FROM IPSEC-SPD-MIB
+                                                -- [rfcZZZZ]
+
+       IpsaCredentialType, IpsecDoiIdentType, IpsaIdentityFilter,
+       ipsaSharedGroup
+                                           FROM IPSEC-IPSECACTION-MIB
+                                                -- [rfcXXXX]
+       ;
+
+   --
+   -- module identity
+   --
+
+   ipiaMIB MODULE-IDENTITY
+       LAST-UPDATED "20060905'"    -- 05 September 2006
+       ORGANIZATION "IETF IP Security Policy Working Group"
+       CONTACT-INFO "Michael Baer
+                     P.O. Box 72682
+                     Davis, CA 95617
+                     Phone: +1 530 902 3131
+                     Email: baerm@tislabs.com
+
+                     Ricky Charlet
+                     Email: rcharlet@alumni.calpoly.edu
+
+                     Wes Hardaker
+                     Sparta, Inc.
+                     P.O. Box 382
+                     Davis, CA  95617
+                     Phone: +1 530 792 1913
+                     Email: hardaker@tislabs.com
+
+                     Robert Story
+                     Revelstone Software
+                     PO Box 1812
+                     Tucker, GA 30085
+                     Phone: +1 770 617 3722
+                     Email: rstory@sparta.com
+
+                     Cliff Wang
+                     ARO/North Carolina State University
+                     4300 S. Miami Blvd.
+                     RTP, NC 27709
+                     E-Mail: cliffwangmail@yahoo.com"
+
+       DESCRIPTION
+        "The MIB module for defining IKE actions for managing IPsec
+         Security Policy.
+         Copyright (C) The Internet Society (2006). This version of
+         this MIB module is part of RFC YYYY, see the RFC itself for
+         full legal notices."
+
+   -- Revision History
+
+       REVISION     "20060905'"    -- 05 September 2006
+       DESCRIPTION  "Initial version, published as RFC YYYY."
+       -- RFC-editor assigns YYYY
+
+       ::= { spdActions 2 }
+
+   --
+   -- groups of related objects
+   --
+
+   ipiaConfigObjects         OBJECT IDENTIFIER
+        ::= { ipiaMIB 1 }
+   ipiaNotificationObjects   OBJECT IDENTIFIER
+        ::= { ipiaMIB 2 }
+   ipiaConformanceObjects    OBJECT IDENTIFIER
+        ::= { ipiaMIB 3 }
+
+   --
+   -- Textual Conventions
+   --
+
+   IkeEncryptionAlgorithm ::= TEXTUAL-CONVENTION
+       DISPLAY-HINT "d"
+       STATUS      current
+       DESCRIPTION "Values for encryption algorithms negotiated
+                   for the ISAKMP SA by IKE in Phase I.  These are
+                   values for SA Attrbute type Encryption
+                   Algorithm (1).
+
+                   Unused values <= 65000 are reserved to IANA.
+                   Currently assigned values at the time of this
+                   writing:
+
+                       reserved(0),        -- reserved in IKE
+                       desCbc(1),          -- RFC 2405
+                       ideaCbc(2),
+                       blowfishCbc(3),
+                       rc5R16B64Cbc(4),    -- RC5 R16 B64 CBC
+                       tripleDesCbc(5),    -- 3DES CBC
+                       castCbc(6),
+                       aesCbc(7)
+
+                   Values 65001-65535 are for private use among
+                   mutually consenting parties."
+       REFERENCE   "RFC 2409 appendix A,
+                   IANA"
+       SYNTAX      Unsigned32 (0..65535)
+
+   IkeAuthMethod ::= TEXTUAL-CONVENTION
+       DISPLAY-HINT "d"
+       STATUS      current
+       DESCRIPTION "Values for authentication methods negotiated
+                   for the ISAKMP SA by IKE in Phase I.  These are
+                   values for SA Attrbute type Authentication
+                   Method (3).
+
+                   Unused values <= 65000 are reserved to IANA.
+
+                       reserved(0),        -- reserved in IKE
+                       preSharedKey(1),
+                       dssSignatures(2),
+                       rsaSignatures(3),
+                       encryptionWithRsa(4),
+                       revisedEncryptionWithRsa(5),
+                       reservedDontUse6(6), -- not to be used
+                       reservedDontUse7(7), -- not to be used
+                       ecdsaSignatures(8)
+
+                   Values 65001-65535 are for private use among
+                   mutually consenting parties."
+       REFERENCE   "RFC 2409 appendix A,
+                   IANA"
+       SYNTAX      Unsigned32 (0..65535)
+
+   IkeHashAlgorithm ::= TEXTUAL-CONVENTION
+       DISPLAY-HINT "d"
+       STATUS      current
+       DESCRIPTION "Values for hash algorithms negotiated
+                   for the ISAKMP SA by IKE in Phase I.  These are
+                   values for SA Attrbute type Hash Algorithm (2).
+
+                   Unused values <= 65000 are reserved to IANA.
+                   Currently assigned values at the time of this
+                   writing:
+
+                       reserved(0),        -- reserved in IKE
+                       md5(1),             -- RFC 1321
+                       sha(2),             -- FIPS 180-1
+                       tiger(3),
+                       sha256(4),
+                       sha384(5),
+                       sha512(6)
+
+                   Values 65001-65535 are for private use among
+                   mutually consenting parties."
+       REFERENCE   "RFC 2409 appendix A,
+                   IANA"
+       SYNTAX      Unsigned32 (0..65535)
+
+   IkeGroupDescription ::= TEXTUAL-CONVENTION
+       DISPLAY-HINT "d"
+       STATUS      current
+       DESCRIPTION "Values for Oakley key computation groups for
+                   Diffie-Hellman exchange negotiated for the ISAKMP
+                   SA by IKE in Phase I.  They are also used in Phase II
+                   when perfect forward secrecy is in use.  These are
+                   values for SA Attrbute type Group Description (4).
+
+                   Unused values <= 32767 are reserved to IANA.
+                   Currently assigned values at the time of this
+                   writing:
+
+                       none(0),            -- reserved in IKE, used
+                                           -- in MIBs to reflect that
+                                           -- none of the predefined
+                                           -- groups are used
+                       modp768(1),         -- default 768-bit MODP group
+                       modp1024(2),        -- alternate 1024-bit MODP
+                                           -- group
+                       ec2nGF155(3),       -- EC2N group on Galois
+                                           -- Field GF[2^155]
+                       ec2nGF185(4),       -- EC2N group on Galois
+                                           -- Field GF[2^185]
+                       ec2nGF163Random(6), -- EC2N group on Galois
+                                           -- Field GF[2^163],
+                                           -- random seed
+                       ec2nGF163Koblitz(7),
+                                           -- EC2N group on Galois
+                                           -- Field GF[2^163],
+                                           -- Koblitz curve
+                       ec2nGF283Random(8), -- EC2N group on Galois
+                                           -- Field GF[2^283],
+                                           -- random seed
+                       ec2nGF283Koblitz(9),
+                                           -- EC2N group on Galois
+                                           -- Field GF[2^283],
+                                           -- Koblitz curve
+                       ec2nGF409Random(10),
+                                           -- EC2N group on Galois
+                                           -- Field GF[2^409],
+                                           -- random seed
+                       ec2nGF409Koblitz(11),
+                                           -- EC2N group on Galois
+                                           -- Field GF[2^409],
+                                           -- Koblitz curve
+                       ec2nGF571Random(12),
+                                           -- EC2N group on Galois
+                                           -- Field GF[2^571],
+                                           -- random seed
+                       ec2nGF571Koblitz(13)
+                                           -- EC2N group on Galois
+                                           -- Field GF[2^571],
+                                           -- Koblitz curve
+
+                   Values 32768-65535 are for private use among
+                   mutually consenting parties."
+       REFERENCE   "RFC 2409 appendix A,
+                   IANA"
+       SYNTAX      Unsigned32 (0..65535)
+
+   IpsecDoiSecProtocolId ::= TEXTUAL-CONVENTION
+       DISPLAY-HINT "d"
+       STATUS      current
+       DESCRIPTION "These are the IPsec DOI values for the Protocol-Id
+                   field in an ISAKMP Proposal Payload, and in all
+                   Notification Payloads.
+
+                   They are also used as the Protocol-ID In the
+                   Notification Payload and the Delete Payload.
+
+                   Currently assigned values at the time of this
+                   writing:
+
+                       reserved(0),        -- reserved in DOI
+                       protoIsakmp(1),     -- message protection
+                                           -- required during Phase I
+                                           -- of the IKE protocol
+                       protoIpsecAh(2),    -- IP packet authentication
+                                           -- via Authentication Header
+                       protoIpsecEsp(3),   -- IP packet confidentiality
+                                           -- via Encapsulating
+                                           -- Security Payload
+                       protoIpcomp(4)      -- IP payload compression
+
+                   The values 249-255 are reserved for private use
+                   amongst cooperating systems."
+
+       REFERENCE   "RFC 2407 section 4.4.1"
+       SYNTAX      Unsigned32 (0..255)
+
+   --
+   -- Policy group definitions
+   --
+
+   ipiaLocalConfigObjects OBJECT IDENTIFIER
+        ::= { ipiaConfigObjects 1 }
+
+
+   --
+   -- Static Filters
+   --
+
+   ipiaStaticFilters OBJECT IDENTIFIER ::= { ipiaConfigObjects 2 }
+
+   ipiaIkePhase1Filter OBJECT-TYPE
+           SYNTAX      Integer32
+           MAX-ACCESS  read-only
+           STATUS      current
+           DESCRIPTION
+               "This static filter can be used to test if a packet is
+                part of an IKE phase-1 negotiation."
+           ::= { ipiaStaticFilters 1 }
+
+   ipiaIkePhase2Filter OBJECT-TYPE
+           SYNTAX      Integer32
+           MAX-ACCESS  read-only
+           STATUS      current
+           DESCRIPTION
+               "This static filter can be used to test if a packet is
+                part of an IKE phase-2 negotiation."
+           ::= { ipiaStaticFilters 2 }
+
+
+   --
+   -- credential filter table
+   --
+
+   ipiaCredentialFilterTable OBJECT-TYPE
+       SYNTAX      SEQUENCE OF IpiaCredentialFilterEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "This table is used to provide credentials for IKE
+            identities.
+            It can be used to for filters which are matched to
+            credentials of IKE peers, where the credentials in question
+            have been obtained from an IKE phase 1 exchange.  They MAY
+            be X.509 certificates, Kerberos tickets, etc...
+
+            It can also be used to provide credentials for local IKE
+            identities."
+       ::= { ipiaConfigObjects 3 }
+
+   ipiaCredentialFilterEntry OBJECT-TYPE
+       SYNTAX      IpiaCredentialFilterEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "A row defining a particular credential filter"
+       INDEX   { ipiaCredFiltName }
+       ::= { ipiaCredentialFilterTable 1 }
+
+   IpiaCredentialFilterEntry ::= SEQUENCE {
+       ipiaCredFiltName                      SnmpAdminString,
+       ipiaCredFiltCredentialType            IpsaCredentialType,
+       ipiaCredFiltMatchFieldName            OCTET STRING,
+       ipiaCredFiltMatchFieldValue           OCTET STRING,
+       ipiaCredFiltAcceptCredFrom            OCTET STRING,
+       ipiaCredFiltLastChanged               TimeStamp,
+       ipiaCredFiltStorageType               StorageType,
+       ipiaCredFiltRowStatus                 RowStatus
+   }
+
+   ipiaCredFiltName OBJECT-TYPE
+       SYNTAX      SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "The administrative name of this filter."
+       ::= { ipiaCredentialFilterEntry 1 }
+
+   ipiaCredFiltCredentialType OBJECT-TYPE
+       SYNTAX      IpsaCredentialType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The credential type that is expected for this filter to
+            succeed."
+       DEFVAL { x509 }
+       ::= { ipiaCredentialFilterEntry 2 }
+
+   ipiaCredFiltMatchFieldName OBJECT-TYPE
+       SYNTAX      OCTET STRING (SIZE(0..256))
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The piece of the credential to match against.  Examples:
+            serialNumber, signatureAlgorithm, issuerName or
+            subjectName.
+
+            For credential types without fields (e.g. shared secret),
+            this field SHOULD be left empty, and the entire credential
+            will be matched against the ipiaCredFiltMatchFieldValue."
+       ::= { ipiaCredentialFilterEntry 3 }
+
+   ipiaCredFiltMatchFieldValue OBJECT-TYPE
+       SYNTAX      OCTET STRING (SIZE(1..4096))
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The value that the field indicated by the
+            ipiaCredFiltMatchFieldName MUST match against for the
+            filter to be considered TRUE."
+       ::= { ipiaCredentialFilterEntry 4 }
+
+   ipiaCredFiltAcceptCredFrom OBJECT-TYPE
+       SYNTAX      OCTET STRING(SIZE(1..117))
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This value is used to look up a row in the
+            ipiaIpsecCredMngServiceTable for the Certificate Authority
+            (CA) Information.  This value is empty if there is no CA
+            used for this filter."
+       ::= { ipiaCredentialFilterEntry 5 }
+
+   ipiaCredFiltLastChanged OBJECT-TYPE
+       SYNTAX      TimeStamp
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+           "The value of sysUpTime when this row was last modified or
+            created either through SNMP SETs or by some other external
+            means."
+       ::= { ipiaCredentialFilterEntry 6 }
+
+   ipiaCredFiltStorageType OBJECT-TYPE
+       SYNTAX      StorageType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The storage type for this row.  Rows in this table which
+            were created through an external process MAY have a storage
+            type of readOnly or permanent.
+
+            For a storage type of permanent, none of the columns have
+            to be writable."
+       DEFVAL { nonVolatile }
+       ::= { ipiaCredentialFilterEntry 7 }
+
+   ipiaCredFiltRowStatus OBJECT-TYPE
+       SYNTAX      RowStatus
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object indicates the conceptual status of this row.
+
+            The value of this object has no effect on whether other
+            objects in this conceptual row can be modified.
+
+            If active, this object MUST remain active if it is
+            referenced by an active row in another table.  An attempt
+            to set it to anything other than active while it is
+            referenced by an active row in another table MUST result in
+            an inconsistentValue error."
+       ::= { ipiaCredentialFilterEntry 8 }
+
+
+   --
+   -- Peer Identity Filter Table
+   --
+
+   ipiaPeerIdentityFilterTable OBJECT-TYPE
+       SYNTAX      SEQUENCE OF IpiaPeerIdentityFilterEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "This table defines filters which can be used to match
+            credentials of IKE peers, where the credentials in question
+            have been obtained from an IKE phase 1 exchange.  They MAY
+            be X.509 certificates, Kerberos tickets, etc..."
+       ::= { ipiaConfigObjects 4 }
+
+   ipiaPeerIdentityFilterEntry OBJECT-TYPE
+       SYNTAX      IpiaPeerIdentityFilterEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "A row defining a particular credential filter"
+       INDEX   { ipiaPeerIdFiltName }
+       ::= { ipiaPeerIdentityFilterTable 1 }
+
+   IpiaPeerIdentityFilterEntry ::= SEQUENCE {
+       ipiaPeerIdFiltName                      SnmpAdminString,
+       ipiaPeerIdFiltIdentityType              IpsecDoiIdentType,
+       ipiaPeerIdFiltIdentityValue             IpsaIdentityFilter,
+       ipiaPeerIdFiltLastChanged               TimeStamp,
+       ipiaPeerIdFiltStorageType               StorageType,
+       ipiaPeerIdFiltRowStatus                 RowStatus
+   }
+
+   ipiaPeerIdFiltName OBJECT-TYPE
+       SYNTAX      SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "The administrative name of this filter."
+       ::= { ipiaPeerIdentityFilterEntry 1 }
+
+   ipiaPeerIdFiltIdentityType OBJECT-TYPE
+       SYNTAX      IpsecDoiIdentType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The type of identity field in the peer ID payload to match
+            against."
+       ::= { ipiaPeerIdentityFilterEntry 2 }
+
+   ipiaPeerIdFiltIdentityValue OBJECT-TYPE
+       SYNTAX      IpsaIdentityFilter
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The string representation of the value that the peer ID
+            payload value MUST match against. Wildcard mechanisms MUST
+            be supported such that:
+
+            - a ipiaPeerIdFiltIdentityValue of '*@example.com' will
+              match a userFqdn ID payload of 'JDOE@EXAMPLE.COM'
+
+            - a ipiaPeerIdFiltIdentityValue of '*.example.com' will
+              match a fqdn ID payload of 'WWW.EXAMPLE.COM'
+
+            - a ipiaPeerIdFiltIdentityValue of:
+                 'cn=*,ou=engineering,o=company,c=us'
+              will match a DER DN ID payload of
+                 'cn=John Doe,ou=engineering,o=company,c=us'
+
+            - a ipiaPeerIdFiltIdentityValue of '192.0.2.0/24' will
+              match an IPv4 address ID payload of 192.0.2.10
+
+            - a ipiaPeerIdFiltIdentityValue of '192.0.2.*' will also
+              match an IPv4 address ID payload of 192.0.2.10.
+
+            The character '*' replaces 0 or multiple instances of any
+            character."
+       ::= { ipiaPeerIdentityFilterEntry 3 }
+
+   ipiaPeerIdFiltLastChanged OBJECT-TYPE
+       SYNTAX      TimeStamp
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+           "The value of sysUpTime when this row was last modified or
+            created either through SNMP SETs or by some other external
+            means."
+       ::= { ipiaPeerIdentityFilterEntry 4 }
+
+   ipiaPeerIdFiltStorageType OBJECT-TYPE
+       SYNTAX      StorageType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The storage type for this row.  Rows in this table which
+            were created through an external process MAY have a storage
+            type of readOnly or permanent.
+
+            For a storage type of permanent, none of the columns have
+            to be writable."
+       DEFVAL { nonVolatile }
+       ::= { ipiaPeerIdentityFilterEntry 5 }
+
+   ipiaPeerIdFiltRowStatus OBJECT-TYPE
+       SYNTAX      RowStatus
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object indicates the conceptual status of this row.
+
+            This object can not be considered active unless the
+            ipiaPeerIdFiltIdentityType and ipiaPeerIdFiltIdentityValue
+            column values are defined.
+
+            The value of this object has no effect on whether other
+            objects in this conceptual row can be modified.
+
+            If active, this object MUST remain active if it is
+            referenced by an active row in another table.  An attempt
+            to set it to anything other than active while it is
+            referenced by an active row in another table MUST result in
+            an inconsistentValue error."
+       ::= { ipiaPeerIdentityFilterEntry 6 }
+
+
+   --
+   -- Static Actions
+   --
+
+   -- these are static actions which can be pointed to by the
+   -- ipiaRuleDefAction or the ipiaSubActSubActionName objects to drop,
+   -- accept or reject packets.
+
+   ipiaStaticActions OBJECT IDENTIFIER ::= { ipiaConfigObjects 5 }
+
+   ipiaRejectIKEAction OBJECT-TYPE
+       SYNTAX      Integer32
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+           "This scalar indicates that a packet SHOULD be rejected
+            WITHOUT action/packet logging.  This object returns a value
+            of 1 for IPsec policy implementations that support the
+            reject static action."
+       ::= { ipiaStaticActions 1 }
+
+   ipiaRejectIKEActionLog OBJECT-TYPE
+       SYNTAX      Integer32
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+           "This scalar indicates that a packet SHOULD be rejected
+            WITH action/packet logging.  This object returns a value of
+            1 for IPsec policy implementations that support the reject
+            static action with logging."
+       ::= { ipiaStaticActions 2 }
+
+
+   --
+   -- ipiaIkeActionTable
+   --
+
+   ipiaIkeActionTable OBJECT-TYPE
+       SYNTAX          SEQUENCE OF IpiaIkeActionEntry
+       MAX-ACCESS  not-accessible
+       STATUS          current
+       DESCRIPTION
+           "The ipiaIkeActionTable contains a list of the parameters
+            used for an IKE phase 1 SA DOI negotiation.  See the
+            corresponding table ipiaIkeActionProposalsTable for a list
+            of proposals contained within a given IKE Action."
+       ::= { ipiaConfigObjects 6 }
+
+   ipiaIkeActionEntry OBJECT-TYPE
+       SYNTAX          IpiaIkeActionEntry
+       MAX-ACCESS  not-accessible
+       STATUS          current
+       DESCRIPTION
+           "The ipiaIkeActionEntry lists the IKE negotiation
+            attributes."
+       INDEX       { ipiaIkeActName }
+       ::= { ipiaIkeActionTable 1 }
+
+   IpiaIkeActionEntry ::= SEQUENCE {
+       ipiaIkeActName                              SnmpAdminString,
+       ipiaIkeActParametersName                    SnmpAdminString,
+       ipiaIkeActThresholdDerivedKeys              Integer32,
+       ipiaIkeActExchangeMode                      INTEGER,
+       ipiaIkeActAgressiveModeGroupId              IkeGroupDescription,
+       ipiaIkeActIdentityType                      IpsecDoiIdentType,
+       ipiaIkeActIdentityContext                   SnmpAdminString,
+       ipiaIkeActPeerName                          SnmpAdminString,
+       ipiaIkeActDoActionLogging                   TruthValue,
+       ipiaIkeActDoPacketLogging                   SpdIPPacketLogging,
+       ipiaIkeActVendorId                          OCTET STRING,
+       ipiaIkeActLastChanged                       TimeStamp,
+       ipiaIkeActStorageType                       StorageType,
+       ipiaIkeActRowStatus                         RowStatus
+   }
+
+   ipiaIkeActName OBJECT-TYPE
+       SYNTAX           SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS       not-accessible
+       STATUS           current
+       DESCRIPTION
+           "This object contains the name of this ikeAction entry."
+       ::= { ipiaIkeActionEntry 1 }
+
+   ipiaIkeActParametersName OBJECT-TYPE
+       SYNTAX           SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "This object is administratively assigned to reference a row
+            in the ipiaSaNegotiationParametersTable where additional
+            parameters affecting this action can be found.
+
+            An attempt to set this object to a value that does not
+            exist in the ipiaSaNegotiationParametersTable MUST result
+            in an inconsistentValue error."
+       ::= { ipiaIkeActionEntry 2 }
+
+   ipiaIkeActThresholdDerivedKeys OBJECT-TYPE
+       SYNTAX           Integer32 (0..100)
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "ipiaIkeActThresholdDerivedKeys specifies what percentage
+            of the derived key limit (see the LifetimeDerivedKeys
+            property of IKEProposal) can expire before IKE SHOULD
+            attempt to renegotiate the IKE phase 1 security
+            association."
+       DEFVAL           { 100 }
+       ::= { ipiaIkeActionEntry 3 }
+
+   ipiaIkeActExchangeMode OBJECT-TYPE
+       SYNTAX           INTEGER { main(1), agressive(2) }
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "ipiaIkeActExchangeMode specifies the IKE Phase 1
+            negotiation mode."
+       DEFVAL { main }
+       ::= { ipiaIkeActionEntry 4 }
+
+   ipiaIkeActAgressiveModeGroupId OBJECT-TYPE
+       SYNTAX           IkeGroupDescription
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "The values to be used for Diffie-Hellman exchange."
+       ::= { ipiaIkeActionEntry 5 }
+
+   ipiaIkeActIdentityType OBJECT-TYPE
+       SYNTAX      IpsecDoiIdentType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This column along with ipiaIkeActIdentityContext and
+            endpoint information is used to refer an
+            ipiaIkeIdentityEntry in the ipiaIkeIdentityTable."
+       ::= { ipiaIkeActionEntry 6 }
+
+   ipiaIkeActIdentityContext   OBJECT-TYPE
+       SYNTAX           SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "This column, along with ipiaIkeActIdentityType and endpoint
+            information, is used to refer to an ipiaIkeIdentityEntry in
+            the ipiaIkeIdentityTable."
+       ::= { ipiaIkeActionEntry 7 }
+
+   ipiaIkeActPeerName OBJECT-TYPE
+       SYNTAX      SnmpAdminString(SIZE(0..32))
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object indicates the peer id name of the IKE peer.
+            This object can be used to look up the peer id value,
+            address, credentials and other values in the
+            ipiaPeerIdentityTable."
+       ::= { ipiaIkeActionEntry 8 }
+
+   ipiaIkeActDoActionLogging OBJECT-TYPE
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ikeDoActionLogging specifies whether or not an audit
+            message SHOULD be logged when this ike SA is created."
+        DEFVAL { false }
+       ::= { ipiaIkeActionEntry 9 }
+
+   ipiaIkeActDoPacketLogging OBJECT-TYPE
+       SYNTAX      SpdIPPacketLogging
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ikeDoPacketLogging specifies whether or not an audit
+            message SHOULD be logged and if there is logging, how many
+            bytes of the packet to place in the notification."
+        DEFVAL { -1 }
+       ::= { ipiaIkeActionEntry 10 }
+
+   ipiaIkeActVendorId    OBJECT-TYPE
+       SYNTAX           OCTET STRING (SIZE(0..65535))
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "Vendor ID Payload.  A value of NULL means that Vendor ID
+            payload will be neither generated nor accepted.  A non-NULL
+            value means that a Vendor ID payload will be generated
+            (when acting as an initiator) or is expected (when acting
+            as a responder)."
+       DEFVAL { "" }
+       ::= { ipiaIkeActionEntry 11 }
+
+   ipiaIkeActLastChanged OBJECT-TYPE
+       SYNTAX           TimeStamp
+       MAX-ACCESS       read-only
+       STATUS           current
+       DESCRIPTION
+           "The value of sysUpTime when this row was last modified or
+            created either through SNMP SETs or by some other external
+            means."
+       ::= { ipiaIkeActionEntry 12 }
+
+   ipiaIkeActStorageType OBJECT-TYPE
+       SYNTAX           StorageType
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "The storage type for this row.  Rows in this table which
+            were created through an external process MAY have a storage
+            type of readOnly or permanent.
+
+            For a storage type of permanent, none of the columns have
+            to be writable."
+       DEFVAL { nonVolatile }
+       ::= { ipiaIkeActionEntry 13 }
+
+   ipiaIkeActRowStatus OBJECT-TYPE
+       SYNTAX           RowStatus
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "This object indicates the conceptual status of this row.
+
+            The value of this object has no effect on whether other
+            objects in this conceptual row can be modified.
+
+            This object MUST NOT be set to destroy if referred to by
+            other rows in other action tables.  An attempt to set it to
+            anything other than active while it is referenced by an
+            active row in another table MUST result in an
+            inconsistentValue error."
+       ::= { ipiaIkeActionEntry 14 }
+
+
+   --
+   -- IPsec action definition table
+   --
+
+
+   ipiaIpsecActionTable OBJECT-TYPE
+       SYNTAX      SEQUENCE OF IpiaIpsecActionEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "The ipiaIpsecActionTable contains a list of the parameters
+            used for an IKE phase 2 IPsec DOI negotiation."
+       ::= { ipiaConfigObjects 7 }
+
+   ipiaIpsecActionEntry OBJECT-TYPE
+       SYNTAX      IpiaIpsecActionEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "The ipiaIpsecActionEntry lists the IPsec negotiation
+            attributes."
+       INDEX       { ipiaIpsecActName }
+       ::= { ipiaIpsecActionTable 1 }
+
+   IpiaIpsecActionEntry ::= SEQUENCE {
+       ipiaIpsecActName                          SnmpAdminString,
+       ipiaIpsecActParametersName                SnmpAdminString,
+       ipiaIpsecActProposalsName                 SnmpAdminString,
+       ipiaIpsecActUsePfs                        TruthValue,
+       ipiaIpsecActVendorId                      OCTET STRING,
+       ipiaIpsecActGroupId                       IkeGroupDescription,
+       ipiaIpsecActPeerGatewayIdName             OCTET STRING,
+       ipiaIpsecActUseIkeGroup                   TruthValue,
+       ipiaIpsecActGranularity                   INTEGER,
+       ipiaIpsecActMode                          INTEGER,
+       ipiaIpsecActDFHandling                    INTEGER,
+       ipiaIpsecActDoActionLogging               TruthValue,
+       ipiaIpsecActDoPacketLogging               SpdIPPacketLogging,
+       ipiaIpsecActLastChanged                   TimeStamp,
+       ipiaIpsecActStorageType                   StorageType,
+       ipiaIpsecActRowStatus                     RowStatus
+   }
+   ipiaIpsecActName OBJECT-TYPE
+       SYNTAX      SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+            "ipiaIpsecActName is the name of the ipsecAction entry."
+       ::= { ipiaIpsecActionEntry 1 }
+
+
+   ipiaIpsecActParametersName OBJECT-TYPE
+       SYNTAX           SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "This object is used to reference a row in the
+            ipiaSaNegotiationParametersTable where additional
+            parameters affecting this action can be found.
+
+            An attempt to set this column to a value that does not
+            exist in the ipiaSaNegotiationParametersTable MUST result
+            in an inconsistentValue error."
+       ::= { ipiaIpsecActionEntry 2 }
+
+   ipiaIpsecActProposalsName OBJECT-TYPE
+       SYNTAX           SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS       read-create
+       STATUS           current
+       DESCRIPTION
+           "This object is used to reference one or more rows in the
+            ipiaIpsecProposalsTable where an ordered list of proposals
+            affecting this action can be found.
+
+            An attempt to set this column to a value that does not
+            exist in the ipiaIpsecProposalsTable MUST result in an
+            inconsistentValue error."
+       ::= { ipiaIpsecActionEntry 3 }
+
+   ipiaIpsecActUsePfs OBJECT-TYPE
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This MIB object specifies whether or not perfect forward
+            secrecy is used when refreshing keys.  A value of true
+            indicates that PFS SHOULD be used."
+       ::= { ipiaIpsecActionEntry 4 }
+
+   ipiaIpsecActVendorId OBJECT-TYPE
+       SYNTAX      OCTET STRING (SIZE(0..255))
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The VendorID property is used to identify vendor-defined
+            key exchange GroupIDs."
+       ::= { ipiaIpsecActionEntry 5 }
+
+   ipiaIpsecActGroupId OBJECT-TYPE
+       SYNTAX      IkeGroupDescription
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object specifies the Diffie-Hellman group to use for
+            phase 2 when the object ipiaIpsecActUsePfs is true and the
+            object ipiaIpsecActUseIkeGroup is false.  If the GroupID
+            number is from the vendor-specific range (32768-65535), the
+            VendorID qualifies the group number."
+       ::= { ipiaIpsecActionEntry 6 }
+
+   ipiaIpsecActPeerGatewayIdName OBJECT-TYPE
+       SYNTAX      OCTET STRING (SIZE(0..116))
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object indicates the peer id name of the peer
+            gateway.  This object can be used to look up the peer id
+            value, address and other values in the
+            ipiaPeerIdentityTable.  This object is used when initiating
+            a tunnel SA.  This object is not used for transport SAs.
+            If no value is set and ipiaIpsecActMode is tunnel, the peer
+            gateway is determined from the source or destination
+            address of the packet."
+       ::= { ipiaIpsecActionEntry 7 }
+
+   ipiaIpsecActUseIkeGroup OBJECT-TYPE
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object specifies whether or not to use the same
+            GroupId for phase 2 as was used in phase 1.  If UsePFS is
+            false, this entry SHOULD be ignored."
+       ::= { ipiaIpsecActionEntry 8 }
+
+   ipiaIpsecActGranularity OBJECT-TYPE
+       SYNTAX      INTEGER { subnet(1), address(2), protocol(3),
+                             port(4) }
+
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object specifies how the proposed selector for the
+            security association will be created.  The selector is
+            created by using the FilterList information.  The selector
+            can be subnet, address, porotocol, or port."
+       ::= { ipiaIpsecActionEntry 9 }
+
+   ipiaIpsecActMode OBJECT-TYPE
+       SYNTAX      INTEGER { tunnel(1), transport(2) }
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object specifies the encapsulation of the IPsec SA
+            to be negotiated."
+       DEFVAL { tunnel }
+       ::= { ipiaIpsecActionEntry 10 }
+
+   ipiaIpsecActDFHandling OBJECT-TYPE
+       SYNTAX      INTEGER { copy(1), set(2), clear(3) }
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object specifies the processing of DF bit by the
+            negotiated IPsec tunnel.
+            1 - DF bit is copied.
+            2 - DF bit is set.
+            3 - DF bit is cleared."
+       DEFVAL { copy }
+       ::= { ipiaIpsecActionEntry 11 }
+
+   ipiaIpsecActDoActionLogging OBJECT-TYPE
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaIpsecActDoActionLogging specifies whether or not an
+            audit message SHOULD be logged when this ipsec SA is
+            created."
+        DEFVAL { false }
+       ::= { ipiaIpsecActionEntry 12 }
+
+   ipiaIpsecActDoPacketLogging OBJECT-TYPE
+       SYNTAX      SpdIPPacketLogging
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaIpsecActDoPacketLogging specifies whether or not an
+            audit message SHOULD be logged and if there is logging, how
+            many bytes of the packet to place in the notification."
+        DEFVAL { -1 }
+       ::= { ipiaIpsecActionEntry 13 }
+
+   ipiaIpsecActLastChanged OBJECT-TYPE
+       SYNTAX      TimeStamp
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+           "The value of sysUpTime when this row was last modified or
+            created either through SNMP SETs or by some other external
+            means."
+       ::= { ipiaIpsecActionEntry 14 }
+
+   ipiaIpsecActStorageType OBJECT-TYPE
+       SYNTAX      StorageType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The storage type for this row.  Rows in this table which
+            were created through an external process MAY have a storage
+            type of readOnly or permanent.
+
+            For a storage type of permanent, none of the columns have
+            to be writable."
+       DEFVAL { nonVolatile }
+       ::= { ipiaIpsecActionEntry 15 }
+
+   ipiaIpsecActRowStatus OBJECT-TYPE
+       SYNTAX      RowStatus
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object indicates the conceptual status of this row.
+
+            The value of this object has no effect on whether other
+            objects in this conceptual row can be modified.
+
+            If active, this object MUST remain active if it is
+            referenced by an active row in another table.  An attempt
+            to set it to anything other than active while it is
+            referenced by an active row in another table MUST result in
+            an inconsistentValue error."
+       ::= { ipiaIpsecActionEntry 16 }
+
+   --
+   -- ipiaSaNegotiationParametersTable
+   --
+
+   --   PROPERTIES   MinLifetimeSeconds
+   --                MinLifetimeKilobytes
+   --                RefreshThresholdSeconds
+   --                RefreshThresholdKilobytes
+   --                IdleDurationSeconds
+
+   ipiaSaNegotiationParametersTable OBJECT-TYPE
+       SYNTAX      SEQUENCE OF IpiaSaNegotiationParametersEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "This table contains reusable parameters that can be pointed
+            to by the ipiaIkeActionTable and ipiaIpsecActionTable.
+            These parameters are reusable since it is likely an
+            administrator will want to make global policy changes to
+            lifetime parameters that apply to multiple actions.  This
+            table allows multiple rows in the other actions tables to
+            reuse global lifetime parameters in this table by
+            repeatedly pointing to a row cointained within this table."
+       ::= { ipiaConfigObjects 8 }
+
+   ipiaSaNegotiationParametersEntry OBJECT-TYPE
+       SYNTAX      IpiaSaNegotiationParametersEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "Contains the attributes of one row in the
+            ipiaSaNegotiationParametersTable."
+       INDEX       { ipiaSaNegParamName }
+       ::= { ipiaSaNegotiationParametersTable 1 }
+
+   IpiaSaNegotiationParametersEntry ::= SEQUENCE {
+       ipiaSaNegParamName                  SnmpAdminString,
+       ipiaSaNegParamMinLifetimeSecs       Unsigned32,
+       ipiaSaNegParamMinLifetimeKB         Unsigned32,
+       ipiaSaNegParamRefreshThreshSecs     Unsigned32,
+       ipiaSaNegParamRefreshThresholdKB    Unsigned32,
+       ipiaSaNegParamIdleDurationSecs      Unsigned32,
+       ipiaSaNegParamLastChanged           TimeStamp,
+       ipiaSaNegParamStorageType           StorageType,
+       ipiaSaNegParamRowStatus             RowStatus
+   }
+
+   ipiaSaNegParamName OBJECT-TYPE
+       SYNTAX      SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "This object contains the administrative name of this
+            SaNegotiationParametersEntry.  This row can be referred
+            to by this name in other policy action tables."
+       ::= { ipiaSaNegotiationParametersEntry 1 }
+
+   ipiaSaNegParamMinLifetimeSecs OBJECT-TYPE
+       SYNTAX      Unsigned32
+       UNITS       "seconds"
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaSaNegParamMinLifetimeSecs specifies the minimum seconds
+            lifetime that will be accepted from the peer."
+       ::= { ipiaSaNegotiationParametersEntry 2 }
+
+   ipiaSaNegParamMinLifetimeKB OBJECT-TYPE
+       SYNTAX      Unsigned32
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaSaNegParamMinLifetimeKB specifies the minimum kilobyte
+            lifetime that will be accepted from the peer."
+       ::= { ipiaSaNegotiationParametersEntry 3 }
+
+   ipiaSaNegParamRefreshThreshSecs OBJECT-TYPE
+       SYNTAX      Unsigned32 (1..100)
+       UNITS       "seconds"
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaSaNegParamRefreshThreshSecs specifies what percentage
+            of the seconds lifetime can expire before IKE SHOULD
+            attempt to renegotiate the IPsec security association.  A
+            value between 1 and 100 representing a percentage.  A value
+            of 100 indicates that the IPsec security association SHOULD
+            not be renegotiated until the seconds lifetime has been
+            completely reached."
+       ::= { ipiaSaNegotiationParametersEntry 4 }
+
+   ipiaSaNegParamRefreshThresholdKB OBJECT-TYPE
+       SYNTAX      Unsigned32 (1..100)
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaSaNegParamRefreshThresholdKB specifies what percentage
+            of the kilobyte lifetime can expire before IKE SHOULD
+            attempt to renegotiate the IPsec security association.  A
+            value between 1 and 100 representing a percentage.  A value
+            of 100 indicates that the IPsec security association SHOULD
+            not be renegotiated until the kilobyte lifetime has been
+            reached."
+       ::= { ipiaSaNegotiationParametersEntry 5 }
+
+   ipiaSaNegParamIdleDurationSecs OBJECT-TYPE
+       SYNTAX      Unsigned32
+       UNITS       "seconds"
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "ipiaSaNegParamIdleDurationSecs specifies how many seconds a
+            security association MAY remain idle (i.e., no traffic
+            protected using the security association) before it is
+            deleted.  A value of zero indicates that idle detection
+            SHOULD NOT be used for the security association.  Any
+            non-zero value indicates the number of seconds the security
+            association can remain unused."
+       ::= { ipiaSaNegotiationParametersEntry 6 }
+
+   ipiaSaNegParamLastChanged OBJECT-TYPE
+       SYNTAX      TimeStamp
+       MAX-ACCESS  read-only
+       STATUS      current
+       DESCRIPTION
+           "The value of sysUpTime when this row was last modified or
+            created either through SNMP SETs or by some other external
+            means."
+       ::= { ipiaSaNegotiationParametersEntry 7 }
+
+   ipiaSaNegParamStorageType OBJECT-TYPE
+       SYNTAX      StorageType
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "The storage type for this row.  Rows in this table which
+            were created through an external process MAY have a storage
+            type of readOnly or permanent.
+
+            For a storage type of permanent, none of the columns have
+            to be writable."
+       DEFVAL { nonVolatile }
+       ::= { ipiaSaNegotiationParametersEntry 8 }
+
+   ipiaSaNegParamRowStatus OBJECT-TYPE
+       SYNTAX      RowStatus
+       MAX-ACCESS  read-create
+       STATUS      current
+       DESCRIPTION
+           "This object indicates the conceptual status of this row.
+
+            The value of this object has no effect on whether other
+            objects in this conceptual row can be modified.
+
+            If active, this object MUST remain active if it is
+            referenced by an active row in another table.  An attempt
+            to set it to anything other than active while it is
+            referenced by an active row in another table MUST result in
+            an inconsistentValue error."
+       ::= { ipiaSaNegotiationParametersEntry 9 }
+
+   --
+   -- ipiaIkeActionProposalsTable proposals contained within a ikeAction
+   --
+
+   ipiaIkeActionProposalsTable OBJECT-TYPE
+       SYNTAX      SEQUENCE OF IpiaIkeActionProposalsEntry
+       MAX-ACCESS   not-accessible
+       STATUS      current
+       DESCRIPTION
+           "This table contains a list of all ike proposal names found
+            within a given IKE Action."
+       ::= { ipiaConfigObjects 9 }
+
+   ipiaIkeActionProposalsEntry OBJECT-TYPE
+       SYNTAX      IpiaIkeActionProposalsEntry
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "a row containing one ike proposal reference"
+       INDEX   { ipiaIkeActName, ipiaIkeActPropPriority }
+       ::= { ipiaIkeActionProposalsTable 1 }
+
+   IpiaIkeActionProposalsEntry ::= SEQUENCE {
+       ipiaIkeActPropPriority                   Integer32,
+       ipiaIkeActPropName                       SnmpAdminString,
+       ipiaIkeActPropLastChanged                TimeStamp,
+       ipiaIkeActPropStorageType                StorageType,
+       ipiaIkeActPropRowStatus                  RowStatus
+   }
+
+   ipiaIkeActPropPriority OBJECT-TYPE
+       SYNTAX      Integer32 (0..65535)
+       MAX-ACCESS  not-accessible
+       STATUS      current
+       DESCRIPTION
+           "The numeric priority of a given contained proposal inside
+            an ike Action.  This index SHOULD be used to order the
+            proposals in an IKE Phase I negotiation, lowest value first
+            (i.e. 0 first, then 1,2,etc...)."
+       ::= { ipiaIkeActionProposalsEntry 1 }
+
+   ipiaIkeActPropName OBJECT-TYPE
+       SYNTAX      SnmpAdminString (SIZE(1..32))
+       MAX-ACCESS  read-create
+       STATUS      current
+      

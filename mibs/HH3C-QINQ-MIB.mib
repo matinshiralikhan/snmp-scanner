@@ -1,0 +1,257 @@
+-- ==================================================================
+-- Copyright (C) 2003 by H3C TECHNOLOGIES. All rights reserved.
+--
+-- Description: H3C 802.1Q-in-Q and BPDU Tunnel MIB
+-- Reference:
+-- Version: V1.1
+-- History:
+-- V1.0 2006-03-10 Initial version Created by Baiping Chen
+-- V1.1 2007/10/15 modified by wangjinwang
+--   Add hh3cQinQServiceTPIDValue and hh3cQinQCustomerTPIDValue
+--   to hh3cQinQGlobalConfigGroup.
+--   Add hh3cQinQIfServiceTPIDValue hh3cQinQIfCustomerTPIDValue
+--   hh3cQinQIfUplinkSwitch and hh3cQinQIfDownlinkSwitch
+--   to hh3cQinQIfConfigTable.
+-- ==================================================================
+HH3C-QINQ-MIB DEFINITIONS ::= BEGIN
+    IMPORTS
+        RowStatus, TEXTUAL-CONVENTION
+            FROM SNMPv2-TC
+        MODULE-IDENTITY, OBJECT-TYPE, Integer32
+            FROM SNMPv2-SMI
+        ifIndex
+            FROM RFC1213-MIB
+        hh3cCommon
+            FROM HH3C-OID-MIB;
+
+-- ==================================================================
+--
+-- module identity part
+--
+-- ==================================================================
+    hh3cQINQ MODULE-IDENTITY
+        LAST-UPDATED
+            "200603100000Z"
+        ORGANIZATION
+            "Hangzhou H3C Tech. Co., Ltd."
+        CONTACT-INFO
+            "Platform Team Hangzhou H3C Tech. Co., Ltd.
+            Hai-Dian District Beijing P.R. China
+            http://www.h3c.com
+            Zip:100085
+            "
+        DESCRIPTION
+            "H3C 802.1Q-in-Q MIB"
+        REVISION
+            "200603100000Z"
+        DESCRIPTION
+            "The initial version of this MIB."
+        ::= { hh3cCommon 69 }
+
+
+-- ==================================================================
+--
+-- Textual Conventions
+--
+-- ==================================================================
+        Hh3cQinQSwitchState ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION
+            "An enumerated value which indicates the state of
+            switch."
+        SYNTAX  INTEGER
+        {
+            enabled(1),
+            disabled(2)
+        }
+
+
+-- ==================================================================
+--
+-- =====================object definition begin======================
+--
+-- ==================================================================
+    hh3cQinQMibObject      OBJECT IDENTIFIER ::= { hh3cQINQ 1 }
+
+    hh3cQinQGlobalConfigGroup OBJECT IDENTIFIER ::= { hh3cQinQMibObject 1 }
+
+    hh3cQinQBpduTunnelSwitch  OBJECT-TYPE
+        SYNTAX Hh3cQinQSwitchState
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "The global configuration switch of BPDU 802.1q tunnel.
+            If global configuration is disabled, BPDU tunnel function
+            will be disabled despite of the corresponding configuration
+            of interface. BPDU tunnel function of a certain interface
+            would work only if the global and interface's switch are
+            both enabled."
+        DEFVAL { enabled }
+        ::= { hh3cQinQGlobalConfigGroup 1 }
+
+    hh3cQinQEthernetTypeValue  OBJECT-TYPE
+        SYNTAX      Integer32 (1..65535)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "Ethernet protocol type configuring for a global value.
+            The ethernet protocol type is also the TPID(Tag Protocol
+            Identity) field of a VLAN tag described in 802.1q
+            document. This value can be also configured for an
+            individual interface or VLAN. The node that configure
+            this value for a single interface is hh3cQinQIfEthernetType,
+            whose priority is higher than hh3cQinQEthernetTypeValue.
+            That means, if the value configured for a interface is
+            different from the global value, the switch will select
+            the configuration of the interface and ignore the global
+            configuration. The ethernet protocol type of node
+            hh3cQinQVidEthernetType that configured for a VLAN has
+            the highest priority."
+        DEFVAL { 33024 }
+        ::= { hh3cQinQGlobalConfigGroup 2 }
+
+    hh3cQinQServiceTPIDValue  OBJECT-TYPE
+        SYNTAX      Integer32 (1..65535)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "Ethernet protocol type configured for service VLAN tags
+            globally.  The ethernet protocol type is also the TPID(Tag
+            Protocol Identity) field of a VLAN tag described in 802.1q
+            document.  This value can be also configured for an
+            individual interface.  The node that configure this
+            value for a single interface is hh3cQinQIfServiceTPIDValue,
+            whose priority is higher than hh3cQinQServiceTPIDValue.
+            That means, if the value configured for a interface is
+            different from the global value, the switch will select
+            the configuration of the interface and ignore the global
+            configuration."
+        ::= { hh3cQinQGlobalConfigGroup 3 }
+
+    hh3cQinQCustomerTPIDValue  OBJECT-TYPE
+        SYNTAX      Integer32 (1..65535)
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "Ethernet protocol type configured for customer VLAN tags
+            globally.  The ethernet protocol type is also the TPID(Tag
+            Protocol Identity) field of a VLAN tag described in 802.1q
+            document.  This value can be also configured for an
+            individual interface.  The node that configure this
+            value for a single interface is hh3cQinQIfCustomerTPIDValue,
+            whose priority is higher than hh3cQinQCustomerTPIDValue.
+            That means, if the value configured for a interface is
+            different from the global value, the switch will select
+            the configuration of the interface and ignore the global
+            configuration."
+        ::= { hh3cQinQGlobalConfigGroup 4 }
+
+    hh3cQinQBpduTunnelTable  OBJECT-TYPE
+        SYNTAX      SEQUENCE OF Hh3cQinQBpduTunnelEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "A table for configuring 802.1q BPDU tunnel function
+            for interfaces."
+        ::= { hh3cQinQMibObject 2 }
+
+    hh3cQinQBpduTunnelEntry  OBJECT-TYPE
+        SYNTAX      Hh3cQinQBpduTunnelEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "An entry for configuring 802.1q BPDU tunnel function
+            for interfaces."
+        INDEX
+        {
+            ifIndex,
+            hh3cQinQProtocolIndex
+        }
+        ::= { hh3cQinQBpduTunnelTable 1 }
+
+    Hh3cQinQBpduTunnelEntry ::=
+        SEQUENCE
+        {
+            hh3cQinQProtocolIndex INTEGER,
+            hh3cQinQBpduRowStatus RowStatus
+        }
+
+    hh3cQinQProtocolIndex  OBJECT-TYPE
+        SYNTAX      INTEGER
+        {
+            bpdu(1),
+            stp(2),
+            gmosaic(3),
+            igmp(4)
+        }
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "The index of protocol on which the BPDU tunnel state
+            will be set. 'bpdu' represents status of BPDU tunnel.
+            'stp' represents STP tunnel. 'gmosaic' represents GMOSAIC
+            tunnel. 'igmp' represents IGMP tunnel. STP/GMOSAIC/IGMP
+            tunnel will start to work only if BPDU tunnel and
+            STP/GMOSAIC/IGMP tunnel are both enabled."
+        ::= { hh3cQinQBpduTunnelEntry 1 }
+
+    hh3cQinQBpduRowStatus     OBJECT-TYPE
+        SYNTAX      RowStatus
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+            "Operation status of this table entry."
+        ::= { hh3cQinQBpduTunnelEntry 2 }
+
+
+    hh3cQinQPriorityRemarkTable  OBJECT-TYPE
+        SYNTAX      SEQUENCE OF Hh3cQinQPriorityRemarkEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "A table for configuring priority field in 802.1Q-in-Q
+            outer VLAN tag for interfaces. This feature uses the
+            priority of an inner VLAN tag to remark the priority
+            of an outer VLAN tag."
+        ::= { hh3cQinQMibObject 3 }
+
+    hh3cQinQPriorityRemarkEntry  OBJECT-TYPE
+        SYNTAX      Hh3cQinQPriorityRemarkEntry
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "An entry for configuring priority remark function for
+            interfaces."
+        INDEX
+        {
+            ifIndex,
+            hh3cQinQPriorityValue
+        }
+        ::= { hh3cQinQPriorityRemarkTable 1 }
+
+    Hh3cQinQPriorityRemarkEntry ::=
+        SEQUENCE
+        {
+            hh3cQinQPriorityValue Integer32,
+            hh3cQinQPriorityRemarkValue Integer32,
+            hh3cQinQPriorityRowStatus RowStatus
+        }
+
+    hh3cQinQPriorityValue  OBJECT-TYPE
+        SYNTAX      Integer32 (1..8)
+        MAX-ACCESS  not-accessible
+        STATUS      current
+        DESCRIPTION
+            "The priority value in inner VLAN tag. Since the priority
+            range is from 0 to 7, yet the index range is from 1 to 8.
+            Thus, the actual priority value equals to the value that
+            subtracts 1 from corresponding index value."
+        ::= { hh3cQinQPriorityRemarkEntry 1 }
+
+    hh3cQinQPriorityRemarkValue  OBJECT-TYPE
+        SYNTAX      Integer32 (0..7)
+        MAX-ACCESS  read-create
+        STATUS      current
+        DESCRIPTION
+            "The new priority value used to fill outer tag."
+        ::= { hh3cQinQPriorit

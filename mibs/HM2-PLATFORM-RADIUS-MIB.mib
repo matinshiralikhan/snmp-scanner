@@ -1,0 +1,169 @@
+HM2-PLATFORM-RADIUS-MIB DEFINITIONS ::= BEGIN
+
+-- 
+-- ***********************************************************
+-- Hirschmann Platform Radius MIB
+-- ***********************************************************
+--
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, 
+    IpAddress, 
+    Unsigned32,
+    Integer32                           FROM SNMPv2-SMI
+    RowStatus, DisplayString            FROM SNMPv2-TC
+    InetAddress, InetAddressType        FROM INET-ADDRESS-MIB
+    InterfaceIndexOrZero           	    FROM IF-MIB
+    hm2PlatformMibs, HmEnabledStatus	FROM HM2-TC-MIB;
+
+hm2PlatformRadius MODULE-IDENTITY
+	LAST-UPDATED "201306050000Z" -- June 05, 2013
+   	ORGANIZATION "Hirschmann Automation and Control GmbH"
+    CONTACT-INFO
+        "Postal:     Stuttgarter Str. 45-51
+                     72654 Neckartenzlingen
+                     Germany
+         Phone:      +49 7127 140
+         E-mail:     hac.support@belden.com"
+    DESCRIPTION
+          "The Hirschmann Private Platform2 MIB for Client Radius Authentication and Accounting.
+           Copyright (C) 2011-2013. All Rights Reserved."
+    -- Revision history.
+    REVISION
+          "201306050000Z" -- June 05, 2013
+    DESCRIPTION
+          "Range of hm2AgentRadiusServerRetransmit adjusted.
+           Behavior of hm2AgentRadiusServerTimeout, hm2AgentRadiusServerRetransmit,
+           hm2AgentRadiusServerDeadtime and hm2AgentRadiusServerSourceIPAddr clarified."
+    REVISION
+          "201303010000Z" -- March 01, 2013
+    DESCRIPTION
+          "Shared secret key length updated. Radius source interface related object added."
+    REVISION
+          "201106210000Z"
+    DESCRIPTION
+          "Initial version."
+    ::= { hm2PlatformMibs 8 }
+
+    --**************************************************************************************
+    -- hm2AgentRadiusConfigGroup
+    --
+    --**************************************************************************************
+
+    hm2AgentRadiusConfigGroup 				 OBJECT IDENTIFIER ::= { hm2PlatformRadius 1 }
+
+    hm2AgentRadiusMaxTransmit OBJECT-TYPE
+         SYNTAX      Unsigned32 (1..15)
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+                     "Maximum number of retransmissions of a RADIUS request packet"
+         DEFVAL { 4 }
+         ::= { hm2AgentRadiusConfigGroup 1 }
+
+    hm2AgentRadiusTimeout OBJECT-TYPE
+         SYNTAX      Unsigned32 (1..30)
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+                     "Time out duration (in seconds) before packets are retransmitted."
+         DEFVAL { 5 }
+         ::= { hm2AgentRadiusConfigGroup 2 } 
+         
+    hm2AgentRadiusAccountingMode OBJECT-TYPE
+         SYNTAX      HmEnabledStatus
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+                     "Identifies if RADIUS accounting has been enabled or not."
+         DEFVAL { disable }
+         ::= { hm2AgentRadiusConfigGroup 3 }
+         
+    hm2AgentRadiusStatsClear OBJECT-TYPE
+         SYNTAX      HmEnabledStatus
+         MAX-ACCESS  read-write
+         STATUS      current
+         DESCRIPTION
+                     "When set to enable(1), all RADIUS statistics will be reset."
+         DEFVAL { disable }
+         ::= { hm2AgentRadiusConfigGroup 4 }
+         
+    hm2AgentRadiusAccountingIndexNextValid OBJECT-TYPE
+         SYNTAX      Integer32 (0|1..2147483647)
+         MAX-ACCESS  read-only
+         STATUS      current
+         DESCRIPTION
+                     "Indicates the next valid index into the hm2AgentRadiusAccountingConfigTable 
+                     for creation.  If no additional entries are allowed, this will be 0."
+         ::= { hm2AgentRadiusConfigGroup 5 }
+
+    --**************************************************************************************
+    -- hm2AgentRadiusAccountingConfigTable
+    --
+    --**************************************************************************************
+
+    hm2AgentRadiusAccountingConfigTable OBJECT-TYPE
+         SYNTAX      SEQUENCE OF Hm2AgentRadiusAccountingConfigEntry
+         MAX-ACCESS  not-accessible
+         STATUS      current
+         DESCRIPTION
+                     "Table with information about RADIUS accounting server IP
+                     addresses, port numbers and shared secrets. Only one entry is
+                     supported at this time."
+         ::= { hm2AgentRadiusConfigGroup 6 }
+
+    hm2AgentRadiusAccountingConfigEntry OBJECT-TYPE
+         SYNTAX      Hm2AgentRadiusAccountingConfigEntry
+         MAX-ACCESS  not-accessible
+         STATUS      current
+         DESCRIPTION
+                     "Entry consisting of configuration data for a RADIUS accounting server."
+         INDEX       { hm2AgentRadiusAccountingServerIndex }
+         ::= { hm2AgentRadiusAccountingConfigTable 1 }
+         
+    Hm2AgentRadiusAccountingConfigEntry ::=
+         SEQUENCE {
+         hm2AgentRadiusAccountingServerIndex
+                 Integer32,
+         hm2AgentRadiusAccountingServerAddress
+                 InetAddress,
+         hm2AgentRadiusAccountingServerAddressType
+                 InetAddressType,
+         hm2AgentRadiusAccountingPort
+                 Unsigned32,
+         hm2AgentRadiusAccountingSecret
+                 DisplayString,
+         hm2AgentRadiusAccountingStatus
+                 RowStatus,
+         hm2AgentRadiusAccountingServerName
+                 DisplayString,
+         hm2AgentRadiusAccountingServerAddrType
+                 InetAddressType,
+         hm2AgentRadiusAccountingServerAddr
+                 InetAddress
+         }
+
+    hm2AgentRadiusAccountingServerIndex OBJECT-TYPE
+         SYNTAX      Integer32 (1..2147483647)
+         MAX-ACCESS  not-accessible
+         STATUS      current
+         DESCRIPTION
+                     "Unique index of the configured RADIUS accounting server.  The next valid
+                     value of this object for creation is specified by 
+                     hm2AgentRadiusAccountingIndexNextValid."
+         ::= { hm2AgentRadiusAccountingConfigEntry 1 }
+
+    hm2AgentRadiusAccountingServerAddress OBJECT-TYPE
+         SYNTAX      InetAddress
+         MAX-ACCESS  read-create
+         STATUS      deprecated
+         DESCRIPTION
+                     "This object is deprecated in favour of hm2AgentRadiusAccountingServerAddr.
+                     IP Address of the configured RADIUS accounting server.
+                     This object cannot be changed after creation."
+         ::= { hm2AgentRadiusAccountingConfigEntry 2 }
+     
+   hm2AgentRadiusAccountingServerAddressType OBJECT-TYPE
+         SYNTAX      InetAddressType
+         MAX-ACCESS  read-create
+         STATU

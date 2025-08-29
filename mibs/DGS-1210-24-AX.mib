@@ -1,0 +1,1848 @@
+DGS-1210-24-AX DEFINITIONS ::= BEGIN
+
+IMPORTS 
+   MODULE-IDENTITY, OBJECT-TYPE, 
+   enterprises, IpAddress, Integer32, Unsigned32, TimeTicks, Counter32
+                                                  FROM SNMPv2-SMI 
+   InetAddress                                    FROM INET-ADDRESS-MIB                                                  
+   InterfaceIndex,InterfaceIndexOrZero    
+                                                  FROM IF-MIB
+   SnmpAdminString,SnmpEngineID,SnmpSecurityLevel FROM SNMP-FRAMEWORK-MIB 
+   dot1dBridge, dot1dBasePortEntry, dot1dBasePort FROM BRIDGE-MIB                                                  
+   RowStatus, TruthValue, DisplayString, 
+   TEXTUAL-CONVENTION, MacAddress                 FROM SNMPv2-TC; 
+        
+
+    dlink						OBJECT IDENTIFIER ::= { enterprises 171 }  
+    dlink-products				OBJECT IDENTIFIER ::= { dlink 10 }
+    dlink-DGS1210SeriesProd	    OBJECT IDENTIFIER ::= { dlink-products 76}
+    dgs-1210-24ax					OBJECT IDENTIFIER ::= { dlink-DGS1210SeriesProd 10 }  
+   
+VlanIndex ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "A value used to index per-VLAN tables: values of 0 and
+        4095 are not permitted; if the value is between 1 and
+        4094 inclusive, it represents an IEEE 802.1Q VLAN-ID with
+        global scope within a given bridged domain (see VlanId
+        textual convention).  If the value is greater than 4095
+        then it represents a VLAN with scope local to the
+        particular agent, i.e. one without a global VLAN-ID
+        assigned to it. Such VLANs are outside the scope of
+        IEEE 802.1Q but it is convenient to be able to manage them
+        in the same way using this MIB."
+    SYNTAX      Unsigned32
+
+PortList ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "Each octet within this value specifies a set of eight
+        ports, with the first octet specifying ports 1 through
+        8, the second octet specifying ports 9 through 16, etc.
+        Within each octet, the most significant bit represents
+        the lowest numbered port, and the least significant bit
+        represents the highest numbered port.  Thus, each port
+        of the bridge is represented by a single bit within the
+        value of this object.  If that bit has a value of '1'
+        then that port is included in the set of ports; the port
+        is not included if its bit has a value of '0'."
+    SYNTAX      OCTET STRING
+
+
+BridgeId ::= TEXTUAL-CONVENTION
+     STATUS  current
+     DESCRIPTION
+           "The Bridge-Identifier as used in the
+           Spanning Tree
+           Protocol to uniquely identify a bridge.  Its first two
+           octets (in network byte order) contain a priority
+           value and its last 6 octets contain the MAC address
+           used to refer to a bridge in a unique fashion
+           (typically, the numerically smallest MAC address
+           of all ports on the bridge).
+           Several objects in this MIB module represent values of
+           timers used by the Spanning Tree Protocol.  In this
+           MIB, these timers have values in units of hundreths of
+           a second (i.e. 1/100 secs).
+           These timers, when stored in a Spanning Tree Protocol's
+           BPDU, are in units of 1/256 seconds.  Note, however,
+           that 802.1D-1990 specifies a settable granularity of
+           no more than 1 second for these timers.  To avoid
+           ambiguity, a data type is defined here as a textual
+           convention and all representation of these timers
+           in this MIB module are defined using this data type.  An
+           algorithm is also defined for converting between the
+           different units, to ensure a timer's value is not                                  distorted by multiple conversions."
+     SYNTAX          OCTET STRING (SIZE (8))
+     
+Timeout ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "d4"
+     STATUS       current
+     DESCRIPTION
+           "A STP timer in units of 1/100 seconds
+           
+            To convert a Timeout value into a value in units of
+            1/256 seconds, the following algorithm should be used:
+           
+                 b  = floor( (n * 256) / 100)
+            
+            where:
+                 floor   =  quotient [ignore remainder]
+                 n is the value in 1/100 second units
+                 b is the value in 1/256 second units
+                                                                                               To convert the value from 1/256 second units back to
+            1/100 seconds, the following algorithm should be used:
+            
+                 n = ceiling( (b * 100) / 256)
+            
+            where:
+                  ceiling =  quotient [if remainder is 0], or
+                             quotient + 1 [if remainder is non-zero]
+                  n is the value in 1/100 second units
+                  b is the value in 1/256 second units
+             
+             Note: it is important that the arithmetic operations are
+             done in the order specified (i.e., multiply first, divide
+             second)."
+     SYNTAX       INTEGER
+     
+
+-- ----------------------------------------------------------------- -- 
+-- groups in the MIB  
+-- ----------------------------------------------------------------- -- 
+
+      companySystem           OBJECT IDENTIFIER ::= { dgs-1210-24ax 1 }
+      companyIpifGroup            OBJECT IDENTIFIER ::= { dgs-1210-24ax 2 } 
+      companyTftpGroup            OBJECT IDENTIFIER ::= { dgs-1210-24ax 3 } 
+      companyMiscGroup            OBJECT IDENTIFIER ::= { dgs-1210-24ax 4 }
+      companyRSTP                 OBJECT IDENTIFIER ::= { dgs-1210-24ax 6 }
+      companyDot1qVlanGroup       OBJECT IDENTIFIER ::= { dgs-1210-24ax 7 }      
+      companyLA                   OBJECT IDENTIFIER ::= { dgs-1210-24ax 8 }
+      companyStaticMAC   	      OBJECT IDENTIFIER ::= { dgs-1210-24ax 9 }          
+      companyIgsGroup             OBJECT IDENTIFIER ::= { dgs-1210-24ax 10 }
+      companyDot1xGroup           OBJECT IDENTIFIER ::= { dgs-1210-24ax 11 }
+      companyQoSGroup             OBJECT IDENTIFIER ::= { dgs-1210-24ax 12 }
+      companyTrafficMgmt          OBJECT IDENTIFIER ::= { dgs-1210-24ax 13 }
+      companySecurity             OBJECT IDENTIFIER ::= { dgs-1210-24ax 14 }
+      companyACLGroup             OBJECT IDENTIFIER ::= { dgs-1210-24ax 15 }
+      companySyslog               OBJECT IDENTIFIER ::= { dgs-1210-24ax 16 } 
+	  companyLBD                  OBJECT IDENTIFIER ::= { dgs-1210-24ax 17 }        
+      companyMirror             OBJECT IDENTIFIER ::= { dgs-1210-24ax 18 }
+      companyTrapSetting	      OBJECT IDENTIFIER ::= { dgs-1210-24ax 19 }
+      companySNTPSetting          OBJECT IDENTIFIER ::= { dgs-1210-24ax 20 }
+      companyVoiceVlan                   OBJECT IDENTIFIER ::= { dgs-1210-24ax 21 }
+      companySNMPV3                 OBJECT IDENTIFIER ::= { dgs-1210-24ax 25 }
+      companyAutoSurveillanceVlan                   OBJECT IDENTIFIER ::= { dgs-1210-24ax 26 }
+      companyTraps	      OBJECT IDENTIFIER ::= { dgs-1210-24ax 27 }
+      
+-- ---------------------------------------------------------------- --
+
+    -- ------------------------------------------------------------------ 
+    -- companySystem
+    -- ------------------------------------------------------------------
+    
+    sysSwitchName OBJECT-TYPE 
+       SYNTAX      DisplayString (SIZE(1..20))
+       MAX-ACCESS  read-write 
+       STATUS      current 
+       DESCRIPTION 
+          "System name used for identification of the device.
+          The following characters are allowed to input.
+          0 ~ 9 / a ~ z / A ~ Z
+          Special character: (  )   ¡V  +  -  =  ."
+       ::= { companySystem 1 }
+
+    sysHardwareVersion OBJECT-TYPE 
+       SYNTAX      DisplayString (SIZE(1..15))
+       MAX-ACCESS  read-only 
+       STATUS      current 
+       DESCRIPTION 
+          "Version number of the Hardware."
+          DEFVAL { "" }
+       ::= { companySystem 2 }
+
+    sysFirmwareVersion OBJECT-TYPE 
+       SYNTAX      DisplayString (SIZE(1..15))
+       MAX-ACCESS  read-only 
+       STATUS      current 
+       DESCRIPTION 
+          "Version number of the Firmware."
+          DEFVAL { "" }
+       ::= { companySystem 3 }
+       
+    sysLoginTimeoutInterval  OBJECT-TYPE
+       SYNTAX      Integer32 (3..30)
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION
+          "This time interval is used to count the time and
+           logout web interface automatically."  
+           DEFVAL  { 5 }
+       ::= { companySystem 4 }
+
+    sysLocationName OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(1..20))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+                "The location name of this node (e.g., `telephone closet, 
+                 3rd floor').  If the location is unknown, the value is 
+                 the zero-length string."
+       ::= { companySystem 5 }    
+    
+       
+    sysGroupInterval OBJECT-TYPE 
+       SYNTAX      Integer32 (0 | 120..1225)
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "Group Interval is used to send D-link Discover packet to D-link 
+           SmartConsole Utility frequency. 
+           
+           The timer in units of seconds.
+           
+           Set value 0 to disable group Interval."
+       ::= { companySystem 6 }        
+      
+    sysSystemPassword  OBJECT-TYPE
+       SYNTAX      DisplayString (SIZE(1..20))
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "This object is used to set System Password, 
+          The following characters are allowed to input:
+          semicolon, question mark, space, and double quotation mark."
+       ::= { companySystem 7 }
+ 
+    sysSafeGuardEnable  OBJECT-TYPE
+       SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                   }
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "This object is used to set Safeguard Enable\Disable."
+          DEFVAL { enable }
+       ::= { companySystem 8 }                     
+
+    
+    sysRestart OBJECT-TYPE 
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-write 
+       STATUS      current 
+       DESCRIPTION 
+          "This object allows the user to restart the Switch 
+          (i.e)the entire switch will operationally go down and 
+           start again.  Setting  a value of 'true' causes the switch 
+           to be restarted.  
+    
+           When  the switch operationally goes down, configuration 
+           save operation is initiated based on the configuration save 
+           option chosen.
+    
+           When the switch operationally come up, the saved configurations
+           are restored based on the restore option chosen.
+    
+           Once the switch is restarted, the value of this object reverts
+           to 'false'."
+       DEFVAL  { false } 
+       ::= { companySystem 9 }    
+
+    sysSave OBJECT-TYPE 
+       SYNTAX      TruthValue
+       MAX-ACCESS  read-write 
+       STATUS      current 
+       DESCRIPTION 
+          "This object is used to save Configuration."
+       DEFVAL  { false } 
+       ::= { companySystem 10 }
+
+    sysPowerSavingEnable  OBJECT-TYPE
+       SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                   }
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "The Power Saving mode is capable of reducing power consumption automatically 
+           when connected devices are switched off or cable length less than 20meters. 
+           By reducing power consumption, less heat is produced, resulting in 
+           extended product life and lower operating costs. By default, the Power Saving 
+           mode is enabled."
+          DEFVAL { enable }
+
+       ::= { companySystem 11 }
+    
+    sysJumboFrameEnable  OBJECT-TYPE
+       SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+                   }
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "Gigabit Web Smart Switches support jumbo frames (frames larger than 
+           the Ethernet frame size of 1522 bytes) of up to 10,000 bytes (tagged). 
+           Default jumbo frame is disabled."
+          DEFVAL { disable }
+       ::= { companySystem 12 }
+
+    -- Port Control Table 
+    
+        sysPortCtrlTable OBJECT-TYPE 
+           SYNTAX      SEQUENCE OF SysPortCtrlEntry
+           MAX-ACCESS  not-accessible 
+           STATUS      current 
+           DESCRIPTION 
+               "A table to control the port specific parameters of the device like speed,
+                duplex mode, etc."
+           ::= { companySystem 13 }
+        
+        sysPortCtrlEntry OBJECT-TYPE 
+           SYNTAX      SysPortCtrlEntry
+           MAX-ACCESS  not-accessible 
+           STATUS      current 
+           DESCRIPTION 
+               "An entry appears in this table for each interface in the system.
+           
+               Index to the table is the interface index of the port."
+        
+           INDEX { sysPortCtrlIndex }
+           ::= { sysPortCtrlTable 1 }
+           
+        SysPortCtrlEntry ::= 
+           SEQUENCE { 
+              sysPortCtrlIndex 
+                 Integer32, 
+              sysPortCtrlSpeed
+                 INTEGER, 
+              sysPortCtrlOperStatus
+                 INTEGER,
+              sysPortCtrlMDI
+                 INTEGER, 
+              sysPortCtrlFlowControl
+                 INTEGER,
+              sysPortCtrlFlowControlOper  
+                 INTEGER,
+              sysPortCtrlType  
+                 INTEGER 
+          }
+        
+        sysPortCtrlIndex OBJECT-TYPE 
+           SYNTAX      Integer32 (1..65535)
+           MAX-ACCESS  read-only 
+           STATUS      current 
+           DESCRIPTION 
+              "Interface index of the port for the configuration
+              in this entry applies."
+           
+           ::= { sysPortCtrlEntry 1 }
+                
+        sysPortCtrlSpeed OBJECT-TYPE 
+           SYNTAX      INTEGER {
+                         rate1000M-Full  (1),
+                         rate100M-Full   (2),
+                         rate100M-Half   (3),
+                         rate10M-Full    (4),
+                         rate10M-Half    (5),
+                         auto            (6),
+                         disable         (7)
+                      }
+           MAX-ACCESS  read-write 
+           STATUS      current 
+           DESCRIPTION 
+              "Configures interface speed."
+        
+           ::= { sysPortCtrlEntry 2 }
+        
+        sysPortCtrlOperStatus OBJECT-TYPE 
+           SYNTAX      INTEGER {
+                         down            (1),
+                         rate1000M-Full  (2),
+                         rate100M-Full   (3),
+                         rate100M-Half   (4),
+                         rate10M-Full    (5),
+                         rate10M-Half    (6)
+                      }
+           MAX-ACCESS  read-only 
+           STATUS      current 
+           DESCRIPTION 
+              "The port's operating speed state."
+        
+           ::= { sysPortCtrlEntry 3 }
+        
+        sysPortCtrlMDI OBJECT-TYPE 
+           SYNTAX      INTEGER {
+                         auto    (1),
+                         mdi     (2),
+                         mdix    (3)
+                      }
+           MAX-ACCESS  read-write 
+           STATUS      current 
+           DESCRIPTION 
+              "Configures interface auto/mdi/mdix mode.
+              The default setting is Auto."
+               
+           ::= { sysPortCtrlEntry 4 }
+        
+        sysPortCtrlFlowControl OBJECT-TYPE 
+           SYNTAX      INTEGER {
+                         enable     (1),
+                         disable    (2)
+                      }
+           MAX-ACCESS  read-write 
+           STATUS      current 
+           DESCRIPTION 
+              "Enables / disables flow control for the interface."
+        
+           ::= { sysPortCtrlEntry 5 }
+
+        sysPortCtrlFlowControlOper OBJECT-TYPE
+            SYNTAX INTEGER {
+                   enabled(1),
+                   disabled(2)
+            }
+            MAX-ACCESS  read-only
+            STATUS      current
+            DESCRIPTION
+                "The link parner negotiate port's operating flow control state."
+            ::= { sysPortCtrlEntry 6 }
+            
+        sysPortCtrlType OBJECT-TYPE
+            SYNTAX INTEGER {
+                   fastethernet(1),
+                   gigabitethernet(2),
+                   fiberwith100BaseSFPModule(3),
+                   fiberwith1000BaseSFPModule(4)
+            }
+            MAX-ACCESS  read-only
+            STATUS      current
+            DESCRIPTION
+                "The port's media type."
+            ::= { sysPortCtrlEntry 7 }    
+        sysDhcpAutoConfiguration  OBJECT-TYPE
+            SYNTAX      INTEGER {
+                    enable(1),
+                    disable(2)
+            }
+            MAX-ACCESS  read-write
+            STATUS      current
+            DESCRIPTION 
+            "This object indicates auto config is enabled or disabled."
+            DEFVAL { disable }
+            ::= { companySystem 14 }
+
+
+        -- -------------------------------------------------------------------------
+        -- companyIpifGroup       
+        -- -------------------------------------------------------------------------
+       
+       sysIpAddrCfgMode OBJECT-TYPE 
+       SYNTAX      INTEGER {
+                    manual(1),
+                    dynamic(2)
+                   }
+       MAX-ACCESS  read-write 
+       STATUS      current 
+       DESCRIPTION 
+          "Specifies the means by which the default interface in the device 
+
+      gets the IP address.
+
+      If 'manual' mode is selected, the default interface takes the 
+      'sysDefaultIpAddr' configured in the system.
+
+      If 'dynamic' mode is selected, the default interface gets the IP address
+      through dynamic IP address configuration protocols such as RARP client, 
+      BootP client, DHCP Client, etc.
+      
+      If the system fails to get the IP address dynamically through all the
+      above protocols, the default interface uses the 'sysDefaultIpAddr' 
+      configured in the system."  
+       DEFVAL  { manual } 
+       ::= { companyIpifGroup 1 }
+
+    sysIpAddr  OBJECT-TYPE
+       SYNTAX      IpAddress
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "Default IP Address of the system.
+    
+           This IP address, if modified, will take effect only when the 
+           configuration is stored & restored."
+       ::= { companyIpifGroup 2 }
+    
+    sysIpSubnetMask  OBJECT-TYPE
+       SYNTAX      IpAddress
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "IP subnet mask for the default IP address.
+    
+           This subnet mask, if modified, will take effect only when the
+           configuration is stored & restored."
+       ::= { companyIpifGroup 3 }
+
+    sysGateway  OBJECT-TYPE
+       SYNTAX      IpAddress
+       MAX-ACCESS  read-write
+       STATUS      current
+       DESCRIPTION 
+          "Gateway"
+       ::= { companyIpifGroup 4 }
+
+
+        -- -------------------------------------------------------------------------
+        -- companyTftpGroup         
+        -- -------------------------------------------------------------------------
+        tftpFwServerIpAddress OBJECT-TYPE
+              SYNTAX IpAddress
+              MAX-ACCESS read-write
+              STATUS current
+              DESCRIPTION
+                  "The TFTP server's IP address is used to upload or
+  		           download firmware."
+              ::= { companyTftpGroup 1 }
+ 
+
+        tftpFwImageFileName OBJECT-TYPE
+             SYNTAX DisplayString (SIZE(1..64))
+             MAX-ACCESS read-write
+             STATUS current
+             DESCRIPTION
+                 "Configure firmware filename to download."
+             ::= { companyTftpGroup 2 }
+
+        tftpFwTftpOperation OBJECT-TYPE
+             SYNTAX INTEGER {
+                    none(0),
+                    download(1),
+                    upload(2)
+             }
+             MAX-ACCESS read-write
+             STATUS current
+             DESCRIPTION
+                 "The tftp operates to perform downloading the firmware image
+                 to the unit. This object is used in conjunction with
+ 		         configBootTftpServerIp and configBootImageFileName."
+             ::= { companyTftpGroup 3 }
+
+        tftpFwTftpOperationStatus OBJECT-TYPE
+             SYNTAX INTEGER {
+                    none(0),
+                    success(1),
+                    fail(2),
+                    progressing(3),
+                    transmit(4)
+             }
+             MAX-ACCESS read-only
+             STATUS current
+             DESCRIPTION
+                 "The tftp operation status represent firmware backup or upgrade status."
+             ::= { companyTftpGroup 4 }
+         
+         tftpCfgServerIpAddress OBJECT-TYPE
+              SYNTAX IpAddress
+              MAX-ACCESS read-write
+              STATUS current
+              DESCRIPTION
+                  "The TFTP server's IP address is used to upload or
+  		           download configuration file."
+              ::= { companyTftpGroup 5 }
+                
+         tftpConfigFileName OBJECT-TYPE
+              SYNTAX DisplayString (SIZE(1..64))
+              MAX-ACCESS read-write
+              STATUS current
+              DESCRIPTION
+                  "The configuration filename is used to store or retrieve config 
+                   from the tftp server."
+              ::= { companyTftpGroup 6 }
+  
+         tftpConfigTftpOperation OBJECT-TYPE
+              SYNTAX INTEGER {
+                     download(1),
+                     upload(2),
+                     progressing(3)
+              }
+              MAX-ACCESS read-write
+              STATUS current
+              DESCRIPTION
+                  "The tftp operates to perform either downloading the 
+  		           configuration file to the unit or uploading the current
+  		           configuration file to the tftp server. This object is 
+  		           used in conjunction with configTftpServerIpAddress
+  		           and configTftpServerFileName."
+              ::= { companyTftpGroup 7 }
+
+        tftpConfigTftpOperationStatus OBJECT-TYPE
+             SYNTAX INTEGER {
+                    none(0),
+                    success(1),
+                    fail(2),
+                    progressing(3)
+             }
+             MAX-ACCESS read-only
+             STATUS current
+             DESCRIPTION
+                 "The tftp operation status represent configuration file backup or restore status."
+             ::= { companyTftpGroup 8 }
+
+        -- -------------------------------------------------------------------------
+        -- company Extension MIB, Miscellaneous Information         
+        -- -------------------------------------------------------------------------
+
+        miscReset OBJECT-TYPE
+            SYNTAX INTEGER {
+                   reset(1),
+                   noop(2)
+            }
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Physically resets the unit - use with care. A (1) resets 
+                 the unit, a (2) does nothing."
+            ::= { companyMiscGroup 2 }
+
+        miscStatisticsReset OBJECT-TYPE
+            SYNTAX INTEGER {
+                   reset(1),
+                   noop(2)
+            }
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Resets the units statistics. A (1) resets 
+                 the statistics count, a (2) does nothing."
+            ::= { companyMiscGroup 3 }
+        -- ----------------------------------------------------------------
+        -- The RSTP group
+        -- ----------------------------------------------------------------
+        stpGlobal  OBJECT IDENTIFIER ::= { companyRSTP 1 }
+        
+        rstpStatus OBJECT-TYPE
+           SYNTAX   INTEGER { 
+                        enabled(1), 
+                        disabled(2) 
+                    }
+           MAX-ACCESS  read-write
+           STATUS      current
+           DESCRIPTION
+              "The administrative module status requested by management for the RSTP
+              Module. This enables or disables RSTP in the system. A value of 'enabled'
+              (1) indicates that RSTP must be enabled in the device on all the ports.
+              A value of 'disabled'(2) indicates that RSTP must be disabled in the
+              device on all the ports."
+           ::= {stpGlobal 1 }
+   
+        stpVersion OBJECT-TYPE
+           SYNTAX      INTEGER {
+                           stpCompatible(0),
+                           rstp(2)
+                       }
+           MAX-ACCESS  read-write
+           STATUS      current
+           DESCRIPTION
+               "The version of Spanning Tree Protocol the bridge is
+                currently running.  The value 'stpCompatible(0)'
+                indicates the Spanning Tree Protocol specified in
+                IEEE 802.1D and 'rstp(2)' indicates the Rapid Spanning
+                Tree Protocol specified in IEEE 802.1w.  New value may
+                be defined as future versions of the protocol become
+                available."
+           REFERENCE
+               "IEEE 802.1D-2004"
+           DEFVAL      { rstp }
+           ::= { stpGlobal 2 }
+        
+        stpPriority OBJECT-TYPE
+           SYNTAX  INTEGER (0..61440)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The bridge priority vector, as defined in 17.6. The first 
+             (RootBridgeID) and third (DesignatedBridgeID)components are
+             both equal to the value of the Bridge Identifier (17.18.2).
+             The other components are zero."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 3 }         
+
+        
+        stpTxHoldCount OBJECT-TYPE
+           SYNTAX      INTEGER (1..10)
+           MAX-ACCESS  read-write
+           STATUS      current
+           DESCRIPTION
+               "The value used by the Port Transmit state machine to limit
+                the maximum transmission rate."
+           REFERENCE
+               "IEEE 802.1D-2004"
+           DEFVAL      { 6 }
+           ::= { stpGlobal 4 }      
+                
+        stpProtocolSpecification OBJECT-TYPE
+           SYNTAX  INTEGER {
+                       unknown(1),
+                       decLb100(2),
+                       ieee8021d(3)
+                   }
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "An indication of what version of the Spanning
+             Tree Protocol is being run.  The value
+             'decLb100(2)' indicates the DEC LANbridge 100
+             Spanning Tree protocol.  IEEE 802.1d
+             implementations will return 'ieee8021d(3)'.  If
+             future versions of the IEEE Spanning Tree Protocol
+             are released that are incompatible with the
+             current version a new value will be defined."
+           ::= { stpGlobal 5 }
+
+        
+        stpTimeSinceTopologyChange OBJECT-TYPE
+           SYNTAX  TimeTicks
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The time (in hundredths of a second) since the
+             last time a topology change was detected by the
+             bridge entity."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 6 }
+        
+        stpTopChanges OBJECT-TYPE
+           SYNTAX  Counter32
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The total number of topology changes detected by
+             this bridge since the management entity was last
+             reset or initialized."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 7 }
+        
+        stpDesignatedRoot OBJECT-TYPE
+           SYNTAX  BridgeId
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The bridge identifier of the root of the spanning
+             tree as determined by the Spanning Tree Protocol
+             as executed by this node.  This value is used as
+             the Root Identifier parameter in all Configuration
+             Bridge PDUs originated by this node."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 8 }
+        
+        stpRootCost OBJECT-TYPE
+           SYNTAX  INTEGER
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The cost of the path to the root as seen from
+             this bridge."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 9 }
+        
+        stpRootPort OBJECT-TYPE
+           SYNTAX  INTEGER
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The port number of the port which offers the
+             lowest cost path from this bridge to the root
+             bridge."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 10 }
+
+        stpMaxAge OBJECT-TYPE
+           SYNTAX  Timeout
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The maximum age of Spanning Tree Protocol
+             information learned from the network on any port
+             before it is discarded, in units of hundredths of
+             a second. The rootTimes variable comprises the 
+             Bridge¡¦s operational timer parameter values 
+             (Message Age, Max Age, Forward Delay, and 
+             Hello Time), derived from the values stored in 
+             portTimes (17.19.22) for the Root Port or from 
+             BridgeTimes (17.18.4)."
+                   
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 11 }
+        
+        stpHelloTime OBJECT-TYPE
+           SYNTAX  Timeout
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The amount of time between the transmission of
+             Configuration bridge PDUs by this node on any port
+             when it is the root of the spanning tree or trying
+             to become so, in units of hundredths of a second.
+             The interval between periodic transmissions of 
+             Configuration Messages by Designated Ports 
+             (Table 17-1)."
+                          
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 12 }
+        
+        stpHoldTime OBJECT-TYPE
+           SYNTAX  INTEGER
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "This time value determines the interval length
+             during which no more than two Configuration bridge
+             PDUs shall be transmitted by this node, in units
+             of hundredths of a second."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 13 }
+        
+        stpForwardDelay OBJECT-TYPE
+           SYNTAX  Timeout
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "This time value, measured in units of hundredths
+             of a second, controls how fast a port changes its
+             spanning state when moving towards the Forwarding
+             state.  The value determines how long the port
+             stays in each of the Listening and Learning
+             states, which precede the Forwarding state.  This
+             value is also used, when a topology change has
+             been detected and is underway, to age all dynamic
+             entries in the Forwarding Database.
+             The delay used by STP Bridges (17.4) to transition 
+             Root and Designated Ports to Forwarding 
+             (Table 17-1)."
+             
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 14 }
+        
+        stpBridgeMaxAge OBJECT-TYPE
+           SYNTAX  Timeout (600..4000)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The Max Age component of designatedTimes (17.19.5).
+             This time value, measured in units of hundredths
+             of a second. BridgeTimes comprises four components¡Xthe 
+             current values of Bridge Forward Delay, Bridge Hello Time,
+             and Bridge Max Age (17.13, Table 17-1), and a Message Age 
+             of zero."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 15 }
+        
+        stpBridgeHelloTime OBJECT-TYPE
+           SYNTAX  Timeout (100..1000)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The Hello Time component of designatedTimes (17.19.5).
+             This time value, measured in units of hundredths
+             of a second. BridgeTimes comprises four components¡Xthe 
+             current values of Bridge Forward Delay, Bridge Hello Time,
+             and Bridge Max Age (17.13, Table 17-1), and a Message Age 
+             of zero."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 16 }
+        
+        stpBridgeForwardDelay OBJECT-TYPE
+           SYNTAX  Timeout (400..3000)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The Forward Delay component of designatedTimes (17.19.5).
+             This time value, measured in units of hundredths
+             of a second. BridgeTimes comprises four components¡Xthe 
+             current values of Bridge Forward Delay, Bridge Hello Time,
+             and Bridge Max Age (17.13, Table 17-1), and a Message Age 
+             of zero."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpGlobal 17 }        
+          
+           
+     -- -------------------------------------
+     -- The Spanning Tree Port Table   
+     -- -------------------------------------
+             
+        stpPortTable OBJECT-TYPE
+           SYNTAX  SEQUENCE OF StpPortEntry
+           MAX-ACCESS  not-accessible
+           STATUS  current
+           DESCRIPTION
+             "A table that contains port-specific information
+             for the Spanning Tree Protocol."
+           ::= { companyRSTP 2 }
+        
+        stpPortEntry OBJECT-TYPE
+           SYNTAX  StpPortEntry
+           MAX-ACCESS  not-accessible
+           STATUS  current
+           DESCRIPTION
+             "A list of information maintained by every port
+             about the Spanning Tree Protocol state for that
+             port."
+           INDEX   { stpPort }
+           ::= { stpPortTable 1 }
+
+        StpPortEntry ::=
+           SEQUENCE {
+                  stpPort
+                     INTEGER,
+                  stpPortPriority
+                     INTEGER,
+                  stpPortState
+                     INTEGER,
+                  stpPortEnable
+                     INTEGER,
+                  stpAdminPortPathCost
+                     INTEGER,
+                  stpPortPathCost
+                     INTEGER,
+                  stpPortDesignatedRoot
+                     BridgeId,
+                  stpPortDesignatedCost
+                     INTEGER,
+                  stpPortDesignatedBridge
+                     BridgeId,
+                  stpPortDesignatedPort
+                     OCTET STRING,
+                  stpPortForwardTransitions
+                     Counter32,
+                  stpPortProtocolMigration
+                      TruthValue,
+                  stpPortOperEdgePort
+                      TruthValue,
+                  stpPortAdminPointToPoint
+                      INTEGER,
+                  stpPortOperPointToPoint
+                      TruthValue,
+                  stpPortEdge
+                      INTEGER,
+                  stpPortRestrictedRole 
+                      TruthValue, 
+                  stpPortRestrictedTCN 
+                      TruthValue
+        }
+        
+        stpPort OBJECT-TYPE
+           SYNTAX  INTEGER (1..65535)
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The port number of the port for which this entry
+             contains Spanning Tree Protocol management
+             information."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 1 }
+
+        
+        stpPortPriority OBJECT-TYPE
+           SYNTAX  INTEGER (0..240)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The value of the priority field which is
+             contained in the first (in network byte order)
+             octet of the (2 octet long) Port ID.  The other
+             octet of the Port ID is given by the value of
+             stpPort."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 2 }
+        
+        stpPortState OBJECT-TYPE
+           SYNTAX  INTEGER {
+                       disabled(1),
+                       blocking(2),
+                       listening(3),
+                       learning(4),
+                       forwarding(5),
+                       broken(6)
+                   }
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The port's current state as defined by
+             application of the Spanning Tree Protocol.  This
+             state controls what action a port takes on
+             reception of a frame.  If the bridge has detected
+             a port that is malfunctioning it will place that
+             port into the broken(6) state.  For ports which
+             are disabled (see stpPortEnable), this object
+             will have a value of disabled(1)."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 3 }
+        
+        stpPortEnable OBJECT-TYPE
+           SYNTAX  INTEGER {
+                       enabled(1),
+                       disabled(2)
+                   }
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The enabled/disabled status of the port."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 4 }
+        
+        stpAdminPortPathCost OBJECT-TYPE
+           SYNTAX  INTEGER (0..200000000)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The contribution of this port to the path cost of
+             paths towards the spanning tree root which include
+             this port.  Writing a value of '0' assigns the 
+             automatically calculated default Path Cost value to 
+             the ohter object stpPortPathCost. If the default 
+             Path Cost is being used,this object returns '0' when 
+             read."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 5 }
+           
+        stpPortPathCost OBJECT-TYPE
+           SYNTAX  INTEGER (1..200000000)
+           MAX-ACCESS  read-write
+           STATUS  current
+           DESCRIPTION
+             "The contribution of this port to the path cost of
+         	 paths towards the spanning tree root which include
+         	 this port."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 6 }
+        
+        stpPortDesignatedRoot OBJECT-TYPE
+           SYNTAX  BridgeId
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The unique Bridge Identifier of the Bridge
+             recorded as the Root in the Configuration BPDUs
+             transmitted by the Designated Bridge for the
+             segment to which the port is attached."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 7 }
+
+        stpPortDesignatedCost OBJECT-TYPE
+
+           SYNTAX  INTEGER
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The path cost of the Designated Port of the
+             segment connected to this port.  This value is
+             compared to the Root Path Cost field in received
+             bridge PDUs."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 8 }
+        
+        stpPortDesignatedBridge OBJECT-TYPE
+           SYNTAX  BridgeId
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The Bridge Identifier of the bridge which this
+             port considers to be the Designated Bridge for
+             this port's segment."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 9 }
+        
+        stpPortDesignatedPort OBJECT-TYPE
+           SYNTAX  OCTET STRING (SIZE (2))
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The Port Identifier of the port on the Designated
+             Bridge for this port's segment."
+           REFERENCE
+             "IEEE 802.1D-2004"
+           ::= { stpPortEntry 10 }
+
+        stpPortForwardTransitions OBJECT-TYPE
+           SYNTAX  Counter32
+           MAX-ACCESS  read-only
+           STATUS  current
+           DESCRIPTION
+             "The number of times this port has transitioned
+             from the Learning state to the Forwarding state."
+           ::= { stpPortEntry 11 }        
+
+ 
+        stpPortProtocolMigration OBJECT-TYPE
+           SYNTAX      TruthValue
+           MAX-ACCESS  read-write
+           STATUS      current
+           DESCRIPTION
+               "When operating in RSTP (version 2) mode, writing TRUE(1)
+                to this object forces this port to transmit RSTP BPDUs.
+                Any other operation on this object has no effect and
+                it always returns FALSE(2) when read."
+           REFERENCE
+               "IEEE 802.1D-2004"
+           ::= { stpPortEntry 12 }
+        
+        stpPortOperEdgePort OBJECT-TYPE
+           SYNTAX      TruthValue
+           MAX-ACCESS  read-only
+           STATUS      current
+           DESCRIPTION
+               "The operational value of the Edge Port parameter.  The
+                object is initialized to the value of
+                stpPortAdminEdgePort and is set FALSE on reception of
+                a BPDU."
+           REFERENCE
+               "IEEE 802.1D-2004"
+           ::= { stpPortEntry 13 }
+        
+        stpPortAdminPointToPoint OBJECT-TYPE
+           SYNTAX      INTEGER {
+                           forceTrue(0),
+                           forceFalse(1),
+                           auto(2)
+                       }
+           MAX-ACCESS  read-write
+           STATUS      current
+           DESCRIPTION
+               "The administrative point-to-point status of the LAN segment
+                attached to this port.  A value of forceTrue(0) indicates that
+                this port should always be treated as if it is connected to
+                a point-to-point link.  A value of forceFalse(1) indicates
+                that this port should be treated as having a shared media
+                connection.  A value of auto(2) indicates that this port is
+                considered to have a point-to-point link if it is an Aggregator
+                and all of its members are aggregatable, or if the MAC entity
+                is configured for full duplex operation, either through
+                auto-negotiation or by management means."
+           REFERENCE
+               "IEEE 802.1D-2004"
+           ::= { stpPortEntry 14 }
+        
+        stpPortOperPointToPoint OBJECT-TYPE
+           SYNTAX      TruthValue
+           MAX-ACCESS  read-only
+           STATUS      current
+           DESCRIPTION
+               "The operational point-to-point status of the LAN segment
+                attached to this port.  It indicates whether a port is
+                considered to have a point-to-point connection or not.
+                The value is determined by management or by auto-detection,
+                as described in the stpPortAdminPointToPoint object."
+           REFERENCE
+               "IEEE 802.1D-2004"
+           ::= { stpPortEntry 15 }  
+  
+        stpPortEdge OBJECT-TYPE
+            SYNTAX      INTEGER {
+                           true(1),
+                           false(0),
+                           auto(2)
+                       }
+            MAX-ACCESS  read-write
+            STATUS      current
+            DESCRIPTION
+                " This parameter when TRUE(1) indicates that detection of a port 
+                 as Edge Port happens automatically and FALSE(2) 
+                 indicates that this feature is disabled."
+            
+           ::= { stpPortEntry 16 }
+        
+        stpPortRestrictedRole OBJECT-TYPE 
+            SYNTAX      TruthValue 
+            MAX-ACCESS  read-write 
+            STATUS      current 
+            DESCRIPTION 
+                "A Boolean value set by management. If TRUE causes the Port not 
+                 to be selected as Root Port for the CIST or any MSTI, even it has 
+                 the best spanning tree priority vector. Such a Port will be selected 
+                 as an Alternate Port after the Root Port has been selected. This 
+                 parameter should be FALSE by default. If set it can cause lack of 
+                 spanning tree connectivity. It is set by a network administrator to 
+                 prevent bridges external to a core region of the network influencing 
+                 the spanning tree active topology, possibly because those bridges are 
+                 not under the full control of the administrator. 
+                 This administrator configuration is also known as 'Root Guard'." 
+        
+           ::= { stpPortEntry 17 } 
+
+        stpPortRestrictedTCN OBJECT-TYPE 
+            SYNTAX      TruthValue 
+            MAX-ACCESS  read-write 
+            STATUS      current 
+            DESCRIPTION 
+                "A Boolean value set by management. If TRUE causes the Port not 
+                 to propagate received topology change notifications and topology 
+                 changes to other Ports. This parameter should be FALSE by default. 
+                 If set it can cause temporary loss of connectivity after changes in 
+                 a spanning trees active topology as a result of persistent 
+                 incorrectly learnt station location information. It is set by a 
+                 network administrator to prevent bridges external to a core region of 
+                 the network causing address flushing in that region, possibly because 
+                 those bridges are not under the full control of the administrator or 
+                 MAC-Operational for the attached LANs transitions frequently." 
+
+           ::= { stpPortEntry 18 } 
+
+  		-- ----------------------------------------------------------
+		-- The 802.1Q VLAN Groups
+		-- ----------------------------------------------------------      		
+
+        dot1qVlanManagementOnOff OBJECT-TYPE
+            SYNTAX INTEGER {
+                   enabled(1),
+                   disabled(2)
+            }
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Enable/Disable management VLAN mechanism."
+            ::= { companyDot1qVlanGroup 2 }
+
+        dot1qVlanManagementid OBJECT-TYPE
+            SYNTAX INTEGER
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "The management VLAN ID, which will allow to forward packets of that VLAN to CPU."
+            DEFVAL { 1 }
+            ::= { companyDot1qVlanGroup 3 }
+
+        dot1qVlanAsyOnOff OBJECT-TYPE
+            SYNTAX INTEGER {
+                   enabled(1),
+                   disabled(2)
+            }
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Enable/Disable IEEE 802.1Q Asymmetric VLAN"
+            ::= { companyDot1qVlanGroup  5 }
+            
+        -- -------------------------------------------------------------
+        -- The VLAN Database
+        -- -------------------------------------------------------------
+        
+        dot1qVlanTable OBJECT-TYPE
+            SYNTAX      SEQUENCE OF Dot1qVlanEntry
+            MAX-ACCESS  not-accessible
+            STATUS      current
+            DESCRIPTION
+                "A table containing static configuration information for
+                each VLAN configured into the device by (local or
+                network) management.  All entries are permanent and will
+                be restored after the device is reset."
+            ::= { companyDot1qVlanGroup 6 }
+        
+        dot1qVlanEntry OBJECT-TYPE
+            SYNTAX      Dot1qVlanEntry
+            MAX-ACCESS  not-accessible
+            STATUS      current
+            DESCRIPTION
+                "Information for a VLAN configured into the
+                device by (local or network) management."
+            INDEX   { dot1qVlanName }
+            ::= { dot1qVlanTable 1 }
+        
+        Dot1qVlanEntry ::=
+            SEQUENCE {
+                dot1qVlanName
+                    SnmpAdminString,
+                dot1qVlanEgressPorts
+                    PortList,
+                dot1qVlanForbiddenPorts
+                    PortList,
+                dot1qVlanUntaggedPorts
+                    PortList,
+                dot1qVlanRowStatus
+                    RowStatus
+            }
+        
+        dot1qVlanName OBJECT-TYPE
+            SYNTAX      SnmpAdminString (SIZE (0..20))
+            MAX-ACCESS  read-create
+            STATUS      current
+            DESCRIPTION
+                "An administratively assigned string, which may be used
+                to identify the VLAN."
+            REFERENCE
+                "IEEE 802.1Q/D11 Section 12.10.2.1"
+            ::= { dot1qVlanEntry 1 }
+        
+        dot1qVlanEgressPorts OBJECT-TYPE
+            SYNTAX      PortList
+            MAX-ACCESS  read-create
+            STATUS      current
+            DESCRIPTION
+                "The set of ports which are permanently assigned to the
+                egress list for this VLAN by management.  Changes to a
+                bit in this object affect the per-port per-VLAN
+                Registrar control for Registration Fixed for the
+                relevant GVRP state machine on each port.  A port may
+                not be added in this set if it is already a member of
+                the set of ports in dot1qVlanForbiddenEgressPorts.  The
+                default value of this object is a string of zeros of
+                appropriate length, indicating not fixed."
+            REFERENCE
+                "IEEE 802.1Q/D11 Section 12.7.7.3, 11.2.3.2.3"
+            ::= { dot1qVlanEntry 2 }
+        
+        dot1qVlanForbiddenPorts OBJECT-TYPE
+            SYNTAX      PortList
+            MAX-ACCESS  read-only
+            STATUS      current
+            DESCRIPTION
+                "The set of ports which are prohibited by management
+                from being included in the egress list for this VLAN.
+                Changes to this object that cause a port to be included
+                or excluded affect the per-port per-VLAN Registrar
+                control for Registration Forbidden for the relevant GVRP
+                state machine on each port.  A port may not be added in
+                this set if it is already a member of the set of ports
+                in dot1qVlanEgressPorts.  The default value of
+                this object is a string of zeros of appropriate length,
+                excluding all ports from the forbidden set."
+            REFERENCE
+                "IEEE 802.1Q/D11 Section 12.7.7.3, 11.2.3.2.3"
+            ::= { dot1qVlanEntry 3 }
+        
+        dot1qVlanUntaggedPorts OBJECT-TYPE
+            SYNTAX      PortList
+            MAX-ACCESS  read-create
+            STATUS      current
+            DESCRIPTION
+                "The set of ports which should transmit egress packets
+                for this VLAN as untagged.  The default value of this
+                object for the default VLAN (dot1qVlanIndex = 1) is a string
+                of appropriate length including all ports.  There is no
+                specified default for other VLANs.  If a device agent cannot
+                support the set of ports being set then it will reject the
+                set operation with an error. An example might be if a
+                manager attempts to set more than one VLAN to be untagged
+                on egress where the device does not support this IEEE 802.1Q
+                option."
+            REFERENCE
+                "IEEE 802.1Q/D11 Section 12.10.2.1"
+            ::= { dot1qVlanEntry 4 }
+        
+        dot1qVlanRowStatus OBJECT-TYPE
+            SYNTAX      RowStatus
+            MAX-ACCESS  read-create
+            STATUS      current
+            DESCRIPTION
+                "The status of a row in dot1qVlanTable. By setting this object, new
+                entries can be created in dot1qVlanTable and existing entries can be
+                removed from dot1qVlanTable. It can be used as specified in the SNMP
+                v2 standard."
+            ::= { dot1qVlanEntry 5 }
+            
+        -- -------------------------------------------------------------
+        -- The VLAN Port Configuration Table
+        -- -------------------------------------------------------------
+        
+        dot1qVlanPortTable OBJECT-TYPE
+            SYNTAX      SEQUENCE OF Dot1qVlanPortEntry
+            MAX-ACCESS  not-accessible
+            STATUS      current
+            DESCRIPTION
+                "A table containing per port control and status
+                information for VLAN configuration in the device."
+            ::= { companyDot1qVlanGroup  7 }
+        
+        dot1qVlanPortEntry OBJECT-TYPE
+            SYNTAX      Dot1qVlanPortEntry
+            MAX-ACCESS  not-accessible
+            STATUS      current
+            DESCRIPTION
+                "Information controlling VLAN configuration for a port
+                on the device."
+            AUGMENTS { dot1dBasePortEntry }
+            ::= { dot1qVlanPortTable 1 }
+        
+        Dot1qVlanPortEntry ::=
+            SEQUENCE {
+                dot1qVlanPvid
+                    VlanIndex
+            }
+        
+        dot1qVlanPvid OBJECT-TYPE
+            SYNTAX      VlanIndex
+            MAX-ACCESS  read-write
+            STATUS      current
+            DESCRIPTION
+                "The PVID, the VLAN ID assigned to untagged frames or
+                Priority-Tagged frames received on this port."
+            REFERENCE
+                "IEEE 802.1Q/D11 Section 12.10.1.1"
+            DEFVAL      { 1 }
+            ::= { dot1qVlanPortEntry 1 }    
+            
+    
+        -- -------------------------------------------------------------
+        -- The VLAN Ungister Multicast Filter Table
+        -- -------------------------------------------------------------
+      dot1qVlanUngisterMCFilterTable OBJECT-TYPE 
+          SYNTAX      SEQUENCE OF Dot1qVlanUngisterMCFilterEntry 
+          MAX-ACCESS  not-accessible 
+          STATUS      current 
+          DESCRIPTION 
+             "This table contains the list of ports through which 
+              a router, in a particular VLAN is reachable." 
+          ::= { companyDot1qVlanGroup 8 } 
+ 
+      dot1qVlanUngisterMCFilterEntry OBJECT-TYPE 
+          SYNTAX      Dot1qVlanUngisterMCFilterEntry 
+          MAX-ACCESS  not-accessible 
+          STATUS      current 
+          DESCRIPTION 
+             "A list of multicast filter mode information for each VLAN ID." 
+          INDEX { dot1qVlanUngisterMCFilterVlanId } 
+          ::= { dot1qVlanUngisterMCFilterTable 1 } 
+ 
+      Dot1qVlanUngisterMCFilterEntry ::= SEQUENCE { 
+          dot1qVlanUngisterMCFilterVlanId             Integer32,
+          dot1qVlanUngisterMCFiltermode               INTEGER
+      }
+           
+      dot1qVlanUngisterMCFilterVlanId OBJECT-TYPE 
+           SYNTAX      Integer32 (1..4094) 
+           MAX-ACCESS  read-only
+           STATUS      current 
+           DESCRIPTION 
+              "Per Vlan to configure multicast filtering function." 
+           ::= { dot1qVlanUngisterMCFilterEntry 1 } 
+ 
+      dot1qVlanUngisterMCFiltermode OBJECT-TYPE 
+           SYNTAX      INTEGER { filter(1), forward(0) } 
+           MAX-ACCESS  read-write
+           STATUS      current 
+           DESCRIPTION 
+               "Filter unknown multicast frames or normal operation(i.e. forwarding)"
+           ::= { dot1qVlanUngisterMCFilterEntry 2 } 
+
+    -- ---------------------------------------------------------------------
+    -- LA Function
+    -- ---------------------------------------------------------------------
+          
+      laSystem                OBJECT IDENTIFIER ::= { companyLA 1 }
+      laPortControl           OBJECT IDENTIFIER ::= { companyLA 2 }
+
+    -- -------------------------------------------------------------
+    -- Textual Conventions
+    -- -------------------------------------------------------------
+    
+     PortLaMode ::= TEXTUAL-CONVENTION
+         STATUS         current
+         DESCRIPTION    
+           "Defines how a Port Channel does channeling.
+           lacp(1)      - place the port into passive 
+                           negotiation state, in which the
+                           port waits for its peer to 
+                           initiate negotiation.
+           static(2)    - force the port to enable 
+                           channeling.
+           disable(3)   - channeling is disabled."
+                     
+     SYNTAX INTEGER {
+                       lacp(1),
+                       static(2),
+                       disable(3)
+                    }
+
+     LacpKey ::= TEXTUAL-CONVENTION
+         STATUS    current
+         DESCRIPTION
+                "The Actor or Partner Key value (0..65535)."
+         SYNTAX Integer32 (0..65535)
+ 
+
+    -- ------------------------------------------------------------------
+    -- The La System Group
+    -- ------------------------------------------------------------------
+
+      laStatus OBJECT-TYPE
+           SYNTAX      INTEGER { enabled(1), disabled(2) }
+           MAX-ACCESS  read-write
+           STATUS      current
+           DESCRIPTION
+               "Sets the Link Aggregation Module administrative status as 
+                enabled or disabled."
+           ::= { laSystem 2 }
+
+        --
+    -- Port Channel Table
+    --
+    
+    laPortChannelTable  OBJECT-TYPE
+        SYNTAX     SEQUENCE OF LaPortChannelEntry 
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+           "A Port-channel is created through ifMain table.
+           After the creation of the port-channel, corresponding logical
+           interface will be created in the ifMain table. 
+           This Port-channel table is indexed through Key values and allows to 
+           configure link selection policy and the Mac address for 
+           the port-channel. All other objects in this table displays 
+           the details of the port-channel."
+
+        ::= { laSystem 3 }
+
+    laPortChannelEntry OBJECT-TYPE
+        SYNTAX     LaPortChannelEntry 
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+              "There is one entry in this table for each created
+               port-channel port."
+
+        INDEX { laPortChannelIfIndex }
+        ::= { laPortChannelTable 1 }
+
+    LaPortChannelEntry ::= 
+            SEQUENCE {
+              laPortChannelIfIndex                InterfaceIndex,
+              laPortChannelMemberList             PortList,
+              laPortChannelMode                   PortLaMode              
+              }
+
+    laPortChannelIfIndex OBJECT-TYPE
+        SYNTAX      InterfaceIndex
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+              "The index of the port-channel(Aggregator's 
+               interface index). "
+        ::= { laPortChannelEntry 1 }
+
+  	laPortChannelMemberList OBJECT-TYPE
+	   SYNTAX       PortList
+	   MAX-ACCESS   read-write
+	   STATUS       current
+	   DESCRIPTION
+	       "Member Port list of the port channel. Add the ports as a 
+	        aggregation member associated of a port-channel."
+	   ::= { laPortChannelEntry 2 }
+
+        
+    laPortChannelMode OBJECT-TYPE
+       SYNTAX       PortLaMode
+       MAX-ACCESS   read-write
+       STATUS       current
+       DESCRIPTION
+         "Current Operating Channel Mode of the port channel
+                     Lacp(1)    - forcing the port to negotiate with the
+                                  partner.
+                     manual(2)  - force the port to enable channeling (Manual).
+                     disable(3) - channeling is disabled."
+        ::= { laPortChannelEntry 3 }
+        
+
+    --
+        -- LA Port Control Table
+        --          
+
+        laPortControlTable OBJECT-TYPE
+          SYNTAX      SEQUENCE OF LaPortControlEntry
+          MAX-ACCESS  not-accessible
+           STATUS      current
+           DESCRIPTION
+                      "A table that contains Link Aggregation Control
+                       configuration information about every
+                       Aggregation Port associated with this device.
+                       A row appears in this table for each physical port."
+          ::= { laPortControl 1 }
+
+
+        laPortControlEntry OBJECT-TYPE
+          SYNTAX      LaPortControlEntry
+          MAX-ACCESS  not-accessible
+          STATUS      current
+          DESCRIPTION
+                      "A list of Link Aggregation Control configuration
+                       parameters for each Aggregation Port on this device."
+          INDEX      { laPortControlIndex }
+          ::= { laPortControlTable 1 }  
+
+        LaPortControlEntry ::=
+          SEQUENCE {
+            laPortControlIndex
+                InterfaceIndex,
+            laPortActorPortPriority
+                INTEGER,
+            laPortActorActivity
+                INTEGER,
+            laPortActorTimeout
+                INTEGER        
+        }
+        
+        laPortControlIndex OBJECT-TYPE
+          SYNTAX       InterfaceIndex
+          MAX-ACCESS   read-only
+                STATUS       current
+                DESCRIPTION
+              "The index of the port."
+          ::= { laPortControlEntry 1 }    
+        
+        laPortActorPortPriority OBJECT-TYPE
+          SYNTAX       INTEGER (0..65535)
+          MAX-ACCESS   read-write
+          STATUS       current
+          DESCRIPTION
+            "The priority value assigned to this Aggregation Port.
+            This 16-bit value is read-write."
+          ::= { laPortControlEntry 2 }  
+       
+        laPortActorActivity      OBJECT-TYPE 
+            SYNTAX INTEGER  {
+        		 active(1),
+        		 passive(2)
+            }
+           MAX-ACCESS  read-write 
+           STATUS      current 
+           DESCRIPTION 
+                "This object indicates LACP-Activity to this Aggregation Port. 
+                LACP can be configured in one of two modes: active or passive. 
+                In active mode it will always send frames along the configured links. 
+                If the actor and partner are both in passive mode, they do not 
+                exchange LACP packets." 
+           ::= { laPortControlEntry 3 }    
+
+        laPortActorTimeout      OBJECT-TYPE 
+            SYNTAX INTEGER  {
+        		 short(1),
+        		 long(2)
+            }
+           MAX-ACCESS  read-write 
+           STATUS      current 
+           DESCRIPTION 
+                "This object indicates LACP-Timeout to this Aggregation Port.
+                short(1) - LACP Timeout 3 seconds.
+                long (2) - LACP Timeout 90 seconds." 
+           ::= { laPortControlEntry 4 }  
+
+        -- ----------------------------------------------------------------
+        -- The STATIC MAC group
+        -- ----------------------------------------------------------------
+        
+        staticDisableAutoLearn OBJECT-TYPE
+            SYNTAX INTEGER {
+                   on(1),
+                   off(2)
+            }
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "Set on to disable Auto Learning Excluding Uplink Port and
+                 set off to enable Auto Learning."
+            ::= { companyStaticMAC 1 }
+
+        staticAutoLearningList OBJECT-TYPE
+            SYNTAX PortList
+            MAX-ACCESS read-write
+            STATUS current
+            DESCRIPTION
+                "The set of the device's member ports that belong
+ 	            to the Static MAC auto learning enable/disable.
+ 	            
+ 	            For example, when Disable Auto Learning is enable,
+ 	            the octet value set up as '# 0x0F 0xFF 0xFF 0xFF' means 
+ 	            from port 1 to port 4 are not in auto learning state, 
+ 	            the other ports are in auto learning state. It can be 
+ 	            set up when Disable Auto Learning is enable."
+            ::= { companyStaticMAC 2 }
+
+        staticTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF StaticEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A list of the Static MACs"
+            ::= { companyStaticMAC 3 }
+
+        staticEntry OBJECT-TYPE
+            SYNTAX StaticEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A Static MAC entry containing the mac and forwarding port."
+            INDEX { staticVlanID, staticMac,staticPort}
+            ::= { staticTable 1 }
+
+        StaticEntry ::= SEQUENCE {
+            staticVlanID     	INTEGER,
+            staticMac           MacAddress,
+            staticPort          INTEGER,
+            staticStatus        RowStatus
+        }
+
+        staticVlanID OBJECT-TYPE
+            SYNTAX INTEGER
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The VLAN ID of the static MAC entry."
+            ::= { staticEntry 1 }
+
+         staticMac OBJECT-TYPE
+           SYNTAX MacAddress
+           MAX-ACCESS read-only
+           STATUS current
+           DESCRIPTION
+               "The MAC address associated of the static MAC entry."
+           ::= { staticEntry 2 }
+
+        staticPort OBJECT-TYPE
+            SYNTAX INTEGER
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The forwarding port of the static MAC entry."
+            ::= { staticEntry 3 }
+        
+        staticStatus OBJECT-TYPE
+            SYNTAX     RowStatus
+            MAX-ACCESS read-write
+            STATUS     current
+            DESCRIPTION
+                "The status of an entry in the Static MAC Table.  Only a subset
+                 of the rowstatus variables (active, createAndGo, destroy) 
+                 are available. The trunk member port can not set up static MAC."
+            ::= { staticEntry 4 }
+    -- ---------------------------------------------------------------------
+    -- IGMP Snooping Function
+    -- ---------------------------------------------------------------------
+	igsSystem  OBJECT IDENTIFIER ::= { companyIgsGroup 1 }
+	igsVlan    OBJECT IDENTIFIER ::= { companyIgsGroup 3 }
+
+      igsStatus OBJECT-TYPE 
+          SYNTAX      INTEGER  { enabled(1), disabled(2) } 
+          MAX-ACCESS  read-write 
+          STATUS      current 
+          DESCRIPTION 
+             "Enables or disables IGMP snooping in the system.
+              When set to 'enabled', the IGS module starts 
+              protocol operations.
+              When set to 'disabled', the IGS module stops performing 
+              protocol operations."
+          DEFVAL  { 2 } 
+          ::= { igsSystem 1 } 
+ 
+      igsRouterPortPurgeInterval OBJECT-TYPE 
+          SYNTAX      Integer32 (60..600) 
+          MAX-ACCESS  read-write 
+          STATUS      current 
+          DESCRIPTION 
+             "This is the interval (in seconds) after which a learnt  
+              router port entry will be purged. For each router port learnt, 
+              this timer runs for 'RouterPortPurgeInterval' seconds.When the 
+              timer expires, the learnt router port entry is purged. However 
+              if control messages are received from the router before the 
+              timer expiry, then the timer is restarted."
+          DEFVAL  { 260 } 
+          ::= { igsSystem 2 } 
+ 
+      igsHostPortPurgeInterval OBJECT-TYPE 
+          SYNTAX      Integer32 (130..153025) 
+          MAX-ACCESS  read-write 
+          STATUS      current 
+          DESCRIPTION 
+             "This is the interval (in seconds) after which a learnt  
+              port entry will be purged. For each port on which report
+              has been received this timer runs for 'PortPurgeInterval'
+              seconds. This timer will be restarted whenever a report 
+              message is received from a host on the specific port. If 
+              the timer expires, then , the learnt port entry  will 
+              be purged from the multicast group." 
+          DEFVAL  {260} 
+          ::= { igsSystem 3 } 
+            
+      igsRobustnessValue OBJECT-TYPE
+          SYNTAX      Integer32 (2..255)
+          MAX-ACCESS  read-write
+          STATUS      current
+          DESCRIPTION 
+	     "When the switch receives leave message on a port, it
+              sends group specific query to check if there are any other 
+              interested receivers for the group. This attribute defines 
+              the maximum number of queries sent by the switch before deleting 
+              the port from the group membership information in the forwarding 
+              database. If the maximum retry count exceeds 'igsRobustnessValue', 
+              then the port will be deleted from the multicast group membership
+              information in the forwarding database and received leave message
+              will be forwarded onto the router ports if there are no 
+              interested receivers for the group." 
+          DEFVAL  { 2 } 
+          ::= { igsSystem 4 } 
+
+      igsGrpQueryInterval OBJECT-TYPE 
+          SYNTAX      Integer32 (1..25) 
+          MAX-ACCESS  read-write 
+          STATUS      current 
+          DESCRIPTION 
+             "The value of this attribute defines the time period with which 
+              the switch will send group specific queries on a port to check 
+              if there is any intersted receivers. The switch will send 
+              'igsRobustnessValue' queries before removing the port from the 
+              group membership information in the forwarding database."
+          DEFVAL  { 1 }
+          ::= { igsSystem 5 }  
+
+      igsQueryInterval OBJECT-TYPE 
+          SYNTAX      Integer32 (60..600) 
+          MAX-ACCESS  read-write 
+          STATUS      current 
+          DESCRIPTION 
+             "This is the interval (in seconds) for which the switch 
+              sends general queries when it is configured as a querier for 
+              VLANs."   
+          DEFVAL  { 125 } 
+          ::= { igsSystem 6 } 
+
+    igsQueryMaxResponseTime OBJECT-TYPE
+        SYNTAX      INTEGER (10..25)
+		MAX-ACCESS  read-write
+		STATUS      current
+		DESCRIPTION 
+        	"The maximum query response time advertised in IGMPv2 general
+        	queries on this interface."
+        DEFVAL     { 10 }
+        ::= { igsSystem 7 }
+	        
+-- VLAN Based MAC Multicast Forwarding Table 
+-- 
+--      igsVlanMcastMacFwdTable OBJECT-TYPE 
+--          SYNTAX      SEQUENCE OF IgsVlanMcastMacFwdEntry 
+--          MAX-ACCESS  not-accessible 
+--          STATUS      current 
+--          DESCRIPTION 
+--            "This table contains MAC based multicast forwarding 
+--             information. T

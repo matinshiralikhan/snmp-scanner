@@ -1,0 +1,257 @@
+HM2-MGMTACCESS-MIB DEFINITIONS ::= BEGIN
+
+--
+-- *************************************************************
+-- Hirschmann Management Access MIB
+-- *************************************************************
+--
+
+IMPORTS
+   NOTIFICATION-TYPE,
+   MODULE-IDENTITY, 
+   OBJECT-IDENTITY,
+   OBJECT-TYPE,
+   Integer32               FROM SNMPv2-SMI -- RFC 2578
+   DisplayString,
+   TEXTUAL-CONVENTION,
+   RowStatus               FROM SNMPv2-TC
+   SnmpAdminString         FROM SNMP-FRAMEWORK-MIB
+   InetAddressType,
+   InetAddress,
+   InetPortNumber,
+   InetAddressPrefixLength FROM INET-ADDRESS-MIB
+   hm2ConfigurationMibs,
+   HmEnabledStatus,
+   HmLargeDisplayString      FROM HM2-TC-MIB;
+
+hm2MgmtAccessMib MODULE-IDENTITY
+	LAST-UPDATED "201103160000Z" -- March 16, 2011
+    ORGANIZATION "Hirschmann Automation and Control GmbH"
+    CONTACT-INFO
+        "Postal:     Stuttgarter Str. 45-51
+                     72654 Neckartenzlingen
+                     Germany
+         Phone:      +49 7127 140
+         E-mail:     hac.support@belden.com"
+    DESCRIPTION
+        "Hirschmann Management Access MIB.
+         Copyright (C) 2012. All Rights Reserved."
+    REVISION     "201103160000Z" -- March 16, 2011
+    DESCRIPTION
+         "Initial version."
+    ::= { hm2ConfigurationMibs 25 }
+
+--
+-- *************************************************************
+-- Textual Conventions
+-- *************************************************************
+--
+Hm2RestartAction ::= TEXTUAL-CONVENTION
+			STATUS			current
+			DESCRIPTION		"."
+			SYNTAX			INTEGER {
+										other(1),
+										restart(2)
+									}
+
+Hm2TlsVersions ::= TEXTUAL-CONVENTION
+			STATUS			current
+			DESCRIPTION		"The Transport Layer Security versions available on the device."
+			SYNTAX			BITS {
+									tlsv1-0(0),
+									tlsv1-1(1), -- not implemented
+									tlsv1-2(2)
+								}
+
+Hm2TlsCipherSuites ::= TEXTUAL-CONVENTION
+			STATUS			current
+			DESCRIPTION		"The Transport Layer Security ciphers available on the device."
+			SYNTAX			BITS {
+									tls-rsa-with-rc4-128-sha(0),
+									tls-rsa-with-aes-128-cbc-sha(1),
+									tls-dhe-rsa-with-aes-128-cbc-sha(2),
+									tls-dhe-rsa-with-aes-256-cbc-sha(3),
+									tls-ecdhe-rsa-with-aes-128-cbc-sha(4),
+									tls-ecdhe-rsa-with-aes-256-cbc-sha(5),
+									tls-ecdhe-rsa-with-aes-128-gcm-sha256(6),
+									tls-ecdhe-rsa-with-aes-256-gcm-sha384(7)
+								}
+
+--
+-- *************************************************************
+-- hm2MgmtAccessMib
+-- *************************************************************
+--
+hm2MgmtAccessMibNotifications			OBJECT IDENTIFIER ::= { hm2MgmtAccessMib 0 }
+hm2MgmtAccessMibObjects					OBJECT IDENTIFIER ::= { hm2MgmtAccessMib 1 }
+-- hm2MgmtAccessMibConformance					OBJECT IDENTIFIER ::= { hm2MgmtAccessMib 2 }
+hm2MgmtAccessMibSNMPExtensionGroup 		OBJECT IDENTIFIER ::= { hm2MgmtAccessMib 3 }
+
+--
+-- *************************************************************
+-- hm2MgmtAccessMib groups
+-- *************************************************************
+--
+hm2MgmtAccessSnmpGroup 					OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 1 }
+hm2MgmtAccessWebGroup 					OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 2 }
+hm2MgmtAccessTelnetGroup				OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 3 }
+hm2MgmtAccessSshGroup					OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 4 }
+hm2MgmtAccessPreLoginBannerGroup		OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 5 }
+hm2MgmtAccessCliGroup					OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 6 }
+hm2RestrictedMgmtAccessGroup 			OBJECT IDENTIFIER ::= { hm2MgmtAccessMibObjects 7 }
+
+--
+-- *************************************************************
+-- hm2MgmtAccessSnmp
+-- *************************************************************
+--
+hm2SnmpV1AdminStatus		OBJECT-TYPE
+			SYNTAX HmEnabledStatus
+			MAX-ACCESS	read-write
+			STATUS	current
+			DESCRIPTION
+			"Enables/disables the SNMP version 1 protocol."
+			DEFVAL  { enable }			
+			::= { hm2MgmtAccessSnmpGroup 1 }
+
+hm2SnmpV2AdminStatus 	OBJECT-TYPE
+			SYNTAX HmEnabledStatus
+			MAX-ACCESS	read-write
+			STATUS	current
+			DESCRIPTION
+			"Enables/disables the SNMP version 2c protocol."						
+			DEFVAL  { enable }
+			::= { hm2MgmtAccessSnmpGroup 2 }
+
+hm2SnmpV3AdminStatus 	OBJECT-TYPE
+			SYNTAX HmEnabledStatus
+			MAX-ACCESS	read-write
+			STATUS	current
+			DESCRIPTION
+			"Enables/disables the SNMP version 3 protocol."						
+			DEFVAL  { enable }
+			::= { hm2MgmtAccessSnmpGroup 3 }
+
+hm2SnmpPortNumber  	OBJECT-TYPE
+			SYNTAX	InetPortNumber
+			MAX-ACCESS	read-write
+			STATUS	current
+			DESCRIPTION
+			"The port number of the snmp server.
+			To activate the port number the device
+			has to be restarted.
+            Setting the port to zero is not allowed."						
+			DEFVAL  { 161 }
+			::= { hm2MgmtAccessSnmpGroup 4 }
+
+hm2SnmpOver802AdminStatus OBJECT-TYPE
+			SYNTAX HmEnabledStatus
+			MAX-ACCESS read-write
+			STATUS current
+			DESCRIPTION "Enables/disables SNMP over IEEE 802 networks."
+			DEFVAL { disable }
+			::= { hm2MgmtAccessSnmpGroup 5 }
+			
+hm2SnmpTrapServiceAdminStatus OBJECT-TYPE
+			SYNTAX HmEnabledStatus
+			MAX-ACCESS read-write
+			STATUS current
+			DESCRIPTION "Enables/disables the SNMP trap sending service globally on the device."
+			DEFVAL { enable }
+			::= { hm2MgmtAccessSnmpGroup 6 }
+			
+--
+-- *************************************************************
+-- hm2MgmtAccessWeb
+-- *************************************************************
+--
+
+hm2WebHttpAdminStatus OBJECT-TYPE
+			SYNTAX			 HmEnabledStatus
+			MAX-ACCESS		 read-write
+			STATUS			 current
+			DESCRIPTION
+			"Enables/Disables HTTP access to the device."
+			DEFVAL 		 	{ enable } 
+			::= { hm2MgmtAccessWebGroup 1 }
+		
+hm2WebHttpsAdminStatus OBJECT-TYPE
+			SYNTAX			 HmEnabledStatus
+			MAX-ACCESS		 read-write
+			STATUS			 current
+			DESCRIPTION
+				 "Enables/Disables HTTPS access to the device."
+			 DEFVAL  { enable }	
+			::= { hm2MgmtAccessWebGroup 2 }
+			
+hm2WebHttpPortNumber OBJECT-TYPE
+			SYNTAX	InetPortNumber
+			MAX-ACCESS		 read-write
+			STATUS			 current
+			DESCRIPTION
+			"The port number of the HTTP web server.
+                         Setting the port to zero is not allowed."
+			DEFVAL			 { 80 }
+			::= { hm2MgmtAccessWebGroup 3 }
+					
+hm2WebHttpsPortNumber OBJECT-TYPE
+			SYNTAX	InetPortNumber
+			MAX-ACCESS		 read-write
+			STATUS			 current
+			DESCRIPTION
+			"The port number of the HTTPS web server.
+                         Setting the port to zero is not allowed."
+			DEFVAL { 443 }
+			::= { hm2MgmtAccessWebGroup 4 }	
+
+hm2WebHttpsCertPresent OBJECT-TYPE
+		SYNTAX INTEGER {
+		     pem(1),
+		     none(2)
+		     }
+		MAX-ACCESS  read-only
+		STATUS      current
+		DESCRIPTION
+		             "Indicates what HTTP certificate files are present on the device, if any."
+		::= { hm2MgmtAccessWebGroup 5 }
+
+hm2WebHttpsCertControl OBJECT-TYPE
+     	SYNTAX INTEGER {
+               noop(1),
+               generate(2),
+               delete(3)
+                 }
+	     MAX-ACCESS  read-write
+	     STATUS      current
+	     DESCRIPTION
+                 "Controls HTTPS certificate generation and deletion. Always returns noop(1)."
+     ::= { hm2MgmtAccessWebGroup 6 }
+     
+hm2WebHttpsCertOperStatus OBJECT-TYPE
+        SYNTAX      INTEGER{
+		     		generate(1),
+		     		delete(2),
+		     		none(3)
+		     		}
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+                    "Indicates what key files are currently being generated, if any."
+        ::= { hm2MgmtAccessWebGroup 7 }
+
+hm2WebIntfTimeOut OBJECT-TYPE
+		   SYNTAX Integer32 (0..160)
+		   MAX-ACCESS read-write
+		   STATUS current
+		   DESCRIPTION
+		            "Web interface idle timeout value for this switch in minutes.
+		    	     If the value is set to 0 the idle logout is disabled."
+			DEFVAL { 5 }           
+		   ::= { hm2MgmtAccessWebGroup 8 }
+
+hm2WebTrapEnable  OBJECT-TYPE
+    	SYNTAX      HmEnabledStatus
+    	MAX-ACCESS  read-write
+    	STATUS      current
+    	DESCRIPTION
+            	"Ind

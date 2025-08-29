@@ -1,0 +1,662 @@
+-- *******************************************************************
+-- CISCO-LWAPP-MESH-MIB.my
+-- February,2007 Devesh Pujari
+--   
+-- Copyright (c) 2006-2007, 2010, 2015-2021 by Cisco Systems Inc.
+-- All rights reserved.
+-- *******************************************************************
+
+CISCO-LWAPP-MESH-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Unsigned32,
+    Integer32,
+    Gauge32,
+    NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+    TruthValue,
+    TimeStamp,
+    MacAddress,
+    TimeInterval,
+    RowStatus
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    cLApSysMacAddress,
+    cLApName
+        FROM CISCO-LWAPP-AP-MIB
+    CLDot11Channel
+        FROM CISCO-LWAPP-TC-MIB
+    Unsigned64
+        FROM CISCO-TC
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+-- ********************************************************************
+-- *  MODULE IDENTITY
+-- ********************************************************************
+
+ciscoLwappMeshMIB MODULE-IDENTITY
+    LAST-UPDATED    "202104270000Z"
+    ORGANIZATION    "Cisco Systems Inc."
+    CONTACT-INFO
+            "Cisco Systems,
+            Customer Service
+            Postal: 170 West Tasman Drive
+            San Jose, CA  95134
+            USA
+            Tel: +1 800 553-NETS
+
+            Email: cs-wnbu-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB is intended to be implemented on all those
+        devices operating as Central Controllers (CC) that
+        terminate the Light Weight Access Point Protocol
+        (LWAPP) tunnel from Light-weight  Access Points.
+
+        This MIB represents information used in Wireless Mesh
+        Network. MAP APs associates directly with RAP APs or 
+        with another MAP AP. Each association of AP (MAP-MAP 
+        or RAP-MAP) with another AP forms parent-child 
+        relationship. 
+
+        The deployment of the controller 
+        (referred to as CC in the diagram), mesh nodes 
+        (RAP and MAP) LWAPP APs, client(MS) and NMS appear 
+        as follows.
+
+         +.......+                 +.......+
+         +       +                 +       +
+         +  NMS  +                 +  NMS  +
+         +       +                 +       +
+         +.......+                 +.......+
+            .                         .
+         .    .                     .   .
+        .         .                .        .
+        .            .             .            .
+        +......+     +......+     +......+           +......+
+        +      +     +      +     +      +           +      +
+        +  CC  +     +  CC  +     +  CC  +           +  CC  +
+        +      +     +      +     +      +           +      +
+        +......+     +......+     +......+           +......+
+        ..            .             .                 .
+        ..            .             .                 .
+        .  .            .             .                 .
+        .    .            .             .                 .
+        .      .            .             .                 .
+        .        .            .             .                 .
+        +......+ +......+     +......+      +......+          +......+
+        +      + +      +     +      +      +      +          +      +
+        +  RAP + +  RAP +     +  RAP  +     +  RAP +          +  RAP +
+        +      + +      +     +      +      +      +          +      +
+        +......+ +......+     +......+      +......+          +......+
+        .        .              .             .                 .
+        .        .              .             .                 .
+        .        .              .             .                 .
+        .          .              .             .                 .
+        .           .              .             .                 .
+        +......+ +......+     +......+      +......+          +......+
+        +      + +      +     +      +      +      +          +      +
+        +  MAP + +  MS  +     +  MAP +      +  MAP +          +  MAP +
+        +      + +      +     +      +      +      +          +      +
+        +......+ +......+     +......+      +......+          +......+
+        .                    .                          ..    . 
+        . .                  .                     ..        .
+        .   .                .                  ..            .
+        .     .              .              .                .
+        +......+ +......+     +......+      +......+.         +......+
+        +      + +      +     +      +      +      +          +      +
+        +  MAP + +  MAP +     +  MAP +      +  MAP +          +  MS  +
+        +      + +      +     +      +      +      +          +      +
+        +......+ +......+     +......+      +......+          +......+
+
+
+
+
+        The LWAPP tunnel exists between the controller and
+        the APs. The MNs communicate with the APs through
+        the protocol defined by the 802.11 standard.
+
+        LWAPP APs, upon bootup, discover and join one of the
+        controllers and the controller pushes the 
+        configuration, that includes the WLAN parameters to 
+        the LWAPP APs. 
+        The APs encapsulate all the 802.11 frames from
+        wireless clients inside LWAPP frames and forward
+        the LWAPP frames to the controller.
+
+                           GLOSSARY
+
+        Access Point ( AP )
+
+        An entity that contains an 802.11 medium access
+        control ( MAC ) and physical layer ( PHY ) interface
+        and provides access to the distribution services via
+        the wireless medium for associated clients.
+        LWAPP APs encapsulate all the 802.11 frames in
+        LWAPP frames and sends them to the controller to which
+        it is logically connected.
+
+        Central Controller ( CC )
+
+        The central entity that terminates the LWAPP protocol
+        tunnel from the LWAPP APs. Throughout this MIB,
+        this entity is also referred to as 'controller'.
+
+        Mobile Station ( MS )
+
+        A roaming 802.11 wireless device in a wireless
+        network associated with an access point. Mobile Station
+        and client are used interchangeably. 
+
+        Network Management System ( NMS )
+
+        The station from which the administrator manages the
+        wired and wireless networks.
+
+        Mesh Node
+
+        A mesh node is defined as a physical or logical entity
+        in the mesh network participating in forming the mesh 
+        backhaul. RAP and MAP are two types of mesh nodes 
+        supported in mesh network.
+
+        Root AP (RAP)
+
+        The AP forming the bridge between a wired and a mesh
+        network with an Ethernet interface to the wired 
+        network and a 802.11 radio interface to the mesh 
+        network
+
+        Mesh AP (MAP).
+
+        The AP extending wireless coverage similar to a 
+        repeater in a mesh network and consists of a 802.11 
+        uplink and a 802.11 downlink. On a single-radio 
+        backhaul, both uplink and downlink exist on the same 
+        radio and are logical links only. On a multi-radio 
+        backhaul, they may exist on different radios.
+
+        Mesh Network
+
+        Network starting with the wireless backhaul downlink
+        of the RAP and all the entities below except any 
+        attached network to the Ethernet link of MAPs. A mesh 
+        network below a single RAP is also referred to as a 
+        'Mesh Sector'.A mesh network consists of mesh nodes. 
+        A single mesh network is always augmented to a single 
+        wired network.
+
+        Mesh Link
+
+        A logical 802.11 link between two mesh nodes. A single 
+        link is point-to-point. All point-to-multipoint links 
+        are considered as multiple mesh links. Often referred 
+        to as mesh backhaul link.
+
+        Mesh Backhaul
+
+        A mesh backhaul consists of mesh nodes and mesh links 
+        terminating at a RAP. This necessarily creates a one-
+        to-one relationship between a 'mesh network', 'mesh
+        sector' and a 'mesh backhaul' where these terms can be 
+        used interchangeably.
+
+        SNR
+
+        Signal to Noise ratio on the 802.11 radio.
+
+        Bridged network 
+
+        The bridged network is defined as the network(s)
+        attached to the Ethernet port of any MAP. There can be
+        multiple such networks attached to a single mesh 
+        network.
+
+        Mesh Node Roaming
+
+        A mesh node may change its parent mesh node naturally 
+        when the RF/network condition changes. Child Mesh node 
+        will re-associate and re-authenticate to new parent 
+        mesh node. Mesh Security supports two types of mesh 
+        node roaming.
+           Intra-controller - LWAPP session is not lost.
+           Inter-controller - LWAPP session is lost.
+
+        AMSDU
+
+        Aggregate MAC Service Data Unit. A structure containing 
+        multiple MSDUs, transported within a single (unfragmented)
+        or multiple (fragmented) Data MPDU.
+
+        IDS
+
+        Intrusion Detection Sysytem. A software to detect unwanted
+        attempts at accessing,manipulating, and or disabling of WLC.
+
+                ExtendedUA
+
+        For 1524 APs, it has two 802.11a radios (slot1, slot2) and 
+        one 802.11b/g radio (slot0). This will enable the client 
+        access on 802.11a (slot1) for 152x series mesh access points
+        with two 802.11a radios, where the wireless client association 
+        can be done over the 802.11a radio (slot1). With this feature 
+        we are providing an option to enable/disable backhaul client 
+        on another 802.11a radio (slot2) as well. This implies that 
+        a 152x series mesh access points with two 802.11a radios 
+        can carry both backhaul traffic and 802.11a (slot1, slot2) 
+        client traffic over the same radios.
+
+
+        REFERENCE
+
+        [1] Wireless LAN Medium Access Control ( MAC ) and
+        Physical Layer ( PHY ) Specifications.
+
+        [2] Draft-obara-capwap-lwapp-00.txt, IETF Light 
+        Weight Access Point Protocol"
+    REVISION        "202104270000Z"
+    DESCRIPTION
+        "Added following objects to clMeshProfileTable
+            cLMeshProfileDot11bgBhaulRateDot11axMcsIndex
+            cLMeshProfileDot11bgBhaulRateDot11axSpatialStream
+            cLMeshProfileDot11aBhaulRateDot11axMcsIndex
+            cLMeshProfileDot11aBhaulRateDot11axSpatialStream
+            Deprecated the following compliance groups
+            - ciscoLwappMeshMIBComplianceR03
+            - ciscoLwappMeshProfileConfigGroup
+            Added the following compliance groups
+            - ciscoLwappMeshMIBComplianceR04
+            - ciscoLwappMeshProfileConfigGroupRev1"
+    REVISION        "201904110000Z"
+    DESCRIPTION
+        "Added following scaler object
+        clMeshIsCacEnabled"
+    REVISION        "201809120000Z"
+    DESCRIPTION
+        "Added table clMeshProfileTable
+        Added following objects in clMeshNodeTable
+           clMeshNodeBlockChild
+           clMeshNodeBhaulDataRateType
+           clMeshNodeBhaulDataRate
+           clMeshNodeBhaulDataRateMcsIndex
+           clMeshNodeBhaulDataRateDot11acSpatialStream
+        Added scalar clMeshPskInUseKeyIndex"
+    REVISION        "201706090000Z"
+    DESCRIPTION
+        "Added following objects,
+        clMeshPskKeyProvisionEnable
+        clMeshPskKeyWindowEnable
+        clMeshEthenetBridgingVlanTransparent
+        clMeshRAPDownlinkBackhaul
+
+        Added following table,
+        clMeshAtfStatsTable."
+    REVISION        "201010070000Z"
+    DESCRIPTION
+        "Deprecated clMeshNodeBackhaulDataRate and replaced
+        it with clMeshNodeBHDataRate.
+
+        Deprecated ciscoLwappMeshConfigGroupSup1 and
+        ciscoLwappMeshMIBComplianceR01.
+
+        Added ciscoLwappMeshConfigGroupSup2 and
+        ciscoLwappMeshMIBComplianceR02.
+
+        Modified the description of the notification object,
+        ciscoLwappMeshAbateHighSNR."
+    REVISION        "201003030000Z"
+    DESCRIPTION
+        "Added following new objects to clMeshNodeTable:
+        clMeshNodeChildCount, clMeshNodeBackhaulRadio 
+
+        Added following new objects to ciscoLwappMeshGlobalConfig. 
+        clMeshHighSNRThresholdAbate, 
+        clMeshHighSNRThresholdOnset, 
+        clMeshExcessiveHopCountThreshold, 
+        clMeshExcessiveMapChildThreshold, 
+        clMeshPublicSafetyBackhaulGlobal, 
+        clMeshisAMSDUEnable, 
+        clMeshIsIdsEnable, 
+        clMeshIsDCAChannelsEnable, 
+        clMeshIsExtendedUAEnable ,
+        clMeshIsBDomainChannelsEnable 
+
+        Added following new notifications control objects. 
+        clMeshHighSNRNotifEnabled, 
+        clMeshConsoleLoginNotifEnabled, 
+        clMeshDefaultBridgeGroupNameNotifEnabled, 
+        clMeshExcessiveHopCountNotifEnabled, 
+        clMeshExcessiveChildrenNotifEnabled 
+
+        Added following new notifications. 
+        ciscoLwappMeshDefaultBridgeGroupName, 
+        ciscoLwappMeshExcessiveHopCount, 
+        ciscoLwappMeshExcessiveChildren, 
+        ciscoLwappMeshAbateHighSNR, 
+        ciscoLwappMeshOnsetHighSNR 
+
+        Added following new notification Groups. 
+        ciscoLwappMeshNotifControlGroupSup1 is a supplement to 
+        ciscoLwappMeshNotifControlGroup, 
+
+        ciscoLwappMeshNotifsGroupSup1 is a supplement to 
+        ciscoLwappMeshNotifsGroup. 
+
+        Added ciscoLwappMeshConfigGroupSup1, which deprecates 
+        ciscoLwappMeshConfigGroup.
+
+
+        Added ciscoLwappMeshMIBComplianceR01, which deprecates 
+        ciscoLwappMeshMIBCompliance 
+
+        Deprecated the following object. 
+        clMeshNodePublicSafetyBackhaul"
+    REVISION        "200703090000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 616 }
+
+
+ciscoLwappMeshMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIB 0 }
+
+ciscoLwappMeshMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIB 1 }
+
+ciscoLwappMeshMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIB 2 }
+
+ciscoLwappMeshConfig  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIBObjects 1 }
+
+ciscoLwappMeshGlobalConfig  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIBObjects 2 }
+
+ciscoLwappMeshNeighborsStatus  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIBObjects 3 }
+
+ciscoLwappMeshNotifControlConfig  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIBObjects 4 }
+
+ciscoLwappMeshMIBNotifObjects  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIBObjects 5 }
+
+ciscoLwappMeshGpsObjects  OBJECT IDENTIFIER
+    ::= { ciscoLwappMeshMIBObjects 6 }
+
+-- ********************************************************************
+-- * Mesh Node configuration
+-- ********************************************************************
+
+clMeshNodeTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF ClMeshNodeEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table represents information about the 802.11
+        LWAPP Access Points that have joined the controller
+        as part of a mesh network."
+    ::= { ciscoLwappMeshConfig 1 }
+
+clMeshNodeEntry OBJECT-TYPE
+    SYNTAX          ClMeshNodeEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Each entry represents a conceptual row in this table.
+        An entry is created when MAP joins the controller. 
+        The entry is removed when the mesh node lose their 
+        association with the controller due to loss of 
+        communication with controller or when a mesh node 
+        is reset."
+    INDEX           { cLApSysMacAddress } 
+    ::= { clMeshNodeTable 1 }
+
+ClMeshNodeEntry ::= SEQUENCE {
+        clMeshNodeRole                              INTEGER,
+        clMeshNodeGroupName                         SnmpAdminString,
+        clMeshNodeBackhaul                          INTEGER,
+        clMeshNodeBackhaulDataRate                  Unsigned32,
+        clMeshNodeEthernetBridge                    TruthValue,
+        clMeshNodeEthernetLinkStatus                INTEGER,
+        clMeshNodePublicSafetyBackhaul              TruthValue,
+        clMeshNodeParentMacAddress                  MacAddress,
+        clMeshNodeHeaterStatus                      INTEGER,
+        clMeshNodeInternalTemp                      Integer32,
+        clMeshNodeType                              INTEGER,
+        clMeshNodeHops                              Gauge32,
+        clMeshNodeChildCount                        Gauge32,
+        clMeshNodeBackhaulRadio                     INTEGER,
+        clMeshNodeBHDataRate                        INTEGER,
+        clMeshDaisyChainEnabled                     TruthValue,
+        clMeshPrefParentMacAddress                  MacAddress,
+        clMeshNodeBGNStrictMatch                    TruthValue,
+        clMeshNodeVlanEnabled                       TruthValue,
+        clMeshNodeNativeVlanId                      Unsigned32,
+        clMeshNodePskKeyClear                       TruthValue,
+        clMeshNodeRAPDownlinkBackhaul               INTEGER,
+        clMeshNodeBlockChild                        TruthValue,
+        clMeshNodeBhaulDataRateType                 INTEGER,
+        clMeshNodeBhaulDataRate                     INTEGER,
+        clMeshNodeBhaulDataRateMcsIndex             Unsigned32,
+        clMeshNodeBhaulDataRateDot11acSpatialStream Unsigned32,
+        clMeshNodeBhaulDataRateDot11axSpatialStream Unsigned32
+}
+
+clMeshNodeRole OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        map(1),
+                        rap(2)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the role of mesh AP which has
+        joined the controller. See glossary section above 
+        for detail about MAP and RAP.
+        map - AP is configured as mesh.
+        rap - AP is configured as root." 
+    ::= { clMeshNodeEntry 1 }
+
+clMeshNodeGroupName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..10))
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the group name of the mesh
+        sector. MAP AP will join the mesh sector which has the 
+        same group name configured on RAP AP." 
+    ::= { clMeshNodeEntry 2 }
+
+clMeshNodeBackhaul OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        dot11a(1),
+                        dot11b(2),
+                        dot11g(3)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents 802.11 interface type of the
+        backhaul link. See Mesh Link in glossary section for
+        more detail on backhaul link.
+            dot11a - 802.11a radio is used as backhaul link.
+            dot11b - 802.11b radio is used as backhaul link.
+            dot11g - 802.11g radio is used as backhaul link." 
+    ::= { clMeshNodeEntry 3 }
+
+clMeshNodeBackhaulDataRate OBJECT-TYPE
+    SYNTAX          Unsigned32
+    UNITS           "Kbps"
+    MAX-ACCESS      read-write
+    STATUS          deprecated
+    DESCRIPTION
+        "This object represents the rate at which packets are sent
+        on the backhaul link.  This object has been deprecated 
+        for clMeshNodeBHDataRate." 
+    ::= { clMeshNodeEntry 4 }
+
+clMeshNodeEthernetBridge OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies whether ethernet bridge is
+        enabled or not.
+        A value of 'true' indicates ethernet bridging is enable
+        on this mesh node. A value of 'false indicates ethernet 
+        bridging is not enable on this mesh node. Ethernet bridging 
+        can be enabled on RAP or MAP." 
+    ::= { clMeshNodeEntry 5 }
+
+clMeshNodeEthernetLinkStatus OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        up(1),
+                        down(2)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents whetherthe link is up or down on
+        the ethernet port of the RAP or MAP.
+            up   - ethernet link is up.
+            down - ethernet link is down." 
+    ::= { clMeshNodeEntry 6 }
+
+clMeshNodePublicSafetyBackhaul OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          deprecated
+    DESCRIPTION
+        "4.9Ghz considered to be public safety band and is
+        limited to some service providers. A value of true
+        indicates that 4.9 Ghz can be used on backhaul link 
+        by selecting channel on the 802.11a backhaul radio.
+        Since public safety is now set at the controller level
+        rather then at the AP level, use of this variable is deprecated,
+        and the global setting clMeshPublicSafetyBackhaulGlobal should 
+        be used instead." 
+    ::= { clMeshNodeEntry 7 }
+
+clMeshNodeParentMacAddress OBJECT-TYPE
+    SYNTAX          MacAddress
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the MAC address of a parent
+        mesh node. In case of RAP this object will 
+        return 0000000000000." 
+    ::= { clMeshNodeEntry 8 }
+
+clMeshNodeHeaterStatus OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        on(1),
+                        off(2)
+                    }
+    UNITS           "Percent"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the heater status of the
+        mesh node.
+            on  - heater is in operation
+            off - heater is not operation." 
+    ::= { clMeshNodeEntry 9 }
+
+clMeshNodeInternalTemp OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS           "degree Celsius"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the internal temperature
+        of mesh node in celsius." 
+    ::= { clMeshNodeEntry 10 }
+
+clMeshNodeType OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        indoor(1),
+                        outdoor(2)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the type of mesh node.
+        indoor  - Mesh node which is manufactured to be used 
+                  inside the building. 
+        outdoor - Mesh node which can be used outside building 
+                  in open environment." 
+    ::= { clMeshNodeEntry 11 }
+
+clMeshNodeHops OBJECT-TYPE
+    SYNTAX          Gauge32
+    UNITS           "hops"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the number of hops a MAP mesh node
+        is from RAP. When the clMeshNodeRole is set to 'RAP' this 
+        object will return a value of zero." 
+    ::= { clMeshNodeEntry 12 }
+
+clMeshNodeChildCount OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the number of children MAPs of a RAP or
+        a MAP."
+    DEFVAL          { 0 } 
+    ::= { clMeshNodeEntry 13 }
+
+clMeshNodeBackhaulRadio OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        unknown(1),
+                        dot11bg(2),
+                        dot11a(3)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the type of radio used for backhaul
+        access.
+        unknown (1)  unsupported APs 
+        dot11bg (2)  The value dot11b sets the 802.11b radio as 
+                     backhaul radio 
+        dot11a  (3)  The value dot11a sets the 802.11a radio as 
+                     backhaul radio"
+    DEFVAL          { dot11a } 
+    ::= { clMeshNodeEntry 14 }
+
+clMeshNodeBHDataRate OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        mbps1(1),
+                        mbps2(2),
+                        mbps5point5(3),
+                        mbps6(4),
+                        mbps9(5),
+                        mbps11(6),
+                        mbps12(7),
+                        mbps18(8),
+                        mbps24(9),
+                        mbps36(10),
+                        mbps48(11),
+                        mbps54(12),
+                        auto(13),
+                        htMcs0(14),
+                        htMcs1(15),
+                        htMcs2(16),
+                        htMcs3(17),
+                        htMcs4(18),
+                        htMcs5(19),
+                        htMcs6(20),
+                        htMcs7(21),
+                        h

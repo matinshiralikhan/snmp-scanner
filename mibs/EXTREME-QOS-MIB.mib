@@ -1,0 +1,176 @@
+--/* 
+-- *
+
+-- *
+-- */
+
+-- ################################################################################
+
+EXTREME-QOS-MIB DEFINITIONS ::= BEGIN
+
+        IMPORTS
+                MODULE-IDENTITY FROM SNMPv2-SMI
+        OBJECT-TYPE     FROM SNMPv2-SMI
+                TruthValue      FROM SNMPv2-TC
+        DisplayString   FROM RFC1213-MIB
+        RowStatus       FROM SNMPv2-TC
+        ifIndex                 FROM RFC1213-MIB
+        extremeVlanIfIndex    FROM EXTREME-VLAN-MIB
+                extremeAgent            FROM EXTREME-BASE-MIB;
+
+        extremeQos MODULE-IDENTITY
+                LAST-UPDATED "0007240000Z"
+                ORGANIZATION "Extreme Networks, Inc."
+                CONTACT-INFO "www.extremenetworks.com"
+                DESCRIPTION "Extreme Quality-of-Service objects"
+        ::= { extremeAgent 3 }
+
+    extremeQosCommon    OBJECT IDENTIFIER ::= { extremeQos 1 }
+
+
+    extremeUnitPaceMode OBJECT-TYPE
+                   SYNTAX  INTEGER {
+                        notApplicable(1),
+                        normalEthernet(2),
+                        lowLatency(3)
+        }
+                MAX-ACCESS    read-write
+                STATUS deprecated
+                DESCRIPTION
+                "This object specifies whether the device currently
+                recognises and gives priority treatment to the 
+                forwarding of packets with the PACE(tm) bit set in 
+                their MAC Source Address fields.
+                
+                PACE(tm) mode applies to the whole unit only and
+                is only valid when device is in Ingress QoS mode
+                as specified by extremeQosMode ingress(1). This
+                object will report notApplicable(1) when in 
+                egress(2) mode. Set operations with value
+                notApplicable(1) will be rejected."
+    ::= { extremeQosCommon 1 }                
+
+--
+-- Select QoS Mode
+--
+    extremeQosMode OBJECT-TYPE
+        SYNTAX  INTEGER { ingress(1), egress(2) }
+        MAX-ACCESS  read-write
+        STATUS deprecated
+        DESCRIPTION
+                      "Indicates which QoS mode the device should
+                       use. ingress(1) applies priority-based QoS based 
+                       on the incoming packet's destination IP or MAC
+                       address, 802.1p priority, PACE(tm), Source Port or
+                       VLAN. egress(2) applies priority- and bandwidth-based
+                       QoS based on destination IP or MAC address or VLAN.
+                       See ExtremeWare documentation for further information."
+    ::= { extremeQosCommon 4 }
+
+--
+-- Reset all QoS settings to defaults
+--
+    extremeQosUnconfigure OBJECT-TYPE
+        SYNTAX  TruthValue
+        MAX-ACCESS  read-write
+        STATUS deprecated
+        DESCRIPTION
+                      "Setting this to true will reset all QoS settings
+                        in the device to factory defaults. Reads from this
+                        value return an undefined value."
+    ::= { extremeQosCommon 5 }
+
+
+--
+-- QoS Profile table
+--
+
+    extremeQosProfileTable    OBJECT-TYPE
+        SYNTAX    SEQUENCE OF ExtremeQosProfileEntry
+        MAX-ACCESS  not-accessible
+        STATUS current
+        DESCRIPTION
+            "This table lists QoS profiles."
+        ::= { extremeQosCommon 6 }
+
+    extremeQosProfileEntry    OBJECT-TYPE
+        SYNTAX    ExtremeQosProfileEntry
+        MAX-ACCESS    not-accessible
+        STATUS    current
+        DESCRIPTION
+            "An individual QoS profile Entry."
+        INDEX {extremeQosProfileIndex}
+        ::= {extremeQosProfileTable 1}
+
+    ExtremeQosProfileEntry ::= SEQUENCE {
+                extremeQosProfileIndex          INTEGER,
+                extremeQosProfileName           DisplayString,
+                extremeQosProfileMinBw          INTEGER,
+                extremeQosProfileMaxBw          INTEGER,
+                extremeQosProfilePriority       INTEGER,
+                extremeQosProfileRowStatus      RowStatus
+        }
+
+        extremeQosProfileIndex OBJECT-TYPE
+                SYNTAX  INTEGER (1..65535)
+                MAX-ACCESS    read-create
+                STATUS    current
+                DESCRIPTION
+                        "An index that uniquely identifies an entry in the
+                        qos table."
+                ::= { extremeQosProfileEntry 1}
+
+        extremeQosProfileName OBJECT-TYPE
+                SYNTAX    DisplayString (SIZE (0..127))
+                MAX-ACCESS     read-create
+                STATUS    current
+                DESCRIPTION
+                        "A unique qos profile name."
+                ::= {extremeQosProfileEntry 2}
+
+        extremeQosProfileMinBw  OBJECT-TYPE
+                SYNTAX  INTEGER
+                MAX-ACCESS  read-create
+                STATUS current
+                DESCRIPTION
+                 "The minumum percentage of bandwidth that this queue requires.
+                 The Switch is required to provide the minumum amount of 
+                 bandwidth to the queue. The lowest possible value is 0%."
+                DEFVAL { 0 }
+                ::= {extremeQosProfileEntry 3 }
+
+                
+        extremeQosProfileMaxBw    OBJECT-TYPE
+                SYNTAX    INTEGER
+            MAX-ACCESS  read-create
+                STATUS current
+                DESCRIPTION
+                 "The maximum percentage of bandwidth that this queue is
+                 permitted to use.
+
+                 If a non-default value is set for this object then it negates
+                 any previously set value of extremeQosProfileMaxSustBwBps. In 
+                 In addition, a set operation that supplies non-default values
+                 for both this object and for extremeQosProfileMaxSustBwBps
+                 will be rejected by the agent. In other words, you may supply
+                 either an absolute or a percent limit, not both."
+                DEFVAL { 100 }
+                ::= {extremeQosProfileEntry 4 }
+
+        extremeQosProfilePriority OBJECT-TYPE
+                SYNTAX  INTEGER {
+                                low(1),
+                                lowHi(2),
+                                normal(3),
+                                normalHi(4),
+                                medium(5),
+                                mediumHi(6),
+                                high(7),
+                                highHi(8)
+                }
+                MAX-ACCESS  read-create
+                STATUS current
+                DESCRIPTION
+                        "The level of priority in which this queue will be
+                        serviced by the Switch."
+                ::= {e

@@ -1,0 +1,427 @@
+ALCATEL-IND1-TIMETRA-LDP-MIB DEFINITIONS ::= BEGIN
+                                                                         
+IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, 
+        Unsigned32, Counter32, Gauge32, 
+        IpAddress            
+            FROM SNMPv2-SMI
+
+        MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+            FROM SNMPv2-CONF
+
+        RowStatus, TruthValue, TestAndIncr,
+        TimeStamp, TimeInterval, TEXTUAL-CONVENTION
+            FROM SNMPv2-TC
+        
+        InterfaceIndexOrZero
+            FROM IF-MIB
+
+        timetraSRMIBModules, tmnxSRObjs, tmnxSRNotifyPrefix,
+        tmnxSRConfs
+            FROM ALCATEL-IND1-TIMETRA-GLOBAL-MIB
+
+        vRtrID, vRtrLdpStatus
+            FROM ALCATEL-IND1-TIMETRA-VRTR-MIB
+        
+        TmnxAdminState, TmnxOperState, TPolicyStatementNameOrEmpty, 
+        TmnxServId, TmnxVcType, TmnxVcId,
+        TNamedItemOrEmpty, TmnxVRtrMplsLspID
+            FROM ALCATEL-IND1-TIMETRA-TC-MIB
+                   
+        MplsLdpIdentifier, MplsLsrIdentifier
+            FROM MPLS-LDP-MIB
+
+        ServType, SdpId, TdmOptionsSigPkts, TdmOptionsCasTrunkFraming 
+            FROM ALCATEL-IND1-TIMETRA-SERV-MIB
+
+        TFilterLogId, TFilterID       
+            FROM ALCATEL-IND1-TIMETRA-FILTER-MIB
+        ;
+
+timetraLdpMIBModule MODULE-IDENTITY
+        LAST-UPDATED    "0801010000Z"
+        ORGANIZATION    "Alcatel"
+        CONTACT-INFO    
+            "Alcatel 7x50 Support
+             Web: http://www.alcatel.com/comps/pages/carrier_support.jhtml"
+        DESCRIPTION
+        "The MIB module to manage and provision the Alcatel 7x50 LDP
+        protocol features.
+
+        Copyright 2003-2008 Alcatel-Lucent. All rights reserved.
+        Reproduction of this document is authorized on the condition that
+        the foregoing copyright notice is included.
+
+        This SNMP MIB module (Specification) embodies Alcatel's
+        proprietary intellectual property.  Alcatel retains 
+        all title and ownership in the Specification, including any 
+        revisions.
+
+        Alcatel grants all interested parties a non-exclusive 
+        license to use and distribute an unmodified copy of this 
+        Specification in connection with management of Alcatel 
+        products, and without fee, provided this copyright notice and 
+        license appear on all copies.
+
+        This Specification is supplied 'as is', and Alcatel 
+        makes no warranty, either express or implied, as to the use, 
+        operation, condition, or performance of the Specification."
+--
+--  Revision History
+--
+        REVISION        "0801010000Z"   
+        DESCRIPTION     "Rev 6.0                01 Jan 2008 00:00
+                         6.0 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0701010000Z"   
+        DESCRIPTION     "Rev 5.0                01 Jan 2007 00:00
+                         5.0 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0603160000Z"   
+        DESCRIPTION     "Rev 4.0                16 Mar 2006 00:00
+                         4.0 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0508310000Z"   
+        DESCRIPTION     "Rev 3.0                31 Aug 2005 00:00
+                         3.0 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0501240000Z"   
+        DESCRIPTION     "Rev 2.1                24 Jan 2005 00:00
+                         2.1 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0401150000Z"
+        DESCRIPTION     "Rev 2.0                15 Jan 2004 00:00
+                         2.0 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0308150000Z"
+        DESCRIPTION     "Rev 1.2                15 Aug 2003 00:00
+                         1.2 release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0301200000Z"
+        DESCRIPTION     "Rev 1.0                20 Jan 2003 00:00
+                         1.0 Release of the TIMETRA-LDP-MIB."
+
+        REVISION        "0108010000Z"
+        DESCRIPTION     "Rev 0.1                01 Aug 2001 00:00
+                         Initial version of the TIMETRA-LDP-MIB."
+      
+        ::= { timetraSRMIBModules 8 }
+
+
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--  LDP extensions
+--
+
+tmnxLdpObjs             OBJECT IDENTIFIER ::= { tmnxSRObjs 8 }
+tmnxLdpConformance      OBJECT IDENTIFIER ::= { tmnxSRConfs 8 }
+tmnxLdpNotifyPrefix    OBJECT IDENTIFIER ::= { tmnxSRNotifyPrefix 8 }
+    tmnxLdpNotifications    OBJECT IDENTIFIER ::= { tmnxLdpNotifyPrefix 0 }
+
+
+--
+--      ALCATEL-IND1-TIMETRA-LDP-MIB Textual Conventions
+--
+TmnxLdpKeepAliveFactor ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpKeepAliveFactor specifies the value by which the 
+         keepalive timeout should be divided to give the keepalive 
+         time i.e. the time interval, in seconds, between LDP 
+         Keepalive messages. LDP Keepalive messages are sent to 
+         keep the LDP session from timing out when no other LDP 
+         traffic is being sent between the neighbors."
+    SYNTAX    Unsigned32 (1..255)
+
+TmnxLdpKeepAliveTimeout ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpKeepAliveTimeout specifies the the time interval,
+         in seconds, that LDP waits before tearing down a session.
+         If no LDP messages are exchanged during this time interval,
+         the LDP session is torn down. Generally the keepalive
+         timeout interval should be configured to be 3 times the
+         keepalive time (the time interval between successive LDP 
+         Keepalive messages)."
+    SYNTAX    Unsigned32 (1..65535)
+
+TmnxLdpHelloFactor ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpHelloFactor specifies the value by which the hello
+         timeout should be divided to give the hello time i.e. the 
+         time interval, in seconds, between LDP Hello messages. LDP
+         uses Hello messages to discover neighbors and to detect 
+         loss of connectivity with its neighbors."
+    SYNTAX    Unsigned32 (1..255)
+
+TmnxLdpHelloTimeout ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpHelloTimeout specifies the the time interval, in
+         seconds, that LDP waits before declaring a neighbor to  
+         be down. Hello timeout is local to the system and is sent
+         in the Hello messages to a neighbor. Hello timeout cannot
+         be set to a value that is less than 3 times the hello time." 
+    SYNTAX    Unsigned32 (1..65535)
+
+TmnxLdpBackoffTime ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpBackoffTime specifies the backoff interval (initial 
+         and maximum). 
+         The backoff interval is the time, in seconds, that LDP waits
+         after an LDP session setup has failed before it attempts to
+         setup the session again. After the LDP session startup fails
+         the first time, the backoff interval is set to an initial 
+         value. Thereafter, if session startup fails again the backoff
+         interval increases exponentially until it reaches a maximum
+         value specified by the maximum backoff interval. 
+         If the maximum backoff interval is set to zero (0), then the 
+         backoff interval does not increase exponentially after the 
+         first session startup attempt fails. Instead it remains
+         constant and LDP will keep retrying to establish a session 
+         until it succeeds."
+    SYNTAX    Unsigned32 (0..2592000)
+
+TmnxLdpFECPolicy ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpFECPolicy determines whether the LSR should generate 
+         FECs and which FECs it should generate.
+         
+         system(1) - LDP will distribute label bindings only for the 
+         router's system IP address
+
+         interface(2) - LDP will distribute label bindings for all 
+         LDP interfaces
+
+         all(3) - LDP will distribute label bindings for all prefixes
+         in the routing table
+         
+         none(4) - LDP will not distribute any label bindings."
+    SYNTAX    INTEGER {
+                  system(1),
+                  interface(2),
+                  all(3),
+                  none(4)
+              }
+
+TmnxLdpLabelDistMethod ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpLabelDistMethod describes the label distribution method used.
+             
+         When the value is 'downstreamOnDemand', label bindings are 
+         distributed to the upstream LSR only when a label request message
+         is received.
+
+         When the value is 'downstreamUnsolicited', label bindings are 
+         distributed to the upstream LSR, for each FEC, without requiring
+         a request message for the FEC from the upstream LSR."
+    SYNTAX    INTEGER {
+                  downstreamOnDemand (1),
+                  downstreamUnsolicited (2)
+              }
+
+TmnxLdpAdjacencyType ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpAdjacencyType describes the type of adjacency, either 
+         targeted or link, for a row in the vRtrLdpHelloAdjTable. It 
+         also describes the type of adjacencies in an LDP Session row 
+         in the vRtrLdpSessionTable."
+    SYNTAX    INTEGER {
+                  link(1),
+                  targeted(2),
+                  both(3)
+              }
+
+TmnxVpnId ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION 
+        "TmnxVpnId specifies the value of a VPN (Virtual Private Network)
+         identifier. This is a 10 byte value - the VPN 'type' is stored  
+         in the first two bytes the TmnxVpnId. The next four bytes store
+         an 'AS (Autonomous System) number'. A 'local identifier' for the
+         VPN is stored as the last four bytes."
+    SYNTAX    OCTET STRING (SIZE (10)) 
+
+TmnxLabelStatus ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLabelStatus bit flags specifies the status of an ingress or
+         egress label.
+         
+         Flags marked dummy* are not used and MUST be 0.
+
+         'statusSignalingSupported' - indicates whether status signaling is 
+                       enabled or not.         
+         'inUsePush' - indicates that the label contains valid information 
+                       that is currently being used as a 'push' label.
+         'inUseSwap' - indicates that the label contains valid information 
+                       that is currently being used as a 'swap' label.
+         'inUsePop'  - indicates that the label contains valid information 
+                       that is currently being used as a 'pop' label.
+         'released'  - indicates that the label is in the process of being 
+                       freed. With this flag set, no other flags will be set.
+         'notInUse'  - indicates that the label contains valid information
+                       but is currently not being used possibly because the 
+                       service is temporarily down.
+         'withdrawn' - indicates that the label has not been sent (possibly
+                       due to a mismatch in control word or status signaling)         
+         'controlWord' - indicates that the control word will be signaled"
+    SYNTAX    BITS {
+                  dummyB0 (0),
+                  dummyB1 (1),
+                  statusSignalingSupported (2),
+                  inUsePush (3),
+                  inUseSwap (4),
+                  inUsePop (5),
+                  released (6),
+                  notInUse (7),
+                  withdrawn (8),
+                  controlWord (9)                  
+              }
+
+TmnxLabelSigStatus ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLabelSigStatus specifies the status of the pseudowire and attached 
+         circuit.  The values are defined in 
+         draft-ietf-pwe3-iana-allocation-07.txt."
+    REFERENCE
+        "IETF draft-ietf-pwe3-iana-allocation-07.txt, sections 2,3 and 4"
+    SYNTAX    Unsigned32
+   
+TmnxLdpFECType ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpFECType determines the kind of FEC that the label 
+         mapping, withdraw, release and request messages are 
+         referring to."
+    SYNTAX    INTEGER {
+                  addrWildcard(1),
+                  addrPrefix(2),
+                  addrHost(3),
+                  vll(128),
+                  vpws(129),
+                  vpls(130)
+              }
+
+TmnxLdpFECFlags ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpFECFlags bit flags define the characteristics of FEC.
+         Flags marked dummy* are not used and MUST be 0.
+
+         Flag 'egress':  this node is an egress for this FEC.
+         Flag 'ingress': this node is a potential ingress for this FEC.
+         Flag 'installedSwap': the label for this FEC has been programmed 
+                               as a 'swap' label.
+         Flag 'installedPush': the label for this FEC has been programmed 
+                               as a 'push' label.
+         Flag 'installedPop':  the label for this FEC has been programmed 
+                               as a 'pop' label.
+         Flag 'local':   this FEC is local to this node.
+         Flag 'nextHop': the nextHop for this FEC is known.
+         Flag 'vcSwitching': vcSwitching is enabled for the FEC.
+         Flag 'importTargPolicyRejected': targeted LDP import policy has
+                                          rejected this FEC.
+         Flag 'exportTargPolicyRejected': targeted LDP export policy has
+                                          rejected this FEC."
+
+    SYNTAX    BITS {
+                  dummyB0 (0),
+                  egress (1),
+                  ingress (2),
+                  installedSwap (3),
+                  installedPush (4),
+                  installedPop (5),
+                  local (6),
+                  nextHop (7),
+                  importPolicyRejected (8),
+                  exportPolicyAccepted (9),
+                  installedStaticFec (10),
+                  vcSwitching (11),
+                  importTargPolicyRejected (12),
+                  exportTargPolicyRejected (13)
+              }
+
+TmnxLdpGenOperDownReasonCode ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpGenOperDownReasonCode is an enumerated integer that specifies 
+         the reason that the LDP instance is operationally down."
+    SYNTAX    INTEGER {
+                  operUp (0),             -- Operationally up
+                  adminDown (1),          -- Administratively down
+                  noListenSocket (2),     -- No listen socket
+                  noDiscoverySocket (3),  -- No discovery socket
+                  noRtm (4),              -- No Route Table Manager (RTM)
+                  noTtm (5),              -- No Tunnel Table Manager (TTM)
+                  iomFailure (6),         -- IOM failure
+                  recvFailure (7),        -- Failure while receiving packets
+                  clearDown (8),          -- Clear command in progress
+                  noResources (9),        -- No resources available
+                  systemIpDown (10)       -- System IP interface is 
+                                          -- operationally down
+              } 
+
+TmnxLdpIntTargOperDownReasonCode ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpIntTargOperDownReasonCode is an enumerated integer 
+         that specifies the reason that the LDP interface and targeted peer
+         is operationally down."
+    SYNTAX    INTEGER {
+                  operUp (0),             -- Operationally up
+                  adminDown (1),          -- Administratively down
+                  noListenSocket (2),     -- No listen socket
+                  noDiscoverySocket (3),  -- No discovery socket
+                  noResources (4),        -- No resources available
+                  addrFecDeprogram (5),   -- interface suspended while deprogramming FECs
+                  svcFecDeprogram (6),    -- targeted session suspended while deprogramming FECs
+                  clearDown (7),          -- clear command in progress
+                  instanceDown (8),       -- LDP instance down
+                  interfaceDown (9),      -- LDP interface down
+                  targetIpInvalid (10),   -- Target Peer IP Invalid
+                  interfaceInvalid (11)   -- LDP interface Invalid
+              } 
+
+TmnxLdpFec129Tlv ::= TEXTUAL-CONVENTION
+    STATUS    current
+    DESCRIPTION
+        "TmnxLdpFec129Tlv is a Type-Length-Value (Tlv) that specifies
+         the value encoded as one-byte Type followed by one byte Length
+         followed by the 'Length' size Value used for FEC-129 attribute."
+    SYNTAX    OCTET STRING (SIZE (2..32))
+
+--
+--  The Virtual Router Label Distribution Protocol (LDP) General Table
+--
+
+vRtrLdpGeneralTable    OBJECT-TYPE
+    SYNTAX      SEQUENCE OF VRtrLdpGeneralEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "vRtrLdpGeneralTable has an entry for each virtual router 
+         in the system capable of supporting an instance of the
+         Label Distribution Protocol (LDP)."
+    ::= { tmnxLdpObjs 1 }
+
+vRtrLdpGeneralEntry    OBJECT-TYPE
+    SYNTAX      VRtrLdpGeneralEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents an instance of the Label Distribution
+         Protocol (LDP) for a virtual router in the system. 
+
+         An entry in this table is created by the agent when vRtrLdpStatus
+         in the vRtrConfTable is set to 'create'. 
+         The entry is destroyed when vRtrLdpStatus is set to 'delete' but
+         only if vRtrLdpGenAdminState has a value of 'outOfService'."
+    INDEX { vRtrID }
+ 

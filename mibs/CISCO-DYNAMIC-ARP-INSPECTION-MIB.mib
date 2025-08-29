@@ -1,0 +1,303 @@
+-- *****************************************************************
+-- CISCO-DYNAMIC-ARP-INSPECTION-MIB
+--
+-- October 2003, Edward Pham
+--
+-- Copyright (c) 2003, 2009, 2011 by cisco Systems, Inc.
+-- All rights reserved.
+-- *****************************************************************
+
+CISCO-DYNAMIC-ARP-INSPECTION-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, 
+    Gauge32,
+    Unsigned32,
+    Counter32,
+    OBJECT-TYPE
+        FROM SNMPv2-SMI
+
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+
+    TruthValue,
+    MacAddress,
+    DateAndTime,
+    StorageType,
+    RowStatus
+        FROM SNMPv2-TC
+
+    ifIndex,
+    InterfaceIndexOrZero
+        FROM IF-MIB
+
+    InetAddressType,
+    InetAddress
+        FROM INET-ADDRESS-MIB
+
+    VlanIndex
+        FROM Q-BRIDGE-MIB
+
+    VlanIndexOrZero
+        FROM CISCO-PRIVATE-VLAN-MIB
+
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+ciscoDynamicArpInspectionMIB MODULE-IDENTITY
+    LAST-UPDATED "201103210000Z"
+    ORGANIZATION "Cisco Systems, Inc."
+    CONTACT-INFO
+        "        Cisco Systems
+                 Customer Service
+
+         Postal: 170 W Tasman Drive
+                 San Jose, CA 95134
+                 USA
+
+            Tel: +1 800 553-NETS
+
+         E-mail: cs-lan-switch-snmp@cisco.com"
+    DESCRIPTION
+        "The MIB module is for configuration of Dynamic ARP Inspection 
+         feature. Dynamic ARP Inspection is a security mechanism which
+         validate ARP packets seen on access ports." 
+    REVISION    "201103210000Z"
+    DESCRIPTION
+         "Add the following groups:
+         - cdaiLoggingConfigGroup.
+         - cdaiLogBufferGroup.
+         - cdaiLogBufferActionGroup.
+         - cdaiAddressValidationGroup.
+         - cdaiVlanCfgGroup.
+         - cdaiVlanArpProbeGroup.
+         - cdaiVlanStatisticsGroup.
+         - cdaiVlanExtStatisticsGroup."
+    REVISION    "200310291500Z"
+    DESCRIPTION
+        "Initial revision of this MIB module."
+    ::= { ciscoMgmt 374 } 
+
+cdaiMIBNotifs
+    OBJECT IDENTIFIER ::= { ciscoDynamicArpInspectionMIB 0 }
+cdaiMIBObjects
+    OBJECT IDENTIFIER ::= { ciscoDynamicArpInspectionMIB 1 }
+cdaiMIBConformance
+    OBJECT IDENTIFIER ::= { ciscoDynamicArpInspectionMIB 2 }
+
+cdaiGlobal
+    OBJECT IDENTIFIER ::= { cdaiMIBObjects 1 }
+cdaiVlan
+    OBJECT IDENTIFIER ::= { cdaiMIBObjects 2 }
+cdaiInterface
+    OBJECT IDENTIFIER ::= { cdaiMIBObjects 3 }
+cdaiStatistics
+    OBJECT IDENTIFIER ::= { cdaiMIBObjects 4 }
+
+
+--
+-- The Global group  
+-- 
+
+cdaiLoggingEnable  OBJECT-TYPE
+    SYNTAX        TruthValue
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        "This object indicates whether the Dynamic ARP Inspection
+        logging is enabled on the device.
+
+        If this object is set to 'true', Dynamic ARP Inspection
+        logging is enabled.
+
+        If this object is set to 'false', Dynamic ARP Inspection
+        logging is disabled."
+    ::= { cdaiGlobal 1 }
+
+cdaiAddressValidate  OBJECT-TYPE
+    SYNTAX        BITS {
+                      srcMacAddress(0),
+                      dstMacAddress(1),
+                      ip(2),
+                      ipAllowZeros(3)
+                  }
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        "This object specifies address validation criteria 
+        used by Dynamic ARP Inspection feature. 
+
+        'srcMacAddress' indicates that source MAC address in
+        ethernet header is checked against the sender MAC address
+        in ARP packet. When this bit is on, packets with different
+        MAC addresses are classified as invalid packets and are
+        dropped. This checking is done for both ARP request and
+        ARP response packet.
+
+        'dstMacAddress' indicates that the destination MAC address
+        in ethernet header is checked against the target MAC address
+        in ARP packet. When this bit is on, packets with different
+        addresses are classified as invalid packets and are dropped.
+        This checking is done for ARP response packet only. 
+
+        'ip' indicates that the IP addresses in ARP packet are checked
+        for invalid or unexpected IP addresses. Addresses such as 
+        0.0.0.0, 255.255.255.255 and all IP multicast addresses are
+        considered invalid. When this bit is on, both the sender
+        and target IP addresses in the ARP packet are checked. This
+        checking is done for both ARP request and response packet.  
+  
+        'ipAllowZeros' works the same as 'ip' but address 0.0.0.0
+        is allowed. 
+
+        'ip' and 'ipAllowZeros' are mutually exclusive."
+    ::= { cdaiGlobal 2 }
+
+cdaiLogBufferSize  OBJECT-TYPE
+    SYNTAX        Unsigned32 
+    UNITS         "entries"
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        "This object specifies the size of the logging buffer."
+    ::= { cdaiGlobal 3 }
+
+cdaiLoggingRate  OBJECT-TYPE
+    SYNTAX        Unsigned32 
+    UNITS         "entries"
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        "This object specifies the maximum number of logging entries 
+        will be logged during the time period denoted by
+        cdaiLoggingInterval object for system message generation purpose.
+        Zero value indicates that entry is placed in the log buffer, 
+        but a system message is not generated."
+    ::= { cdaiGlobal 4 }
+
+cdaiLoggingInterval  OBJECT-TYPE
+    SYNTAX        Unsigned32 
+    UNITS         "seconds"
+    MAX-ACCESS    read-write
+    STATUS        current
+    DESCRIPTION
+        "This object specifies the logging interval for system
+         message generation purpose. Zero value indicates that 
+         system message is immediately generated (and the log 
+         buffer is always empty). Value of this object and value
+         of cdaiLoggingRate object cannot be zero at the same time." 
+    ::= { cdaiGlobal 5 }
+
+cdaiLogBufferAction OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        none(1),
+                        clear(2)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This objects specifies the action can be taken with
+        respect to logging buffer. 
+
+        'none' indicates that no operation is performed. This
+        object always return value 'none' when read.
+
+        'clear' indicates that all entries in cdaiLoggingBufferTable
+        will be cleared."
+    ::= { cdaiGlobal 6 }
+
+--
+--  The Dynamic ARP Inspection Logging Buffer Table
+--
+
+cdaiLogBufferTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF CdaiLogBufferEntry
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION
+        "A table provides the information of logged ARP flows 
+         for system message generation." 
+    ::= { cdaiGlobal 7 }
+ 
+cdaiLogBufferEntry OBJECT-TYPE
+    SYNTAX       CdaiLogBufferEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION
+        "A row instance contains logged ARP flow data for system
+         message generation. Entries in the log are cleared once
+         system messages are generated on their behalf. A special
+         entry will be populated for accounting drops of all flows
+         that result in exceeding the number of entries of the log
+         buffer. Special entry only contains packets counter and
+         timestamps information. The rest of its fields are 
+         irrelevant."
+    INDEX { cdaiLogBufferIndex }
+    ::= { cdaiLogBufferTable 1 }
+
+CdaiLogBufferEntry ::= SEQUENCE {
+    cdaiLogBufferIndex              Unsigned32,
+    cdaiLogBufferInterface          InterfaceIndexOrZero,
+    cdaiLogBufferVlan               VlanIndexOrZero,
+    cdaiLogBufferSenderMacAddress   MacAddress,
+    cdaiLogBufferSenderAddressType  InetAddressType,
+    cdaiLogBufferSenderIpAddress    InetAddress,
+    cdaiLogBufferReason             INTEGER,
+    cdaiLogBufferLastUpdate         DateAndTime,
+    cdaiLogBufferPacketsCount       Gauge32 
+}
+ 
+cdaiLogBufferIndex OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..65535) 
+    MAX-ACCESS  not-accessible 
+    STATUS      current
+    DESCRIPTION
+        "This object uniquely identifies a logged ARP flow in the buffer."
+    ::= { cdaiLogBufferEntry 1 }
+
+cdaiLogBufferInterface OBJECT-TYPE
+    SYNTAX      InterfaceIndexOrZero 
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the interface which sent the logged
+         ARP flow. Zero value indicates the special entry." 
+    ::= { cdaiLogBufferEntry 2 }
+
+cdaiLogBufferVlan OBJECT-TYPE
+    SYNTAX      VlanIndexOrZero 
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the VLAN number which the logged
+         ARP flow belongs to. Zero value indicates the special entry." 
+    ::= { cdaiLogBufferEntry 3 }
+
+cdaiLogBufferSenderMacAddress OBJECT-TYPE
+    SYNTAX      MacAddress 
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the sender MAC address of the logged
+         ARP flow. All zeros MAC address value indicates the
+         special entry." 
+    ::= { cdaiLogBufferEntry 4 }
+
+cdaiLogBufferSenderAddressType OBJECT-TYPE
+    SYNTAX      InetAddressType 
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the sender Internet address type 
+         of the logged ARP flow." 
+    ::= { cdaiLogBufferEntry 5 }
+
+cdaiLogBufferSenderIpAddress OBJECT-TYPE
+    SYNTAX      InetAddress 
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION

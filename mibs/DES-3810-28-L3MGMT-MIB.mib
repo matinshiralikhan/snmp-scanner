@@ -1,0 +1,391 @@
+-- *****************************************************************************
+-- DES-3810-28-L3MGMT-MIB
+-- *****************************************************************************
+--
+-- Version 1.09, 2011/11/08, King Cao
+-- Description:
+-- [Modification]
+-- 1.Add swL3RelayDnsCtrlHostTable to support IPv6 record for DNS relay function.
+--
+-- Version 1.08 2011/04/25, Dinah Zhou
+-- Description:
+-- [Modification]
+-- 1.Add swL3OspfDefInfoOrigMgmt to support ospf default information orgination.
+--
+-- Version 1.07 2011/01/11, King Cao
+-- Description:
+-- [Modification]
+-- 1.Add swL3LoopBackIpCtrlTable to support loopback IP interface.
+--
+-- Version 1.06 2010/8/25, Kevin Wang
+-- Description:
+-- [Modification]
+-- 1.Modify objects: swL3ospfIfType, swL3ospfIfTransitDelay, swL3ospfIfRetransInterval,
+--   swL3ospfIfPollInterval,swL3ospfIfMulticastForwarding, swL3ospfIfDemand, 
+--   swL3ospfVirtIfTransitDelay swL3ospfVirtIfRetransInterval to 
+--   read-only.
+-- 2.Remove value bgp in route redistribute.
+-- 3.Remove objects: swL3OspfECMPIpDestination,swL3OspfECMPIpSource,
+--   swL3OspfECMPCrcLow,swL3OspfECMPCrcHigh,swL3OspfECMPTCPorUDPport.
+--
+-- Version 1.05 2010/7/13, Kevin Wang
+-- Description:
+-- [Modification]
+-- 1.Add swL3DevMgmt, swL3OspfLsdbMgmt, swL3VrrpOperMgmt, swL3RoutePreference
+--   and swL3OspfECMPMgmt.
+--
+-- Version 1.04 2009/11/26, Carl Zeng
+-- Description:
+-- [Modification]
+-- 1.Modify swL3IpStaticRouteTable swL3IpStaticRouteNextHop node description
+--   for support null0 route;
+-- 2.Add two new status(active, inActive) and modify description in the
+--   swL3IpStaticRouteTable swL3IpStaticRouteStatus.
+--
+-- Version 1.03 2009/09/25, Carl Zeng
+-- Description:
+-- [Modification]
+-- 1.Add object swL3IpCtrlIpv4AdminState
+-- 2.Add object swL3IpCtrlIpv6AdminState
+--
+-- Version 1.02 2009/09/04, Carl Zeng
+-- Description:
+-- [Modification]             
+-- 1.modify object swL3IpCtrlLocalProxyArp in swL3IpCtrlTable, change access level
+--   from read-create to read-write.
+--
+-- Version 1.01 2009/07/27, Phoenix XIe
+-- Description:
+-- [Modification]             
+-- 1.Add object swL3IpCtrlLocalProxyArp in swL3IpCtrlTable.
+--
+-- Version 1.00
+-- 2009/6/29 
+--
+-- *****************************************************************************
+
+
+DES-3810-28-L3MGMT-MIB DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        Counter32,MODULE-IDENTITY,OBJECT-TYPE,IpAddress,
+        NOTIFICATION-TYPE, Integer32,Unsigned32
+                                                  			FROM SNMPv2-SMI
+        PhysAddress,TruthValue,DisplayString,RowStatus,MacAddress,TimeStamp       
+        							        FROM SNMPv2-TC
+        Ipv6Address			  				FROM IPV6-TC
+        des3810-28	    	 		        FROM SW3810PRIMGMT-MIB
+		TOSType, Metric, AreaID, RouterID,UpToMaxAge,
+        HelloRange, PositiveInteger, Status, DesignatedRouterPriority
+        										  FROM OSPF-MIB
+        InterfaceIndex                   		  FROM IF-MIB
+        InetAddressType, InetAddress      	          FROM INET-ADDRESS-MIB;
+
+    swL3MgmtMIB MODULE-IDENTITY
+	    LAST-UPDATED "201111080000Z"
+	    ORGANIZATION " "
+	    CONTACT-INFO
+	        "http://support.dlink.com"
+	    DESCRIPTION
+		    "The Structure of Layer 3 Network Management Information for the
+		    proprietary enterprise."
+        ::= { des3810-28 3 }
+
+    NodeAddress             ::= OCTET STRING (SIZE(6))
+    NetAddress              ::= OCTET STRING (SIZE(4))
+
+    swL3DevMgmt             OBJECT IDENTIFIER ::= { swL3MgmtMIB 1 }
+    swL3IpMgmt              OBJECT IDENTIFIER ::= { swL3MgmtMIB 2 }
+    swL3RelayMgmt           OBJECT IDENTIFIER ::= { swL3MgmtMIB 3 }
+	swL3OspfLsdbMgmt        OBJECT IDENTIFIER ::= { swL3MgmtMIB 13 }
+	swL3VrrpOperMgmt        OBJECT IDENTIFIER ::= { swL3MgmtMIB 14 }
+--    swL3RoutePreference	    OBJECT IDENTIFIER ::= { swL3MgmtMIB 9 }
+    
+    swL3IpCtrlMgmt          OBJECT IDENTIFIER ::= { swL3IpMgmt 1 }
+    swL3IpFdbMgmt           OBJECT IDENTIFIER ::= { swL3IpMgmt 2 }
+--    swL3IpFilterMgmt        OBJECT IDENTIFIER ::= { swL3IpMgmt 3 }
+
+ 
+--    swL3RelayBootpMgmt      OBJECT IDENTIFIER ::= { swL3RelayMgmt 2 }
+    swL3RelayDnsMgmt        OBJECT IDENTIFIER ::= { swL3RelayMgmt 3 }
+	swL3OspfECMPMgmt       OBJECT IDENTIFIER ::= { swL3MgmtMIB 15 }
+    
+    -- ****************************************************************************
+-- Textual Conventions
+-- ****************************************************************************
+
+	
+ VrId ::= TEXTUAL-CONVENTION
+     STATUS       current
+     DESCRIPTION
+         "A number which, along with an interface index (ifIndex),
+         serves to uniquely identify a virtual router on a given VRRP
+         router. A set of one or more associated addresses is assigned
+         to a VRID."
+     SYNTAX      Integer32 (1..255)
+
+-- ********************************************************************
+--  swL3DevMgmt             OBJECT IDENTIFIER ::= { swL3MgmtMIB 1 }
+-- ********************************************************************
+
+    swL3DevCtrl             OBJECT IDENTIFIER ::= { swL3DevMgmt 1 }
+
+    swL3DevCtrlRIPState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+           "This object indicates if the Routing Information Protocol (RIP) 
+           version 2 function is enabled or disabled."
+       ::= { swL3DevCtrl 1 }
+        
+    swL3DevCtrlOSPFState OBJECT-TYPE
+        SYNTAX  INTEGER {
+             other(1),
+              disabled(2),
+              enabled(3)
+              }
+       MAX-ACCESS  read-write
+       STATUS  current
+       DESCRIPTION
+           "This object indicates OSPF protocol is enabled or disabled."
+       ::= { swL3DevCtrl 2 }
+        
+--   swL3DevCtrlDVMRPState OBJECT-TYPE
+--        SYNTAX  INTEGER {
+--              other(1),
+--              disabled(2),
+--              enabled(3)
+--              }
+--       MAX-ACCESS  read-write
+--       STATUS  current
+--      DESCRIPTION
+--           "This object indicates if the DVMRP protocol is enabled or disabled."
+--      ::= { swL3DevCtrl 3 }
+        
+
+--  swL3DevCtrlPIMDMState OBJECT-TYPE
+--       SYNTAX  INTEGER {
+--              other(1),
+--              disabled(2),
+--              enabled(3)
+--              }
+--       MAX-ACCESS  read-write
+--      STATUS  current
+--       DESCRIPTION
+--           "This object indicates if the PIM-DM protocol is enabled or disabled."
+--       ::= { swL3DevCtrl 4 }
+
+    swL3DevCtrlVRRPState OBJECT-TYPE
+       SYNTAX  INTEGER {
+             other(1),
+             disabled(2),
+              enabled(3)
+             }
+       MAX-ACCESS  read-write
+       STATUS  current
+       DESCRIPTION
+           "This object indicates VRRP protocol is enabled or disabled."
+       ::= { swL3DevCtrl 5 }
+
+    swL3DevCtrlVrrpPingState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               other(1),
+               disabled(2),
+               enabled(3)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object indicates VRRP protocol  Ping is enabled or disabled."
+        ::= { swL3DevCtrl 6 }
+-- ********************************************************************
+--  swL3IpCtrlMgmt        OBJECT IDENTIFIER ::= { swL3IpMgmt 1 }
+-- ********************************************************************
+
+--    swL3IpCtrlIpv4State OBJECT-TYPE
+--        SYNTAX  INTEGER {
+--               enabled(1),
+--               disabled(2)
+--               }
+--        MAX-ACCESS  read-write
+--        STATUS  current
+--        DESCRIPTION
+--            "This object indicates the IPv4 function state of the device."
+--        ::= { swL3IpCtrlMgmt 1 }
+
+--    swL3IpCtrlIpv6State OBJECT-TYPE
+--        SYNTAX  INTEGER {
+--               enabled(1),
+--               disabled(2)
+--               }
+--        MAX-ACCESS  read-write
+--        STATUS  current
+--        DESCRIPTION
+--            "This object indicates the IPv6 function state of the device."
+--        ::= { swL3IpCtrlMgmt 2 }
+                
+    swL3IpCtrlTable OBJECT-TYPE
+        SYNTAX  SEQUENCE OF SwL3IpCtrlEntry
+        MAX-ACCESS  not-accessible
+        STATUS  current
+        DESCRIPTION
+            "This table contain IP interface information."
+        ::= { swL3IpCtrlMgmt 3 }
+
+    swL3IpCtrlEntry OBJECT-TYPE
+        SYNTAX  SwL3IpCtrlEntry
+        MAX-ACCESS  not-accessible
+        STATUS  current
+        DESCRIPTION
+            "A list of information about a specific IP interface."
+        INDEX  { swL3IpCtrlInterfaceName }
+        ::= { swL3IpCtrlTable 1 }
+
+    SwL3IpCtrlEntry ::= 
+        SEQUENCE {
+            swL3IpCtrlInterfaceName
+                DisplayString,
+            swL3IpCtrlIfIndex
+                INTEGER,
+	    swL3IpCtrlIpAddr
+                IpAddress,
+            swL3IpCtrlIpSubnetMask
+                IpAddress,
+            swL3IpCtrlVlanName
+                DisplayString,
+            swL3IpCtrlProxyArp
+                INTEGER, 
+            swL3IpCtrlSecondary
+                TruthValue,                   
+            swL3IpCtrlMode
+                INTEGER,
+            swL3IpCtrlAdminState
+                INTEGER,    
+            swL3IpCtrlIpv4AdminState
+                INTEGER,
+--            swL3IpCtrlIpv4OperState
+--                INTEGER,    
+            swL3IpCtrlIpv6AdminState
+                INTEGER,
+--            swL3IpCtrlIpv6OperState
+--                INTEGER, 
+            swL3IpCtrlIpv6LinkLocalAddress
+            	Ipv6Address,
+            swL3IpCtrlIpv6LinkLocalPrefixLen
+                INTEGER,                   
+            swL3IpCtrlState
+                RowStatus,
+            swL3IpCtrlIpv6LinkLocalAutoState
+            	INTEGER,
+            swL3IpCtrlLocalProxyArp
+                INTEGER       
+        }
+        
+    swL3IpCtrlInterfaceName OBJECT-TYPE
+        SYNTAX  DisplayString (SIZE (1..12))
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "This object indicates the name of the IP interface."
+        ::= { swL3IpCtrlEntry 1 }
+
+    swL3IpCtrlIfIndex OBJECT-TYPE
+        SYNTAX  INTEGER (0..65535)
+        MAX-ACCESS  read-only
+        STATUS  current
+        DESCRIPTION
+            "This object uniquely identifies the IP interface number in the
+            swL3IpCtrlTable."
+        ::= { swL3IpCtrlEntry 2 }
+        
+    swL3IpCtrlIpAddr OBJECT-TYPE
+        SYNTAX  IpAddress
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "The IP address of the interface. This object only can take the
+            value of the unicast IP address."
+        ::= { swL3IpCtrlEntry 3 }
+        
+    swL3IpCtrlIpSubnetMask OBJECT-TYPE
+        SYNTAX  IpAddress
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "The IP net mask for this interface."
+        ::= { swL3IpCtrlEntry 4 }
+
+    swL3IpCtrlVlanName OBJECT-TYPE
+        SYNTAX  DisplayString (SIZE (0..32))
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object indicates the IP control entry's VLAN name. The 
+            VLAN name in each entry must be unique in the IP Control Table."
+        ::= { swL3IpCtrlEntry 5 }
+
+    swL3IpCtrlProxyArp OBJECT-TYPE
+        SYNTAX  INTEGER {
+               enabled(1),
+               disabled(2)
+               }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object indicates enable/disable of the proxy ARP function for IPv4."
+        ::= { swL3IpCtrlEntry 6 }
+
+    swL3IpCtrlSecondary OBJECT-TYPE
+        SYNTAX  TruthValue
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "When this is true(1), the IP address is the secondary IP.  When
+            false(2), the IP address is the primary IP."
+        ::= { swL3IpCtrlEntry 7 }
+                
+    swL3IpCtrlMode OBJECT-TYPE
+        SYNTAX  INTEGER {
+                other(1),
+                bootp(3),
+                dhcp(4)
+                }                
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "This object indicates the IP operation mode. 
+
+            other(1) - This entry is currently in use but the conditions under 
+                which it will remain are determined by each of the following values.
+            bootp(3) -  The IP address will be set automatically from a BOOTP
+                server.
+            dhcp(4) - The IP address will be set automatically from a DHCP
+                server."
+        ::= { swL3IpCtrlEntry 8 }
+
+    swL3IpCtrlAdminState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               enabled(1),
+               disabled(2)
+                }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "The state of the IP interface."
+        ::= { swL3IpCtrlEntry 9 }
+
+    swL3IpCtrlIpv4AdminState OBJECT-TYPE
+        SYNTAX  INTEGER {
+               enabled(1),
+               disabled(2)
+                }
+        MAX-ACCESS  read-write
+        STATUS  current
+        DESCRIPTION
+            "The IPv4 admin state of the IP interface. The default state is determined by project.
+             This state will only be effective when the swL3IpCtrlAdminState is enabl

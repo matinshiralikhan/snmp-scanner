@@ -1,0 +1,1429 @@
+--
+--
+-- ACMEPACKET1-ENVMON-MIB: Acme Packet Environmental Monitor MIB file
+--
+-- February 2004
+--
+----------------------------------------------------------------------
+ACMEPACKET2-ENVMON-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+        Gauge32, Integer32, TimeTicks, Integer32, Unsigned32, Counter32, IpAddress
+                FROM SNMPv2-SMI
+                InetAddress, InetAddressType, InetAddressPrefixLength
+          --,InetVersion
+          --,InetZoneIndex 
+                                        FROM INET-ADDRESS-MIB
+        TEXTUAL-CONVENTION, DisplayString, TruthValue
+                FROM SNMPv2-TC
+        MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+                FROM SNMPv2-CONF
+        acmepacketMgmt
+                FROM ACMEPACKET-SMI
+        ApHardwareModuleFamily, ApRedundancyState, ApPhyPortType,
+	ApPresence
+                FROM ACMEPACKET-TC;
+
+apSystemManagementModule    MODULE-IDENTITY
+           LAST-UPDATED     "200710051200Z"
+           ORGANIZATION     "Acme Packet, Inc"
+           CONTACT-INFO
+            "   Customer Service
+            Postal: Acme Packet, Inc
+                71 Third Avenue 
+                Burlington, MA 01803
+                US
+                Tel:    1-781-328-4400
+            E-mail: support@acmepacket.com"
+        DESCRIPTION
+            " The system management MIB for Acme Packet,
+            now includes statistical data for session agents."
+           REVISION     "2501041200Z"
+        DESCRIPTION
+            " The system management MIB for Acme Packet"
+           REVISION     "0301061200Z"
+        DESCRIPTION
+            " Obsoleted two incorrect statistcs fields,
+            abSigRealmStatsAverageLatency and 
+            apSigRealmStatsMaxLatency"
+           REVISION     "0707111200Z"
+        DESCRIPTION
+            " Added RFactor, media supervision timer and h248 
+            control association traps"
+        ::= { acmepacketMgmt 2 }
+
+
+apEnvMonModule MODULE-IDENTITY
+        LAST-UPDATED    "200611080000Z"
+        ORGANIZATION    "Acme Packet, Inc"
+        CONTACT-INFO    "       Customer Service
+                        Postal: Acme Packet, Inc
+                                71 Third Ave
+                                Burlington, MA 01803        
+                                USA
+                        Phone : 1-781-328-4400
+                        E-mail: support@acmepacket.com"
+        DESCRIPTION
+                "The MIB module to describe the status of the Environmental
+                Monitor on the devices."
+        ::= {acmepacketMgmt 3}
+
+apSysMgmtMIBObjects  OBJECT IDENTIFIER  ::= { apSystemManagementModule 1 }
+
+apSysMgmtNotificationObjects OBJECT IDENTIFIER ::= { apSystemManagementModule 2 }    
+
+
+-- Textual Conventions
+SysMgmtPercentage ::= TEXTUAL-CONVENTION
+--  DISPLAY_HINT "d"
+    STATUS       current
+    DESCRIPTION
+        "This value is percentage. For example, if the value from 
+        GETs is 15, which means 15%, or 0.15."
+    SYNTAX         Integer32 (0..100)
+
+ApSessionAgentStatusOptions ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+            "Possibilities for the status of Session-Agent"
+    SYNTAX  INTEGER {
+            disabled(0),
+            outOfService(1),
+            standby(2),
+            inService(3),
+            constraintsViolation(4),
+                        inServiceTimedOut(5),
+            oosprovisionedresponse(6)
+            }
+
+ApSessionAgentType ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "Possible types of the Session-Agent"
+    SYNTAX  INTEGER {
+            sip(1),
+            h323(2)
+            }
+
+ApNetMgmtCtrlType ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "Possible types of the Network Management Control"
+    SYNTAX  INTEGER {
+            gap-rate(1),
+            gap-percent(2),
+            priority(3)
+            }
+
+ApSipInterfaceStatusOptions ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "Possibilities for the status of Sip-Interface"
+    SYNTAX  INTEGER {
+            inService(3),
+            constraintsViolation(4)
+            }
+
+ApSigRealmStatusOptions ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "Possibilities for the status of Realm"
+    SYNTAX  INTEGER {
+            inService(3),
+            constraintsViolation(4),
+            callLoadReduction(7)
+            }
+
+-- Acme Packet System Management Global Group
+
+apSysMgmtMIBGeneralObjects OBJECT IDENTIFIER ::= {apSysMgmtMIBObjects 1}
+
+apSysCPUUtil        OBJECT-TYPE
+        SYNTAX          SysMgmtPercentage 
+        MAX-ACCESS      read-only
+        STATUS      current
+    DESCRIPTION
+                "The percentage of total CPU utilization measured in 1 second."
+    ::= { apSysMgmtMIBGeneralObjects 1 }
+
+apSysMemoryUtil     OBJECT-TYPE
+    SYNTAX          SysMgmtPercentage 
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+        "The percentage of Memory utilization"
+    ::= { apSysMgmtMIBGeneralObjects 2 }
+
+apSysHealthScore    OBJECT-TYPE
+        SYNTAX          SysMgmtPercentage 
+        MAX-ACCESS      read-only
+        STATUS      current
+        DESCRIPTION
+            "System health percentage. 100, which understands
+        as 100%, is healthiest."
+    ::= { apSysMgmtMIBGeneralObjects 3 }
+
+apSysRedundancy     OBJECT-TYPE
+        SYNTAX          ApRedundancyState
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+            "In redundancy set, one SD is active, one is standby. 
+        If there is no redundancy set, the value is 'other(3)'. "
+    ::= { apSysMgmtMIBGeneralObjects 4 }
+
+apSysGlobalConSess  OBJECT-TYPE
+    SYNTAX          Integer32
+        UNITS       "sessions"
+        MAX-ACCESS      read-only
+        STATUS            current
+        DESCRIPTION
+            "The total instant number of Global Concurrent Sessions 
+        at the moment."
+    ::= { apSysMgmtMIBGeneralObjects 5 }
+
+apSysGlobalCPS      OBJECT-TYPE
+    SYNTAX          Integer32
+        UNITS       "calls"
+        MAX-ACCESS      read-only
+        STATUS            current
+        DESCRIPTION
+          "The number of global call per second. This is an instant value."
+    ::= { apSysMgmtMIBGeneralObjects 6 }
+
+apSysNATCapacity    OBJECT-TYPE
+      SYNTAX            SysMgmtPercentage 
+      MAX-ACCESS        read-only
+      STATUS            current
+      DESCRIPTION
+            "The percentage of NAT table (in CAM) utilization."
+    ::= { apSysMgmtMIBGeneralObjects 7 }
+
+apSysARPCapacity    OBJECT-TYPE
+    SYNTAX          SysMgmtPercentage 
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+          "The percentage of ARP table (in CAM) utilization."
+    ::= { apSysMgmtMIBGeneralObjects 8 }
+
+apSysState  OBJECT-TYPE
+    SYNTAX          INTEGER {
+            online(0),             -- system is online
+            becomingoffline(1),    -- system is going offline
+            offline(2)             -- system is offline
+            }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The current system state.  Online denotes regular call
+        processing, while offline implies no call processing
+        but other administrative functions are available."
+    ::= { apSysMgmtMIBGeneralObjects 9 }
+
+apSysLicenseCapacity    OBJECT-TYPE
+    SYNTAX          SysMgmtPercentage 
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The percentage of licensed sessions currently in progress."
+    ::= { apSysMgmtMIBGeneralObjects 10 }
+
+apSysSipStatsActiveLocalContacts    OBJECT-TYPE
+        SYNTAX          Unsigned32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+                "Number of current cached registered contacts in the SD."
+        ::= { apSysMgmtMIBGeneralObjects 11 }
+
+apSysMgcpGWEndpoints    OBJECT-TYPE
+        SYNTAX          Unsigned32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+                "Number of current registered GW endpoints in the SD."
+        ::= { apSysMgmtMIBGeneralObjects 12 }
+
+apSysH323Registration    OBJECT-TYPE
+        SYNTAX          Unsigned32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+                "Number of H323 registrations in the SD."
+        ::= { apSysMgmtMIBGeneralObjects 13 }
+
+apSysRegCacheLimit OBJECT-TYPE
+    SYNTAX          Integer32
+    UNITS       "contacts"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The maximum number of contacts allowed to be accepted into the
+        registration cache.  A value of 0 indicates no limit."
+    ::= { apSysMgmtMIBGeneralObjects 14 }
+
+    
+apSysShortSessionThreshold  OBJECT-TYPE
+        SYNTAX          Unsigned32
+        UNITS       "sessions"
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+                "The threshold for which a trap will be emitted when the amount
+        of short sessions exceeds this value."
+        ::= { apSysMgmtMIBGeneralObjects 15 }
+
+apSysApplicationCPULoadRate    OBJECT-TYPE
+        SYNTAX          SysMgmtPercentage
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+                "The average load rate of the service applications taken over a period, upto 10 seconds."
+        ::= { apSysMgmtMIBGeneralObjects 16 }
+
+apSysStorageSpaceTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ApSysStorageSpaceEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "None"
+    ::= { apSysMgmtMIBGeneralObjects 23 }
+
+apSysStorageSpaceEntry OBJECT-TYPE
+    SYNTAX      ApSysStorageSpaceEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "None"
+    INDEX   { apSysVolumeIndex }
+    ::= { apSysStorageSpaceTable 1 }
+
+ApSysStorageSpaceEntry ::=
+    SEQUENCE {
+        apSysVolumeIndex        Integer32,
+        apSysVolumeName          DisplayString,
+        apSysVolumeTotalSpace    Unsigned32,
+        apSysVolumeAvailSpace    Unsigned32
+    }
+
+apSysVolumeIndex    OBJECT-TYPE
+        SYNTAX          Integer32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+        "Disk Index."
+    ::= { apSysStorageSpaceEntry 1 }
+
+-- Session Agent Statistical Data
+
+apSysVolumeName OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE (0..255))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Disk Name."
+    ::= {apSysStorageSpaceEntry 2 }
+
+apSysVolumeTotalSpace OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "disk total space"
+    ::= {apSysStorageSpaceEntry 3 }
+
+apSysVolumeAvailSpace OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "disk available space"
+    ::= {apSysStorageSpaceEntry 4 }
+
+-- Session Agent Statistical Data
+
+apSysMgmtMIBSessionObjects OBJECT IDENTIFIER ::= {apSysMgmtMIBObjects 2 }
+
+-- Combined Session Agent Table
+
+apCombinedSessionAgentStatsTable    OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ApCombinedSessionAgentStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      obsolete
+    DESCRIPTION
+        "A table to hold statistics information on H323 and sip
+        session agents arranged into rows, indexed by unique integers.
+        These are all read only."
+    ::=  { apSysMgmtMIBSessionObjects 1 }
+
+apCombinedSessionAgentStatsEntry    OBJECT-TYPE
+    SYNTAX      ApCombinedSessionAgentStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      obsolete
+    DESCRIPTION
+        "A table entry designed to hold statistics, on a single
+        session agent"
+    INDEX { apCombinedStatsSessionAgentIndex }
+    ::= { apCombinedSessionAgentStatsTable 1 }
+
+ApCombinedSessionAgentStatsEntry ::= SEQUENCE {
+    apCombinedStatsSessionAgentIndex        Integer32,
+    apCombinedStatsSessionAgentHostname     DisplayString,
+    apCombinedStatsSessionAgentType         ApSessionAgentType,
+    apCombinedStatsCurrentActiveSessionsInbound Unsigned32,
+    apCombinedStatsCurrentSessionRateInbound    Unsigned32,
+    apCombinedStatsCurrentActiveSessionsOutbound    Unsigned32,
+    apCombinedStatsCurrentSessionRateOutbound   Unsigned32,
+    apCombinedStatsTotalSessionsInbound     Counter32,
+    apCombinedStatsTotalSessionsNotAdmittedInbound  Counter32,
+    apCombinedStatsPeriodHighInbound        Unsigned32,
+    apCombinedStatsAverageRateInbound       Unsigned32,
+    apCombinedStatsTotalSessionsOutbound        Counter32,
+    apCombinedStatsTotalSessionsNotAdmittedOutbound Counter32,
+    apCombinedStatsPeriodHighOutbound       Unsigned32,
+    apCombinedStatsAverageRateOutbound      Unsigned32,
+    apCombinedStatsMaxBurstRate         Unsigned32,
+    apCombinedStatsPeriodSeizures           Counter32,
+    apCombinedStatsPeriodAnswers            Counter32,
+    apCombinedStatsPeriodASR            Unsigned32,
+    apCombinedStatsAverageLatency           Unsigned32,
+    apCombinedStatsMaxLatency           Unsigned32,
+    apCombinedStatsSessionAgentStatus       ApSessionAgentStatusOptions
+}
+
+apCombinedStatsSessionAgentIndex    OBJECT-TYPE
+        SYNTAX          Integer32
+        MAX-ACCESS      read-only
+        STATUS          obsolete
+        DESCRIPTION
+        "A monotonically increasing integer for the sole
+        purpose of indexing session agents.  When it reaches the
+        maximum value the agent wraps the value back to 1."
+    ::= { apCombinedSessionAgentStatsEntry 1 }
+
+apCombinedStatsSessionAgentHostname OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE (0..255))
+    MAX-ACCESS      read-only
+    STATUS          obsolete
+    DESCRIPTION
+        "The hostname of the session agent the following statistics
+        are being calculated for"
+    ::= {apCombinedSessionAgentStatsEntry 2}
+
+apCombinedStatsSessionAgentType OBJECT-TYPE
+    SYNTAX      ApSessionAgentType
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "The type of the specified Session-Agent, can be either
+        sip or h323"
+    ::= {apCombinedSessionAgentStatsEntry 3}
+
+apCombinedStatsCurrentActiveSessionsInbound OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Number of current active inbound sessions"
+    ::= {apCombinedSessionAgentStatsEntry 4}
+
+apCombinedStatsCurrentSessionRateInbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Current Inbound Session rate in CPS"
+    ::= {apCombinedSessionAgentStatsEntry 5}
+
+apCombinedStatsCurrentActiveSessionsOutbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Number of current active outbound sessions"
+    ::= {apCombinedSessionAgentStatsEntry 6}
+
+apCombinedStatsCurrentSessionRateOutbound       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Current outbound session rate in CPS"
+    ::= {apCombinedSessionAgentStatsEntry 7}
+
+apCombinedStatsTotalSessionsInbound OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Total Number of inbound sessions"
+    ::= {apCombinedSessionAgentStatsEntry 8}
+
+apCombinedStatsTotalSessionsNotAdmittedInbound  OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Total number of inbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apCombinedSessionAgentStatsEntry 9}
+
+apCombinedStatsPeriodHighInbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Highest number of concurrent inbound sessions during 
+        the period"
+    ::= {apCombinedSessionAgentStatsEntry 10}
+    
+apCombinedStatsAverageRateInbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Average rate of inbound sessions during the period in CPS"
+    ::= {apCombinedSessionAgentStatsEntry 11}
+
+apCombinedStatsTotalSessionsOutbound    OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Total Number of outbound sessions"
+    ::= {apCombinedSessionAgentStatsEntry 12}
+
+apCombinedStatsTotalSessionsNotAdmittedOutbound OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Total number of outbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apCombinedSessionAgentStatsEntry 13}
+
+apCombinedStatsPeriodHighOutbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Highest number of concurrent outbound sessions during the
+        period"
+    ::= {apCombinedSessionAgentStatsEntry 14}
+
+apCombinedStatsAverageRateOutbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Average rate of outbound sessions during the period in CPS"
+    ::= {apCombinedSessionAgentStatsEntry 15}
+
+apCombinedStatsMaxBurstRate     OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Maximum burst rate of traffic measured during the 
+        period (combined inbound and outbound)"
+    ::= {apCombinedSessionAgentStatsEntry 16}
+
+apCombinedStatsPeriodSeizures       OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Total number of seizures during the period"
+    ::= {apCombinedSessionAgentStatsEntry 17}
+
+apCombinedStatsPeriodAnswers        OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Total number of answered sessions during the period"
+    ::= {apCombinedSessionAgentStatsEntry 18}
+
+apCombinedStatsPeriodASR        OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "The answer-to-seizure ratio, expressed as a percentage.
+        For example, a value of 90 would represent 90%, or .90"
+    ::= {apCombinedSessionAgentStatsEntry 19}
+
+apCombinedStatsAverageLatency       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Average observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apCombinedSessionAgentStatsEntry 20}
+
+apCombinedStatsMaxLatency       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "Maximum observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apCombinedSessionAgentStatsEntry 21}
+
+apCombinedStatsSessionAgentStatus   OBJECT-TYPE
+    SYNTAX      ApSessionAgentStatusOptions
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "The current status of the specified session agent, which 
+        is expressed as INS, OOSnonresp, OOSconstraintsviolation, 
+        BecomingOOS, or ForcedOOS"
+    ::= {apCombinedSessionAgentStatsEntry 22}
+
+-- SIP version of the table
+
+apSipSessionAgentStatsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ApSipSessionAgentStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table to hold statistics information on SIP session 
+        agents arranged into rows, indexed by unique integers.
+        These are all read only."
+    ::=  { apSysMgmtMIBSessionObjects 2 }
+
+apSipSessionAgentStatsEntry OBJECT-TYPE
+    SYNTAX      ApSipSessionAgentStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table entry designed to hold statistics, on a single
+        session agent"
+    INDEX { apSipSAStatsSessionAgentIndex }
+    ::= { apSipSessionAgentStatsTable 1 }
+
+ApSipSessionAgentStatsEntry ::= SEQUENCE {
+    apSipSAStatsSessionAgentIndex           Integer32,
+    apSipSAStatsSessionAgentHostname        DisplayString,
+    apSipSAStatsSessionAgentType            ApSessionAgentType,
+    apSipSAStatsCurrentActiveSessionsInbound    Unsigned32,
+    apSipSAStatsCurrentSessionRateInbound       Unsigned32,
+    apSipSAStatsCurrentActiveSessionsOutbound   Unsigned32,
+    apSipSAStatsCurrentSessionRateOutbound      Unsigned32,
+    apSipSAStatsTotalSessionsInbound        Counter32,
+    apSipSAStatsTotalSessionsNotAdmittedInbound Counter32,
+    apSipSAStatsPeriodHighInbound           Unsigned32,
+    apSipSAStatsAverageRateInbound          Unsigned32,
+    apSipSAStatsTotalSessionsOutbound       Counter32,
+    apSipSAStatsTotalSessionsNotAdmittedOutbound    Counter32,
+    apSipSAStatsPeriodHighOutbound          Unsigned32,
+    apSipSAStatsAverageRateOutbound         Unsigned32,
+    apSipSAStatsMaxBurstRate            Unsigned32,
+    apSipSAStatsPeriodSeizures          Counter32,
+    apSipSAStatsPeriodAnswers           Counter32,
+    apSipSAStatsPeriodASR               Unsigned32,
+    apSipSAStatsAverageLatency          Unsigned32,
+    apSipSAStatsMaxLatency              Unsigned32,
+    apSipSAStatsSessionAgentStatus          ApSessionAgentStatusOptions
+}
+
+apSipSAStatsSessionAgentIndex   OBJECT-TYPE
+        SYNTAX          Integer32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+        "A monotonically increasing integer for the sole
+        purpose of indexing session agents.  When it reaches the
+        maximum value the agent wraps the value back to 1."
+    ::= {apSipSessionAgentStatsEntry 1}
+
+apSipSAStatsSessionAgentHostname    OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE (0..255))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The hostname of the session agent the following statistics
+        are being calculated for"
+    ::= {apSipSessionAgentStatsEntry 2}
+
+apSipSAStatsSessionAgentType    OBJECT-TYPE
+    SYNTAX      ApSessionAgentType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The type of the specified Session-Agent, can be either
+        sip or h323"
+    ::= {apSipSessionAgentStatsEntry 3}
+
+apSipSAStatsCurrentActiveSessionsInbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of current active inbound sessions"
+    ::= {apSipSessionAgentStatsEntry 4}
+
+apSipSAStatsCurrentSessionRateInbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Current Inbound Session rate in CPS"
+    ::= {apSipSessionAgentStatsEntry 5}
+
+apSipSAStatsCurrentActiveSessionsOutbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of current active outbound sessions"
+    ::= {apSipSessionAgentStatsEntry 6}
+
+apSipSAStatsCurrentSessionRateOutbound      OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Current outbound session rate in CPS"
+    ::= {apSipSessionAgentStatsEntry 7}
+
+apSipSAStatsTotalSessionsInbound    OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total Number of inbound sessions"
+    ::= {apSipSessionAgentStatsEntry 8}
+
+apSipSAStatsTotalSessionsNotAdmittedInbound OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of inbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apSipSessionAgentStatsEntry 9}
+
+apSipSAStatsPeriodHighInbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Highest number of concurrent inbound sessions during 
+        the period"
+    ::= {apSipSessionAgentStatsEntry 10}
+
+apSipSAStatsAverageRateInbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average rate of inbound sessions during the period in CPS"
+    ::= {apSipSessionAgentStatsEntry 11}
+
+apSipSAStatsTotalSessionsOutbound   OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total Number of outbound sessions"
+    ::= {apSipSessionAgentStatsEntry 12}
+
+apSipSAStatsTotalSessionsNotAdmittedOutbound    OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of outbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apSipSessionAgentStatsEntry 13}
+
+apSipSAStatsPeriodHighOutbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Highest number of concurrent outbound sessions during the
+        period"
+    ::= {apSipSessionAgentStatsEntry 14}
+
+apSipSAStatsAverageRateOutbound OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average rate of outbound sessions during the period in CPS"
+    ::= {apSipSessionAgentStatsEntry 15}
+
+apSipSAStatsMaxBurstRate        OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Maximum burst rate of traffic measured during the 
+        period (combined inbound and outbound)"
+    ::= {apSipSessionAgentStatsEntry 16}
+
+apSipSAStatsPeriodSeizures      OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of seizures during the period"
+    ::= {apSipSessionAgentStatsEntry 17}
+
+apSipSAStatsPeriodAnswers       OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of answered sessions during the period"
+    ::= {apSipSessionAgentStatsEntry 18}
+
+apSipSAStatsPeriodASR       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The answer-to-seizure ratio, expressed as a percentage.
+        For example, a value of 90 would represent 90%, or .90"
+    ::= {apSipSessionAgentStatsEntry 19}
+
+apSipSAStatsAverageLatency      OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apSipSessionAgentStatsEntry 20}
+
+apSipSAStatsMaxLatency      OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Maximum observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apSipSessionAgentStatsEntry 21}
+
+apSipSAStatsSessionAgentStatus  OBJECT-TYPE
+    SYNTAX      ApSessionAgentStatusOptions
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current status of the specified session agent, which 
+        is expressed as INS, OOSnonresp, OOSconstraintsviolation, 
+        BecomingOOS, or ForcedOOS"
+    ::= {apSipSessionAgentStatsEntry 22}
+
+
+-- H323 version of the table
+
+apH323SessionAgentStatsTable    OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ApH323SessionAgentStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table to hold statistics information on H323 session 
+        agents arranged into rows, indexed by unique integers.
+        These are all read only."
+    ::=  { apSysMgmtMIBSessionObjects 3 }
+
+apH323SessionAgentStatsEntry    OBJECT-TYPE
+    SYNTAX      ApH323SessionAgentStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table entry designed to hold statistics, on a single
+        session agent"
+    INDEX { apH323SAStatsSessionAgentIndex }
+    ::= { apH323SessionAgentStatsTable 1 }
+
+ApH323SessionAgentStatsEntry ::= SEQUENCE {
+    apH323SAStatsSessionAgentIndex          Integer32,
+    apH323SAStatsSessionAgentHostname       DisplayString,
+    apH323SAStatsSessionAgentType           ApSessionAgentType,
+    apH323SAStatsCurrentActiveSessionsInbound   Unsigned32,
+    apH323SAStatsCurrentSessionRateInbound      Unsigned32,
+    apH323SAStatsCurrentActiveSessionsOutbound  Unsigned32,
+    apH323SAStatsCurrentSessionRateOutbound     Unsigned32,
+    apH323SAStatsTotalSessionsInbound       Counter32,
+    apH323SAStatsTotalSessionsNotAdmittedInbound    Counter32,
+    apH323SAStatsPeriodHighInbound          Unsigned32,
+    apH323SAStatsAverageRateInbound         Unsigned32,
+    apH323SAStatsTotalSessionsOutbound      Counter32,
+    apH323SAStatsTotalSessionsNotAdmittedOutbound   Counter32,
+    apH323SAStatsPeriodHighOutbound         Unsigned32,
+    apH323SAStatsAverageRateOutbound        Unsigned32,
+    apH323SAStatsMaxBurstRate           Unsigned32,
+    apH323SAStatsPeriodSeizures         Counter32,
+    apH323SAStatsPeriodAnswers          Counter32,
+    apH323SAStatsPeriodASR              Unsigned32,
+    apH323SAStatsAverageLatency         Unsigned32,
+    apH323SAStatsMaxLatency             Unsigned32,
+    apH323SAStatsSessionAgentStatus         ApSessionAgentStatusOptions
+}
+
+apH323SAStatsSessionAgentIndex  OBJECT-TYPE
+        SYNTAX          Integer32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+        "A monotonically increasing integer for the sole
+        purpose of indexing session agents.  When it reaches the
+        maximum value the agent wraps the value back to 1."
+    ::= {apH323SessionAgentStatsEntry 1}
+
+apH323SAStatsSessionAgentHostname   OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE (0..255))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The hostname of the session agent the following statistics
+        are being calculated for"
+    ::= {apH323SessionAgentStatsEntry 2}
+
+apH323SAStatsSessionAgentType   OBJECT-TYPE
+    SYNTAX      ApSessionAgentType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The type of the specified Session-Agent, can be either
+        sip or h323"
+    ::= {apH323SessionAgentStatsEntry 3}
+
+apH323SAStatsCurrentActiveSessionsInbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of current active inbound sessions"
+    ::= {apH323SessionAgentStatsEntry 4}
+
+apH323SAStatsCurrentSessionRateInbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Current Inbound Session rate in CPS"
+    ::= {apH323SessionAgentStatsEntry 5}
+
+apH323SAStatsCurrentActiveSessionsOutbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of current active outbound sessions"
+    ::= {apH323SessionAgentStatsEntry 6}
+
+apH323SAStatsCurrentSessionRateOutbound     OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Current outbound session rate in CPS"
+    ::= {apH323SessionAgentStatsEntry 7}
+
+apH323SAStatsTotalSessionsInbound   OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total Number of inbound sessions"
+    ::= {apH323SessionAgentStatsEntry 8}
+
+apH323SAStatsTotalSessionsNotAdmittedInbound    OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of inbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apH323SessionAgentStatsEntry 9}
+
+apH323SAStatsPeriodHighInbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Highest number of concurrent inbound sessions during 
+        the period"
+    ::= {apH323SessionAgentStatsEntry 10}
+
+apH323SAStatsAverageRateInbound OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average rate of inbound sessions during the period in CPS"
+    ::= {apH323SessionAgentStatsEntry 11}
+
+apH323SAStatsTotalSessionsOutbound  OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total Number of outbound sessions"
+    ::= {apH323SessionAgentStatsEntry 12}
+
+apH323SAStatsTotalSessionsNotAdmittedOutbound   OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of outbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apH323SessionAgentStatsEntry 13}
+
+apH323SAStatsPeriodHighOutbound OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Highest number of concurrent outbound sessions during the
+        period"
+    ::= {apH323SessionAgentStatsEntry 14}
+
+apH323SAStatsAverageRateOutbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average rate of outbound sessions during the period in CPS"
+    ::= {apH323SessionAgentStatsEntry 15}
+
+apH323SAStatsMaxBurstRate       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Maximum burst rate of traffic measured during the 
+        period (combined inbound and outbound)"
+    ::= {apH323SessionAgentStatsEntry 16}
+
+apH323SAStatsPeriodSeizures     OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of seizures during the period"
+    ::= {apH323SessionAgentStatsEntry 17}
+
+apH323SAStatsPeriodAnswers      OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of answered sessions during the period"
+    ::= {apH323SessionAgentStatsEntry 18}
+
+apH323SAStatsPeriodASR      OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The answer-to-seizure ratio, expressed as a percentage.
+        For example, a value of 90 would represent 90%, or .90"
+    ::= {apH323SessionAgentStatsEntry 19}
+
+apH323SAStatsAverageLatency     OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apH323SessionAgentStatsEntry 20}
+
+apH323SAStatsMaxLatency     OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Maximum observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apH323SessionAgentStatsEntry 21}
+
+apH323SAStatsSessionAgentStatus OBJECT-TYPE
+    SYNTAX      ApSessionAgentStatusOptions
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current status of the specified session agent, which 
+        is expressed as INS, OOSnonresp, OOSconstraintsviolation, 
+        BecomingOOS, or ForcedOOS"
+    ::= {apH323SessionAgentStatsEntry 22}
+
+-- realm version of the table
+
+apSigRealmStatsTable    OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ApSigRealmStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table to hold statistics information on realms
+        arranged into rows, indexed by unique integers.
+        These are all read only."
+    ::=  { apSysMgmtMIBSessionObjects 4 }
+
+apSigRealmStatsEntry    OBJECT-TYPE
+    SYNTAX      ApSigRealmStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table entry designed to hold statistics, on a single
+        realm"
+    INDEX { apSigRealmStatsRealmIndex }
+    ::= { apSigRealmStatsTable 1 }
+
+ApSigRealmStatsEntry ::= SEQUENCE {
+    apSigRealmStatsRealmIndex           Integer32,
+    apSigRealmStatsRealmName            DisplayString,
+    apSigRealmStatsCurrentActiveSessionsInbound Unsigned32,
+    apSigRealmStatsCurrentSessionRateInbound    Unsigned32,
+    apSigRealmStatsCurrentActiveSessionsOutbound    Unsigned32,
+    apSigRealmStatsCurrentSessionRateOutbound   Unsigned32,
+    apSigRealmStatsTotalSessionsInbound     Counter32,
+    apSigRealmStatsTotalSessionsNotAdmittedInbound  Counter32,
+    apSigRealmStatsPeriodHighInbound        Unsigned32,
+    apSigRealmStatsAverageRateInbound       Unsigned32,
+    apSigRealmStatsTotalSessionsOutbound        Counter32,
+    apSigRealmStatsTotalSessionsNotAdmittedOutbound Counter32,
+    apSigRealmStatsPeriodHighOutbound       Unsigned32,
+    apSigRealmStatsAverageRateOutbound      Unsigned32,
+    apSigRealmStatsMaxBurstRate         Unsigned32,
+    apSigRealmStatsPeriodSeizures           Counter32,
+    apSigRealmStatsPeriodAnswers            Counter32,
+    apSigRealmStatsPeriodASR            Unsigned32,
+    apSigRealmStatsAverageLatency           Unsigned32,
+    apSigRealmStatsMaxLatency           Unsigned32,
+    apSigRealmStatsMinutesLeft                  Unsigned32,
+    apSigRealmStatsMinutesReject                Unsigned32,
+    apSigRealmStatsShortSessions                Counter32,
+    apSigRealmStatsAverageQoSRFactor                Unsigned32,
+    apSigRealmStatsMaximumQoSRFactor                Unsigned32,
+    apSigRealmStatsCurrentMajorRFactorExceeded      Unsigned32,
+    apSigRealmStatsTotalMajorRFactorExceeded        Counter32,
+    apSigRealmStatsCurrentCriticalRFactorExceeded   Unsigned32,
+    apSigRealmStatsTotalCriticalRFactorExceeded     Counter32,
+    apSigRealmStatsRealmStatus          ApSigRealmStatusOptions
+}
+
+apSigRealmStatsRealmIndex   OBJECT-TYPE
+        SYNTAX          Integer32
+        MAX-ACCESS      read-only
+        STATUS          current
+        DESCRIPTION
+        "A monotonically increasing integer for the sole
+        purpose of indexing realms.  When it reaches the
+        maximum value the agent wraps the value back to 1."
+    ::= {apSigRealmStatsEntry 1}
+
+apSigRealmStatsRealmName    OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE (0..255))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The name of the realm the following statistics
+        are being calculated for"
+    ::= {apSigRealmStatsEntry 2}
+
+apSigRealmStatsCurrentActiveSessionsInbound OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of current active inbound sessions"
+    ::= {apSigRealmStatsEntry 3}
+
+apSigRealmStatsCurrentSessionRateInbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Current Inbound Session rate in CPS"
+    ::= {apSigRealmStatsEntry 4}
+
+apSigRealmStatsCurrentActiveSessionsOutbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of current active outbound sessions"
+    ::= {apSigRealmStatsEntry 5}
+
+apSigRealmStatsCurrentSessionRateOutbound       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Current outbound session rate in CPS"
+    ::= {apSigRealmStatsEntry 6}
+
+apSigRealmStatsTotalSessionsInbound OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total Number of inbound sessions"
+    ::= {apSigRealmStatsEntry 7}
+
+apSigRealmStatsTotalSessionsNotAdmittedInbound  OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of inbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apSigRealmStatsEntry 8}
+
+apSigRealmStatsPeriodHighInbound    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Highest number of concurrent inbound sessions during 
+        the period"
+    ::= {apSigRealmStatsEntry 9}
+
+apSigRealmStatsAverageRateInbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average rate of inbound sessions during the period in CPS"
+    ::= {apSigRealmStatsEntry 10}
+
+apSigRealmStatsTotalSessionsOutbound    OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total Number of outbound sessions"
+    ::= {apSigRealmStatsEntry 11}
+
+apSigRealmStatsTotalSessionsNotAdmittedOutbound OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of outbound sessions rejected due to 
+        insufficient bandwidth"
+    ::= {apSigRealmStatsEntry 12}
+
+apSigRealmStatsPeriodHighOutbound   OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Highest number of concurrent outbound sessions during the
+        period"
+    ::= {apSigRealmStatsEntry 13}
+
+apSigRealmStatsAverageRateOutbound  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average rate of outbound sessions during the period in CPS"
+    ::= {apSigRealmStatsEntry 14}
+
+apSigRealmStatsMaxBurstRate     OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Maximum burst rate of traffic measured during the 
+        period (combined inbound and outbound)"
+    ::= {apSigRealmStatsEntry 15}
+
+apSigRealmStatsPeriodSeizures       OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of seizures during the period"
+    ::= {apSigRealmStatsEntry 16}
+
+apSigRealmStatsPeriodAnswers        OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of answered sessions during the period"
+    ::= {apSigRealmStatsEntry 17}
+
+apSigRealmStatsPeriodASR        OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The answer-to-seizure ratio, expressed as a percentage.
+        For example, a value of 90 would represent 90%, or .90"
+    ::= {apSigRealmStatsEntry 18}
+
+apSigRealmStatsAverageLatency       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      obsolete
+    DESCRIPTION
+        "Average observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apSigRealmStatsEntry 19}
+
+apSigRealmStatsMaxLatency       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      obsolete
+    DESCRIPTION
+        "Maximum observed one-way signalling latency during the period
+                in milliseconds"
+    ::= {apSigRealmStatsEntry 20}
+
+apSigRealmStatsMinutesLeft      OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of monthly-minutes left in the pool per calendar
+        month for a given realm"
+    ::= {apSigRealmStatsEntry 21}
+
+apSigRealmStatsMinutesReject       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Peg counts of number of rejected calls due to
+         monthly-minutes constraints exceeded"
+    ::= {apSigRealmStatsEntry 22}
+
+apSigRealmStatsShortSessions    OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The lifetime number of sessions whose duration was less than
+        the configured short session duration."
+    ::= {apSigRealmStatsEntry 23}
+
+
+apSigRealmStatsAverageQoSRFactor       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average QoS RFactor observed during the period"
+    ::= {apSigRealmStatsEntry 24}
+
+apSigRealmStatsMaximumQoSRFactor       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Average QoS RFactor observed during the period"
+    ::= {apSigRealmStatsEntry 25}
+
+apSigRealmStatsCurrentMajorRFactorExceeded       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Peg counts of number of times the Major Rfactor 
+         threshold was exceeded during the period"
+    ::= {apSigRealmStatsEntry 26}
+
+apSigRealmStatsTotalMajorRFactorExceeded       OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Peg counts of number of times the Major Rfactor 
+         threshold was exceeded during the lifetime"
+    ::= {apSigRealmStatsEntry 27}
+
+apSigRealmStatsCurrentCriticalRFactorExceeded       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Peg counts of number of times the Critical Rfactor 
+         threshold was exceeded during the period"
+    ::= {apSigRealmStatsEntry 28}
+
+apSigRealmStatsTotalCriticalRFactorExceeded       OBJECT-TYPE
+    SYNTAX      Counter32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Peg counts of number of times the Critical Rfactor 
+         threshold was exceeded during the lifetime"
+    ::= {apSigRealmStatsEntry 29}
+
+apSigRealmStatsRealmStatus  OBJECT-TYPE
+    SYNTAX      ApSigRealmStatusOptions
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current status of the specified realm, which 
+        is expressed as INS,constraintsviolation, 
+        or callLoadReduction"
+    ::= {apSigRealmStatsEntry 30}
+
+-- Network Management Controls Statistical Data
+
+apSysMgmtMIBNetMgmtCtrlObjects OBJECT IDENTIFIER ::= {apSysMgmtMIBObjects 3 }
+
+apNetMgmtCtrlStatsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF ApNetMgmtCtrlStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table to hold statistics information on network
+        management controls arranged into rows, indexed by
+        unique names of the control rules. These are all read only."
+    ::=  { apSysMgmtMIBNetMgmtCtrlObjects 1 }
+
+apNetMgmtCtrlStatsEntry OBJECT-TYPE
+    SYNTAX      ApNetMgmtCtrlStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table entry designed to hold statistics, on a single
+        network management control"
+    INDEX { IMPLIED apNetMgmtCtrlStatsName }
+    ::= { apNetMgmtCtrlStatsTable 1 }
+
+ApNetMgmtCtrlStatsEntry ::= SEQUENCE {
+    apNetMgmtCtrlStatsName          DisplayString,
+    apNetMgmtCtrlStatsType          ApNetMgmtCtrlType,
+    apNetMgmtCtrlStatsIncomingTotal     Unsigned32,
+    apNetMgmtCtrlStatsRejectedTotal     Unsigned32,
+    apNetMgmtCtrlStatsDivertedTotal     Unsigned32,
+    apNetMgmtCtrlStatsIncomingCurrent   Unsigned32,
+    apNetMgmtCtrlStatsRejectedCurrent   Unsigned32,
+    apNetMgmtCtrlStatsDivertedCurrent   Unsigned32,
+    apNetMgmtCtrlStatsIncomingPeriodMax Unsigned32,
+    apNetMgmtCtrlStatsRejectedPeriodMax Unsigned32,
+    apNetMgmtCtrlStatsDivertedPeriodMax Unsigned32
+}
+
+apNetMgmtCtrlStatsName  OBJECT-TYPE
+    SYNTAX          DisplayString (SIZE (1..255))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The name of the network management control the
+        following statistics are being calculated for"
+    ::= {apNetMgmtCtrlStatsEntry 1}
+
+apNetMgmtCtrlStatsType  OBJECT-TYPE
+    SYNTAX      ApNetMgmtCtrlType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The type of th

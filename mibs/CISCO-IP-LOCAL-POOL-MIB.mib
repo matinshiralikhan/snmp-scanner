@@ -1,0 +1,286 @@
+-- *********************************************************************
+-- CISCO-IP-LOCAL-POOL-MIB.my:  Cisco IP Local Pool MIB
+--   
+-- This MIB provides configuration and statistics reflecting the
+-- allocation of Local IP Pools.
+--   
+-- December 2002, Federico Mota
+--   
+-- Copyright (c) 2002-2005, 2007 by Cisco Systems Inc.
+-- All rights reserved.
+-- ********************************************************************
+
+CISCO-IP-LOCAL-POOL-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    NOTIFICATION-TYPE,
+    Unsigned32,
+    Gauge32
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION,
+    TruthValue,
+    RowStatus
+        FROM SNMPv2-TC
+    InetAddressType,
+    InetAddress
+        FROM INET-ADDRESS-MIB
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoIpLocalPoolMIB MODULE-IDENTITY
+    LAST-UPDATED    "200711120000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+
+            Tel: +1 800 553-NETS
+
+            E-mail: cs-snmp@cisco.com"
+    DESCRIPTION
+        "This MIB defines the configuration and monitoring capabilities
+        relating to local IP pools.
+
+        Local IP pools have the following characteristics:
+
+        - An IP local pool consists of one or more IP address ranges.
+
+        - An IP pool group consists of one or more IP local pools.
+
+        - An IP local pool can only belong to one IP pool group.
+
+        - IP local pools that belong to different groups can have
+          overlapping addresses.
+
+        - IP local pool names are unique even when they belong to
+          different groups.
+
+        - Addresses within an IP pool group can not overlap.
+
+        - IP local pools without an explicit group name are considered
+          members of the base system group.  In this MIB, the base
+          system group is represented by a null IP pool group name.
+
+        This MIB defines objects that expose the relationship between
+        IP pool groups and IP local pools.  There exist other objects
+        that maintain statistics about the address usage of IP local
+        pools."
+    REVISION        "200711120000Z"
+    DESCRIPTION
+        "Added one object to the cIpLocalPoolConfigTable:
+        - cIpLocalPoolPriority
+
+        Added ciscoIpLocalPoolMIBCompliance2 MODULE-COMPLIANCE 
+        Added ciscoIpLocalPoolPriorityGroup OBJECT-GROUP"
+    REVISION        "200501110000Z"
+    DESCRIPTION
+        "Added two objects to the cIpLocalPoolStatsTable:
+        - cIpLocalPoolPercentAddrThldLo
+        - cIpLocalPoolPercentAddrThldHi
+
+        Added two notifications:
+        - cilpPercentAddrUsedHiNotif
+        - cilpPercentAddrUsedLoNotif"
+    REVISION        "200304032000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 326 }
+
+
+
+CIpLocalPoolName ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "A non-empty string that uniquely identifies an IP local pool."
+    SYNTAX          OCTET STRING (SIZE (1..48))
+
+CIpLocalPoolGroupNameOrNull ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "A string that uniquely identifies an IP pool group. The value
+        of null is object-specific and must therefore be defined as part
+        of the description of any object which uses this syntax."
+    SYNTAX          OCTET STRING (SIZE (0..48))
+
+CIpLocalPoolPercentage ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT    "d-2"
+    STATUS          current
+    DESCRIPTION
+        "A percentage associated with the addresses used in a IP local
+        pool."
+    SYNTAX          Gauge32 (0..100 )
+ciscoIpLocalPoolMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoIpLocalPoolMIB 0 }
+
+ciscoIpLocalPoolMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoIpLocalPoolMIB 1 }
+
+ciscoIpLocalPoolMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoIpLocalPoolMIB 2 }
+
+cIpLocalPoolConfig  OBJECT IDENTIFIER
+    ::= { ciscoIpLocalPoolMIBObjects 1 }
+
+cIpLocalPoolGroup  OBJECT IDENTIFIER
+    ::= { ciscoIpLocalPoolMIBObjects 2 }
+
+cIpLocalPoolStats  OBJECT IDENTIFIER
+    ::= { ciscoIpLocalPoolMIBObjects 3 }
+
+
+-- Config
+
+cIpLocalPoolNotificationsEnable OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "An indication of whether the notifications defined by the
+        ciscoIpLocalPoolNotifGroup are enabled." 
+    ::= { cIpLocalPoolConfig 1 }
+
+cIpLocalPoolConfigTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CIpLocalPoolConfigEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table manages the creation, modification, and deletion
+        of IP local pools using the RowStatus textual convention.  An
+        entry in this table defines an IP address range that is
+        associated with an IP local pool.
+
+        A conceptual row in this table can not be modified while
+        cIpLocalPoolRowStatus is set to 'active'.
+
+        Since IP local pool names are unique even when they belong to
+        different groups, and addresses within a group can not overlap,
+        a row in this table is uniquely indexed by the pool name, and by
+        the low address of the IP local pool together with its address
+        type."
+    ::= { cIpLocalPoolConfig 2 }
+
+cIpLocalPoolConfigEntry OBJECT-TYPE
+    SYNTAX          CIpLocalPoolConfigEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Each entry provides information about a particular IP local
+        pool, including the number of free and used addresses and its priority."
+    INDEX           {
+                        cIpLocalPoolName,
+                        cIpLocalPoolAddrType,
+                        cIpLocalPoolAddressLo
+                    } 
+    ::= { cIpLocalPoolConfigTable 1 }
+
+CIpLocalPoolConfigEntry ::= SEQUENCE {
+        cIpLocalPoolName             CIpLocalPoolName,
+        cIpLocalPoolAddrType         InetAddressType,
+        cIpLocalPoolAddressLo        InetAddress,
+        cIpLocalPoolAddressHi        InetAddress,
+        cIpLocalPoolFreeAddrs        Gauge32,
+        cIpLocalPoolInUseAddrs       Gauge32,
+        cIpLocalPoolGroupContainedIn CIpLocalPoolGroupNameOrNull,
+        cIpLocalPoolRowStatus        RowStatus,
+        cIpLocalPoolPriority         Unsigned32
+}
+
+cIpLocalPoolName OBJECT-TYPE
+    SYNTAX          CIpLocalPoolName
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "An arbitrary non-empty string that uniquely identifies the IP
+        local pool.  This name must be unique among all the local IP
+        pools even when they belong to different pool groups." 
+    ::= { cIpLocalPoolConfigEntry 1 }
+
+cIpLocalPoolAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the address type of cIpLocalPoolAddressLo
+        and cIpLocalPoolAddressHi." 
+    ::= { cIpLocalPoolConfigEntry 2 }
+
+cIpLocalPoolAddressLo OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the first IP address of the range of IP
+        addresses contained by this pool entry.  The address type of
+        this object is described by cIpLocalPoolAddrType.
+
+        This address must be less than or equal to the address in
+        cIpLocalPoolAddressHi." 
+    ::= { cIpLocalPoolConfigEntry 3 }
+
+cIpLocalPoolAddressHi OBJECT-TYPE
+    SYNTAX          InetAddress
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object specifies the last IP address of the range of IP
+        addresses mapped by this pool entry.  The address type of this
+        object is described by cIpLocalPoolAddrType.  If only a single
+        address is being mapped, the value of this object is equal to
+        the value of cIpLocalPoolAddressLo." 
+    ::= { cIpLocalPoolConfigEntry 4 }
+
+cIpLocalPoolFreeAddrs OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of IP addresses available for use in the range of
+        IP addresses." 
+    ::= { cIpLocalPoolConfigEntry 5 }
+
+cIpLocalPoolInUseAddrs OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of IP addresses being used in the range of IP
+        addresses." 
+    ::= { cIpLocalPoolConfigEntry 6 }
+
+cIpLocalPoolGroupContainedIn OBJECT-TYPE
+    SYNTAX          CIpLocalPoolGroupNameOrNull
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object relates an IP local pool to its IP pool group.
+
+        A null string indicates this IP local pool is not contained in a
+        named IP pool group, but that it is contained in the base IP
+        pool group.  An IP local pool can only belong to one IP pool
+        group."
+    DEFVAL          { "" } 
+    ::= { cIpLocalPoolConfigEntry 7 }
+
+cIpLocalPoolRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "This object facilitates the creation, or deletion of a
+        conceptual row in this table." 
+    ::= { cIpLocalPoolCon

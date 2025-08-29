@@ -1,0 +1,1560 @@
+------------------------------------------------------------------------
+------------------------------------------------------------------------
+--
+-- Copyright (C) BTI Systems Inc. 2003-2010. All Rights Reserved.
+--
+-- The information contained herein is the property of BTI Systems Inc.
+-- and is strictly confidential. Except as expressly authorized in
+-- writing by BTI Systems Inc., the holder shall keep all information
+-- contained herein confidential, shall disclose the information only
+-- to its employees with a need to know, and shall protect the
+-- information, in whole or in part, from disclosure and dissemination
+-- to third parties with the same degree of care it uses to protect
+-- its own confidential information, but with no less than reasonable
+-- care. Except as expressly authorized in writing by BTI Systems Inc.,
+-- the holder is granted no rights to use the information contained
+-- herein.
+------------------------------------------------------------------------
+------------------------------------------------------------------------
+
+BTI-OL-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, IpAddress,
+    Unsigned32
+        FROM SNMPv2-SMI
+    RowStatus, DisplayString, TEXTUAL-CONVENTION, DateAndTime
+        FROM SNMPv2-TC
+    btiModules
+        FROM BTI-MIB
+    opticalLayer, olEvtNotifications, olCondNotifications, trapSeqNum,
+    evtDateAndTime, evtDescription, evtObjectType, evtCodeType,
+    condReportType, condDateAndTime, condSeverity, condServiceAffecting,
+    condDescription, condObjectType, condCodeType, tcaIntervalType,
+    tcaDateAndTime, tcaMontype, tcaValue, tcaThreshold
+        FROM BTI-7000-MIB
+    CpType, BERType, AdminStatus, OperStatus, OperStatQlfr,
+    HoursAndMinutes, FiberType, FixedX10, FixedX100, PMIntervalType,
+    PMValidity, InitializeCmd
+        FROM BTI-TC-MIB;
+
+olMib MODULE-IDENTITY
+    LAST-UPDATED "201208171200Z"  -- Friday, August 17, 12:00:00 EST 2012
+    ORGANIZATION "BTI Systems Inc."
+    CONTACT-INFO "Technical Support
+                  BTI Systems Inc.
+                  50 Northside Road
+                  Ottawa, Ontario, Canada  K2H 5Z6
+                  (613) 248-9154
+                  support@btisystems.com"
+    DESCRIPTION  "The external MIB definitions for the managenent of
+                  the BTI Dynamic Optical Layer components including DLA-series
+                  amplifiers and ROB-series ROADM modules."
+    REVISION     "201208171200Z"  -- Friday, August 17, 12:00:00 EST 2012
+    DESCRIPTION  "MIB Updates for BTI 7000 Rel 10.1.0:
+                  - deleted un-implemented table olDegreeTable
+                  - added new traps for Connection Mismatch feature:
+                    olPortCondNotification.0.17 - olPortCondNotification.0.20
+                  - added new WCH traps for refined add-channel power monitoring:
+                    wchCondNotifications.0.13 - wchCondNotifications.0.18"
+    REVISION     "201202101200Z"  -- Friday, February 10, 12:00:00 EST 2012
+    DESCRIPTION  "MIB Updates for BTI 7000 Rel 9.2.0:
+                  - added new object olPortRemoteId"
+    REVISION     "201109261200Z"  -- Monday, September 26, 12:00:00 EST 2011
+    DESCRIPTION  "Initial version of the Optical Layer MIB."
+				
+    ::= { btiModules 6 }	
+
+
+------------------------------------------------------------------------
+-- Optical Layer Textual Conventions
+------------------------------------------------------------------------
+
+OlGroupType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION  "Identifies the configuration type of an optical layer
+                  grouping."
+    SYNTAX       INTEGER { none         (1),  -- Applies to an un-configured group
+                           noEqlzTerm   (2),  -- Non-equalizing terminal
+                           eqlzTerm     (3),  -- Channel equalizing terminal
+                           noEqlzLine   (4),  -- Line amplifier node
+                           eqlzLine     (5),  -- Channel equalizing line node
+                           roadm        (6) } -- Reconfigurable add drop node
+
+OlPortType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION  "Identifies the type of managed optical interface port
+                  on an optical layer module."
+    SYNTAX       INTEGER { line      (1),
+                           client    (2),
+                           dcm       (3),
+                           channel   (4),
+                           expansion (5) }
+
+
+------------------------------------------------------------------------
+-- The Optical Layer Group table is used to provision, de-provision,
+-- edit and review optical layer module groupings.
+------------------------------------------------------------------------
+
+olGroupTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF OlGroupEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all provisioned optical layer
+                  module groupings on the node."
+    ::= { opticalLayer 1 }
+
+
+olGroupEntry OBJECT-TYPE
+    SYNTAX       OlGroupEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the optical layer
+                  group table."
+    INDEX        { olGroupIdx }
+    ::= { olGroupTable 1 }
+
+
+OlGroupEntry ::= SEQUENCE { olGroupIdx        INTEGER,
+                            olGroupType       INTEGER,
+                            olGroupId         DisplayString,
+                            olGroupCustom1    DisplayString,
+                            olGroupCustom2    DisplayString,
+                            olGroupCustom3    DisplayString,
+                            olGroupRowStatus  RowStatus }
+
+
+olGroupIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "A number which uniquely identifies the optical layer
+                  group within the node."
+    ::= { olGroupEntry 1 }
+
+
+olGroupType OBJECT-TYPE
+    SYNTAX       OlGroupType
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "The optical layer group configuration type. This is a
+                  mandatory object that must be specified when a row of
+                  the table is created. The value of none is not
+                  applicable for this object."
+    ::= { olGroupEntry 2 }
+
+
+olGroupId OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..32))
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Textual data recorded by the user to briefly identify
+                  the provisioned optical layer group in a manner useful
+                  to the user."
+    DEFVAL       { "" }
+    ::= { olGroupEntry 3 }
+
+
+olGroupCustom1 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olGroupEntry 4 }
+
+
+olGroupCustom2 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olGroupEntry 5 }
+
+
+olGroupCustom3 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olGroupEntry 6 }
+
+
+olGroupRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Used to control the addition and deletion of entries in the
+                  optical layer group table."
+    ::= { olGroupEntry 100 }
+
+------------------------------------------------------------------------
+-- The Optical Layer Equipment table is used to manage assignments of
+-- provisioned equipment modules to optical layer groupings. Create an
+-- entry in the table to assign a provisioned equipment module to an
+-- optical layer group. Delete the entry to unassign the equipment.
+------------------------------------------------------------------------
+
+olEqptTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF OlEqptEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all provisioned equipment modules
+                  that are assigned to an optical layer grouping."
+    ::= { opticalLayer 3 }
+
+
+olEqptEntry OBJECT-TYPE
+    SYNTAX       OlEqptEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the optical layer
+                  equipment table."
+    INDEX        { olEqptCpTypeIdx,  -- CP Type
+                   olEqptShelfIdx,   -- Shelf Num
+                   olEqptSlotIdx }   -- Slot Num
+    ::= { olEqptTable 1 }
+
+
+OlEqptEntry ::= SEQUENCE { olEqptCpTypeIdx CpType,
+                           olEqptShelfIdx  INTEGER,
+                           olEqptSlotIdx   INTEGER,
+                           olEqptGroupNum  INTEGER,
+                           olEqptDegreeNum INTEGER,
+                           olEqptRowStatus RowStatus }
+
+
+olEqptCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack of the equipment module that
+                  is assigned to the optical layer group."
+    ::= { olEqptEntry 1 }
+
+
+olEqptShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (0|1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf of the equipment module that
+                  is assigned to the optical layer group. For equipment
+                  modules that do not reside in a shelf (40-channel
+                  Mux/Demux), the value of this object is 0."
+    ::= { olEqptEntry 2 }
+
+
+olEqptSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot of the equipment module that is
+                  assigned to the optical layer group. For equipment
+                  modules that do not reside in an active shelf slot
+                  (ex. 40-channel Mux/Demux), this object represents
+                  the module index among modules attributed to shelf 0."
+    ::= { olEqptEntry 3 }
+
+
+olEqptGroupNum OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "The optical layer group to which the equipment modules
+                  is assigned."
+    ::= { olEqptEntry 4 }
+
+
+olEqptDegreeNum OBJECT-TYPE
+    SYNTAX       INTEGER (1..4)
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "The optical layer group degree to which the equipment
+                  module is assigned."
+    ::= { olEqptEntry 5 }
+
+
+olEqptRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Used to control the addition and deletion of entries
+                  in the optical layer equipment table, which in turn,
+                  controls the assigning and unassigning of equipment 
+                  modules to/from an optical layer grouping."
+    ::= { olEqptEntry 100 }
+
+
+------------------------------------------------------------------------
+-- The Optical Layer Port table is used to manage optical ports on
+-- equipment modules assigned to optical layer groupings. Most entries
+-- in the optical layer port table are auto-created when the supporting
+-- equipment module is assigned to an optical layer group. Manual
+-- provisioning and de-provisioning of client port C2 is supported on
+-- ROB packs assigned to a Channel-equalizing Terminal or Reconfigurable
+-- Add/Drop node group configuration.
+------------------------------------------------------------------------
+
+
+olPortTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF OlPortEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all managed ports on equipment modules
+                  assigned to optical layer groupings."
+    ::= { opticalLayer 4 }
+
+
+olPortEntry OBJECT-TYPE
+    SYNTAX       OlPortEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the optical layer port
+                  table."
+    INDEX        { olPortCpTypeIdx,  -- CP Type
+                   olPortShelfIdx,   -- Shelf Num
+                   olPortSlotIdx,    -- Slot Num
+                   olPortTypeIdx,    -- Port Type
+                   olPortIdx }       -- Port Num
+    ::= { olPortTable 1 }
+
+
+OlPortEntry ::= SEQUENCE { olPortCpTypeIdx     CpType,
+                           olPortShelfIdx      INTEGER,
+                           olPortSlotIdx       INTEGER,
+                           olPortTypeIdx       OlPortType,
+                           olPortIdx           INTEGER,
+                           olPortId            DisplayString,
+                           olPortCustom1       DisplayString,
+                           olPortCustom2       DisplayString,
+                           olPortCustom3       DisplayString,
+                           olPortDWDMType      INTEGER,
+                           olPortGrid          INTEGER,
+                           olPortWavelength    FixedX100,
+                           olPortFrequency     FixedX100,
+                           olPortOperStatus    OperStatus,
+                           olPortOperStatQlfr  OperStatQlfr,
+                           olPortRemoteId      DisplayString,
+                           olPortExpCnxDegree  INTEGER,
+                           olPortActCnxDegree  INTEGER,
+                           olPortRowStatus     RowStatus }
+
+
+olPortCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the optical layer
+                  port is located."
+    ::= { olPortEntry 1 }
+
+
+olPortShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (0|1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf on which the optical layer
+                  port is located."
+    ::= { olPortEntry 2 }
+
+
+olPortSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot on which the optical layer
+                  port is located."
+    ::= { olPortEntry 3 }
+
+
+olPortTypeIdx OBJECT-TYPE
+    SYNTAX       OlPortType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of optical layer port according to the
+                  function it provides."
+    ::= { olPortEntry 4 }
+
+
+olPortIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..600)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the optical layer port of the specified
+                  port type."
+    ::= { olPortEntry 5 }
+
+
+olPortId OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..32))
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Textual data recorded by the user to briefly identify
+                  the provisioned optical layer port in a manner useful
+                  to the user."
+    DEFVAL       { "" }
+    ::= { olPortEntry 6 }
+
+
+olPortCustom1 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olPortEntry 7 }
+
+
+olPortCustom2 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olPortEntry 8 }
+
+
+olPortCustom3 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olPortEntry 9 }
+
+
+olPortDWDMType OBJECT-TYPE
+    SYNTAX       INTEGER { native (1),
+                           alien  (2) }
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Used to configure the port for the type of DWDM composite
+                  to which it is inter-connection. By default, all ports are
+                  inter-connected with native optical layer DWDM composites.
+                  For some configurations, client port 2 of ROB2 pack and
+                  ROB4 modules may be configured for alien DWDM type."
+    DEFVAL       { native }
+    ::= { olPortEntry 10 }
+
+
+olPortGrid OBJECT-TYPE
+    SYNTAX       INTEGER { ghz100 (1),
+                           ghz50  (2) }
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The DWDM grid spacing on the port."
+    DEFVAL       { ghz100 }
+    ::= { olPortEntry 11 }
+
+
+olPortWavelength OBJECT-TYPE
+    SYNTAX       FixedX100
+    UNITS        "nanometers/100"
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The wavelength of the channel carried by the port.
+                  This object exists only in table entries for channel
+                  ports on Mux/Demux modules."
+    ::= { olPortEntry 12 }
+
+
+olPortFrequency OBJECT-TYPE
+    SYNTAX       FixedX100
+    UNITS        "terahertz/100"
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The frequency of the channel carried by the port.
+                  This object exists only in table entries for channel
+                  ports on Mux/Demux modules."
+    ::= { olPortEntry 13 }
+
+
+olPortOperStatus OBJECT-TYPE
+    SYNTAX       OperStatus
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The reported operational status of the optical layer port."
+    ::= { olPortEntry 14 }
+
+
+olPortOperStatQlfr OBJECT-TYPE
+    SYNTAX       OperStatQlfr
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "This is a textual list of qualifiers about the reported
+                  operational status of the optical layer port."
+    ::= { olPortEntry 15 }
+
+
+olPortRemoteId OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Identifies the remote node and port to which the
+                  optical layer port is connected, in the format
+                  prescribed by the PSM network management system."
+    DEFVAL       { "" }
+    ::= { olPortEntry 16 }
+
+
+olPortExpCnxDegree OBJECT-TYPE
+    SYNTAX       INTEGER (2..4)
+    MAX-ACCESS   accessible-for-notify
+    STATUS       current
+    DESCRIPTION  "The expected degree number of the equipment that is
+                  inter-connected on the port."
+    ::= { olPortEntry 17 }
+
+
+olPortActCnxDegree OBJECT-TYPE
+    SYNTAX       INTEGER (2..4)
+    MAX-ACCESS   accessible-for-notify
+    STATUS       current
+    DESCRIPTION  "The actual degree number of the equipment that is
+                  inter-connected on the port."
+    ::= { olPortEntry 18 }
+
+
+olPortRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Used to control the addition and deletion of entries
+                  in the Optical Layer Port table. Manual creation and
+                  deletion is supported only for the client 2 port on
+                  ROB packs assigned to a Channel-equalizing Terminal
+                  or Reconfigurable Add/Drop node group."
+    ::= { olPortEntry 100 }
+
+
+
+------------------------------------------------------------------------
+-- The equipment connection table lists all intra-group optical fiber
+-- patch connections that must be in place to inter-connect equipment
+-- modules assigned to optical layer groupings.
+------------------------------------------------------------------------
+
+
+eqptConnTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF EqptConnEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all intra-group optical fiber patch
+                  connections between ports on equipment modules assigned
+                  to optical layer groupings."
+    ::= { opticalLayer 5 }
+
+
+eqptConnEntry OBJECT-TYPE
+    SYNTAX       EqptConnEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the equipment connection
+                  table."
+    INDEX        { eqptConnSrcCpTypeIdx,   -- Source CP Type
+                   eqptConnSrcShelfIdx,    -- Source Shelf Num
+                   eqptConnSrcSlotIdx,     -- Source Slot Num
+                   eqptConnSrcPortTypeIdx, -- Source Port Type
+                   eqptConnSrcIdx,         -- Source Port Num
+                   eqptConnDstCpTypeIdx,   -- Destination CP Type
+                   eqptConnDstShelfIdx,    -- Destination Shelf Num
+                   eqptConnDstSlotIdx,     -- Destination Slot Num
+                   eqptConnDstPortTypeIdx, -- Destination Port Type
+                   eqptConnDstIdx }        -- Destination Port Num
+    ::= { eqptConnTable 1 }
+
+
+EqptConnEntry ::= SEQUENCE { eqptConnSrcCpTypeIdx   CpType,
+                             eqptConnSrcShelfIdx    INTEGER,
+                             eqptConnSrcSlotIdx     INTEGER,
+                             eqptConnSrcPortTypeIdx OlPortType,
+                             eqptConnSrcIdx         INTEGER,
+                             eqptConnDstCpTypeIdx   CpType,
+                             eqptConnDstShelfIdx    INTEGER,
+                             eqptConnDstSlotIdx     INTEGER,
+                             eqptConnDstPortTypeIdx OlPortType,
+                             eqptConnDstIdx         INTEGER,
+                             eqptConnType           INTEGER,
+                             eqptConnRowStatus      RowStatus }
+
+
+eqptConnSrcCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the source port
+                  of the equipment connection is located."
+    ::= { eqptConnEntry 1 }
+
+
+eqptConnSrcShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (0|1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf on which the source port
+                  of the equipment connection is located."
+    ::= { eqptConnEntry 2 }
+
+
+eqptConnSrcSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot on which the source port
+                  of the equipment connection is located."
+    ::= { eqptConnEntry 3 }
+
+
+eqptConnSrcPortTypeIdx OBJECT-TYPE
+    SYNTAX       OlPortType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of the source port of the equipment connection,
+                  according to the function it provides."
+    ::= { eqptConnEntry 4 }
+
+
+eqptConnSrcIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..600)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the port of the specified port type
+                  of the source port of the equipment connection."
+    ::= { eqptConnEntry 5 }
+
+
+eqptConnDstCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the destination port
+                  of the equipment connection is located."
+    ::= { eqptConnEntry 6 }
+
+
+eqptConnDstShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (0|1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf on which the destination port
+                  of the equipment connection is located."
+    ::= { eqptConnEntry 7 }
+
+
+eqptConnDstSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot on which the destination port
+                  of the equipment connection is located."
+    ::= { eqptConnEntry 8 }
+
+
+eqptConnDstPortTypeIdx OBJECT-TYPE
+    SYNTAX       OlPortType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of the destination port of the equipment
+                  connection, according to the function it provides."
+    ::= { eqptConnEntry 9 }
+
+
+eqptConnDstIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..600)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the port of the specified port type
+                  of the destination port of the equipment connection."
+    ::= { eqptConnEntry 10 }
+
+
+eqptConnType OBJECT-TYPE
+    SYNTAX       INTEGER { duplex   (1),
+                           loopback (2) }
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The type of optical fiber patch cable for the equipment
+                  connection entry."
+    ::= { eqptConnEntry 11 }
+
+
+eqptConnRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   accessible-for-notify
+    STATUS       current
+    DESCRIPTION  "The equipment connection table RowStatus object is not
+                  readable or writeable because all entries in the table
+                  are automatically created and deleted as equipment
+                  modules are assigned and unassigned to optical layer
+                  groupings. This equipment connection row status object
+                  is used only in database change notifications to
+                  indicate if the row has been created or deleted."
+    ::= { eqptConnEntry 100 }
+
+
+
+------------------------------------------------------------------------
+-- The Optical Layer OSC table is used to configure and monitor OSC
+-- managed objects on optical layer equipment modules.
+------------------------------------------------------------------------
+
+
+olOSCTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF OlOSCEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all OSC managed objects that have
+                  been created on the optical layer equipment modules."
+    ::= { opticalLayer 6 }
+
+
+olOSCEntry OBJECT-TYPE
+    SYNTAX       OlOSCEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the optical laye OSC table."
+    INDEX        { olOSCCpTypeIdx,  -- CP Type
+                   olOSCShelfIdx,   -- Shelf Num
+                   olOSCSlotIdx,    -- Slot Num
+                   olOSCLineIdx }   -- Line Num
+    ::= { olOSCTable 1 }
+
+
+OlOSCEntry ::= SEQUENCE { olOSCCpTypeIdx           CpType,
+                          olOSCShelfIdx            INTEGER,
+                          olOSCSlotIdx             INTEGER,
+                          olOSCLineIdx             INTEGER,
+                          olOSCAdminStatus         AdminStatus,
+                          olOSCOperStatus          OperStatus,
+                          olOSCOperStatQlfr        OperStatQlfr,
+                          olOSCAutoEnableTimer     HoursAndMinutes,
+                          olOSCActAutoEnableTimer  HoursAndMinutes,
+                          olOSCId                  DisplayString,
+                          olOSCCustom1             DisplayString,
+                          olOSCCustom2             DisplayString,
+                          olOSCCustom3             DisplayString,
+                          olOSCFEIMMon             INTEGER,
+                          olOSCExpFESysName        DisplayString,
+                          olOSCExpFEIPAddr         IpAddress,
+                          olOSCExpFEGrp            INTEGER,
+                          olOSCExpFEDegr           INTEGER,
+                          olOSCFESysName           DisplayString,
+                          olOSCFEIPAddr            IpAddress,
+                          olOSCFEGrp               INTEGER,
+                          olOSCFEDegr              INTEGER,
+                          olOSCFEGrpType           OlGroupType,
+                          olOSCRowStatus           RowStatus }
+
+
+olOSCCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the OSC is located."
+    ::= { olOSCEntry 1 }
+
+
+olOSCShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf in which the OSC is located."
+    ::= { olOSCEntry 2 }
+
+
+olOSCSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..20)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot in which the OSC is located."
+    ::= { olOSCEntry 3 }
+
+
+olOSCLineIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The line number of the OSC."
+    ::= { olOSCEntry 4 }
+
+
+olOSCAdminStatus OBJECT-TYPE
+    SYNTAX       AdminStatus
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The administrative status of the OSC. The default value
+                  is autoEnabled if the supporting equipment is enabled
+                  or autoEnabled, otherwise it is disabled."
+    ::= { olOSCEntry 5 }
+
+
+olOSCOperStatus OBJECT-TYPE
+    SYNTAX       OperStatus
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The reported operational status of the OSC."
+    ::= { olOSCEntry 6 }
+
+
+olOSCOperStatQlfr OBJECT-TYPE
+    SYNTAX       OperStatQlfr
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "This is a textual list of qualifiers about the reported
+                  operational status of the OSC."
+    ::= { olOSCEntry 7 }
+
+
+olOSCAutoEnableTimer OBJECT-TYPE
+    SYNTAX       HoursAndMinutes
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "Specifies the auto-enable timer for the targeted OSC.
+                  This value only applies if the olOSCAdminStatus object
+                  is set to autoEnabled, in which case the default value is
+                  008-00, otherwise, it is 000-00."
+    ::= { olOSCEntry 8 }
+
+
+olOSCActAutoEnableTimer OBJECT-TYPE
+    SYNTAX       HoursAndMinutes
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "Indicates the time remaining on the auto-enable timer if
+                  it is actively counting down. Otherwise, the value returned
+                  is 000-00."
+    ::= { olOSCEntry 9 }
+
+
+olOSCId OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..32))
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "Textual data recorded by the user to briefly identify the
+                  OSC object in a manner useful to the user."
+    DEFVAL       { "" }
+    ::= { olOSCEntry 10 }
+
+
+olOSCCustom1 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olOSCEntry 11 }
+
+
+olOSCCustom2 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olOSCEntry 12 }
+
+
+olOSCCustom3 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { olOSCEntry 13 }
+
+
+olOSCFEIMMon OBJECT-TYPE
+    SYNTAX       INTEGER { enabled  (1),
+                           disabled (2) }
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "This object is used to control the monitoring of the Far
+                  End Node Mismatch Identifier condition. When enabled, the
+                  received far-end node identification attributes will be
+                  monitored and compared to the expected far-end node
+                  identification attribites, and a condition is raised if
+                  attributes do no match."
+    DEFVAL       { disabled }
+    ::= { olOSCEntry 14 }
+    
+    
+olOSCExpFESysName OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..20))
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The expected far-end node system identifier."
+    DEFVAL       { "" }
+    ::= { olOSCEntry 15 }
+
+
+olOSCExpFEIPAddr OBJECT-TYPE
+    SYNTAX       IpAddress
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The expected far-end node IP address."
+    DEFVAL       { 0 }
+    ::= { olOSCEntry 16 }
+
+
+olOSCExpFEGrp OBJECT-TYPE
+    SYNTAX       INTEGER (0..255)
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The expected far-end node optical layer group number."
+    DEFVAL       { 0 }
+    ::= { olOSCEntry 17 }
+
+
+olOSCExpFEDegr OBJECT-TYPE
+    SYNTAX       INTEGER (0..4)
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The expected far-end node optical layer degree number."
+    DEFVAL       { 0 }
+    ::= { olOSCEntry 18 }
+
+
+olOSCFESysName OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..20))
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The actual far-end node system identifier."
+    ::= { olOSCEntry 19 }
+
+
+olOSCFEIPAddr OBJECT-TYPE
+    SYNTAX       IpAddress
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The actual far-end node IP address."
+    ::= { olOSCEntry 20 }
+
+
+olOSCFEGrp OBJECT-TYPE
+    SYNTAX       INTEGER (0..255)
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The actual far-end node optical layer group number."
+    ::= { olOSCEntry 21 }
+
+
+olOSCFEDegr OBJECT-TYPE
+    SYNTAX       INTEGER (0..4)
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The actual far-end node optical layer degree number."
+    ::= { olOSCEntry 22 }
+
+
+olOSCFEGrpType OBJECT-TYPE
+    SYNTAX       OlGroupType
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The actual far-end node optical layer group
+                  configuration type."
+    ::= { olOSCEntry 23 }
+
+
+olOSCRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   accessible-for-notify
+    STATUS       current
+    DESCRIPTION  "The Optical Layer OSC table RowStatus object is not
+                  readable or writeable because all entries in the table
+                  are automatically created and deleted when the
+                  supporting DLA or ROB equipment is provisioned. This
+                  optical layer OSC row status object is used only in
+                  database change notifications to indicate if the
+                  row has been created or deleted."
+    ::= { olOSCEntry 100 }
+
+
+
+------------------------------------------------------------------------
+-- The ODCC table is used to provision and administer the OSC data
+-- communications channel on an optical layer OSC object which is used
+-- for management communications.
+------------------------------------------------------------------------
+
+
+odccTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF OdccEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all provisioned ODCC objects on 
+                  equipment modules assigned to optical layer groupings."
+    ::= { opticalLayer 7 }
+
+
+odccEntry OBJECT-TYPE
+    SYNTAX       OdccEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the ODCC table."
+    INDEX        { odccCpTypeIdx,  -- CP Type
+                   odccShelfIdx,   -- Shelf Num
+                   odccSlotIdx,    -- Slot Num
+                   odccLineIdx }   -- Line Num
+    ::= { odccTable 1 }
+
+
+OdccEntry ::= SEQUENCE { odccCpTypeIdx    CpType,
+                         odccShelfIdx     INTEGER,
+                         odccSlotIdx      INTEGER,
+                         odccLineIdx      INTEGER,
+                         odccAdminStatus  AdminStatus,
+                         odccRowStatus    RowStatus }
+
+
+odccCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the ODCC is located."
+    ::= { odccEntry 1 }
+
+
+odccShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf in which the ODCC is located."
+    ::= { odccEntry 2 }
+
+
+odccSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..20)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot in which the ODC is located."
+    ::= { odccEntry 3 }
+
+
+odccLineIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The line number of the ODCC."
+    ::= { odccEntry 4 }
+
+
+odccAdminStatus OBJECT-TYPE
+    SYNTAX       AdminStatus
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "The administrative status of the ODCC. The default value
+                  is disabled if the supporting ODC is disabled, otherwise
+                  it is enabled."
+    ::= { odccEntry 5 }
+
+
+odccRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Used to control the addition and deletion of entries in the
+                  ODCC table, which in turn controls the provisioning
+                  and de-provisioning of ODCC objects."
+    ::= { odccEntry 100 }
+
+
+
+------------------------------------------------------------------------
+-- The WDM table is used to configure and monitor WDM managed
+-- objects on equipment modules assigned to optical layer groupings.
+------------------------------------------------------------------------
+
+
+wdmTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF WdmEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all WDM managed objects that
+                  have been created on optical layer equipment."
+    ::= { opticalLayer 8 }
+
+
+wdmEntry OBJECT-TYPE
+    SYNTAX       WdmEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the WDM table."
+    INDEX        { wdmCpTypeIdx,  -- CP Type
+                   wdmShelfIdx,   -- Shelf Num
+                   wdmSlotIdx,    -- Slot Num
+                   wdmLineIdx }   -- Line Num
+    ::= { wdmTable 1 }
+
+
+WdmEntry ::= SEQUENCE { wdmCpTypeIdx           CpType,
+                        wdmShelfIdx            INTEGER,
+                        wdmSlotIdx             INTEGER,
+                        wdmLineIdx             INTEGER,
+                        wdmAdminStatus         AdminStatus,
+                        wdmOperStatus          OperStatus,
+                        wdmOperStatQlfr        OperStatQlfr,
+                        wdmAutoEnableTimer     HoursAndMinutes,
+                        wdmActAutoEnableTimer  HoursAndMinutes,
+                        wdmId                  DisplayString,
+                        wdmCustom1             DisplayString,
+                        wdmCustom2             DisplayString,
+                        wdmCustom3             DisplayString,
+                        wdmFiberType           INTEGER,
+                        wdmSpanLength          Unsigned32,
+                        wdmSpanLossRxHighTh    FixedX10,
+                        wdmSpanLossSpecMax     FixedX10,
+                        wdmNumChannels         INTEGER,
+                        wdmRowStatus           RowStatus }
+
+
+wdmCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the WDM is located."
+    ::= { wdmEntry 1 }
+
+
+wdmShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf in which the WDM is located."
+    ::= { wdmEntry 2 }
+
+
+wdmSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..20)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot in which the WDM is located."
+    ::= { wdmEntry 3 }
+
+
+wdmLineIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The line number of the WDM."
+    ::= { wdmEntry 4 }
+
+
+wdmAdminStatus OBJECT-TYPE
+    SYNTAX       AdminStatus
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The administrative status of the WDM. The default value
+                  is autoEnabled if the supporting equipment is enabled
+                  or autoEnabled, otherwise it is disabled."
+    ::= { wdmEntry 5 }
+
+
+wdmOperStatus OBJECT-TYPE
+    SYNTAX       OperStatus
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The reported operational status of the WDM."
+    ::= { wdmEntry 6 }
+
+
+wdmOperStatQlfr OBJECT-TYPE
+    SYNTAX       OperStatQlfr
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "This is a textual list of qualifiers about the reported
+                  operational status of the WDM."
+    ::= { wdmEntry 7 }
+
+
+wdmAutoEnableTimer OBJECT-TYPE
+    SYNTAX       HoursAndMinutes
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "Specifies the auto-enable timer for the targeted WDM.
+                  This value only applies if the wdmAdminStatus object
+                  is set to autoEnabled, in which case the default value is
+                  008-00, otherwise, it is 000-00."
+    ::= { wdmEntry 8 }
+
+
+wdmActAutoEnableTimer OBJECT-TYPE
+    SYNTAX       HoursAndMinutes
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "Indicates the time remaining on the auto-enable timer if
+                  it is actively counting down. Otherwise, the value returned
+                  is 000-00."
+    ::= { wdmEntry 9 }
+
+
+wdmId OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..32))
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "Textual data recorded by the user to briefly identify the
+                  WDM object in a manner useful to the user."
+    DEFVAL       { "" }
+    ::= { wdmEntry 10 }
+
+
+wdmCustom1 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { wdmEntry 11 }
+
+
+wdmCustom2 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { wdmEntry 12 }
+
+
+wdmCustom3 OBJECT-TYPE
+    SYNTAX       DisplayString
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "A variable length text string for operating company use."
+    DEFVAL       { "" }
+    ::= { wdmEntry 13 }
+
+
+wdmFiberType OBJECT-TYPE
+    SYNTAX       INTEGER { smf (1) }
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The fiber type of the span fiber."
+    DEFVAL       { smf }
+    ::= { wdmEntry 14 }
+
+
+wdmSpanLength OBJECT-TYPE
+    SYNTAX       Unsigned32
+    UNITS        "kilometers"
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The measured length of the receive span fiber."
+    ::= { wdmEntry 15 }
+
+
+wdmSpanLossRxHighTh OBJECT-TYPE
+    SYNTAX       FixedX10
+    UNITS        "dB/10"
+    MAX-ACCESS   read-write
+    STATUS       current
+    DESCRIPTION  "The high threshold setting for the loss on the receive
+                  fiber of the Line span. The setting for this object is
+                  used to evaluate the olPortLossRxHighThCond trap. When
+                  the value of this object is set to 0, the
+                  olPortLossRxHighThCond trap is disabled."
+    ::= { wdmEntry 16 }
+    
+    
+wdmSpanLossSpecMax OBJECT-TYPE
+    SYNTAX       FixedX10
+    UNITS        "dB/10"
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The specified maximum supported loss on the Line span.
+                  The value of this object is dependent on the optical
+                  layer group configurations of the local and far-end nodes."
+    ::= { wdmEntry 17 }
+
+
+wdmNumChannels OBJECT-TYPE
+    SYNTAX       INTEGER (0..44)
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION  "The actual number of channels that the WDM is currently
+                  provisioned to carry."
+    ::= { wdmEntry 18 }
+
+
+wdmRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   accessible-for-notify
+    STATUS       current
+    DESCRIPTION  "The WDM table RowStatus object is not readable or
+                  writeable because all entries in the table are
+                  automatically created and deleted when the supporting
+                  DLA or ROB circuit pack is assigned and unassigned
+                  to an optical layer grouping. This WDM row status
+                  object is used only in database change notifications
+                  to indicate if the row has been created or deleted."
+    ::= { wdmEntry 100 }
+
+
+
+------------------------------------------------------------------------
+-- The Wavelength Channel Cross Connection table is used to provision
+-- and retrieve wavelength channel cross-connections. Wavelength channel
+-- cross-connections are configured to route add/drop and pass-through
+-- optical channels through ROB-equipped optical layer groupings.
+------------------------------------------------------------------------
+
+
+wchXCTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF WchXCEntry
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all configured wavelength channel
+                  cross-connections configured on optical layer equipment."
+    ::= { opticalLayer 9 }
+
+
+wchXCEntry OBJECT-TYPE
+    SYNTAX       WchXCEntry
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the wavelength channel
+                  cross-connection table."
+    INDEX        { wchXCSrcCpTypeIdx,    -- Source CP Type
+                   wchXCSrcShelfIdx,     -- Source Shelf Num
+                   wchXCSrcSlotIdx,      -- Source Slot Num
+                   wchXCSrcPortTypeIdx,  -- Source Port Type
+                   wchXCSrcPortIdx,      -- Source Port Num
+                   wchXCSrcChannelIdx,   -- Source Channel Num
+                   wchXCDstCpTypeIdx,    -- Destination CP Type
+                   wchXCDstShelfIdx,     -- Destination Shelf Num
+                   wchXCDstSlotIdx,      -- Destination Slot Num
+                   wchXCDstPortTypeIdx,  -- Destination Port Type
+                   wchXCDstPortIdx,      -- Destination Port Num
+                   wchXCDstChannelIdx }  -- Destination Channel Num
+    ::= { wchXCTable 1 }
+
+
+WchXCEntry ::= SEQUENCE { wchXCSrcCpTypeIdx   CpType,
+                          wchXCSrcShelfIdx    INTEGER,
+                          wchXCSrcSlotIdx     INTEGER,
+                          wchXCSrcPortTypeIdx OlPortType,
+                          wchXCSrcPortIdx     INTEGER,
+                          wchXCSrcChannelIdx  INTEGER,
+                          wchXCDstCpTypeIdx   CpType,
+                          wchXCDstShelfIdx    INTEGER,
+                          wchXCDstSlotIdx     INTEGER,
+                          wchXCDstPortTypeIdx OlPortType,
+                          wchXCDstPortIdx     INTEGER,
+                          wchXCDstChannelIdx  INTEGER,
+                          wchXCServiceName    DisplayString,
+                          wchXCRowStatus      RowStatus }
+
+
+wchXCSrcCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the source wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 1 }
+
+
+wchXCSrcShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (0|1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf on which the source wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 2 }
+
+
+wchXCSrcSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot on which the source wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 3 }
+
+
+wchXCSrcPortTypeIdx OBJECT-TYPE
+    SYNTAX       OlPortType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of port on which the source wavelength channel 
+                  of the cross-connection is located."
+    ::= { wchXCEntry 4 }
+
+
+wchXCSrcPortIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..600)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the port on which the source wavelength channel
+                  of the cross-connection is located."
+    ::= { wchXCEntry 5 }
+
+
+wchXCSrcChannelIdx OBJECT-TYPE
+    SYNTAX       INTEGER (135..610)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The channel number of the source wavelength channel of the
+                  cross-connection."
+    ::= { wchXCEntry 6 }
+
+
+wchXCDstCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the destination wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 7 }
+
+
+wchXCDstShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (0|1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf on which the destination wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 8 }
+
+
+wchXCDstSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..255)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot on which the destination wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 9 }
+
+
+wchXCDstPortTypeIdx OBJECT-TYPE
+    SYNTAX       OlPortType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of port on which the destination wavelength channel 
+                  of the cross-connection is located."
+    ::= { wchXCEntry 10 }
+
+
+wchXCDstPortIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..600)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the port on which the destination wavelength
+                  channel of the cross-connection is located."
+    ::= { wchXCEntry 11 }
+
+
+wchXCDstChannelIdx OBJECT-TYPE
+    SYNTAX       INTEGER (135..610)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The channel number of the destination wavelength channel
+                  of the cross-connection."
+    ::= { wchXCEntry 12 }
+
+
+wchXCServiceName OBJECT-TYPE
+    SYNTAX       DisplayString (SIZE (0..32))
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Name of end-to-end wavelength service of which this cross-
+                  connection is a part."
+    DEFVAL       { "" }
+    ::= { wchXCEntry 13 }
+
+
+wchXCRowStatus OBJECT-TYPE
+    SYNTAX       RowStatus
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION  "Used to control the addition and deletion of entries
+                  in the wavelength channel cross-connection table."
+    ::= { wchXCEntry 100 }
+
+
+
+------------------------------------------------------------------------
+-- The Wavelength Channel table is used to manage wavelength channel
+-- objects which support provisioned wavelength channel cross-connections.
+------------------------------------------------------------------------
+
+wchTable OBJECT-TYPE
+    SYNTAX       SEQUENCE OF WchEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "This table lists all managed wavelength channels on
+                  equipment modules assigned to optical layer groupings."
+    ::= { opticalLayer 10 }
+
+
+wchEntry OBJECT-TYPE
+    SYNTAX       WchEntry 
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The conceptual row object of the wavelength channel
+                  table."
+    INDEX        { wchCpTypeIdx,   -- CP Type
+                   wchShelfIdx,    -- Shelf Num
+                   wchSlotIdx,     -- Slot Num
+                   wchPortTypeIdx, -- Port Type
+                   wchPortIdx,     -- Port Num
+                   wchIdx }        -- Channel Num
+    ::= { wchTable 1 }
+
+
+WchEntry ::= SEQUENCE { wchCpTypeIdx           CpType,
+                        wchShelfIdx            INTEGER,
+                        wchSlotIdx             INTEGER,
+                        wchPortTypeIdx         OlPortType,
+                        wchPortIdx             INTEGER,
+                        wchIdx                 INTEGER,
+                        wchAdminStatus         AdminStatus,
+                        wchOperStatus          OperStatus,
+                        wchOperStatQlfr        OperStatQlfr,
+                        wchAutoEnableTimer     HoursAndMinutes,
+                        wchActAutoEnableTimer  HoursAndMinutes,
+                        wchId                  DisplayString,
+                        wchCustom1             DisplayString,
+                        wchCustom2             DisplayString,
+                        wchCustom3             DisplayString,
+                        wchBitrate             INTEGER,
+                        wchGrid                INTEGER,
+                        wchWavelength          FixedX100,
+                        wchFrequency           FixedX100,
+                        wchRowStatus           RowStatus }
+
+
+wchCpTypeIdx OBJECT-TYPE
+    SYNTAX       CpType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The type of circuit pack on which the wavelength channel
+                  is located."
+    ::= { wchEntry 1 }
+
+
+wchShelfIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1|11|21|31)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the shelf on which the wavelength channel
+                  is located."
+    ::= { wchEntry 2 }
+
+
+wchSlotIdx OBJECT-TYPE
+    SYNTAX       INTEGER (1..20)
+    MAX-ACCESS   not-accessible
+    STATUS       current
+    DESCRIPTION  "The number of the slot on which the wavelength channel
+                  is located."
+    ::= { wchEntry 3 }
+
+
+wchPortTypeIdx OBJECT-TYPE
+    SYNTAX       OlPortType
+    MAX-ACCESS   not-accessible
+    STATUS       current
+ 

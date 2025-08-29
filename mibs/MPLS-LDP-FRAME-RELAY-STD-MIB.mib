@@ -1,0 +1,235 @@
+
+-- WinAgents MIB Extraction Wizard
+-- Extracted from rfc3815.txt 16.03.2005 20:22:03
+
+MPLS-LDP-FRAME-RELAY-STD-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    OBJECT-TYPE,
+    MODULE-IDENTITY,
+    Unsigned32
+        FROM SNMPv2-SMI                                 --  [RFC2578]
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF                                --  [RFC2580]
+
+    RowStatus,
+    StorageType
+
+        FROM SNMPv2-TC                                  --  [RFC2579]
+
+    DLCI
+        FROM FRAME-RELAY-DTE-MIB                        --  [RFC2115]
+
+    InterfaceIndexOrZero
+        FROM IF-MIB                                     --  [RFC2020]
+
+    mplsStdMIB
+        FROM MPLS-TC-STD-MIB                            --  [RFC3811]
+
+    mplsLdpEntityLdpId,
+    mplsLdpEntityIndex,
+    mplsLdpPeerLdpId
+        FROM MPLS-LDP-STD-MIB                           --  [RFC3813]
+    ;
+
+mplsLdpFrameRelayStdMIB MODULE-IDENTITY
+    LAST-UPDATED "200406030000Z"  -- June 3, 2004
+    ORGANIZATION "Multiprotocol Label Switching (mpls)
+                  Working Group"
+    CONTACT-INFO
+        "Joan Cucchiara (jcucchiara@mindspring.com)
+         Marconi Communications, Inc.
+
+         Hans Sjostrand (hans@ipunplugged.com)
+         ipUnplugged
+
+         James V. Luciani (james_luciani@mindspring.com)
+         Marconi Communications, Inc.
+
+         Working Group Chairs:
+         George Swallow,   email: swallow@cisco.com
+         Loa Andersson,    email: loa@pi.se
+
+         MPLS Working Group, email: mpls@uu.net
+    "
+    DESCRIPTION
+        "Copyright (C) The Internet Society (year). The
+        initial version of this MIB module was published
+        in RFC 3815. For full legal notices see the RFC
+        itself or see:
+        http://www.ietf.org/copyrights/ianamib.html
+
+        This MIB contains managed object definitions for
+        configuring and monitoring the Multiprotocol Label
+        Switching (MPLS), Label Distribution Protocol (LDP),
+        utilizing Frame Relay as the Layer 2 media."
+
+    REVISION "200406030000Z"  -- June 6, 2004
+    DESCRIPTION
+        "Initial version published as part of RFC 3815."
+
+    ::= { mplsStdMIB 6 }
+
+--****************************************************************
+
+mplsLdpFrameRelayObjects  OBJECT IDENTIFIER
+                           ::= { mplsLdpFrameRelayStdMIB 1 }
+
+mplsLdpFrameRelayConformance   OBJECT IDENTIFIER
+                           ::= { mplsLdpFrameRelayStdMIB 2 }
+
+--****************************************************************
+-- MPLS LDP Frame Relay Objects
+--****************************************************************
+
+--
+-- Ldp Entity Objects for Frame Relay
+--
+
+mplsLdpEntityFrameRelayObjects OBJECT IDENTIFIER ::=
+                                    { mplsLdpFrameRelayObjects 1 }
+
+mplsLdpEntityFrameRelayTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF MplsLdpEntityFrameRelayEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains Frame Relay specific
+        information which could be used in the
+        'Optional Parameters' and other Frame Relay
+        specific information.
+
+        This table 'sparse augments' the mplsLdpEntityTable
+        when Frame Relay is the Layer 2 medium."
+    ::= { mplsLdpEntityFrameRelayObjects 1 }
+
+mplsLdpEntityFrameRelayEntry OBJECT-TYPE
+    SYNTAX      MplsLdpEntityFrameRelayEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "An entry in this table represents the Frame Relay
+        optional parameters associated with the LDP entity."
+    INDEX       {  mplsLdpEntityLdpId,
+                   mplsLdpEntityIndex
+
+                }
+    ::= { mplsLdpEntityFrameRelayTable 1 }
+
+MplsLdpEntityFrameRelayEntry ::= SEQUENCE {
+    mplsLdpEntityFrameRelayIfIndexOrZero        InterfaceIndexOrZero,
+    mplsLdpEntityFrameRelayMergeCap             INTEGER,
+    mplsLdpEntityFrameRelayLRComponents         Unsigned32,
+    mplsLdpEntityFrameRelayVcDirectionality     INTEGER,
+    mplsLdpEntityFrameRelayStorageType          StorageType,
+    mplsLdpEntityFrameRelayRowStatus            RowStatus
+}
+
+mplsLdpEntityFrameRelayIfIndexOrZero OBJECT-TYPE
+    SYNTAX      InterfaceIndexOrZero
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+       "This value represents either the InterfaceIndex of
+       the 'ifLayer' where the Frame Relay Labels 'owned' by this
+       entry were created, or 0 (zero).  The value of zero
+       means that the InterfaceIndex is not known.  For example,
+       if the InterfaceIndex is created subsequent to the
+       Frame Relay Label's creation, then it would not be known.
+       However, if the InterfaceIndex is known, then it must
+       be represented by this value.
+
+       If an InterfaceIndex becomes known, then the
+       network management entity (e.g., SNMP agent) responsible
+       for this object MUST change the value from 0 (zero) to the
+       value of the InterfaceIndex.  If an Frame Relay Label is
+       being used in forwarding data, then the value of this
+       object MUST be the InterfaceIndex."
+    ::= { mplsLdpEntityFrameRelayEntry 1 }
+
+mplsLdpEntityFrameRelayMergeCap OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    notSupported(0),
+                    supported(1)
+                }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This represents whether or not the Frame Relay merge
+        capability is supported.  This is the EXACT value for the
+        Frame Relay Session Parameter, field M (for Frame Relay
+        Merge Capabilities).  The Frame Relay Session Parameter
+        is an optional parameter in the Initialization Message.
+
+
+        The description from rfc3036.txt is:
+        'M, Frame Relay Merge Capabilities
+           Specifies the merge capabilities of a Frame
+           Relay switch.  The following values are
+           supported in this version of the
+           specification:
+
+                  Value          Meaning
+
+                    0            Merge not supported
+                    1            Merge supported
+
+           Non-merge and merge Frame Relay LSRs may
+           freely interoperate.'
+
+           Please refer to the following reference for a
+           complete description of this feature."
+     REFERENCE
+        "RFC3036, LDP Specification, Section 3.5.3
+        Initialization Message."
+    ::= { mplsLdpEntityFrameRelayEntry 2 }
+
+mplsLdpEntityFrameRelayLRComponents OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..65535)
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Number of Label Range Components in the Initialization
+        message.  This also represents the number of entries
+        in the mplsLdpEntityFrameRelayLRTable which correspond
+        to this entry.
+
+        This is the EXACT value for the Frame Relay Session
+        Parameter, field N (for Number of label range
+        components).  The Frame Relay Session Parameter
+        is an optional parameter in the Initialization
+        Message.
+
+        The description from rfc3036.txt is:
+
+        'N, Number of label range components
+            Specifies the number of Frame Relay Label
+            Range Components included in the TLV.'
+
+         Please refer to the following reference for a
+         complete description of this feature."
+     REFERENCE
+        "RFC3036, LDP Specification, Section 3.5.3
+
+        Initialization Message."
+    ::= { mplsLdpEntityFrameRelayEntry 3 }
+
+mplsLdpEntityFrameRelayVcDirectionality OBJECT-TYPE
+    SYNTAX      INTEGER {
+                          bidirectional(0),
+                          unidirection(1)
+                        }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "If the value of this object is 'bidirectional(0)', then
+        the LSR supports the use of a given DLCI as a label for
+        both directions independently.  If the value of
+        this object is 'unidirectional(1)', then the LSR
+        uses the given DLCI as a label in only one direction.
+
+        This is the EXACT value for the Frame Relay Session
+        Parameter, field D (for VC Directionality).  The
+        Frame Relay Session Parameter is an optional
+    

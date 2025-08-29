@@ -1,0 +1,600 @@
+-- DL80 MIB
+
+-- v 1.03.001  01/30/06
+
+-- Copyright (c) 2005-2006 by Omnitronix, Inc.  All rights reserved.
+
+
+DL80-STD-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+ ObjectName, enterprises, IpAddress
+    FROM RFC1155-SMI
+ OBJECT-TYPE
+    FROM RFC-1212
+ DisplayString
+    FROM SNMPv2-TC
+ TRAP-TYPE
+    FROM RFC-1215 ;
+
+
+--***************************************************************************************
+--MIB View
+--***************************************************************************************
+
+--  status                               .1
+--    eventSensorStatus                  .1.1
+--      esPointTable                     .1.1.1
+--        esPointEntry                   .1.1.1.1
+--          esIndexES                    .1.1.1.1.1
+--          esIndexPC                    .1.1.1.1.2
+--          esIndexPoint                 .1.1.1.1.3
+--          esPointName                  .1.1.1.1.4
+
+--  config                               .2
+--    eventSensorBasics                  .2.1
+--      esNumberEventSensors             .2.1.1
+--      esTable                          .2.1.2
+--        esEntry                        .2.1.2.1
+--          esIndex                      .2.1.2.1.1
+--          esName                       .2.1.2.1.2
+--          esID                         .2.1.2.1.3
+--    time                               .2.8
+--      clock                            .2.8.1
+
+--  productIds                           .3
+--    siteID                             .3.1
+--    thisProduct                        .3.2
+--    stockTrapString                    .3.3
+--    trapEventTypeNumber                .3.4
+--    trapEventTypeName                  .3.5
+--    trapIncludedValue                  .3.6
+--    trapIncludedString                 .3.7
+--    trapTypeString                     .3.8
+--    trapEventClassNumber               .3.9
+--    trapEventClassName                 .3.10
+
+
+--***************************************************************************************
+--TOP-LEVEL OBJECT IDENTIFIERS
+--***************************************************************************************
+
+    omnitronix  OBJECT IDENTIFIER ::= { enterprises 3052 }
+    --1.3.6.1.4.1.3052
+
+    dl80  OBJECT IDENTIFIER ::= { omnitronix 7 }
+    --1.3.6.1.4.1.3052.7
+
+        status OBJECT IDENTIFIER ::= { dl80 1 }
+        --1.3.6.1.4.1.3052.7.1
+
+        eventSensorStatus OBJECT IDENTIFIER ::= { status 1 }
+        --1.3.6.1.4.1.3052.7.1.1
+
+        config OBJECT IDENTIFIER ::= { dl80 2 }
+        --1.3.6.1.4.1.3052.7.2
+
+        eventSensorBasics OBJECT IDENTIFIER ::= { config 1 }
+        --1.3.6.1.4.1.3052.7.2.1
+
+        time OBJECT IDENTIFIER ::= { config 8 }
+        --1.3.6.1.4.1.3052.7.2.8
+
+    productIds OBJECT IDENTIFIER ::= { dl80 3 }
+    --1.3.6.1.4.1.3052.7.3
+
+
+--***************************************************************************************
+--OBJECT DEFINITIONS
+--***************************************************************************************
+
+--***************************************************************************************
+--EventSensor Status Section    1.1
+--***************************************************************************************
+
+esPointTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF ESPoint
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+        "
+        This table organizes 4 basic attributes of points.  A point
+        is a particular sensor on an EventSensor (e.g., temperature,
+        humidity, contact closure 2, relay 5, etc.).  The 4 point
+        attributes are its name, whether it's in its event state,
+        the point's value as a number and its value as a string.
+
+        Points are referenced by a point index.  The point index
+        is a string of 3 numbers separated by periods.
+        It contains all the information necessary for getting a piece
+        of data off an event sensor; namely, which EventSensor,
+        point class, and which-sensor-of-that-class (a.k.a. point).
+        "
+    ::= { eventSensorStatus 1 }
+    --1.3.6.1.4.1.3052.7.1.1.1
+
+esPointEntry OBJECT-TYPE
+    SYNTAX ESPoint
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+        "Entry for EventSensor point table"
+    INDEX { esIndexES, esIndexPC, esIndexPoint }
+    ::= { esPointTable 1 }
+    --1.3.6.1.4.1.3052.7.1.1.1.1
+
+esIndexES OBJECT-TYPE
+    SYNTAX INTEGER (1..200)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The part of the point index that refers to an
+        EventSensor.
+
+        The point index is a string of 3 numbers separated
+        by periods.  It contains all the information
+        necessary for getting a piece of data off an event
+        sensor; namely, which EventSensor, point class,
+        and which-sensor-of-that-class (a.k.a. point).
+
+        This object's allowable values are 1 through 16,
+        and 200.  200 always refers to the EventSensor
+        inside the unit.  1 through 16 refer to additional
+        attached EventSensors.
+
+        The number corresponding to an EventSensor is
+        determined by the user at the initial configuration
+        time.  If there is an internal sensor in the unit,
+        it will always be the first item in the Sensor
+        Events setup menu.
+
+        For example, if a new EventSensor is configured as
+        the 2nd entry AFTER the internal EventSensor (if
+        one exists) in the Sensor Events Setup Menu, then
+        that EventSensor will be known from then on as
+        EventSensor 2.  All point indeces with esIndexES=2
+        will now refer to that particular EventSensor.
+        "
+    ::= { esPointEntry 1 }
+    --1.3.6.1.4.1.3052.7.1.1.1.1.1
+
+esIndexPC OBJECT-TYPE
+    SYNTAX INTEGER (1..6)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The part of the point index that refers to point class.
+
+        The point index is a string of 3 numbers separated by periods.
+        It contains all the information necessary for getting a piece
+        of data off an event sensor; namely, which EventSensor,
+        point class, and which-sensor-of-that-class (a.k.a. point).
+
+        The values for this object are:
+        1=temperature sensor
+        2=contact closure
+        3=humidity sensor
+        4=noise sensor
+        5=analog input
+        6=relay
+        "
+    ::= { esPointEntry 2 }
+    --1.3.6.1.4.1.3052.7.1.1.1.1.2
+
+esIndexPoint OBJECT-TYPE
+    SYNTAX INTEGER (1..64)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The part of the point index that delineates which
+        sensor on the EventSensor.
+
+        So this combined with esIndexPC (Point Class or type)
+        and esIndexES (which EventSensor) uniquely defines each
+        point (sensor or relay) attached to a unit.  For
+        example, if esIndexES is 3, esIndexPC is 1 and
+        esIndexPoint is 4 then this is the Fourth Temperature
+        Sensor on EventSensor number 3."
+    ::= { esPointEntry 3 }
+    --1.3.6.1.4.1.3052.7.1.1.1.1.3
+
+esPointName OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+        "The name of the point on an EventSensor. For example,
+        'AC temp' (in the case of the temperature sensor on an
+        EventSensor).
+
+        There can be multiple points of the same point class on an
+        EventSensor (e.g., 8 contact closures) and multiple sensor
+        classes on an EventSensor (e.g., temperature, contact closure,
+        humidity).
+
+        If the point referenced by a given point index is solitary
+        (e.g., temperature sensor, because there can be only one on
+        an EventSensor), then this object reads as '<EventSensor
+        name>'.  Setting this object for solitary point indices sets
+        the EventSensor name only.
+
+        On the other hand, if a given point is among other points of
+        the same point class on an EventSensor, then this object reads
+        as '<Sensor name>'.  Setting this object for these NON-
+        solitary point indices sets the sensor name only - not the
+        EventSensor name."
+    ::= { esPointEntry 4 }
+    --1.3.6.1.4.1.3052.7.1.1.1.1.4
+
+
+--***************************************************************************************
+--EventSensor Basics Section    2.1
+--***************************************************************************************
+
+esNumberEventSensors OBJECT-TYPE
+    SYNTAX INTEGER
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The number of EventSensors recognized by the unit,
+        including the internal EventSensor.
+        Range: 1-17"
+    ::= { eventSensorBasics 1 }
+    --1.3.6.1.4.1.3052.7.2.1.1
+
+esTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF ESExist
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+        "The table of what EventSensors are attached to the unit,
+        including the internal EventSensor"
+    ::= { eventSensorBasics 2 }
+    --1.3.6.1.4.1.3052.7.2.1.2
+
+esEntry OBJECT-TYPE
+    SYNTAX ESExist
+    ACCESS not-accessible
+    STATUS mandatory
+    DESCRIPTION
+        "Table entry for EventSensor table"
+    INDEX { esIndex }
+    ::= { esTable 1 }
+    --1.3.6.1.4.1.3052.7.2.1.2.1
+
+esIndex OBJECT-TYPE
+    SYNTAX INTEGER (1..200)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "This number refers to an EventSensor; it has the
+        same meaning as the esIndexES object (see above),
+        except that this object is used only within the
+        esTable branch.
+
+        This object's allowable values are 1 through 16,
+        and 200.  200 always refers to the EventSensor
+        inside the unit.  1 through 16 refer to additional
+        attached EventSensors.
+
+        The number corresponding to an EventSensor is
+        determined by the user at the initial configuration
+        time.  If there is an internal sensor in the unit,
+        it will always be the first item in the Sensor
+        Events setup menu.
+
+        For example, if a new EventSensor is configured as
+        the 2nd entry AFTER the internal EventSensor (if
+        one exists) in the Sensor Events Setup Menu, then
+        that EventSensor will be known from then on as
+        EventSensor 2.  All point indeces with esIndex=2
+        will now refer to that particular EventSensor.
+        "
+    ::= { esEntry 1 }
+    --1.3.6.1.4.1.3052.7.2.1.2.1.1
+
+esName  OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The name of the EventSensor"
+    ::= { esEntry 2 }
+    --1.3.6.1.4.1.3052.7.2.1.2.1.2
+
+esID    OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The factory-assigned ID of the EventSensor"
+    ::= { esEntry 3 }
+    --1.3.6.1.4.1.3052.7.2.1.2.1.3
+
+
+--***************************************************************************************
+--Time Section  2.8
+--***************************************************************************************
+
+clock OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-write
+    STATUS mandatory
+    DESCRIPTION
+        "Text string for date and time;
+        e.g. 'SUN 01/02/98 12:34:27'.  When setting
+        this object, only the date and time are
+        required; the unit will ignore a specified
+        day of week because it is calculated from
+        the date and time.  When this object is included
+        in a notification as a varbind, it represents
+        the time that the triggering event occurred."
+    ::= { time 1 }
+    --1.3.6.1.4.1.3052.7.2.8.1
+
+
+--***************************************************************************************
+--Product IDs Section   3
+--***************************************************************************************
+
+siteID OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "Site ID string; Max 40 characters."
+    ::= { productIds 1 }
+    --1.3.6.1.4.1.3052.7.3.1
+
+stockTrapString OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The message defined for the event that triggers a trap."
+    ::= { productIds 3 }
+    --1.3.6.1.4.1.3052.7.3.3
+
+trapEventTypeNumber OBJECT-TYPE
+    SYNTAX INTEGER
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The user-defined trap variable for the type of
+        event that happened.  Here are the definitions:
+           1    Data Alarm
+           2    CRDBFULL
+           3    NODATA
+           4    SCHEDULED
+           5    IPRCSOCKETDOWN
+           7    Serial Handshaking Low
+           8    Serial Handshaking High
+           10   Contact Closure Active
+           11   Contact Closure Inactive
+           12   Temperature High
+           13   Temperature Very High
+           14   Temperature Low
+           15   Temperature Very Low
+           16   Temperature Return to Normal
+           17   Humidity High
+           18   Humidity Very High
+           19   Humidity Low
+           20   Humidity Very Low
+           21   Humidity Return to Normal
+           26   Analog High
+           27   Analog Very High
+           28   Analog Low
+           29   Analog Very Low
+           30   Analog Normal
+           40   EventSensor Unresponsive
+           100  Contact Closure Active Reminder
+           101  Temperature High Reminder
+           102  Temperature High Very Reminder
+           103  Temperature Low Reminder
+           104  Temperature Very Low Reminder
+           105  Humidity High Reminder
+           106  Humidity Very High Reminder
+           107  Humidity Low Reminder
+           108  Humidity Very Low Reminder
+           109  Analog High Reminder
+           110  Analog Very High Reminder
+           111  Analog Low Reminder
+           112  Analog Very Low Reminder"
+    ::= { productIds 4 }
+    --1.3.6.1.4.1.3052.7.3.4
+
+trapEventTypeName OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The user-defined trap variable for the string
+        corresponding to the event type."
+    ::= { productIds 5 }
+    --1.3.6.1.4.1.3052.7.3.5
+
+trapIncludedValue OBJECT-TYPE
+    SYNTAX INTEGER (-32768..32767)
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The user-defined trap variable for the generic
+        included value."
+    ::= { productIds 6 }
+    --1.3.6.1.4.1.3052.7.3.6
+
+trapIncludedString OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The user-defined trap variable for the generic
+        included string."
+    ::= { productIds 7 }
+    --1.3.6.1.4.1.3052.7.3.7
+
+trapTypeString OBJECT-TYPE
+    SYNTAX DisplayString
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The cause of the trap, added for DL880 compatibility."
+    ::= { productIds 8 }
+    --1.3.6.1.4.1.3052.7.3.8
+
+trapEventClassNumber OBJECT-TYPE
+    SYNTAX INTEGER
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The user-defined trap variable for the configurable
+        class number associated with the triggering event."
+    ::= { productIds 9 }
+    --1.3.6.1.4.1.3052.7.3.9
+
+trapEventClassName OBJECT-TYPE
+    SYNTAX INTEGER
+    ACCESS read-only
+    STATUS mandatory
+    DESCRIPTION
+        "The user-defined trap variable for the configurable
+         class name associated with the class number."
+    ::= { productIds 10 }
+    --1.3.6.1.4.1.3052.7.3.10
+
+
+--***************************************************************************************
+--TABLE DEFINITIONS
+--***************************************************************************************
+
+ESPoint ::=
+    SEQUENCE {
+        esIndexES
+            INTEGER,
+        esIndexPC
+            INTEGER,
+        esIndexPoint
+            INTEGER,
+        esPointName
+            DisplayString
+}
+
+ESExist ::=
+    SEQUENCE {
+        esIndex
+            INTEGER,
+        esName
+            DisplayString,
+        esID
+            DisplayString
+}
+
+
+--***************************************************************************************
+--TRAP DEFINITIONS
+--***************************************************************************************
+
+dl80StockContactClosureTrap   TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString }
+    DESCRIPTION
+        "A stock contact closure trap is issued when a contact closure
+        event happens."
+    ::= 110
+
+dl80StockTempTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString }
+    DESCRIPTION
+        "A stock temperature trap is issued when a temperature event
+        happens."
+    ::= 120
+
+dl80StockHumidityTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString }
+    DESCRIPTION
+        "A stock humidity trap is issued when a humidity event
+        happens."
+    ::= 130
+
+dl80StockAnalogTrap   TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString }
+    DESCRIPTION
+        "A stock analog trap is issued when an analog sensor event
+        happens."
+    ::= 140
+
+dl80StockDbasePfullTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "The stock database percent full trap is issued
+        when the database size surpasses the threshold."
+    ::= 501
+
+dl80StockDataAlarmTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "The stock data alarm trap is issued when a
+        data alarm happens."
+    ::= 503
+
+dl80StockNoDataAlarmTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "The stock no-data alarm trap is issued when
+        the unit has received no data for a configured
+        interval within a configured schedule."
+    ::= 505
+
+dl80StockSchedTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "The stock scheduled alarm trap is issued
+        when the current time reaches the scheduled
+        alarm time."
+    ::= 506
+
+dl80StockImmediateTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "The stock immediate alarm trap is issued
+        when the user enters the DOTRAP command."
+    ::= 507
+
+dl80StockSocketLostTrap TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "The stock socket lost trap is issued when
+        the IPRC socket is disconnected."
+    ::= 508
+
+dl80StockCTSTrap  TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, stockTrapString, trapTypeString }
+    DESCRIPTION
+        "A stock CTS trap is issued when an RS-232 CTS event
+        happens."
+    ::= 510
+
+dl80UserTrap1000 TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, esIndex, esName, trapEventTypeNumber,
+        trapEventTypeName, esIndexPoint, esPointName, esID,
+        clock, trapIncludedValue, trapIncludedString,
+        trapEventClassNumber, trapEventClassName }
+    DESCRIPTION
+        "This user-defined trap is issued when an event happens that causes a
+        trap with specific trap type 1000."
+    ::= 1000
+
+dl80UserTrap1001 TRAP-TYPE
+    ENTERPRISE dl80
+    VARIABLES { siteID, e

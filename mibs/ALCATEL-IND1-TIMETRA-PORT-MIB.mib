@@ -1,0 +1,1352 @@
+ALCATEL-IND1-TIMETRA-PORT-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE, 
+        NOTIFICATION-TYPE, Unsigned32, 
+        Counter32, IpAddress, Counter64, 
+        Integer32, Gauge32
+                                                FROM SNMPv2-SMI
+
+        MODULE-COMPLIANCE, OBJECT-GROUP, 
+        NOTIFICATION-GROUP                      FROM SNMPv2-CONF
+
+        TEXTUAL-CONVENTION, DateAndTime, 
+        RowStatus, TimeStamp, TimeInterval,
+        TruthValue, MacAddress, RowPointer,
+        DisplayString                           FROM SNMPv2-TC
+
+        TmnxActionType, TmnxPortID,
+        TItemDescription, TNamedItemOrEmpty,
+        TNamedItem, TFCName, TQueueId, 
+        TmnxOperState, TPortSchedulerPIR, 
+        TPortSchedulerCIR, TItemLongDescription,
+        TSecondaryShaper10GPIRRate,
+        TMlpppQoSProfileId                      FROM ALCATEL-IND1-TIMETRA-TC-MIB
+
+        timetraSRMIBModules                     FROM ALCATEL-IND1-TIMETRA-GLOBAL-MIB                                           
+        
+        tmnxHwObjs, tmnxHwNotification,
+        tmnxHwConformance, tmnxChassisIndex, 
+        tmnxChassisNotifyChassisId,
+        TmnxAlarmState, TmnxPortAdminStatus,
+        TmnxMDAChanType                         FROM ALCATEL-IND1-TIMETRA-CHASSIS-MIB
+        ;
+
+
+tmnxPortMIBModule MODULE-IDENTITY
+        LAST-UPDATED    "0801010000Z"
+        ORGANIZATION    "Alcatel"
+        CONTACT-INFO    
+            "Alcatel 7x50 Support
+             Web: http://www.alcatel.com/comps/pages/carrier_support.jhtml"
+        DESCRIPTION
+        "This document is the SNMP MIB module to manage and provision the 
+        hardware components of the Alcatel 7x50 device.
+        
+        Copyright 2003-2008 Alcatel-Lucent.  All rights reserved.
+        Reproduction of this document is authorized on the condition that
+        the foregoing copyright notice is included.
+
+        This SNMP MIB module (Specification) embodies Alcatel's
+        proprietary intellectual property.  Alcatel retains 
+        all title and ownership in the Specification, including any 
+        revisions.
+
+        Alcatel grants all interested parties a non-exclusive 
+        license to use and distribute an unmodified copy of this 
+        Specification in connection with management of Alcatel 
+        products, and without fee, provided this copyright notice and 
+        license appear on all copies.
+
+        This Specification is supplied 'as is', and Alcatel 
+        makes no warranty, either express or implied, as to the use, 
+        operation, condition, or performance of the Specification."
+
+--
+--  Revision History
+--
+        REVISION        "0801010000Z"
+        DESCRIPTION     "Rev 6.0                01 Jan 2008 00:00
+                         6.0 release of the TIMETRA-PORT-MIB."
+
+        REVISION        "0701010000Z"
+        DESCRIPTION     "Rev 5.0                01 Jan 2007 00:00
+                         5.0 release of the TIMETRA-PORT-MIB."
+
+        REVISION        "0603160000Z"   
+        DESCRIPTION     "Rev 4.0                16 Mar 2006 00:00
+                         4.0 release of the TIMETRA-PORT-MIB."
+
+        REVISION        "0508310000Z"   
+        DESCRIPTION     "Rev 3.0                31 Aug 2005 00:00
+                         3.0 release of the TIMETRA-PORT-MIB."
+
+        REVISION        "0501240000Z"   
+        DESCRIPTION     "Rev 2.1                24 Jan 2005 00:00
+                         2.1 release of the TIMETRA-PORT-MIB."
+
+        REVISION        "0403010000Z"
+        DESCRIPTION     "Rev 2.0                01 Mar 2004 00:00 
+                         2.0 release of the TIMETRA-PORT-MIB."
+
+        ::= { timetraSRMIBModules 25 }
+
+
+tmnxPortObjs                    OBJECT IDENTIFIER ::= { tmnxHwObjs 4 }
+tmnxPortNotificationObjects     OBJECT IDENTIFIER ::= { tmnxHwObjs 7 }
+tmnxFRObjs                      OBJECT IDENTIFIER ::= { tmnxHwObjs 9 }
+tmnxQosAppObjs                  OBJECT IDENTIFIER ::= { tmnxHwObjs 10 }
+tmnxATMObjs                     OBJECT IDENTIFIER ::= { tmnxHwObjs 11 }
+tmnxPortStatsObjs               OBJECT IDENTIFIER ::= { tmnxHwObjs 12 }
+
+tmnxPortNotifyPrefix OBJECT IDENTIFIER ::= { tmnxHwNotification 2 } 
+  tmnxPortNotification OBJECT IDENTIFIER ::= { tmnxPortNotifyPrefix 0 } 
+
+tmnxPortConformance     OBJECT IDENTIFIER ::= { tmnxHwConformance 2 }
+
+
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--      ALCATEL-IND1-TIMETRA-PORT-MIB textual conventions
+--
+
+--
+--      TmnxPortOperStatus
+--
+TmnxPortOperStatus ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The current operational status of this port."
+    SYNTAX  INTEGER {
+                unknown (1),
+                inService (2),
+                outOfService (3),
+                diagnosing (4),
+                failed (5)
+            }
+
+--
+--      TmnxPortEtherReportValue
+--
+TmnxPortEtherReportValue ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxPortEtherReportValue is an enumerated integer that describes
+        the values used to identify the reason an alarm has been raised on an
+        Ethernet Port."
+    SYNTAX  INTEGER {
+                notUsed      (0),  -- not applicable
+                signalFailure(1),  -- Ethernet signal lost alarm
+                remoteFault  (2),  -- Remote Fault
+                localFault   (3),  -- Local Fault
+                noFrameLock  (4),  -- Not locked on the Ethernet framing sequence
+                highBer      (5)   -- High Bit Error Rate
+            }
+
+--
+--      TmnxPortEtherReportStatus
+--
+TmnxPortEtherReportStatus ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxPortEtherReportStatus is a bitmask that describes alarms that
+        can be raised/cleared on an Ethernet Port."
+    SYNTAX  BITS {
+                notUsed      (0),  -- not applicable
+                signalFailure(1),  -- Ethernet signal lost alarm
+                remoteFault  (2),  -- Remote Fault
+                localFault   (3),  -- Local Fault
+                noFrameLock  (4),  -- Not locked on the Ethernet framing sequence
+                highBer      (5)   -- High Bit Error Rate
+            }
+
+--
+--      TmnxPortClass
+--
+TmnxPortClass ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxPortClass data type is an enumerated integer that 
+         describes the values used to identify the class of interface 
+         provided by this port."
+    SYNTAX  INTEGER {
+                none  (1),      -- no port installed
+                faste (2),      -- Fast Ethernet (10/100MBS)
+                gige  (3),      -- Gigabit Ethernet
+                xgige (4),      -- Ten-Gigabit Ethernet
+                sonet (5),      -- SONET
+                vport (6),      -- Virtual port
+                unused(7),      -- Unused
+                xcme  (8),      -- 10/100/1000 Ethernet
+                tdm   (9)       -- TDM
+            }
+
+--
+--      TmnxPortConnectorType
+--
+TmnxPortConnectorType ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxPortConnectorType data type is an enumerated integer that 
+         describes the values used to identify the connector type used on 
+         a port.  A TmnxPortConnectorType value specifies the index value 
+         for the entry in the tmnxPortConnectTypeTable used to identify a 
+         specific type of port connector.  Some example port connector types 
+         are: 'unknown', 'rj45', 'bncCoax', 'mtrj', 'scDuplex', 'sffp',
+         'lcDuplex'." 
+    SYNTAX  Unsigned32
+
+--
+--      TmnxPortState
+--
+TmnxPortState ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The state level of this port.  A value of 'none' indicates the 
+         port is either in its initial creation state or is just about to 
+         be deleted.  A value of 'ghost' represents a port that is not 
+         physically present.  This state may represent a pre-provisioned 
+         port.  A value of 'linkDown' represents a port that is physically 
+         present but does not have a link.  The 'linkUp' state represents a 
+         port that is physically present and has physical link present.
+         A port in 'up' state is ready to pass some kinds of traffic.
+         The tmnxPortUpProtocols variable indicates the actual type(s) of 
+         traffic that can be passed on this 'up' link. The 'diagnose' state
+         represents the port undergoing diagnostic test."
+    SYNTAX  INTEGER {
+                none (1),
+                ghost (2),
+                linkDown (3),
+                linkUp (4),
+                up (5),
+                diagnose (6)
+            }
+
+--
+--      TmnxPortType
+--
+TmnxPortType ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxPortType data type is an enumerated integer that describes 
+         the values used to identify the specific type of hardware port.
+         A TmnxPortType value specifies the index value for the entry in the 
+         tmnxPortTypeTable used to identify a specific type of port.
+         Some example port types are: 
+            -- unknown            - no port installed or unidentified
+            -- portType100Tx      - 10/100 base copper
+            -- portType100F       - 10/100 base fiber
+            -- portType1000Tx     - 1000 base copper
+            -- portType1000F      - 1000 base fiber
+            -- portType1000dF     - 1000 base dual fiber
+            -- portTypeOC3sonet   - OC-3
+            -- portTypeOC12sonet  - OC-12
+            -- portTypeOC48sonet  - OC-48
+            -- portTypeOC192sonet - OC-192
+            -- portType10000F     - 10 Gig Ethernet LAN
+            -- portTypeXgigWan    - 10 Gig Ethernet WAN
+            -- portTypeVport      - Virtual port
+            -- portTypeDS3E3      - DS3/E3 port
+            -- portTypeDS1E1      - DS1/E1 port
+         "
+    SYNTAX  Unsigned32
+
+--
+--      TmnxDs0ChannelList
+--
+TmnxDs0ChannelList ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+            "A list of ds0 timeslots on a DS1 line.
+
+            The list is specified as an OCTET STRING in which each ds0
+            timeslot is represented by a single bit, where  timeslots 1
+            through 8 are represented by the bits in the first octet,
+            timeslots 9 through 16 by the bits in the second octet,
+            etc.  In each octet, the lowest numbered timeslot is
+            represented by the most significant bit, and the highest
+            numbered timeslot by the least significant bit.  A timeslot
+            is present in the list when its bit is 1, and absent
+            when its bit is 0. 
+
+            If the OCTET STRING value has more bits than required to 
+            represent the timeslots on a DS1, then the extra bits 
+            are ignored."
+    SYNTAX       OCTET STRING (SIZE(0..4))
+
+--
+--      TmnxBundleID
+--
+TmnxBundleID ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "A TmnxBundleID is an unique 32 bit number encoded as shown below.
+
+            |32 30| 29 26 | 25 22 | 21 16 | 15     13 | 12   1|
+            +-----+-------+-------+-------+-----------+-------+
+            |001  |  slot |  mda  |   0   | bndl type | bndlid|
+            +-----+-------+-------+-------+-----------+-------+
+
+         The bundle id is unique for a MDA.  The bndlid must fall in one of
+         the following ranges depending on MDA type:
+
+           mda-type             range
+           m4-choc3-as-sfp      1-256 
+           m1-choc12-as-sfp     1-256 
+           m12-chds3-as         1-256 
+           m4-chds3-as          1-112
+           m4-chds3             1-56
+           m12-chds3            1-56
+           m1-choc12-sfp        1-56
+           m4-choc3-sfp         1-56
+           c8-chds1             1-56
+           c8-atmds1            1-8
+         
+         A slot value of 15 (Invalid slot) and mda value of 0 (invalid mda)
+         represents a bundle protection group. 
+         Otherwise, the bundle is considered associated with a valid slot 
+         and mda.
+         
+         The following bundle types are supported:
+         
+         bndl type     value
+           MLPPP        000
+           IMA          001"
+    SYNTAX  Unsigned32
+
+--
+--      TmnxDSXBertPattern
+--
+TmnxDSXBertPattern ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxDSXBertPattern data type is an enumerated integer that 
+         indicates the pattern used for the Bit Error Rate Test (BERT)."
+    SYNTAX  INTEGER {
+                none        (0),
+                ones        (1),
+                zeros       (2),
+                alternating (3),
+                twoexp3     (4),
+                twoexp9     (5),
+                twoexp15    (6),
+                twoexp20    (7),
+                twoexp11    (8),
+                twoexp20q   (9),
+                twoexp23   (10)
+            }
+
+--
+--      TmnxDSXBertOperStatus
+--
+TmnxDSXBertOperStatus ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxDSXBertOperStatus data type is an enumerated integer that 
+         indicates the status of Bit Error Rate Test (BERT).
+         When BERT is activated, the status will be 'active'. Otherwise
+         the status will be 'idle' or 'noMdaResources' if the last BERT test
+         could not be executed because of an MDA concurrent BERT test limit."
+    SYNTAX  INTEGER {
+                none (0),
+                active (1),
+                idle (2),
+                noMdaResources (3)
+            }
+
+--
+--      TmnxDSXIdleCycleFlags
+--
+TmnxDSXIdleCycleFlags ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxDSXIdleCycleFlags data type is an enumerated integer that 
+         indicates the value that the DS3/DS1 port/channel or a DS0 channel
+         group transmits during idle cycle.
+
+         The value of 'none' is applicable to ATM and CEM ports/channels only,
+         which transmits idle cells and not octets defined by the below values.
+ 
+         If the value is set to 'flags', a value of 0x7E is used.
+         If the value is set to 'ones', a value of 0xFF is used."
+    SYNTAX  INTEGER {
+                none  (0),
+                flags (1),
+                ones (2)
+            }
+
+--
+--      TmnxDSXIdleFillType
+--
+TmnxDSXIdleFillType ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxDSXIdleFillType data type is an enumerated integer that 
+         indicates the type of data fill that a CEM DS3/DS1 channel or a DS0
+         channel group plays out when the channel experiences underun.
+         
+         - The value of 'notApplicable' indicates that this object is not
+           applicable to the channel.
+         - The value of 'allOnes' indicates that all 1's will be played out.
+         - The value of 'userDefinedPattern' indicates that a user defined
+           pattern will be played out."
+    SYNTAX  INTEGER {
+                notApplicable (0),
+                allOnes (1),
+                userDefinedPattern (2)
+            }
+
+--
+--      TmnxDSXLoopback
+--
+TmnxDSXLoopback ::= TEXTUAL-CONVENTION
+    STATUS  obsolete
+    DESCRIPTION
+        "The TmnxDSXLoopback data type is an enumerated integer that 
+         indicates the type of loopback the DS3/DS1 port/channel 
+         currently is in."
+    SYNTAX  INTEGER {
+                none (0),
+                line (1),
+                internal (2),
+                remote (3)
+            }
+
+--
+--      TmnxDSXReportAlarm
+--
+TmnxDSXReportAlarm ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxDSXReportAlarm data type indicates the type of TDM alarm:
+         ais - alarm indication signal errors. 
+         los - loss of signal errors.
+         oof - out-of-frame errors. 
+         rai - resource availability indicator events.
+         looped - far end wants the read end to loopback
+         berSd - DSX bit error signal degradation
+         berSf - DSX bit error signal failure"
+    SYNTAX      BITS {
+                    notUsed (0),
+                    ais (1),
+                    los (2),
+                    oof (3),
+                    rai (4),
+                    looped (5),
+                    berSd (6),
+                    berSf (7)
+                }
+
+--
+--      TmnxDSXClockSource
+--
+TmnxDSXClockSource ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxDSXClockSource data type is an enumerated type
+         that indicates the clock for transmitted data on a DS3 or DS1 channel.
+         loopTimed(1)     - The clock is recovered from the line's receive
+                            data stream
+         nodeTimed(2)     - The clock is internal
+         adaptive(3)      - The clock is adaptively recovered from the rate at
+                            which data is received and not from the physical
+                            layer.
+         differential(4)  - The clock is recovered from differential RTP
+                            timestamp header."
+    SYNTAX      INTEGER {
+                    loopTimed    (1),
+                    nodeTimed    (2),
+                    adaptive     (3),
+                    differential (4)
+                }
+
+--
+--      TmnxDSXClockSyncState
+--
+TmnxDSXClockSyncState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxDSXClockSyncState data type is an enumeration type that
+         indicates the clock synchronization state on a DS3 or DS1 channel.
+         unknown(0)       - Unsupported or unknown state
+         normal(1)        - Normal (locked) state
+         holdOver(2)      - Synchronization with reference has been lost
+         freeRun(3)       - Synchronized with internal reference"
+    SYNTAX      INTEGER {
+                    unknown  (0),
+                    normal   (1),
+                    holdOver (2),
+                    freeRun  (3)
+                }
+
+--
+--      TmnxDS1Loopback
+--
+TmnxDS1Loopback ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxDS1Loopback data type is an enumerated integer that 
+         indicates the type of loopback the DS1 port/channel 
+         currently is in.
+         A 'line' loopback loops frames received on this port back to the 
+         remote system.
+         A 'internal' loopback loops frames from the local system back at
+         the framer.        
+         A 'fdlAnsi' requests a line loopback of type FDL ANSI T1.403.
+         A 'fdlBellcore' requests a line loopback of type FDL Bellcore 
+         TR-TSY-000312.        
+         A 'payloadAnsi' requests a payload loopback of type FDL ANSI T1.403.
+         A 'inbandAnsi' requests a line loopback of type inband ANSI T1.403.
+         A 'inbandBellcore' requests a line loopback of type inband Bellcore 
+         TR-TSY-000312."
+    SYNTAX  INTEGER {
+                none (0),
+                line (1),
+                internal (2),
+                fdlAnsi (3),
+                fdlBellcore (4),
+                payloadAnsi (5),
+                inbandAnsi  (6),
+                inbandBellcore (7)
+            }
+
+--
+--      TmnxDS3Loopback
+--
+TmnxDS3Loopback ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "The TmnxDS3Loopback data type is an enumerated integer that 
+         indicates the type of loopback the DS3 port/channel 
+         currently is in.
+         A 'line' loopback loops frames received on this port back to the 
+         remote system.
+         A 'internal' loopback loops the frames from the local system back at
+         the framer.
+         When the value is set to 'remote', a signal is sent to the remote 
+         system to provide a line loopback."
+    SYNTAX  INTEGER {
+                none (0),
+                line (1),
+                internal (2),
+                remote (3)
+            }
+
+--
+--      TmnxImaGrpState
+--
+TmnxImaGrpState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaGrpState indicates the current state 
+         of the IMA Group State Machine."
+    SYNTAX      INTEGER {
+                    invalid                          (0),
+                    notConfigured                    (1),
+                    startUp                          (2),
+                    startUpAck                       (3),
+                    configAbortUnsupportedM          (4),
+                    configAbortIncompatibleSymmetry  (5),
+                    configAbortOther                 (6),
+                    insufficientLinks                (7),
+                    blocked                          (8),
+                    operational                      (9),
+                    configAbortUnsupportedImaVersion (10) 
+                }
+
+TmnxImaGrpFailState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaGrpFailState indcates the failure 
+         reason of an IMA group."
+    SYNTAX      INTEGER {
+                    noFailure(1), -- unit is up
+                    startUpNe(2),
+                    startUpFe(3),
+                    invalidMValueNe(4),
+                    invalidMValueFe(5),
+                    failedAssymetricNe(6),
+                    failedAssymetricFe(7),
+                    insufficientLinksNe(8),
+                    insufficientLinksFe(9),
+                    blockedNe(10),
+                    blockedFe(11),
+                    otherFailure(12),
+                    invalidImaVersionNe(13),
+                    invalidImaVersionFe(14) 
+                }
+
+TmnxImaLnkState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaLnkState indicates the current 
+         state of an IMA link."
+    SYNTAX      INTEGER {
+                    notInGroup(1),
+                    unusableNoGivenReason(2),
+                    unusableFault(3),
+                    unusableMisconnected(4),
+                    unusableInhibited(5),
+                    unusableFailed(6),
+                    usable(7),
+                    active(8) 
+                }
+
+TmnxImaLnkFailState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaLnkFailState indicates the local failure 
+         status of a link belonging to an IMA group."
+    SYNTAX      INTEGER {
+      noFailure(1),
+      imaLinkFailure(2),
+      lifFailure(3),
+      lodsFailure(4),
+      misConnected(5),
+      blocked(6),
+      fault(7),
+      farEndTxLinkUnusable(8),
+      farEndRxLinkUnusable(9) }
+
+TmnxImaTestState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaTestState indicates the current state 
+         of the test pattern procedure."
+    SYNTAX      INTEGER {
+      disabled(1),
+      operating(2),
+      failed(3) }
+        
+TmnxImaGrpClockModes ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaGrpClockModes lists the types of 
+         clock modes available to IMA Groups."
+    SYNTAX      INTEGER {
+      ctc(1),
+      itc(2) }
+        
+TmnxImaGrpVersion ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxImaGrpVersion lists the types of 
+         Ima versions available per IMA Groups."
+    SYNTAX      INTEGER {
+      oneDotZero(1),
+      oneDotOne(2) }
+
+TmnxMcMlpppClassIndex ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The TmnxMcMlpppClassIndex indicates the class
+         of a Multiclass MLPPP bundle.
+         
+         For Multiclass MLPPP bundles with a non-zero 
+         tmnxBundleMlpppClassCount of classes, class index takes 
+         valid values from 0 to (tmnxBundleMlpppClassCount - 1) 
+         inclusive. For example a 4-class MLPPP bundle has 4 classes 
+         with indices 0, 1, 2, and 3."
+    SYNTAX      INTEGER (0..15)
+
+TmnxMlpppEndpointIdClass ::= TEXTUAL-CONVENTION
+    STATUS  current
+    DESCRIPTION
+        "TmnxMlpppEndpointIdClass indicates the MLPPP Endpoint
+         Discriminator Class Field Type."
+    SYNTAX      INTEGER {
+        nullClass (0),
+        localAddress (1),
+        ipAddress (2),
+        ieee802dot1GlobalMacAddress (3),
+        pppMagicNumberBlock (4),
+        publicSwitchedNetworkDirNumber (5)}
+            
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--      ALCATEL-IND1-TIMETRA-PORT-MIB at a glance
+-- 
+--  timetra (enterprises 6527)
+--    timetraProducts (3)
+--      tmnxSRMIB (1)
+--                tmnxSRConfs (1)
+--                tmnxSRObjs (2)
+--                      tmnxHwObjs (tmnxSRObjs 2)
+--                tmnxSRNotifyPrefix (3)
+--
+--  tmnxPortObjs (tmnxHwObjs 4)
+--        tmnxPortTableLastChange (1)
+--        tmnxPortTable (2)
+--        tmnxPortTestTable (3)
+--        tmnxPortEtherTable (4)
+--        tmnxSonetTable (5)
+--        tmnxSonetPathTable (6)
+--        tmnxPortTypeTable (7)
+--        tmnxPortConnectTypeTable (8)
+--        tmnxPortFCStatsTable (9)
+--        tmnxDS3Table (10)
+--        tmnxDS3ChannelTable (11)
+--        tmnxDS1Table (12)
+--        tmnxDS0ChanGroupTable (13)
+--        tmnxBundleTable (14)
+--        tmnxBundleMemberTable (15)
+--        tmnxPortToChannelTable (16)
+--        tmnxPortIngrMdaQosStatTable (17)
+--        tmnxSonetGroupTable (18)
+--        tmnxPortScalarObjs (19)
+--        tmnxCiscoHDLCTable (20)
+--        tmnxBundleImaGrpTable (21)
+--        tmnxBundleMemberImaTable (22)
+--        tmnxDS1PortTable (23)
+--        tmnxPortSchedOverrideTable (24)  
+--        tmnxBPGrpAssocTable (25)
+--        tmnxBundleMlpppTable (26)
+--        tmnxDigitalDiagMonitorTable (29)
+--
+--  tmnxPortNotificationObjects (7)
+--        tmnxPortNotifyPortId (1)
+--        tmnxPortNotifySonetAlarmReason (2)
+--        tmnxPortNotifySonetPathAlarmReason (3)
+--        tmnxPortNotifyError (4)
+--        tmnxPortNotifyDS3AlarmReason (5)
+--        tmnxPortNotifyDS1AlarmReason (6)
+--        tmnxPortNotifyBundleId (7)
+--        tmnxPortNotifyEtherAlarmReason (8)
+--        
+--  tmnxFRObjs (9)
+--        tmnxFRDlcmiTable (1)
+--
+--  tmnxQosAppObjs (10)
+--        tmnxQosPoolAppTable (2)
+--
+--  tmnxATMObjs (11)
+--        tmnxATMIntfTable (1)
+--
+--  tmnxPortStatsObjs (12)
+--        tmnxPortNetIngressStatsTable    (1)
+--        tmnxPortNetEgressStatsTable     (2)
+--        tmnxCiscoHDLCStatsTable         (3)
+--        tmnxMcMlpppStatsTable           (4)
+--
+
+--%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+--
+--      IOM Port tables
+--
+tmnxPortTableLastChange   OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of sysUpTime when the tmnxPortTable was last changed."
+    ::= { tmnxPortObjs 1 }
+        
+tmnxPortTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The port table has an entry for each port on each IOM card in each 
+         chassis in the TMNX system."
+    ::= { tmnxPortObjs 2 }
+
+tmnxPortEntry       OBJECT-TYPE
+    SYNTAX      TmnxPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a port on a IOM card in a chassis in the 
+         system.  Entries cannot be created and deleted via SNMP SET 
+         operations.  Before an IOM tmnxMDAEntry can be deleted from the 
+         tmnxMDATable, its supported tmnxPortEntry rows must be in the proper 
+         state for removal."
+    INDEX   { tmnxChassisIndex, tmnxPortPortID }
+    ::= { tmnxPortTable 1 }
+
+TmnxPortEntry ::=
+    SEQUENCE {
+        tmnxPortPortID                    TmnxPortID,
+        tmnxPortLastChangeTime            TimeStamp,
+        tmnxPortType                      TmnxPortType,
+        tmnxPortClass                     TmnxPortClass,
+        tmnxPortDescription               TItemLongDescription,
+        tmnxPortName                      TNamedItemOrEmpty,
+        tmnxPortAlias                     TNamedItemOrEmpty,
+        tmnxPortUserAssignedMac           TruthValue,
+        tmnxPortMacAddress                MacAddress,
+        tmnxPortHwMacAddress              MacAddress,
+        tmnxPortMode                      INTEGER,
+        tmnxPortEncapType                 INTEGER,
+        tmnxPortLagId                     Unsigned32,
+        tmnxPortHoldTimeUp                Unsigned32,
+        tmnxPortHoldTimeDown              Unsigned32,
+        tmnxPortUpProtocols               BITS,
+        tmnxPortConnectorType             TmnxPortConnectorType,
+        tmnxPortTransceiverType           INTEGER,
+        tmnxPortTransceiverCode           BITS,
+        tmnxPortTransceiverLaserWaveLen   Unsigned32,
+        tmnxPortTransceiverDiagCapable    INTEGER,
+        tmnxPortTransceiverModelNumber    TNamedItemOrEmpty,
+        tmnxPortSFPConnectorCode          INTEGER,
+        tmnxPortSFPVendorOUI              Unsigned32,
+        tmnxPortSFPVendorManufactureDate  DateAndTime, 
+        tmnxPortSFPMedia                  INTEGER,
+        tmnxPortSFPEquipped               TruthValue,
+        tmnxPortEquipped                  TruthValue,
+        tmnxPortLinkStatus                TruthValue,
+        tmnxPortAdminStatus               TmnxPortAdminStatus,
+        tmnxPortOperStatus                TmnxPortOperStatus,
+        tmnxPortState                     TmnxPortState,
+        tmnxPortPrevState                 TmnxPortState,
+        tmnxPortNumAlarms                 Unsigned32,
+        tmnxPortAlarmState                TmnxAlarmState,
+        tmnxPortLastAlarmEvent            RowPointer,
+        tmnxPortClearAlarms               TmnxActionType,
+        tmnxPortSFPVendorSerialNum        TNamedItemOrEmpty,
+        tmnxPortSFPVendorPartNum          TNamedItemOrEmpty,
+        tmnxPortLastStateChanged          TimeStamp,
+        tmnxPortNumChannels               Unsigned32,
+        tmnxPortNetworkEgrQueues          TNamedItemOrEmpty,
+        tmnxPortBundleNumber              INTEGER,
+        tmnxPortIsLeaf                    TruthValue,
+        tmnxPortChanType                  TmnxMDAChanType,
+        tmnxPortParentPortID              TmnxPortID,
+        tmnxPortOpticalCompliance         OCTET STRING,
+        tmnxPortLoadBalanceAlgorithm      INTEGER,
+        tmnxPortEgrPortSchedPlcy          TNamedItemOrEmpty,
+        tmnxPortLastClearedTime           TimeStamp,
+        tmnxPortIngNamedPoolPlcy          TNamedItemOrEmpty,
+        tmnxPortEgrNamedPoolPlcy          TNamedItemOrEmpty,
+        tmnxPortIngPoolPercentRate        Unsigned32,
+        tmnxPortEgrPoolPercentRate        Unsigned32,
+        tmnxPortDDMEventSuppression       TruthValue,
+        tmnxPortSFPStatus                 INTEGER
+
+    }
+
+tmnxPortPortID          OBJECT-TYPE
+    SYNTAX      TmnxPortID
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "tmnxPortPortID is an index into this table. It maps this port to its 
+         entry in the mib-2 interfaces table."
+    ::= { tmnxPortEntry 1 }
+
+tmnxPortLastChangeTime    OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The tmnxPortLastChangeTime variable contains the sysUpTime
+         value of the most recently modified writable variable in the
+         tmnxPortEntry row for this port."
+    ::= { tmnxPortEntry 2 }
+
+tmnxPortType        OBJECT-TYPE
+    SYNTAX      TmnxPortType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The type of port or optical pack installed."
+    ::= { tmnxPortEntry 3 }
+
+tmnxPortClass        OBJECT-TYPE
+    SYNTAX      TmnxPortClass
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The class of port or optical pack installed.  This can be
+         derived from tmnxPortType."
+    ::= { tmnxPortEntry 4 }
+
+tmnxPortDescription     OBJECT-TYPE
+    SYNTAX      TItemLongDescription
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "A textual string containing user supplied information about the
+         interface."
+    DEFVAL { ''H }
+    ::= { tmnxPortEntry 5 }
+
+tmnxPortName        OBJECT-TYPE
+    SYNTAX      TNamedItemOrEmpty
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The textual name of the interface.  The value of this
+         object should be the name of the interface as assigned by
+         the local device and should be suitable for use in commands
+         entered at the device's `console'.  This might be a text
+         name, such as `le0' or 'sys171-2/1." 
+    ::= { tmnxPortEntry 6 }
+
+tmnxPortAlias        OBJECT-TYPE
+    SYNTAX      TNamedItemOrEmpty
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object is an 'alias' name for the interface as
+         specified by a network manager, and provides a non-volatile
+         'handle' for the interface.
+
+         On the first instantiation of an interface, the value of
+         tmnxPortAlias associated with that interface is the zero-length
+         string.  As and when a value is written into an instance of
+         tmnxPortAlias through a network management set operation, then the
+         agent must retain the supplied value in the tmnxPortAlias instance
+         associated with the same interface for as long as that
+         interface remains instantiated, including across all re-
+         initializations/reboots of the network management system."
+    DEFVAL { ''H }
+    ::= { tmnxPortEntry 7 }
+
+tmnxPortUserAssignedMac OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "When tmnxPortUserAssignedMac has a value of 'true', the value of
+         tmnxPortMacAddress has been explicitly assigned by a SNMP SET
+         request.  When tmnxPortUserAssignedMac is set to 'false',
+         tmnxPortMacAddress returns the system assigned MAC address."
+    DEFVAL { false }
+    ::= { tmnxPortEntry 8 }
+
+tmnxPortMacAddress  OBJECT-TYPE
+    SYNTAX      MacAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "When tmnxPortUserAssignedMac has a value of 'true', 
+         tmnxPortMacAddress has the value that has been explicitly
+         assigned by a SNMP SET request.  When tmnxPortUserAssignedMac
+         has a value of 'false', tmnxPortMacAddress returns the same
+         value as tmnxPortMacAddress, the hardware or system assigned
+         MAC address.  When tmnxPortMacAddress is modified by a SET 
+         request, the agent sets tmnxPortUserAssignedMac to 'true'.
+             
+         Setting tmnxPortMacAddress to all zeros causes the agent to
+         revert to using the default tmnxPortHwMacAddress and also to
+         return tmnxPortUserAssignedMac as 'false'."
+    DEFVAL { '000000000000'h }
+    ::= { tmnxPortEntry 9 }
+
+tmnxPortHwMacAddress  OBJECT-TYPE
+    SYNTAX      MacAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The interface's hardware or system assigned MAC address at its 
+         protocol sub-layer.  When tmnxPortUserAssignedMac has a value of 
+         'true', the value of tmnxPortMacAddress is used instead of 
+         tmnxPortHwMacAddress.
+             
+         In the case of a pre-provisioned port that is not yet physically
+         in the system, the MAC address may not be known.  In this case
+         a MAC address of all zeros is returned."
+    ::= { tmnxPortEntry 10 }
+
+tmnxPortMode        OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    undefined (0),
+                    access (1),
+                    network (2)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The tmnxPortMode variable indicates if the interface on this port
+         is configured as a service access port or a network access
+         port.  
+
+         If the port mode equals 'access', and the tmnxMDAAssignedType
+         is of ATM MDA family, then tmnxPortEncapType is automatically 
+         set to 'atmEncap'.
+
+         If port mode equals 'access', tmnxPortEncapType must also
+         be configured to 'qEncap' (For Ethernet MDAs) or to
+         'bcpNullEncap' for Sonet/SDH MDAs.  
+
+         Once the port's operation mode has been configured 
+         for 'access' mode, multiple services may be configured 
+         on the port.  
+
+         If the port mode equals 'network', tmnxPortEncapType must also
+         be configured to 'nullEncap' (Ethernet MDAs), or 'pppAutoEncap'
+         (Sonet/SDH MDAs) and tmnxPortEncapType is defaulted to those
+         values on the mode change."
+    ::= { tmnxPortEntry 11 }
+
+tmnxPortEncapType   OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    unknown (0),
+                    nullEncap (1),
+                    qEncap (2),
+                    mplsEncap (3),
+                    bcpNullEncap (4),
+                    bcpDot1qEncap (5),
+                    ipcpEncap (6),
+                    frEncap (7),
+                    pppAutoEncap (8),
+                    atmEncap (9),
+                    qinqEncap (10),
+                    wanMirrorEncap (11),
+                    ciscoHDLCEncap (12),
+                    cemEncap (13)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The type of encapsulation protocol configured on this
+         port's network interface.  If tmnxPortEncapType has a value
+         of 'nullEncap', frames received will not carry any tags
+         or labels and as a result only one service can be
+         configured on this port.  Sometimes this is referred to
+         as raw Ethernet packets. 
+                 
+         If tmnxPortEncapType has a value of 'qEncap', ingress frames 
+         carry 802.1q tags where each different tag can signify a 
+         different service. This is not a valid value if
+         tmnxPortClass has a value of 'sonetPath'. 
+                 
+         If tmnxPortEncapType has a value of 'bcpNullEncap',
+         Bcp is used on the sonet path as the NCP control protocol.
+         The BCP IEEE 802 Tagged Frame Configuration Option (type 8)
+         is negotiated to 'enabled'.  VLAN tagged frames are
+         allowed into the sonet path.  Only a single SAP can
+         be associated with the sonet path.  'bcpNullEncap' is 
+         valid only if tmnxPortClass has a value of 'sonetPath'.
+                 
+         If tmnxPortEncapType has a value of 'bcpDot1qEncap',
+         BCP is used as the NCP control protocol.  The BCP IEEE 802
+         Tagged Frame Configuration Option (type 8) is negotiated to
+         'enabled'.  VLAN tagged frames are allowed on the sonet path.
+         This encapsulation type is required when multiple SAPs are
+         defined on the sonet path where each one is service
+         delimited by a provisioned Dot1q tag.  When 'bcpDot1qEncap'
+         is specified, BCP does not enter the 'open' state unless
+         the far end peer also supports 'bcpDot1qEncap'.  This allows
+         a LCP negotiation to transmit configuration request and
+         confirmation messages to enable this feature.  'bcpDot1qEncap'
+         is a valid value only if tmnxPortClass has a value of 'sonetPath'.
+ 
+         If tmnxPortEncapType has a value of 'ipcpEncap',
+         BCP will not be used on this sonet path.  IPCP NCP is used
+         instead.  'ipcpEncap' is a valid only if tmnxPortClass has
+         a value of 'sonetPath'.
+         
+         If tmnxPortEncapType has a value of 'frEncap', Frame Relay is
+         the expected encapsulation.
+
+         If tmnxPortEncapType has a value of 'pppAutoEncap', IPCP is 
+         automatically enabled. This encap type is only valid on 
+         ports/paths in network mode.
+
+         If tmnxPortEncapType has a value of 'atmEncap', the encapsulation
+         on the port is ATM. The 'atmEncap' is also used when mirroring
+         ATM ports.
+
+         If tmnxPortEncapType has a value of 'wanMirrorEncap', the 
+         port is used for mirroring of frame-relay and POS ports. On such 
+         ports no link management protocol would run.
+
+         If tmnxPortEncapType has a value of 'ciscoHDLCEncap', the Cisco HDLC
+         encapsulation is applied. This encap type is only valid if 
+         TmnxPortClass has a value of 'tdm' or 'sonet'.
+         
+         If tmnxPortEncapType has a value of 'cemEncap', encapsulation of
+         frames will be circuit emulation.  This is used to support transparent
+         transmission of frames.  This encap type is only valid
+         if TmnxPortClass has a value of 'tdm' or 'sonet' in access mode.
+
+         tmnxPortEncapType is set to 'unknown' for physical SONET/SDH and
+         TDM ports.
+         "
+    ::= { tmnxPortEntry 12 }
+
+tmnxPortLagId OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..200)  
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION     
+        "The value of tmnxPortLagId indicates which LAG or multi-link trunk
+         (MLT) this port is assigned to. If this port is not associated
+         with any LAG, this value will be set to zero(0).
+
+         The maximum value of this object is '64', when the value of
+         ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisType is '5' (ESS-1/SR-1)."
+    DEFVAL { 0 }
+    ::= { tmnxPortEntry 13 }
+
+tmnxPortHoldTimeUp  OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..50)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxPortHoldTimeUp is used to configure the 
+         hold-timer for link up event dampening. This guards against 
+         reporting excessive interface transitions. This is implemented 
+         by not advertising subsequent transitions of the interface to 
+         upper layer protocols until the configured timer has expired. 
+         A value of zero (0) indicates that an up transition is reported
+         immediately.  The value of tmnxPortHoldTimeUp is not applicable 
+         when tmnxPortClass has a value of 'sonet (5)'. In that case,
+         tmnxSonetHoldTimeUp is used instead."
+    DEFVAL { 0 }
+    ::= { tmnxPortEntry 14 }
+
+tmnxPortHoldTimeDown    OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..50)
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxPortHoldTimeDown is used to configure the 
+         hold-timer for link down event dampening. This guards against 
+         reporting excessive interface transitions. This is implemented 
+         by not advertising subsequent transitions of the interface to 
+         upper layer protocols until the configured timer has expired. 
+         A value of zero (0) indicates that a down transition is reported
+         immediately. The value of tmnxPortHoldTimeDown is not applicable 
+         when tmnxPortClass has a value of 'sonet (5)'. In that case,
+         tmnxSonetHoldTimeDown is used instead."
+    DEFVAL { 0 }
+    ::= { tmnxPortEntry 15 }
+
+tmnxPortUpProtocols     OBJECT-TYPE
+    SYNTAX      BITS {
+                    portUpIpv4  (0),
+                    portUpMpls  (1),
+                    portUpBcp   (2),
+                    portUpIso   (3),
+                    portUpFr    (4),
+                    portUpAtm   (5),
+                    portUpChdlc (6),
+                    portUpIma   (7),
+                    portUpIpv6  (8)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The tmnxPortUpProtocols variable is a bitmap that indicates what
+         protocols can be used on this port type."
+    ::= { tmnxPortEntry 16 }
+
+tmnxPortConnectorType       OBJECT-TYPE
+    SYNTAX      TmnxPortConnectorType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The type of connector installed on this port."
+    ::= { tmnxPortEntry 17 }
+    
+tmnxPortTransceiverType       OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    unknown(0),
+                    gbic(1),
+                    moduleConnectorSolderedToMotherboard(2),
+                    sfpTransceiver(3),
+                    xbiTransceiver(4), 
+                    xenpakTransceiver(5), 
+                    xfpTransceiver(6), 
+                    xffTransceiver(7), 
+                    xfpeTransceiver(8), 
+                    xpakTransceiver(9), 
+                    x2Transceiver(10) 
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Type of the transceiver."
+    ::= { tmnxPortEntry 25 }
+
+tmnxPortTransceiverCode       OBJECT-TYPE
+    SYNTAX      BITS{
+                    unknown(0),
+                    oc48-longreach(1),
+                    oc48-intermediatereach(2),
+                    oc48-shortreach(3),
+                    oc12-singlemodelongreach(4),
+                    oc12-singlemodeinterreach(5),
+                    oc12-multimodeshortreach(6),
+                    oc3-singlemodelongreach(7),
+                    oc3-singlemodeinterreach(8),
+                    oc3-multi-modeshortreach(9),
+                    gige-1000base-t(10),
+                    gige-1000base-cx(11),
+                    gige-1000base-lx(12),
+                    gige-1000base-sx(13),
+                    faste-100base-mm-fx(14),
+                    faste-100base-sm-fx(15),
+                    xgige-10gbase-sr(16), 
+                    xgige-10gbase-lr(17), 
+                    xgige-10gbase-er(18),
+                    xgige-10gbase-sw(19), 
+                    xgige-10gbase-lw(20), 
+                    xgige-10gbase-ew(21) 
+                }
+    MAX-ACCESS  read-only
+    STATUS      obsolete
+    DESCRIPTION
+        "The code for the transmission media.
+
+         tmnxPortOpticalCompliance is used instead of 
+         tmnxPortTransceiverCode.tmnxPortOpticalCompliance  contains the 
+         same information and is defined by an industry standard."
+    ::= { tmnxPortEntry 26 }
+
+tmnxPortTransceiverLaserWaveLen       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The light wavelength transmitted by the transceiver's laser.
+         A value of zero indicates that the port is not equipped with
+         the transceiver."
+    ::= { tmnxPortEntry 27 }
+
+tmnxPortTransceiverDiagCapable    OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    notApplicable(0),
+                    true(1),
+                    false(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Indicates if the transceiver is capable of doing diagnostics."
+    ::= { tmnxPortEntry 28 }
+
+tmnxPortTransceiverModelNumber OBJECT-TYPE
+    SYNTAX       TNamedItemOrEmpty
+    MAX-ACCESS   read-only
+    STATUS       current
+    DESCRIPTION
+        "Model number of the transceiver."
+    ::= { tmnxPortEntry 29 }
+
+tmnxPortSFPConnectorCode       OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    unknown(0),
+                    sc(1),
+                    fiberChannel-Style1-CopperConnector(2),
+                    fiberChannel-Style2-CopperConnector(3),
+                    bncortnc(4),
+                    fiberChannelCoaxialHeaders(5),
+                    fiberJack(6),
+                    lc(7),
+                    mt-rj(8),
+                    mu(9),
+                    sg(10),
+                    opticalPigtail(11),
+                    hssdcII(32),
+                    copperPigtail(33),
+                    copperGigE(128)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The external connector provided on the interface."
+    ::= { tmnxPortEntry 30 }
+
+tmnxPortSFPVendorOUI       OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The vendor organizationally unique identifier field (OUI) 
+         contains the IEEE company identifier for the vendor. 
+         A value of all zero indicates that the vendor OUI 
+         is unspecified."
+    ::= { tmnxPortEntry 31 }
+    
+tmnxPortSFPVendorManufactureDate       OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The vendor's date code."
+    ::= { tmnxPortEntry 32 }
+
+tmnxPortSFPMedia       OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    notApplicable(0),
+                    ethernet(1),
+                    sonetsdh(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The media supported for the SFP."
+    ::= { tmnxPortEntry 33 }
+
+tmnxPortSFPEquipped    OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Indicates if the SFP is equipped."
+    ::= { tmnxPortEntry 34 }
+
+tmnxPortEquipped    OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Indicates if there is an optics pack installed in this
+         port or not."
+    ::= { tmnxPortEntry 35 }
+
+tmnxPortLinkStatus  OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Indicates whether or not the port has a physical link."
+    ::= { tmnxPortEntry 36 }    
+
+tmnxPortAdminStatus  OBJECT-TYPE
+    SYNTAX      TmnxPortAdminStatus
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The desired administrative status of this port."
+    DEFVAL { inService }
+    ::= { tmnxPortEntry 37 }
+
+tmnxPortOperStatus   OBJECT-TYPE
+    SYNTAX      TmnxPortOperStatus
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current operational status of this port."
+    ::= { tmnxPortEntry 38 }
+
+tmnxPortState   OBJECT-TYPE
+    SYNTAX  TmnxPortState
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "The state level of this port.  A value of 'none' indicates
+         the port is either in its initial creation state or is
+         just about to be deleted.  A value of 'ghost' represents
+         a port that is not physically present.  This state may
+         represent a pre-provisioned port.  A value of 'linkDown'
+         represents a port that is physically present but does
+         not have a link.  The 'linkUp' state represents a port
+         that is physically present and has physical link present.
+         A port in 'up' state is ready to pass some kinds of traffic.
+         The tmnxPortUpProtocols variable indicates the actual type(s)
+         of traffic can be passed on this 'up' link."
+    ::= { tmnxPortEntry 39 }
+        
+tmnxPortPrevState   OBJECT-TYPE
+    SYNTAX      TmnxPortState
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The tmnxPortPrevState indicates the state level that the port
+         transitioned from into the current tmnxPortState le

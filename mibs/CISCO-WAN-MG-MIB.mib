@@ -1,0 +1,370 @@
+-- *****************************************************************
+-- CISCO-WAN-MG-MIB.my:  CISCO Media Gateway MIB file
+--
+-- January 2004, George Ogagan
+-- May 2005, Rashmi Purandare
+--
+-- Copyright (c) 1999, 2000, 2001, 2002, 2003, 2004, 2005 by 
+-- Cisco Systems, Inc.  
+-- All rights reserved.
+-- 
+-- *****************************************************************
+-- $Endlog$
+--
+
+CISCO-WAN-MG-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, 
+    OBJECT-TYPE, 
+    Integer32, 
+    Unsigned32,
+    IpAddress         FROM SNMPv2-SMI
+    TruthValue,
+    RowStatus 	      FROM SNMPv2-TC
+    SnmpAdminString   FROM SNMP-FRAMEWORK-MIB
+    MODULE-COMPLIANCE, 
+    OBJECT-GROUP      FROM SNMPv2-CONF
+    ciscoWan          FROM CISCOWAN-SMI;
+
+ciscoWanMgMIB MODULE-IDENTITY
+    LAST-UPDATED "200505270000Z"
+    ORGANIZATION "Cisco Systems, Inc."
+    CONTACT-INFO
+        "       Cisco Systems
+                Customer Service
+ 
+                Postal: 170 W Tasman Drive
+                        San Jose, CA 95134
+                        USA
+ 
+                        Tel: +1 800 553-NETS
+ 
+                E-mail: cs-wanatm@cisco.com"
+
+    DESCRIPTION
+        "The MIB module for managing Media Gateways (MGs).
+
+         Terms used:
+         MG:   Media Gateway
+         MGC:  Media Gateway Controller
+         MGCP: Media Gateway Control Protocol
+         NE:   Notified Entity
+         RSIP: Restart In Progress (MGCP standard message)"
+   
+    REVISION    "200505270000Z"
+    DESCRIPTION
+        "Added mgEndpointExtTable.
+        "
+
+    REVISION  "200401200000Z"
+    DESCRIPTION
+        "Update descriptions in MIB."
+
+    REVISION "200206140000Z"
+    DESCRIPTION
+        "Imported Unsigned32 from SNMPv2-SMI instead
+         of CISCO-TC."
+
+    REVISION "200105250000Z"
+    DESCRIPTION
+        "deprecated following objects:
+         mgcAssociationState,
+         mgcAssociationStateControl,
+         mgcUnassociationPolicy,
+         mgcCommLossUnassociationTimeout.
+         mgcProtocolTable, 
+         mgcProtocolEntry and mgcProtocolRowStatus."
+
+    REVISION    "200007191500Z"
+    DESCRIPTION
+        "Create new table mediaGatewayDomainName.
+         Deprecated mgcDnsResolution in mgcTable.
+         Added mgcDnsResolutionFlag to mgcResolutionTable."
+
+    REVISION  "200003270000Z"
+    DESCRIPTION 
+        "Added DEFVAL clause for mgEndpointCreationPolicy."
+
+    REVISION  "199911270000Z"
+    DESCRIPTION 
+        "Initial Version of the MIB."
+    ::= { ciscoWan 10 }
+
+
+ciscoWanMgMIBObjects          
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIB 1 }
+
+mediaGateway                  
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIBObjects 1 }
+mediaGatewayController       
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIBObjects 2 }
+mediaGatewayEndpoint          
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIBObjects 3 }
+mediaGatewayLine             
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIBObjects 4 }
+mediaGatewayControllerResolution 
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIBObjects 5 }
+mediaGatewayDomainName        
+    OBJECT IDENTIFIER ::= { ciscoWanMgMIBObjects 6 }
+
+-- 
+-- Media Gateway Group. 
+--
+
+mgName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE (1..64)) 
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Denotes name of the MG, as it is identified
+         by media gateway controllers. This corresponds
+         to a domain name under which the Media Gateway
+         could also be registered in a DNS."
+    ::= { mediaGateway 1 }
+
+mgAdministrativeState OBJECT-TYPE
+    SYNTAX      INTEGER {
+                         inService               (1),
+                         commandedOutOfService   (2),
+                         pendingOutOfService     (3)
+		}
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+    	"This object indicates the current admin state of 
+         the Media Gateway. 
+         The possible admin states are:
+         'inService' - The MG is ready to provide service. 
+                     In this state, the MG will respond 
+                     to connection control requests, emit autonomous
+                     messages to MGCs as applicable, etc.
+         'commandedOutOfService' - The MG does not provide 
+                     service and all resources have been released. 
+                     In this state, the MG will not 
+                     respond to any connection control requests or 
+                     emit autonomous messages.
+         'pendingOutOfService' - This is a transitional state prior
+                     to going 'commandedOutOfService'. In this state
+                     the MG provides service but does not accept new
+                     service requests (i.e. creation of connections)
+                     will transition to 'commandedOutOfService'
+                     according to 'mgShutdownGraceTime'."
+    DEFVAL { commandedOutOfService }
+    ::= { mediaGateway 2 }
+
+mgAdministrativeStateControl OBJECT-TYPE
+    SYNTAX      INTEGER {
+                         inService             (1),
+                         forcefulOutOfService  (2),
+                         gracefulOutOfService  (3)
+                }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+    	"This control object is used to change the service state 
+         of the MG from 'inService' to 'commandedOutOfService' and
+         from 'commandedOutOfService' to 'inService'. The resulting
+         service state of the gateway is represented by 
+         'mgAdministrativeState'.
+
+         If set, this object triggers the following:
+         'inService': Transition 'mgAdministrativeState' to
+                    'inService'. In the course, the MG's
+                    MGCs may get notified of this transition,
+                    e.g. in the case of MGCP through emission
+                    of RSIPs to registered call agents
+                    according to policy.  
+
+         'forcefulOutOfService': Take the gateway out-of-service 
+                    forcefully. This releases any resources at 
+                    the MG. In the course, the MGCs may get notified
+                    of this transition, e.g. in the case of MGCP 
+                    through emission of RSIPs to registered call agents
+                    according to policy.
+
+         'gracefulOutOfService': Take the gateway out-of-service 
+                    gracefully. If there are no resources existing, 
+                    'mgAdministrative' transitions to
+                    'commandedOutOfService' immediately. If resources
+                    exist, 'mgAdministrativeState' transitions to 
+                    'pendingOutOfService' thus initiating a graceful 
+                    shutdown. In the course, the MGs MGCs may get
+                    notified of this transition, e.g. in the case of 
+                    MGCP through emission of RSIPs to registered call 
+                    agents according to policy."
+    DEFVAL { forcefulOutOfService }
+    ::= { mediaGateway 3 }
+
+
+mgShutdownGraceTime OBJECT-TYPE
+    SYNTAX      Integer32 (-1..65535) 
+    UNITS       "seconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the time in seconds after which an 
+         MG will transition from 'gracefulOutOfService' to
+         'forcefulOutOfService'. A value of -1 indicates that
+         the MG allows for draining, i.e. will automatically
+         transition after the last resource in use has been
+         released. Otherwise, it essentially indicates the amount
+         of time an MGC has to perform any cleanup, e.g. deletion
+         of connections etc."
+    ::= { mediaGateway 4 }
+
+
+--
+--  Media Gateway Supported Protocol Table.
+--
+
+mgSupportedProtocolTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF MgSupportedProtocolEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+         "This is a table which identifies the protocols, along 
+          with their revisions that the media gateway supports 
+          for purposes of communication with an MGC. The table 
+          is created by the agent at system startup and cannot 
+          changed."
+    ::= { mediaGateway 7 }
+
+mgSupportedProtocolEntry OBJECT-TYPE
+    SYNTAX     MgSupportedProtocolEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "Represents an individual table entry in 
+         mgSupportedProtocolTable."
+    INDEX  { mgProtocolNumber }
+    ::= { mgSupportedProtocolTable 1 }
+
+
+MgSupportedProtocolEntry ::= 
+    SEQUENCE {
+        mgProtocolNumber   Integer32, 
+        mgProtocolName     SnmpAdminString 
+    }
+
+
+mgProtocolNumber OBJECT-TYPE
+    SYNTAX      Integer32 (1..65535) 
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Serves as index to this table."
+    ::= { mgSupportedProtocolEntry 1 }
+
+mgProtocolName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE (1..64)) 
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "A control protocol and its revision supported by the 
+         call gateway. For example: 'MGCP 0.1 11/9/99'
+         The protocol can be one of the control protocols like
+         MGCP or it can be a signaling backhaul protocol or 
+         it can be resource co-ordination protocol like SRCP."
+    ::= { mgSupportedProtocolEntry 2 }
+
+--
+-- Media Gateway Controller Group 
+--
+
+maxConcurrentMgcs OBJECT-TYPE
+    SYNTAX     Unsigned32 (0..65535)
+    UNITS      "controllers"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "This object identifies the maximum number of MGCs
+         the MG can have."
+    ::= { mediaGatewayController 3 }
+
+
+-- 
+-- Media Gateway Controller Table 
+-- 
+
+mgcTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF MgcEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "This is a table which contains information about the 
+         individual MGCs."
+    ::= { mediaGatewayController 1 }
+
+mgcEntry OBJECT-TYPE
+    SYNTAX     MgcEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "Represents an individual table entry in 
+         mgcTable."
+    INDEX  { mgcNumber }
+    ::= { mgcTable 1 }
+
+MgcEntry ::=
+    SEQUENCE {
+        mgcNumber                       Integer32, 
+        mgcName                         SnmpAdminString,
+        mgcDnsResolution                TruthValue,
+        mgcAssociationState             INTEGER,
+        mgcAssociationStateControl      INTEGER,
+        mgcUnassociationPolicy          INTEGER,
+        mgcCommLossUnassociationTimeout Integer32,
+        mgcRowStatus                    RowStatus 
+    }
+
+mgcNumber OBJECT-TYPE
+    SYNTAX      Integer32 (1..65535)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Serves as index to this table."
+    ::= { mgcEntry 1 }
+
+mgcName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE (1..64)) 
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Denotes the name of the media gateway controller.
+         This corresponds to a domain name under which the 
+         MGC could also be registered in a DNS.
+         Once the row has become active, this value may not 
+         be modified."
+    ::= { mgcEntry 2 }
+
+mgcDnsResolution OBJECT-TYPE
+    SYNTAX      TruthValue 
+    MAX-ACCESS  read-only
+    STATUS      deprecated
+    DESCRIPTION
+        "Indicates how the MG resolves the IP address of the MGC. 
+         'true(1)' - the resolution is done using an external 
+         DNS server. 
+         'false(2)' -  the resolution is done using 
+         mgcResolutionTable."
+    DEFVAL { false }
+    ::= { mgcEntry 3 }
+
+mgcAssociationState OBJECT-TYPE
+    SYNTAX      INTEGER {
+                         mgcUnassociated        (1),
+                         mgcAssociated          (2),
+                         mgcAssociatedCommLoss  (3)
+		}
+    MAX-ACCESS  read-only
+    STATUS      deprecated
+    DESCRIPTION
+        "Represents the state of the association between the MG
+         and the MGC. The possible values are:
+
+         'mgcUnassociated' : MG and MGC are not associated. 
+                           For example, in the case where MGCP  
+                           is the coordination protocol, it means
+                           no subscription to autonomous messages 
+                           such as RSIP b

@@ -1,0 +1,1526 @@
+-- *******************************************************************
+-- CISCO-IETF-ISNS-MGMT-MIB.my: Internet Storage Name Service Mib
+--
+-- August 2004, Arul Mozhi
+--
+-- Copyright (c) 2004 by cisco Systems, Inc.
+-- All rights reserved.
+--
+-- *******************************************************************
+-- This MIB module is based on the Internet Draft
+-- <draft-ietf-ips-isns-mib-06.txt>. In terms of object syntax
+-- and semantics, the content of this Cisco MIB is the same as
+-- the corresponding Internet Draft revision. This Cisco MIB was
+-- created due to the "subject to change" nature of Internet Drafts.
+-- This Cisco MIB may later be deprecated, and the stable RFC, which
+-- may replace the Internet Draft, may be implemented in its place.
+   
+CISCO-IETF-ISNS-MGMT-MIB DEFINITIONS ::= BEGIN 
+   IMPORTS 
+       Unsigned32, Integer32, 
+       MODULE-IDENTITY, OBJECT-TYPE, 
+       NOTIFICATION-TYPE, TimeTicks    FROM SNMPv2-SMI 
+   
+       OBJECT-GROUP, 
+       NOTIFICATION-GROUP, 
+       MODULE-COMPLIANCE               FROM SNMPv2-CONF 
+   
+       TEXTUAL-CONVENTION, 
+       DateAndTime, 
+       TruthValue, RowStatus           FROM SNMPv2-TC 
+   
+       SnmpAdminString                 FROM SNMP-FRAMEWORK-MIB 
+    
+       InetAddressType, 
+       InetAddress                     FROM INET-ADDRESS-MIB 
+    
+       FcNameIdOrZero, 
+       FcAddressId                     FROM CISCO-ST-TC  
+       ciscoExperiment                 FROM CISCO-SMI;     
+ciscoIetfIsnsMgmtMIB  MODULE-IDENTITY 
+   LAST-UPDATED       "200408130000Z"
+   ORGANIZATION       "Cisco Systems Inc. "
+   CONTACT-INFO
+               "     Cisco Systems
+                     Customer Service
+                 Postal: 170 W Tasman Drive
+                    San Jose, CA  95134
+                    USA
+                 Tel: +1 800 553 -NETS
+                 E-mail: cs-san@cisco.com"
+   DESCRIPTION
+           "The Cisco version of the ISNS Management MIB draft
+            draft-ietf-ips-isns-mib-06.txt from the IETF."
+   REVISION    "200408130000Z"
+   DESCRIPTION
+           "The MIB for internet Storage Name Service 
+            (iSNS) Management." 
+   ::= { ciscoExperiment 116 }
+
+
+--
+-- Textual Conventions
+--
+
+CIsnsDiscoveryDomainSetId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The unique Discovery Domain Set Identifier associated with a 
+        Discovery Domain Set (DDS)." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 1 .. 4294967295 ) 
+    
+CIsnsDdsStatusId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The bitmap indicating the status of a Discovery Domain 
+        Set (DDS) registered in the iSNS. 
+                 Bit           Status 
+              ---------       --------- 
+                  0            enabled 
+    
+        If bit(0) is set to true then the DDS is Enabled.  Otherwise 
+        the DDS is disabled." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX      BITS {  
+                    enabled(0) 
+                    } 
+    
+CIsnsDiscoveryDomainId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The unique Discovery Domain Identifier (DD_ID) associated 
+        with each Discovery Domain (DD).  This can be used to 
+        uniquely index and reference a DD.  New storage nodes  
+        are automatically added to the default DD if 
+        cIsnsSrvrInstDfltDdDdsStatus is set to inDefaultDdAndDds." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 1 .. 4294967295 ) 
+    
+CIsnsDdFeatureBitmapId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The bitmap indicating the types of features 
+        each Discovery Domain (DD) has. 
+                 Bit           Status 
+              ---------       --------- 
+                  0            Boot List 
+     
+        Boot List: this feature indicates that the targets 
+        in this DD provide boot capabilities for the member 
+        initiators.  Setting the bit to true (1) indicates 
+        the feature is enabled.  Otherwise it is disabled." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         BITS {  
+                       bootlist(0) 
+                       } 
+    
+CIsnsDdDdsModificationBitmap ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The methods that can be used to modify the Discovery 
+        Domain and Discovery Domain Sets in the iSNS Server 
+        instance. 
+        Bit Field            Flag Description 
+        ---------   ------------------------------------ 
+            0       SNMP protocol is allowed to modify DD's/DDS's 
+            1       Control Nodes are allowed 
+            2       Target iSCSI Nodes are allowed 
+            3       Initiator iSCSI Nodes are allowed 
+            4       Target iFCP Ports are allowed 
+            5       Initiator iFCP Ports are allowed 
+    
+        Setting a bit to true (1) indicates the feature is 
+        enabled.  Otherwise it is disabled." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 3" 
+   SYNTAX         BITS {  
+                       snmpEnabled(0), 
+                       controlNode(1), 
+                       targetIscsiNode(2), 
+                       initiatorIscsiNode(3), 
+                       targetIfcpNode(4), 
+                       initiatorIfcpNode(5) 
+                       } 
+    
+CIsnsEntityIndexId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "This textual convention is used as an identifier for 
+        the unique integer Entity Index associated with a storage 
+        entity that is registered in an iSNS Server.  The index 
+        is unique within an iSNS Server instance." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 1 .. 4294967295 ) 
+    
+CIsnsEntityProtocolId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The type of protocol that is supported by this entity. 
+    
+              Type Value       Entity Type 
+              ----------       ----------- 
+                 1             No Protocol 
+                 2             iSCSI 
+                 3             iFCP 
+               All Others      As in the iSNS Specification 
+       " 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         INTEGER { noProtocol(1), 
+                            iSCSI(2), 
+                            iFCP(3) 
+                          } 
+    
+CIsnsPortalGroupIndexId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The identifier for the unique integer Portal Group Index 
+        associated with a iSNS registered Portal Group object." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 1 .. 4294967295 ) 
+    
+CIsnsPortalIndexId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The identifier for the unique integer Portal Index 
+        associated with a storage portal." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 1 .. 4294967295 ) 
+   
+CIsnsPortalPortId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The UDP or TCP port number being used by a Portal for an 
+        Entity." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX             Integer32 ( 0 .. 65535 ) 
+    
+CIsnsPortalPortTypeId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The UDP or TCP port type being used by a Portal for an 
+        Entity." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         INTEGER { udp(1), tcp(2) } 
+    
+CIsnsPortalGroupTagIdOrZero ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The Portal Group Tag (PGT) TC for iSCSI Portal Group 
+        objects registered in the iSNS.  The value of zero 
+        indicates a NULL value, or no association, between the 
+        associated Portal and iSCSI Node." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Integer32 ( 0 .. 65535 ) 
+    
+CIsnsPortalSecurityBitmapId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "Indicates security attribute settings for the Portal as 
+        registered in the Portal Security Bitmap attribute.  The 
+        valid bit must be set in order for this attribute to contain 
+        valid information.  The definition of the bitmap is based on 
+        the iSNS Specification [iSNS].  The representation of each 
+        bit setting (0 or 1) is indicated below. 
+    
+        Bit Field            Flag Description 
+        ---------   ------------------------------------ 
+           0        1 = Tunnel Mode Preferred; 0 = No Preference 
+           1        1 = Transport Mode Preferred; 0 = No Preference 
+           2        1 = PFS Enabled; 0 = PFS Disabled 
+           3        1 = Aggressive Mode Enabled; 0 = Disabled 
+           4        1 = Main Mode Enabled; 0 = MM Disabled 
+           5        1 = IKE/IPSec Enabled; 0 = IKE/IPSec Disabled 
+           6        1 = Bitmap VALID; 0 = INVALID 
+    
+       " 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX        BITS {  
+                      tunnelModePreferred(0), 
+                      transportModePreferred(1), 
+                      pfsEnabled(2), 
+                      agressiveModeEnabled(3), 
+                      mainModeEnabled(4), 
+                      ikeIpsecEnabled(5), 
+                      bitmapVALID(6) 
+                      } 
+    
+CIsnsNodeIndexId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The identifier for the unique integer Node Index associated 
+        with a storage node." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 1 .. 4294967295 ) 
+    
+CIsnsNodeIndexIdOrZero ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The identifier for the unique integer Node Index associated 
+        with a storage node, or the value zero. The additional value 
+        of zero is specific to each managed object, and must be 
+        defined as part of the description of any managed object 
+        which uses this syntax" 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         Unsigned32 ( 0 .. 4294967295 ) 
+    
+    
+CIsnsNodeTypeId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The Node Type bit-map defines the functions of this node.  
+        The definitions of each setting are defined in the iSNS 
+        Specification [iSNS]. 
+                 Bit          Node Type 
+              ---------       --------- 
+                 0            Control 
+                 1            Initiator 
+                 2            Target 
+       " 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         BITS {  
+                       control(0), 
+                       initiator(1), 
+                       target(2) 
+                       } 
+    
+CIsnsCosBitmapId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "This bit-map indicates the Fibre Channel Class of Service 
+        types that are supported by the registered port. 
+    
+        Bit Field          Flag Description 
+        ---------          ---------------- 
+           0             Fibre Channel Class 3 Supported   
+           1             Fibre Channel Class 2 Supported 
+    
+        Setting a bit to true (1) indicates the class of service is 
+        supported." 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         BITS {  
+                       class3(0), 
+                       class2(1) 
+                       } 
+    
+CIsnsScnBitmapId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "The State Change Notification (SCN) bitmap for a node as 
+        defined in the iSNS Specification [iSNS].  A set bit (1) 
+        indicates the type of SCN for the bitmap as follows: 
+    
+        Bit Field          Flag Description 
+        ---------          ---------------- 
+           0               INITIATOR AND SELF INFORMATION ONLY 
+           1               TARGET AND SELF INFORMATION ONLY  
+           2               MANAGEMENT REGISTRATION/SCN 
+           3               REGISTERED OBJECT REMOVED 
+           4               REGISTERED OBJECT ADDED 
+           5               REGISTERED OBJECT UPDATED 
+           6               DD/DDS MEMBER REMOVED (MGT REG/SCN 
+                             ONLY) 
+           7               DD/DDS MEMBER ADDED (MGT REG/SCN 
+                             ONLY) 
+       " 
+   REFERENCE      "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   SYNTAX         BITS {  
+                       initiatorAndSelfOnly(0), 
+                       targetAndSelfOnly(1), 
+                       managementRegistrationScn(2), 
+                       registeredObjectRemoved(3), 
+                       registeredObjectAdded(4), 
+                       registeredObjectUpdated(5), 
+                       ddOrDdsMemberRemoved(6), 
+                       ddOrDdsMemberAdded(7) 
+                       } 
+    
+CIsnsSrvrDscvryMthdId ::= TEXTUAL-CONVENTION 
+   STATUS         current 
+   DESCRIPTION 
+       "This bitamp is used to indicate the iSNS Server discovery 
+        methods that are supported and enabled on an iSNS Server.  
+        The options are DHCP, SLP, multicast group iSNS heartbeat, 
+        broadcast group iSNS heartbeat, configured server list, and 
+        other.  The iSNS Server may also support additional discovery 
+        methods not indicated.  The bitmap also is used to indicate 
+        the type of discovery being used by an iSNS Client instance.  
+        If being used, the configured server list for a specific iSNS 
+        client is specified in cIsnsClntCfgSrvrTable table.  If used, 
+        the multicast group is specified in cIsnsClntInstDiscMcGrp." 
+   SYNTAX      BITS { 
+                    dhcp(0), 
+                    slp(1), 
+                    multicastGroupHb(2), 
+                    broadcastHb(3), 
+                    cfgdServerList(4), 
+                    other(5) 
+                    } 
+    
+-- 
+-- Internet Storage Name Service Management 
+-- 
+    
+cIsnsObj                     OBJECT IDENTIFIER ::= 
+                                   { ciscoIetfIsnsMgmtMIB 1 } 
+cIsnsConformance             OBJECT IDENTIFIER ::= 
+                                   { ciscoIetfIsnsMgmtMIB 2 } 
+    
+-- 
+-- iSNS Server instance managed objects -------------------- 
+-- 
+    
+cIsnsSrvrInfo OBJECT IDENTIFIER ::= { cIsnsObj 1 } 
+    
+cIsnsSrvrInstTable           OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF CIsnsSrvrInstEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "This table provides a list of the iSNS Server instances 
+        that are managed through the same SNMP context." 
+   ::= { cIsnsSrvrInfo 1 } 
+    
+cIsnsSrvrInstEntry           OBJECT-TYPE 
+   SYNTAX                  CIsnsSrvrInstEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "This is a row in the iSNS Server instance table.  The number 
+        of rows is dependent on the number of iSNS Server instances 
+        that are being managed through same SNMP context." 
+   INDEX   { cIsnsSrvrInstIndex } 
+   ::= { cIsnsSrvrInstTable 1 } 
+    
+CIsnsSrvrInstEntry ::= 
+   SEQUENCE {  
+       cIsnsSrvrInstIndex              Unsigned32, 
+       cIsnsSrvrInstName               SnmpAdminString, 
+       cIsnsSrvrInstIsnsVersion        Integer32, 
+       cIsnsSrvrInstDescription        SnmpAdminString, 
+       cIsnsSrvrInstAddressType        InetAddressType, 
+       cIsnsSrvrInstAddress            InetAddress, 
+       cIsnsSrvrInstTcpPort            Integer32, 
+       cIsnsSrvrInstUdpPort            Integer32, 
+       cIsnsSrvrInstUptime             TimeTicks, 
+       cIsnsSrvrInstRole               INTEGER, 
+       cIsnsSrvrInstDiscMthdsEnbld     CIsnsSrvrDscvryMthdId, 
+       cIsnsSrvrInstDiscMcGrpType      InetAddressType, 
+       cIsnsSrvrInstDiscMcGrp          InetAddress, 
+       cIsnsSrvrInstEsiNonRespThrshld  Integer32, 
+       cIsnsSrvrInstCntrlNodeAuth      INTEGER, 
+       cIsnsSrvrInstEnblCntrlNdeMgtScn TruthValue, 
+       cIsnsSrvrInstDfltDdDdsStatus    INTEGER,  
+       cIsnsSrvrInstUpdateDdDdsSpprtd  CIsnsDdDdsModificationBitmap, 
+       cIsnsSrvrInstUpdateDdDdsEnbld   CIsnsDdDdsModificationBitmap 
+       } 
+    
+cIsnsSrvrInstIndex           OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 1 .. 4294967295 ) 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object uniquely identifies the iSNS Server being 
+        managed by the SNMP context, and is the key for this table.  
+        This is an instance index for each iSNS Server being managed.  
+        The value of this managed object is used elsewhere in the MIB 
+        to reference specific iSNS Servers." 
+   ::= { cIsnsSrvrInstEntry 1 } 
+    
+cIsnsSrvrInstName            OBJECT-TYPE 
+   SYNTAX                  SnmpAdminString (SIZE (0..255)) 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "A name that can be assigned to the iSNS Server instance.  
+        If not configured, the value is an empty string." 
+   ::= { cIsnsSrvrInstEntry 2 } 
+    
+cIsnsSrvrInstIsnsVersion     OBJECT-TYPE 
+   SYNTAX                  Integer32 ( 0 .. 65535 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION  
+       "The iSNS version value as contained in messages received 
+        from the current primary server.  The header of each iSNSP 
+        message contains the iSNS version of the sender.  If 
+        unknown the reported value is 0." 
+   REFERENCE               "draft-ietf-ips-iSNS-22.txt" 
+   DEFVAL                  { 1 } 
+   ::= { cIsnsSrvrInstEntry 3 } 
+    
+cIsnsSrvrInstDescription     OBJECT-TYPE 
+   SYNTAX                  SnmpAdminString (SIZE (0..255)) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "This provides a description and detail information 
+        about this server.  If this server instance is utilizing 
+        the product of a particular 'vendor' or 'open source', then 
+        this managed object contains that vendor's name and version, 
+        or open source name and version.  Otherwise, it contains 
+        the empty string.  The format of the string 
+        is as follows: 'Vendor/Open Source Name, Vendor/Open Source 
+        Version, Vendor/Open Source Defined Information'. 
+    
+          Field            Description 
+        ---------        ---------------- 
+       Vendor/OS Name    The name of the vendor or open 
+                         source (if one exists) 
+       Vendor/OS Version The version of the vendor or 
+                         open source product 
+       Vendor/OS Defined This follows the second comma in the 
+                         string, if one exists, and is vendor 
+                         or open source developer defined 
+       " 
+   ::= { cIsnsSrvrInstEntry 4 } 
+    
+cIsnsSrvrInstAddressType     OBJECT-TYPE 
+   SYNTAX                  InetAddressType 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "The type of Internet address in cIsnsSrvrInstAddress. If not 
+        set, then the value is unknown(0)." 
+   ::= { cIsnsSrvrInstEntry 5 } 
+    
+cIsnsSrvrInstAddress         OBJECT-TYPE 
+   SYNTAX                  InetAddress 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "The address that this iSNS server instance is receiving 
+        iSNSP registrations and queries on.  If currently not 
+        configured, then the value is an empty string." 
+   ::= { cIsnsSrvrInstEntry 6 } 
+    
+cIsnsSrvrInstTcpPort         OBJECT-TYPE 
+   SYNTAX                  Integer32 ( 0 .. 65535 ) 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "Indicates the TCP port this iSNS instance is accepting 
+        iSNSP messages on, generally the iSNS well known port.  
+        The well known TCP port for iSNSP is 3205.  If TCP is 
+        not supported by this server instance, then the value 
+        is 0." 
+   ::= { cIsnsSrvrInstEntry 7 } 
+    
+cIsnsSrvrInstUdpPort         OBJECT-TYPE 
+   SYNTAX                  Integer32 ( 0 .. 65535 ) 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "Indicates the UDP port this iSNS instance is accepting 
+        iSNSP messages on, generally the iSNS well known port.  
+        The well known UDP port for iSNSP is 3205.  If UDP is 
+        not supported by this server instance, then the value 
+        is 0." 
+   ::= { cIsnsSrvrInstEntry 8 } 
+    
+cIsnsSrvrInstUptime          OBJECT-TYPE 
+   SYNTAX                  TimeTicks 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION  
+       "The time that this iSNS Server instance has been active.  In 
+        other words, the time since last reinitialization." 
+    
+   ::= { cIsnsSrvrInstEntry 9 } 
+    
+cIsnsSrvrInstRole            OBJECT-TYPE 
+   SYNTAX                  INTEGER { notSet(0), 
+                                     server(1),  
+                                     serverNotPrimary(2) } 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION  
+       "Indicates the current operational role of this iSNS Server 
+        instance.  If an iSNS implementation has the ability to have 
+        a server instance take on different roles, then this managed 
+        object indicates the current role. 
+          Value             Description 
+        ---------         ---------------- 
+         notSet           The iSNS Server role is not configured. 
+         server           The iSNS Server instance is operating 
+                          as a primary iSNS Server. 
+         serverNotPrimary The iSNS Server instance can be a 
+                          primary iSNS Server, but is not 
+                          currently acting as a primary." 
+   DEFVAL                  { server } 
+   ::= { cIsnsSrvrInstEntry 10 } 
+    
+cIsnsSrvrInstDiscMthdsEnbld  OBJECT-TYPE 
+   SYNTAX                  CIsnsSrvrDscvryMthdId 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION  
+       "Indicates the discovery methods currently supported and 
+        enabled on this iSNS Server instance.  This bitmap can be 
+        used by a client to determine what discovery methods should 
+        be used for this iSNS Server.  Additional methods of 
+        discovery may also be supported." 
+   ::= { cIsnsSrvrInstEntry 11 } 
+    
+cIsnsSrvrInstDiscMcGrpType   OBJECT-TYPE 
+   SYNTAX                  InetAddressType 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "The type of Internet address in cIsnsSrvrInstDiscMcGrp. If not 
+        set, then the value is unknown(0)." 
+   ::= { cIsnsSrvrInstEntry 12 } 
+    
+cIsnsSrvrInstDiscMcGrp       OBJECT-TYPE 
+   SYNTAX                  InetAddress 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "The multicast group that iSNS Heartbeat messages are 
+        sent to if multicast based discovery has been enabled 
+        for this server instance.  If not configured, then 
+        the value is an empty string." 
+   ::= { cIsnsSrvrInstEntry 13 } 
+    
+cIsnsSrvrInstEsiNonRespThrshld OBJECT-TYPE 
+   SYNTAX                  Integer32 ( 0 .. 65535 ) 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION  
+       "ESI Non-Response Threshold - determines the number of ESI 
+        messages that will be sent without receiving a response 
+        before an entity is deregistered from the iSNS database.  
+        If set to 0 then Entities will never be deregistered due to 
+        non-receipt of ESI messages." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 3.4" 
+   DEFVAL                  { 3 } 
+   ::= { cIsnsSrvrInstEntry 14 } 
+    
+cIsnsSrvrInstCntrlNodeAuth   OBJECT-TYPE 
+   SYNTAX                  INTEGER { anyNode(1),  
+                                     viewNodes(2), 
+                                     modifyNodes(3), 
+                                     noSnmpAccess(4) } 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "Control Nodes can be configured to receive management SCNs 
+        indicating network updates, including information on 
+        modification to DDs and DDSs.  This managed object indicates 
+        if SNMP has access to control node information and, if it 
+        does, which type of storage nodes can register with the 
+        server instance as a control node.  Possible values for this 
+        managed object are: 
+          Value              Description 
+        ---------          ---------------- 
+        anyNode      Any storage node MAY register as a control 
+                     node 
+        viewNodes    Specified nodes MAY register as control 
+                     nodes, SNMP view only 
+        modifyNodes  Specified nodes MAY register as control 
+                     nodes, SNMP CAN modify list of nodes 
+        noSnmpAccess Control node information is not accessible 
+                     via SNMP 
+        If only specified nodes are allowed to register as control 
+        nodes, and SNMP is allowed to modify the list of control 
+        nodes, then they SHALL be listed in the 
+        cIsnsCntlNodeIscsiTable and cIsnsCntlNodeFcPortTable. 
+        If SNMP is not allowed to view or modify the list of control 
+        nodes, then this managed object SHALL be set to 
+        noSnmpAccess." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 3.4" 
+   ::= { cIsnsSrvrInstEntry 15 } 
+    
+cIsnsSrvrInstEnblCntrlNdeMgtScn OBJECT-TYPE 
+   SYNTAX                  TruthValue 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION  
+       "Enable Management SCN for Control Node - enable the option 
+        for a control node to register for and receive Management 
+        SCNs sent by this server." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 3.4" 
+   DEFVAL                  { true } 
+   ::= { cIsnsSrvrInstEntry 16 } 
+    
+cIsnsSrvrInstDfltDdDdsStatus OBJECT-TYPE 
+   SYNTAX                  INTEGER { inNoDomain(1),  
+                                     inDefaultDdAndDds(2) } 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION 
+       "Default DD/DDS Status - This indicates the Discovery Domain 
+        (DD) and Discovery Domain Set (DDS) membership status for a 
+        new device when registered in the iSNS Server instance. 
+        Either the new device will not be in a DD/DDS, or will be 
+        placed into a default DD and default DDS.  The default 
+        setting is inNoDomain." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 3.4" 
+   DEFVAL                  { inNoDomain } 
+   ::= { cIsnsSrvrInstEntry 17 } 
+    
+cIsnsSrvrInstUpdateDdDdsSpprtd OBJECT-TYPE 
+   SYNTAX                  CIsnsDdDdsModificationBitmap 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION  
+       "The methods that this iSNS Server instance supports 
+        to modify Discovery Domains and Discovery Domain Sets. 
+        Bit Field            Flag Description 
+        ---------   ------------------------------------ 
+            0       SNMP protocol is allowed to modify 
+                    DD's/DDS's 
+            1       Control Nodes are allowed 
+            2       Target iSCSI Nodes are allowed 
+            3       Initiator iSCSI Nodes are allowed 
+            4       Target iFCP Ports are allowed 
+            5       Initiator iFCP Ports are allowed 
+    
+        If a bit is true (1) then the flag is enabled.  If no 
+        method to change a DD is supported, then the bitmap 
+        is set to 0.  Two methods generally supported are SNMP 
+        and Control Nodes." 
+   REFERENCE  "draft-ietf-ips-iSNS-22.txt, Section 3.4" 
+   ::= { cIsnsSrvrInstEntry 18 } 
+    
+cIsnsSrvrInstUpdateDdDdsEnbld OBJECT-TYPE 
+   SYNTAX                  CIsnsDdDdsModificationBitmap 
+   MAX-ACCESS              read-write 
+   STATUS                  current 
+   DESCRIPTION  
+       "This indicates the methods this server instance allows 
+        for modifying Discovery Domains and Discovery Domain Sets. 
+        Bit Field            Flag Description 
+        ---------   ------------------------------------ 
+            0       SNMP protocol is allowed to modify DD's/DDS's 
+            1       Control Nodes are allowed 
+            2       Target iSCSI Nodes are allowed 
+            3       Initiator iSCSI Nodes are allowed 
+            4       Target iFCP Ports are allowed 
+            5       Initiator iFCP Ports are allowed 
+    
+        If a bit is true (1) then the mode is enabled.  If no 
+        methods to change a DD are enabled, then the bitmap 
+        is set to 0." 
+   REFERENCE  "draft-ietf-ips-iSNS-22.txt, Sec 2.2.2 and 3.4" 
+   ::= { cIsnsSrvrInstEntry 19 } 
+    
+-- 
+-- Count of objects currently registered in a server instance 
+-- 
+    
+cIsnsNumObjTable    OBJECT-TYPE 
+   SYNTAX          SEQUENCE OF 
+                       CIsnsNumObjEntry 
+   MAX-ACCESS      not-accessible 
+   STATUS          current 
+   DESCRIPTION      
+       "Table providing the number of registered objects of each 
+        type in the iSNS Server instance.  This table is optional 
+        to implement.  The number of entries is dependent upon the 
+        number of iSNS Server instances being managed." 
+   ::= { cIsnsSrvrInfo 2 } 
+    
+cIsnsNumObjEntry             OBJECT-TYPE 
+   SYNTAX                  CIsnsNumObjEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "Entry of an iSNS Server instance." 
+   AUGMENTS { cIsnsSrvrInstEntry } 
+   ::= { cIsnsNumObjTable 1 } 
+    
+CIsnsNumObjEntry ::= SEQUENCE      {  
+       cIsnsNumDds             Unsigned32, 
+       cIsnsNumDd              Unsigned32, 
+       cIsnsNumEntities        Unsigned32, 
+       cIsnsNumPortals         Unsigned32, 
+       cIsnsNumPortalGroups    Unsigned32, 
+       cIsnsNumIscsiNodes      Unsigned32, 
+       cIsnsNumFcPorts         Unsigned32, 
+       cIsnsNumFcNodes         Unsigned32 
+                                      } 
+    
+cIsnsNumDds                  OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of Discovery Domain Sets 
+        in this iSNS instance.  This is the number of rows 
+        in the cIsnsSrvrDdsTable." 
+   ::= { cIsnsNumObjEntry 1 } 
+    
+cIsnsNumDd                   OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of Discovery Domains  
+        in this iSNS instance.  This is the number of rows in the 
+        cIsnsSrvrDdTable." 
+   ::= { cIsnsNumObjEntry 2 } 
+    
+cIsnsNumEntities             OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current number of Entities registered in this 
+        iSNS Server instance.  This is the number of rows in 
+        the cIsnsRegEntityTable for this instance." 
+   ::= { cIsnsNumObjEntry 3 } 
+    
+cIsnsNumPortals              OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of Portals registered in iSNS. 
+        This is the number of rows in cIsnsRegPortalTable." 
+   ::= { cIsnsNumObjEntry 4 } 
+    
+cIsnsNumPortalGroups         OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of Portal Groups registered in 
+        iSNS.  This is the number of rows in 
+        cIsnsRegPortalGroupTable." 
+   ::= { cIsnsNumObjEntry 5 } 
+    
+cIsnsNumIscsiNodes           OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of iSCSI node entries registered in 
+        the iSNS.  This is the number rows in cIsnsRegIscsiNodeTable." 
+   ::= { cIsnsNumObjEntry 6 } 
+    
+cIsnsNumFcPorts              OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of FC Port entries registered in the 
+        iSNS.  This is the number of rows in cIsnsRegFcPortTable." 
+   ::= { cIsnsNumObjEntry 7 } 
+    
+cIsnsNumFcNodes              OBJECT-TYPE 
+   SYNTAX                  Unsigned32 ( 0 .. 4294967295 ) 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The current total number of FC node entries registered in the 
+        iSNS. This is the number of rows in cIsnsRegFcNodeTable." 
+   ::= { cIsnsNumObjEntry 8 } 
+    
+-- 
+-- Next available registered object index in each iSNS Server 
+-- instance 
+-- 
+    
+cIsnsNextIdxTable            OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF 
+                               CIsnsNextIdxEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "The next available Discovery Domain Set Identifier, 
+        Discovery Domain Identifier, iSCSI Index, Portal Group Index,  
+        and Portal Index for the specified iSNS Server instance.  
+        This is used for registered object creation through SNMP 
+        for the respective registered object types that support 
+        this.  Indexes are used for registered objects that have 
+        unique names that are too long or unwieldy for use as 
+        an SNMP index.  The number of entries is dependent upon 
+        the number of iSNS Server instances being managed." 
+   ::= { cIsnsSrvrInfo 3 } 
+    
+cIsnsNextIdxEntry            OBJECT-TYPE 
+   SYNTAX                  CIsnsNextIdxEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "Entry of an iSNS Server instance." 
+   AUGMENTS { cIsnsSrvrInstEntry } 
+   ::= { cIsnsNextIdxTable 1 } 
+    
+CIsnsNextIdxEntry ::= SEQUENCE   {  
+   cIsnsNextIdxDds                CIsnsDiscoveryDomainSetId, 
+   cIsnsNextIdxDd                 CIsnsDiscoveryDomainId, 
+   cIsnsNextIdxUnregIscsiNodeInDd CIsnsNodeIndexIdOrZero, 
+   cIsnsNextIdxUnregPortalInDd    CIsnsPortalIndexId 
+                                } 
+    
+cIsnsNextIdxDds              OBJECT-TYPE 
+   SYNTAX                  CIsnsDiscoveryDomainSetId  
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object returns the next available DDS ID that 
+        MAY be used for DDS creation for this iSNS Server instance. 
+        The user should read and use the value of cIsnsNextIdxDds 
+        before performing a cIsnsDdsTable row creation.  The 
+        cIsnsNextIdxDds value returned MAY be used as the index 
+        value when creating a new row in the cIsnsDdsTable.  Use 
+        of this managed object reduces the chance for an index 
+        conflict." 
+   ::= { cIsnsNextIdxEntry 1 } 
+    
+cIsnsNextIdxDd               OBJECT-TYPE 
+   SYNTAX                  CIsnsDiscoveryDomainId  
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object returns the next available DD ID that 
+        MAY be used for DD creation for this iSNS Server instance. 
+        The user should read and use the value of cIsnsNextIdxDd 
+        before performing a cIsnsDdTable row creation.  The 
+        cIsnsNextIdxDd value returned MAY be used as the index 
+        value when creating a new row in the cIsnsDdTable.  Use 
+        of this managed object reduces the chance for an index 
+        conflict." 
+   ::= { cIsnsNextIdxEntry 2 } 
+    
+cIsnsNextIdxUnregIscsiNodeInDd OBJECT-TYPE 
+   SYNTAX                  CIsnsNodeIndexIdOrZero 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION 
+       "The next available iSCSI node index for adding an 
+        unregistered iSCSI node to a Discovery Domain or as a 
+        control node. The iSCSI node index is associated to a 
+        specific iSCSI node name.  The association is persistent 
+        across server reinitializations when the iSCSI node is a 
+        member of a Discovery Domain (DD) or is a control node. 
+        This managed object is used when an unregistered iSCSI 
+        node is to be added to a Discovery Domain or as a control 
+        node prior to it being registered in the server using 
+        the iSNS protocol.  Registered iSCSI nodes have an entry 
+        in the cIsnsRegIscsiNodeTable.  If an iSCSI node is 
+        already registered in the server or is already a member 
+        of a Discovery Domain, then it already has an associated 
+        iSCSI node index.  The associated index MUST be used for 
+        any additional DD membership or control node 
+        registrations.  If iSCSI is not supported by this iSNS 
+        Server instance, and this managed object is implemented, 
+        then this managed object SHALL return zero." 
+   ::= { cIsnsNextIdxEntry 3 } 
+    
+cIsnsNextIdxUnregPortalInDd OBJECT-TYPE 
+   SYNTAX                 CIsnsPortalIndexId 
+   MAX-ACCESS             read-only 
+   STATUS                 current 
+   DESCRIPTION 
+       "The next available portal index for adding an unregistered 
+        portal to a discovery domain. The portal index used for a 
+        specific portal is persistent across server reinitializations 
+        only when the portal is an explicit member of a Discovery 
+        Domain (DD). This managed object is used when an unregistered 
+        portal is to be explicitly added to a Discovery Domain prior 
+        to it being registered in the server using the iSNS protocol.  
+        Registered portals have an entry in the cIsnsRegPortalTable.  
+        If a portal is already registered in the server, or is 
+        already a member of a Discovery Domain, then it will already 
+        have a portal index, and the use of this managed object is not 
+        required.  The same portal index MUST be used for any 
+        additional DD membership registrations for the same portal." 
+   ::= { cIsnsNextIdxEntry 4 } 
+    
+-- 
+-- Control node information 
+-- 
+    
+cIsnsCntlNodeInfo     OBJECT IDENTIFIER ::= { cIsnsSrvrInfo 4 } 
+    
+-- 
+-- Specific iSCSI Nodes authorized to register as Control Nodes 
+-- 
+    
+cIsnsCntlNodeIscsiTable      OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF 
+                               CIsnsCntlNodeIscsiEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "Specified iSCSI Nodes that can register as control nodes.  
+        The number of rows is dependent on the number of possible 
+        iSCSI Control Nodes, and if SNMP is enabled to view control 
+        node information, as indicated by cIsnsSrvrInstCntrlNodeAuth. 
+        This table is accessible and usable to view and/or modify the 
+        set of control nodes if cIsnsSrvrInstCntrlNodeAuth is set to 
+        the viewNodes or modifyNodes value." 
+   ::= { cIsnsCntlNodeInfo 1 } 
+    
+cIsnsCntlNodeIscsiEntry      OBJECT-TYPE 
+   SYNTAX                  CIsnsCntlNodeIscsiEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "This is an iSCSI Control Node entry for a specific iSNS 
+        server instance." 
+   INDEX          { cIsnsSrvrInstIndex, 
+                    cIsnsCntlNodeIscsiNodeIdx } 
+   ::= { cIsnsCntlNodeIscsiTable 1 } 
+    
+CIsnsCntlNodeIscsiEntry ::= SEQUENCE {  
+       cIsnsCntlNodeIscsiNodeIdx       CIsnsNodeIndexId, 
+       cIsnsCntlNodeIscsiNodeName      SnmpAdminString, 
+       cIsnsCntlNodeIscsiRowStatus     RowStatus 
+                                    } 
+    
+cIsnsCntlNodeIscsiNodeIdx    OBJECT-TYPE 
+   SYNTAX                  CIsnsNodeIndexId 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The iSCSI Index for the storage node authorized to act 
+        as a control node.  This managed object is part of the 
+        key to this table.  This index provides a 1 to 1 mapping 
+        to the node name in cIsnsCntlNodeIscsiNodeName. The 
+        iSCSI node name is too long to be used for an index 
+        directly. The iSCSI node index used for a specific 
+        iSCSI node name MUST be identical in all DDs and 
+        control node registrations.  The mapping is persistent 
+        across server reinitializations when the iSCSI node is 
+        a member of a Discovery Domain (DD) or is a control 
+        node. The managed object cIsnsNextIdxUnregIscsiNodeInDd 
+        is used to determine an available index when an 
+        unregistered iSCSI node is to be registered as a control 
+        node prior to it being registered in the server using 
+        the iSNS protocol." 
+   ::= { cIsnsCntlNodeIscsiEntry 1 } 
+    
+    
+cIsnsCntlNodeIscsiNodeName   OBJECT-TYPE 
+   SYNTAX                  SnmpAdminString (SIZE (0..223)) 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION      
+       "The iSCSI Name of the initiator or target associated with 
+        the storage node.  The iSCSI Name can not be longer then 
+        223 bytes.  The iSNS Server internal maximum size is 224 
+        bytes to provide NULL termination.  This is the iSCSI Node 
+        Name for the storage node authorized to act as a control 
+        node." 
+   ::= { cIsnsCntlNodeIscsiEntry 2 } 
+    
+cIsnsCntlNodeIscsiRowStatus  OBJECT-TYPE 
+   SYNTAX                 RowStatus 
+   MAX-ACCESS             read-create 
+   STATUS                 current 
+   DESCRIPTION 
+       "This indicates the status of this entry in the 
+        table." 
+   ::= { cIsnsCntlNodeIscsiEntry 3 } 
+    
+-- 
+-- Specific FC Ports authorized to register as Control Nodes 
+-- 
+    
+cIsnsCntlNodeFcPortTable     OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF 
+                             CIsnsCntlNodeFcPortEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "Specified FC Ports that can register as control nodes.  The 
+        number of rows is dependent on the number of possible FC 
+        Port Control Nodes, and if SNMP is enabled to view control 
+        node information, as indicated by cIsnsSrvrInstCntrlNodeAuth. 
+        This table is accessible and usable to view and/or modify the 
+        set of control nodes if cIsnsSrvrInstCntrlNodeAuth is set to 
+        the viewNodes or modifyNodes value." 
+   ::= { cIsnsCntlNodeInfo 2 } 
+    
+cIsnsCntlNodeFcPortEntry     OBJECT-TYPE 
+   SYNTAX                  CIsnsCntlNodeFcPortEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "FC Port control node entry." 
+   INDEX          { cIsnsSrvrInstIndex, 
+                    cIsnsCntlNodeFcPortName } 
+   ::= { cIsnsCntlNodeFcPortTable 1 } 
+    
+CIsnsCntlNodeFcPortEntry ::= SEQUENCE     {  
+       cIsnsCntlNodeFcPortName          FcNameIdOrZero, 
+       cIsnsCntlNodeFcPortRowStatus     RowStatus 
+                                         } 
+    
+cIsnsCntlNodeFcPortName      OBJECT-TYPE 
+   SYNTAX                  FcNameIdOrZero 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION      
+       "The FC Port WWN that can be a control node for the specified 
+        iSNS Server.  Zero is not a valid value for this managed 
+        object.  This managed object, combined with the 
+        cIsnsSrvrInstIndex, is the key for this table." 
+   ::= { cIsnsCntlNodeFcPortEntry 1 } 
+    
+cIsnsCntlNodeFcPortRowStatus OBJECT-TYPE 
+   SYNTAX                  RowStatus 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "This indicates the status of this entry in the 
+        table." 
+   ::= { cIsnsCntlNodeFcPortEntry 2 } 
+    
+-- 
+-- Discovery Domain Set information 
+-- 
+    
+cIsnsDdsInfo     OBJECT IDENTIFIER ::= { cIsnsSrvrInfo 5 } 
+    
+-- 
+-- Discovery Domain Set Registrations -------------------- 
+-- 
+    
+cIsnsDdsTable                OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF CIsnsDdsEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "A table containing configuration information for each 
+        Discovery Domain Set (DDS) registered in the iSNS Server 
+        instance. The number of rows in the table is dependent 
+        on the number of DDSs registered in the specified iSNS 
+        server instance.  A DDS can be created in the iSNS Server 
+        by creating a row in this table.  The index value should 
+        be determined by using cIsnsNextIdxDds managed object to 
+        determine the next available index." 
+   ::= { cIsnsDdsInfo 1 } 
+    
+cIsnsDdsEntry                OBJECT-TYPE 
+   SYNTAX                  CIsnsDdsEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "Information on one Discovery Domain Set (DDS) registered 
+        in the iSNS Server instance.  The cIsnsNextIdxDds managed 
+        object is used to determine an available cIsnsDdsId that 
+        should be used for row creation.  During creation of a 
+        row, if a symbolic name is not provided in 
+        cIsnsDdsSymbolicName, then a unique symbolic name will be 
+        provided by the iSNS Server.  If a DDS is deleted, then 
+        each entry associating the DDS with a DD in the table 
+        cIsnsDdsMemberTable is removed.  The creation and deletion 
+        of DDS's should be carefully handled so as to not disrupt 
+        a DDS created by a storage entity through the iSNS 
+        protocol directly." 
+   INDEX   { cIsnsSrvrInstIndex, cIsnsDdsId} 
+   ::= { cIsnsDdsTable 1 } 
+    
+CIsnsDdsEntry ::= 
+   SEQUENCE {  
+           cIsnsDdsId             CIsnsDiscoveryDomainSetId, 
+           cIsnsDdsSymbolicName   SnmpAdminString, 
+           cIsnsDdsStatus         CIsnsDdsStatusId, 
+           cIsnsDdsRowStatus      RowStatus 
+                } 
+    
+cIsnsDdsId                   OBJECT-TYPE 
+   SYNTAX                  CIsnsDiscoveryDomainSetId 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The ID that refers to this Discovery Domain Set and 
+        index to the table." 
+   ::= { cIsnsDdsEntry 1 } 
+    
+cIsnsDdsSymbolicName         OBJECT-TYPE 
+   SYNTAX                  SnmpAdminString (SIZE (0..255)) 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "The Discovery Domain Set Symbolic Name field contains 
+        a unique variable-length description (up to 255 bytes) 
+        that is associated with the DDS.  If a Symbolic Name is 
+        not provided, then one will be generated by the iSNS 
+        server." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdsEntry 2 } 
+    
+cIsnsDdsStatus               OBJECT-TYPE 
+   SYNTAX                  CIsnsDdsStatusId 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "The bitmap indicating the status of a Discovery Domain 
+        Set (DDS) registered in the iSNS. 
+                 Bit           Status 
+              ---------       --------- 
+                  0            enabled 
+    
+        If bit(0) is set to true then the DDS is Enabled.  If set 
+        to false then the DDS is disabled." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   DEFVAL                  { { enabled } } 
+   ::= { cIsnsDdsEntry 3 } 
+    
+cIsnsDdsRowStatus            OBJECT-TYPE 
+   SYNTAX                  RowStatus 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object indicates the status of this Discovery 
+        Domain Set row.  The normal state for a DDS is active." 
+   ::= { cIsnsDdsEntry 4 } 
+    
+-- 
+-- Discovery Domain Set Members -------------------- 
+-- 
+    
+-- 
+-- DDS Membership Assignment 
+-- 
+    
+cIsnsDdsMemberTable          OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF CIsnsDdsMemberEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "A table containing Discovery Domains (DDs) that have 
+        been assigned to specific Discovery Domain Sets (DDSs). 
+        The number of rows in the table is dependent on the 
+        number of DD to DDS relationships in the iSNS instance." 
+   ::= { cIsnsDdsInfo 2 } 
+    
+cIsnsDdsMemberEntry          OBJECT-TYPE 
+   SYNTAX                  CIsnsDdsMemberEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The mapping of one Discovery Domain (DD) to a Discovery 
+        Domain Set (DDS).  This indicates the DD is a member of 
+        the DDS.  To create a row, cIsnsDdsId contains the 
+        DDS ID of the DDS, and cIsnsDdId contains the DD ID 
+        of the DD which will be a member of the DDS.  If a DDS is 
+        deleted, then each entry associating the DDS with a DD is 
+        removed.  The addition/deletion of DD's in a DDS should be 
+        carefully handled so as to not disrupt a DDS created by a 
+        storage entity through the iSNS protocol directly." 
+   INDEX   { cIsnsSrvrInstIndex, 
+             cIsnsDdsId, 
+             cIsnsDdId } 
+   ::= { cIsnsDdsMemberTable 1 } 
+    
+CIsnsDdsMemberEntry ::= 
+   SEQUENCE {  
+           cIsnsDdsMemberRowStatus  RowStatus 
+            } 
+   
+cIsnsDdsMemberRowStatus      OBJECT-TYPE 
+   SYNTAX                  RowStatus 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object indicates the status of this entry." 
+   ::= { cIsnsDdsMemberEntry 1 } 
+    
+-- 
+-- Discovery Domain information 
+-- 
+    
+cIsnsDdInfo     OBJECT IDENTIFIER ::= { cIsnsSrvrInfo 6 } 
+    
+-- 
+-- Discovery Domain Registrations ---------------------------- 
+-- 
+    
+cIsnsDdTable                 OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF CIsnsDdEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "A table containing configuration information for each 
+        Discovery Domain (DD) registered in the iSNS.  The number 
+        of rows in the table is dependent on the number of DDs 
+        registered in the iSNS instance.  A DD can be created 
+        in the iSNS Server by creating a row in this table.  
+        The index value should be determined by using 
+        cIsnsNextIdxDd managed object to determine the next available 
+        index." 
+   ::= { cIsnsDdInfo 1 } 
+    
+cIsnsDdEntry                 OBJECT-TYPE 
+   SYNTAX                  CIsnsDdEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "Information on a Discovery Domain (DD) registered in 
+        the iSNS Server instance.  The cIsnsNextIdxDd managed object 
+        is used to determine an available cIsnsDdId value that can be 
+        used for row creation.  During creation of a row, if a 
+        symbolic name is not provided in cIsnsDdSymbolicName, then 
+        a unique symbolic name will be provided by the iSNS Server. 
+        If a DD is deleted, then all entries associating the DD with 
+        nodes and portals in the tables cIsnsDdIscsiMemberTable, 
+        cIsnsDdPortalMemberTable, and cIsnsDdFcPortMemberTable are 
+        removed.  The creation and deletion of DD's should be 
+        carefully handled so as to not disrupt a DD created by a 
+        storage entity through the iSNS protocol directly." 
+   INDEX   { cIsnsSrvrInstIndex, cIsnsDdId } 
+   ::= { cIsnsDdTable 1 } 
+    
+CIsnsDdEntry::= 
+   SEQUENCE {  
+           cIsnsDdId             CIsnsDiscoveryDomainId, 
+           cIsnsDdSymbolicName   SnmpAdminString, 
+           cIsnsDdFeatures       CIsnsDdFeatureBitmapId, 
+           cIsnsDdRowStatus      RowStatus 
+                } 
+    
+cIsnsDdId                    OBJECT-TYPE 
+   SYNTAX                  CIsnsDiscoveryDomainId 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The ID that refers to this Discovery Domain, and the 
+        index to the table." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdEntry 1 } 
+    
+cIsnsDdSymbolicName          OBJECT-TYPE 
+   SYNTAX                  SnmpAdminString (SIZE (0..255)) 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "The Discovery Domain Symbolic Name field contains a 
+        unique variable-length description (up to 255 bytes)  
+        that is associated with the DD." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdEntry 2 } 
+    
+cIsnsDdFeatures              OBJECT-TYPE 
+   SYNTAX                  CIsnsDdFeatureBitmapId 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "The Discovery Domain Features field contains a bitmap 
+        indicating the features of this DD.   
+        Bit            DD Feature 
+       ---------       --------- 
+         0             Boot List 
+    
+       Boot List: this feature indicates that the targets 
+       in this DD provide boot capabilities for the member 
+       initiators. 
+    
+        Setting the bit to true (1) indicates the feature is 
+        enabled.  By default no DD features are enabled." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdEntry 3 } 
+    
+cIsnsDdRowStatus             OBJECT-TYPE 
+   SYNTAX                  RowStatus 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object indicates the status of this entry." 
+   ::= { cIsnsDdEntry 4 } 
+    
+-- 
+-- Discovery Domain Members -------------------- 
+--  
+    
+-- 
+-- DD iSCSI Node Membership Assignment 
+-- 
+    
+cIsnsDdIscsiMemberTable      OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF CIsnsDdIscsiMemberEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "A table containing iSCSI node indexes that have been 
+        assigned to specific DDs in this iSNS Server instance.  The 
+        number of rows in the table is dependent on the number of 
+        relationships between iSCSI Nodes and DDs registered in the 
+        iSNS instance." 
+   ::= { cIsnsDdInfo 2 } 
+    
+cIsnsDdIscsiMemberEntry      OBJECT-TYPE 
+   SYNTAX                  CIsnsDdIscsiMemberEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The mapping of one iSCSI Node to a Discovery Domain to 
+        indicate membership in the DD.  The indexes of the table 
+        are the iSNS server instance, the DD ID of the Discovery 
+        Domain, and the iSCSI Node Index of the  iSCSI Node. 
+    
+        For iSCSI nodes already registered in the server, the 
+        cIsnsDdMemberIscsiIdx for a specific cIsnsDdIscsiNodeName is 
+        obtained from the cIsnsRegIscsiNodeTable. 
+    
+        For unregistered iSCSI nodes, if they are already a member of 
+        other Discovery Domains, then the same cIsnsDdMemberIscsiIdx 
+        value MUST be used in this DD.  If the unregistered iSCSI 
+        node is not already a member of another Discovery Domain, 
+        then the managed object cIsnsNextIdxUnregIscsiNodeInDd is used 
+        to obtain a valid cIsnsDdMemberIscsiIdx value. 
+    
+        If a DD is removed from the iSNS, then all entries associating 
+        nodes with the DD are removed." 
+   INDEX   { cIsnsSrvrInstIndex, 
+             cIsnsDdId,  
+             cIsnsDdMemberIscsiIdx } 
+   ::= { cIsnsDdIscsiMemberTable 1 } 
+    
+CIsnsDdIscsiMemberEntry::= 
+   SEQUENCE {  
+           cIsnsDdMemberIscsiIdx     CIsnsNodeIndexId, 
+           cIsnsDdMemberIscsiName    SnmpAdminString, 
+           cIsnsDdMemberIsRegistered TruthValue, 
+           cIsnsDdMemberRowStatus    RowStatus 
+             } 
+    
+cIsnsDdMemberIscsiIdx        OBJECT-TYPE 
+   SYNTAX                  CIsnsNodeIndexId 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The iSCSI node index for this member node entry.  This 
+        index is used to uniquely indicate this table entry, 
+        and provides a 1 to 1 mapping to the node name in 
+        cIsnsDdMemberIscsiName.  The iSCSI node name is too long 
+        to be used for an index directly.  The iSCSI node index 
+        used for a specific iSCSI node name MUST be identical 
+        in all DDs and control node registrations, and is 
+        persistent across server reinitializations when the 
+        iSCSI node is a member of a Discovery Domain (DD) or is 
+        registered as a control node. The managed object 
+        cIsnsNextIdxUnregIscsiNodeInDd is used to determine an 
+        available index when an unregistered iSCSI node is to be 
+        added to a Discovery Domain prior to it being registered 
+        in the server using the iSNS protocol." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdIscsiMemberEntry 1 } 
+    
+cIsnsDdMemberIscsiName       OBJECT-TYPE 
+   SYNTAX                  SnmpAdminString (SIZE (0..223)) 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "The iSCSI Name associated with the storage node.  The 
+        iSCSI Name can not be longer then 223 bytes.  The iSNS 
+        server internal maximum size is 224 bytes to provide 
+        NULL termination.  This is the iSCSI Name for the storage 
+        node that is a member of the DD.  This value maps 1 to 1 
+        to the cIsnsDdMemberIscsiIdx node index.  The iSCSI Name 
+        field is too long to be easily used for an index directly.  
+        The node index used for a specific node name is only 
+        persistent across iSNS Server reinitializations for nodes 
+        that are in a Discovery Domain (DD) or are registered 
+        control nodes.  This value is only required during row 
+        creation if the storage node is not yet registered in the 
+        iSNS Server instance.  If the storage node is not yet 
+        registered, then the iSCSI Name MUST be provided with the 
+        iSCSI node index during row creation in order to create the 
+        1 to 1 mapping." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdIscsiMemberEntry 2 } 
+    
+cIsnsDdMemberIsRegistered    OBJECT-TYPE 
+   SYNTAX                  TruthValue 
+   MAX-ACCESS              read-only 
+   STATUS                  current 
+   DESCRIPTION  
+       "This indicates whether this member of the DD is currently 
+        registered in the iSNS Server instance.  iSCSI Storage 
+        Node members do not need to be currently registered in 
+        order for their iSCSI Name and Index to be added to 
+        a DD." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6.11" 
+   ::= { cIsnsDdIscsiMemberEntry 3 } 
+    
+cIsnsDdMemberRowStatus       OBJECT-TYPE 
+   SYNTAX                  RowStatus 
+   MAX-ACCESS              read-create 
+   STATUS                  current 
+   DESCRIPTION 
+       "This managed object indicates the status of this entry." 
+   ::= { cIsnsDdIscsiMemberEntry 4 } 
+    
+-- 
+-- DD Portal Membership Assignment 
+-- 
+    
+cIsnsDdPortalMemberTable     OBJECT-TYPE 
+   SYNTAX                  SEQUENCE OF CIsnsDdPortalMemberEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "A table containing currently registered and unregistered 
+        portal objects that have been explicitly assigned to specific 
+        DDs.  Explicit assignment of a portal to a DD is only done 
+        when a specific set of portals are preferred for use within a 
+        DD.  Otherwise, for iSCSI, the Portal Group Object should be 
+        used for identifying which portals provide access to which 
+        storage nodes. The number of rows in the table is dependent 
+        on the number of explicit relationships between portals and 
+        DDs registered in the iSNS." 
+   REFERENCE "draft-ietf-ips-iSNS-22.txt, Section 6" 
+   ::= { cIsnsDdInfo 3 } 
+    
+cIsnsDdPortalMemberEntry     OBJECT-TYPE 
+   SYNTAX                  CIsnsDdPortalMemberEntry 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "Each entry indicates an explicit addition of a portal to a 
+        discovery domain.  The explicit addition of an entity portal 
+        to a discovery domain indicates the portal is preferred for 
+        access to nodes of the entity for this discovery domain.  
+        Registered Portal Group objects are used in iSCSI to indicate 
+        mapping of portals to nodes across all discovery domains. 
+        Portals that have been explicitly mapped a discovery domain 
+        will be returned as part of a query that is scoped to that 
+        discovery domain.  If no portal of an entity has been 
+        explicitly mapped to a discovery domain, then all portals of 
+        the entity that provide access to a storage node are returned 
+        as part of a query.  The table indexes are the server 
+        instance, the DD ID of the Discovery Domain, and the Portal 
+        Index of the portal. 
+    
+        For registered portals, the cIsnsDdMemberPortalIdx for a 
+        specific cIsnsDdMemberPortalAddr and cIsnsDdMemberPortalPort 
+        pair is obtained from the cIsnsRegPortalTable table. 
+    
+        For unregistered portals, if they are already a member of 
+        other Discovery Domains, the same cIsnsDdMemberPortalIdx MUST 
+        be used.  For unregistered portals, if they are not already 
+        a member of other Discovery Domains, then the managed object 
+        cIsnsNextIdxUnregPortalInDd is used to obtain a valid 
+        cIsnsDdMemberPortalIdx. 
+    
+        If a DD is removed from the iSNS, then all entries 
+        associating portals with the DD are removed." 
+   INDEX   { cIsnsSrvrInstIndex, 
+             cIsnsDdId, 
+             cIsnsDdMemberPortalIdx } 
+   ::= { cIsnsDdPortalMemberTable 1 } 
+    
+CIsnsDdPortalMemberEntry ::= 
+   SEQUENCE {  
+           cIsnsDdMemberPortalIdx          CIsnsPortalIndexId, 
+           cIsnsDdMemberPortalAddrType     InetAddressType, 
+           cIsnsDdMemberPortalAddr         InetAddress, 
+           cIsnsDdMemberPortalPortType     CIsnsPortalPortTypeId, 
+           cIsnsDdMemberPortalPort         CIsnsPortalPortId, 
+           cIsnsDdMemberPortalIsRegistered TruthValue, 
+           cIsnsDdMemberPortalRowStatus    RowStatus 
+             } 
+  
+cIsnsDdMemberPortalIdx       OBJECT-TYPE 
+   SYNTAX                  CIsnsPortalIndexId 
+   MAX-ACCESS              not-accessible 
+   STATUS                  current 
+   DESCRIPTION 
+       "The index for a portal explicitly contained in the discovery 
+        domain.  The Portal Index used for a specific

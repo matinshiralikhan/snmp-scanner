@@ -1,0 +1,2689 @@
+HPI-B0101-MIB DEFINITIONS ::= BEGIN
+IMPORTS
+        MODULE-IDENTITY, 
+        OBJECT-TYPE,
+        NOTIFICATION-TYPE,
+        Unsigned32,
+        Gauge32,
+        Counter32,
+        Integer32               FROM SNMPv2-SMI
+        TEXTUAL-CONVENTION,
+        RowPointer,
+        RowStatus,
+        DisplayString,
+        TruthValue              FROM SNMPv2-TC
+        MODULE-COMPLIANCE, 
+        OBJECT-GROUP,
+        NOTIFICATION-GROUP      FROM SNMPv2-CONF
+        hpiD                    FROM SAF-TC-MIB;
+
+hpiB0101 MODULE-IDENTITY
+    LAST-UPDATED "200511101200Z"  -- November 10, 2005
+    ORGANIZATION "Service Availability Forum Systems Management WG"
+    CONTACT-INFO "
+            Service Availability Forum 
+            Systems Management Working Group
+
+            5440 SW Westgate Drive, Suite 217
+            Portland, OR 97221
+
+            Phone: (503) 291-2576
+            Fax: (503) 297-1090
+            
+            OpenHPI Contributors :
+
+                        Sean Dague
+                        Postal: IBM
+                                2455 South Road
+                                Poughkeepsie, NY 12601
+                                US
+                        Tel:    +1 845 433 2965
+                        Fax:    +1 845 433 2379
+                        E-mail: sdague@us.ibm.com
+
+
+                Kurt Taylor
+                        Postal: IBM
+                                11400 Burnet Rd.
+                                Austin, Tx 78758
+                                US
+                        Tel:    +1 512 838 2496
+                        E-mail: krtaylor@us.ibm.com
+
+                Konrad Rzeszutek
+                        Postal: IBM
+                                1 Rogers St
+                                Cambridge, Ma 02142
+                                US
+                        Tel:    +1 617 693 1718
+                        E-mail: konradr@us.ibm.com
+                                
+                David Judkovics
+                        Postal: IBM
+                                1701 North St.
+                                Endicott, NY 13760
+                                US
+                        Tel:    +1 607 429 4745
+                        E-mail: djudkovi@us.ibm.com
+                        
+                "
+        DESCRIPTION
+                "HPI MIB for SAF-HPI B-01-01.
+
+                When using this MIB it is strongly recommended to use
+                the SNMPv3 protocol due to security concerns.
+                        
+                Additionally  if fine grain access configuration is
+                desired, for example to manage access to individual
+                columnar objects, the SNMP configuration should use
+                VACM (View Based Access Control Model - RFC 2275).
+                        
+                This MIB defines the HPI instrumentation based on
+                'Service Availability Forum Hardware Platform
+                Interface' (SAI-HPI-B.01.01).
+
+                This MIB module defines a set of objects that allow the 
+                management of entities on a variety of hardware
+                platforms.  The abstractions presented in this MIB
+                are derived from the Service Availability Forum
+                Hardware Platform Interface specification version
+                SAI-HPI-B.01.01.
+                   
+                The MIB views a hardware platform as a collections
+                of physical entities that can be managed individually.
+                A logical collection of entities comprises a
+                management domain.  Each entity has a common set of
+                attributes reflected in the entity table.  Entities
+                may have additional categorical attributes that may
+                exist in one or more of the hotswap table, control
+                table, sensor table, watchdog table, inventory control
+                table and config table.
+
+                The hotswap table defines management attributes
+                for an entity that supports hotswap, generally
+                referred to as a FRU.
+
+                The controls table defines variables for reading
+                and setting controls associated with an entity.
+
+                The sensors table defines variables for reading sensors 
+                associated with an entity as well as controlling event 
+                generation for that sensor.
+
+                The watchdog table defines variables for reading
+                watchdog associated with an entitry.
+
+                The inventory control defines variables for reading
+                inventory resources and changing the settings."
+        REVISION "200511101200Z"
+        DESCRIPTION
+                "Initial revision of this module."
+        ::= { hpiD 1}
+
+
+hpiAdministration OBJECT IDENTIFIER     ::= { hpiB0101 1 }
+
+hpiDomain OBJECT IDENTIFIER     ::= { hpiB0101 2 }
+
+hpiEvents OBJECT IDENTIFIER     ::= { hpiB0101 3 }
+
+hpiResources OBJECT IDENTIFIER  ::= { hpiB0101 4 }
+
+hpiNotifications OBJECT IDENTIFIER      ::= { hpiB0101 5 }
+
+hpiConformance OBJECT IDENTIFIER        ::= { hpiB0101 6 }
+
+-- The hotswap table:
+
+hpiHotSwap OBJECT IDENTIFIER    ::= { hpiDomain 11 }
+
+-- The events tables:
+
+events OBJECT IDENTIFIER        ::= { hpiEvents 1 }
+
+eventLog OBJECT IDENTIFIER      ::= { hpiEvents 2 }
+
+-- The resource tables.
+
+hpiControl OBJECT IDENTIFIER    ::= { hpiResources 7 }
+
+hpiInventory OBJECT IDENTIFIER  ::= { hpiResources 8 }
+
+hpiSensor OBJECT IDENTIFIER     ::= { hpiResources 9 }
+
+-- ************************************************
+-- **
+-- ** Textual convention for frequently used types.
+-- **   
+-- **
+-- ************************************************
+
+Unsigned16 ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Textual convention for an unsigned 16-bit data,
+                2-byte alignment data type."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 specification,
+                 section 8.1."
+        SYNTAX Integer32 (0..65535)
+
+
+Unsigned8 ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Textual convention for an unsigned 8-bit data type."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 specification,
+                 section 8.1."
+        SYNTAX Integer32 (0..255)
+
+
+Double ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Textual convention for an 64 bit float number,
+                8 byte alignment data type."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 specification,
+                section 8.1.  The 64bit float number is assumed to
+                be a IEEE-754 64 bit floating value of the
+                type: sign(1)exponent(11)mantissa(52)."
+        SYNTAX OCTET STRING (SIZE (0..8))
+
+
+SaHpiEntityPath ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Entity Path associated with Announcement.
+                        
+                This object converts HPI's saHpiEntityPathT structure 
+                to a canonical string.  This string is 
+                formed by removing the SAHPI_ENT_ prefix from the 
+                HPI types, and creating tuples for the entity types. 
+                        
+                If an entity path contains entity types implemented
+                from the reserved ranges, such as ATCA, then if those 
+                types contain SAHPI_ENT_ prefixes they too shall be 
+                removed.
+                        
+                Order of significance is inverted to make entity paths 
+                look more like Unix directory structure. It is also
+                assumed that {ROOT,0} exists implicitly before all of
+                these entries. 
+                        
+                For example:
+                 {SYSTEM_CHASSIS,2}{PROCESSOR_BOARD,0}"
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 8.2"
+        SYNTAX OCTET STRING (SIZE (0..255))
+
+
+SaHpiDomainId ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Domain identifier. The number is unique within
+                 the system."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 8.1"
+        SYNTAX Unsigned32
+
+
+SaHpiInstrumentId ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Textual convention for all HPI MIB management
+                instrument identifiers - sensor numbers, control
+                numbers, watchdog timer numbers, etc."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 8.1"
+        SYNTAX Unsigned32
+
+
+SaHpiEntryId ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Textual convention for the entry ID of a record.
+                This value is used to enumerate the indexes of
+                records that are held by HPI. There are three different 
+                unique values to denote the first, last, and unspecified 
+                entries in HPI:
+
+                        SAHPI_FIRST_ENTRY 0x00000000
+                        SAHPI_LAST_ENTRY  0xFFFFFFFF
+                        SAHPI_ENTRY_UNSPECIFIED SAHPI_FIRST_ENTRY
+                        
+                As a result, we can use SAHPI_FIRST_ENTRY and 
+                SAHPI_ENTRY_UNSPECIFIED to query HPI so that it 
+                will return the first entry in a particular table.  
+                SAHPI_LAST_ENTRY is not a valid entry identifier
+                to query HPI because the value denotes the end 
+                of a table or list.  Please note that these
+                values will not be used to denote actual entries
+                in an SNMP agent implementation."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 8.1"
+        SYNTAX Unsigned32
+
+
+SaHpiManufacturerId ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Textual convention for the identifier of the
+                 manufacturer.
+                        
+                        SAHPI_MANUFACTURER_ID_UNSPECIFIED == 0
+                is used when no value is assigned.
+
+                This is the IANA-assigned private enterprise number
+                for the manufacturer of the resource or FRU, or of
+                the manufacturer defining an Oem control or event
+                type. A list of current IANA-assigned private
+                enterprise numbers may be obtained at
+
+                http://www.iana.org/assignments/enterprise-numbers
+
+                If a manufacturer does not currently have an assigned
+                number, one may be obtained by following the
+                instructions located at
+                http://www.iana.org/cgi-bin/enterprise.pl"
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 8.1"
+        SYNTAX Unsigned32
+
+
+SaHpiOptionalData ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                " Sensor events may contain optional data items
+                  passed and stored with the event. 
+
+                If these optional data items are present, they will
+                be included with the event data.
+                 
+                This texual definition defines the types of optional
+                data passed back from a sensor during an event response.
+                        
+                Each capability is seperated by a delimeter a comma 
+                ',' or semicolon ';'. 
+
+                Specific implementations of HPI (SNMP subagent) may
+                have restrictions on how much data may be passed 
+                to this textual convention.
+
+                These restrictions should be documented by the
+                provider of the HPI interface.
+
+                String token values are listed below.
+
+                        SAHPI_SOD_TRIGGER_READING   
+                        SAHPI_SOD_TRIGGER_THRESHOLD 
+                        SAHPI_SOD_OEM               
+                        SAHPI_SOD_PREVIOUS_STATE    
+                        SAHPI_SOD_CURRENT_STATE     
+                        SAHPI_SOD_SENSOR_SPECIFIC"
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 8.14"
+        SYNTAX OCTET STRING (SIZE (0..255))
+
+
+SaHpiTime ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the HPI time value as
+                an 64-bit value.
+
+                An HPI time value represents the local time as the
+                number of nanoseconds from 00:00:00, January 1, 1970,
+                in a 64-bit signed integer. This format is sufficient
+                to represent times with nano-second resolution from the
+                year 1678 to 2262. Every API which deals with time
+                values must define the timezone used.
+                        
+                It should be noted that although nano-second
+                resolution is supported in the data type, the actual
+                resolution provided by an implementation may be more
+                limited than this.
+                        
+                The value -2^63, which is 0x8000000000000000, is used
+                to indicate 'unknown/unspecified time'.
+                        
+                Conversion to/from POSIX and other common time
+                representations is relatively straightforward. The
+                following code framgment converts between SaHpiTimeT
+                and time_t:
+
+                time_t tt1, tt2;
+                SaHpiTimeT saHpiTime;
+
+                time(&tt1);
+                saHpiTime = (SaHpiTimeT) tt1  1000000000;
+                tt2 = saHpiTime / 1000000000;
+
+                The following fragment converts between SaHpiTimeT
+                and a struct timeval:
+
+                struct timeval tv1, tv2;
+                SaHpiTimeT saHpiTime;
+
+                gettimeofday(&tv1, NULL);
+                saHpiTime = (SaHpiTimeT) tv1.tv_sec  1000000000 + 
+                            tv1.tv_usec  1000;
+                tv2.tv_sec = saHpiTime / 1000000000;
+                tv2.tv_usec = saHpiTime % 1000000000 / 1000;
+
+                The following fragment converts between SaHpiTimeT
+                and a struct timespec:
+
+                struct timespec ts1, ts2;
+                SaHpiTimeT saHpiTime;
+
+                clock_gettime(CLOCK_REALTIME, &ts1);
+                saHpiTime = (SaHpiTimeT) ts1.tv_sec  1000000000 +
+                            ts1.tv_nsec;
+                ts2.tv_sec = saHpiTime / 1000000000;
+                ts2.tv_nsec = saHpiTime % 1000000000;
+
+                Note, however, that since time_t is (effectively)
+                universally 32 bits, all of these conversions will
+                cease to work on January 18, 2038.
+
+                Some subsystems may need the flexibility to report
+                either absolute or relative (eg. to system boot) times.
+                This will typically be in the case of a board which
+                may or may not, depending on the system setup,
+                have an idea of absolute time. For example, some
+                boards may have 'time of day' clocks which start at
+                zero, and never get set to the time of day.
+
+                In these cases, times which represent 'current' time
+               (in events, for example) can be reported based on the
+               clock value, whether it has been set to the actual
+               date/time, or whether it represents the elapsed time
+               since boot. If it is the time since boot, the value
+               will be (for 27 years) less than 0x0C00000000000000,
+               which is Mon May 26 16:58:48 1997.
+               If the value is greater than this, then it can be
+               assumed to be an absolute time.
+
+               Every API which can report either absolute or relative
+               times must state this rule clearly in its interface
+               specification.
+
+                SAHPI_TIME_UNSPECIFIED     0x8000000000000000LL
+
+               Maximum time that can be specified as relative :
+               SAHPI_TIME_MAX_RELATIVE     0x0C00000000000000LL
+                        
+               Used when textual convention is used to specify a time
+               value conveying a non-blocking action.  Take action
+               immediately.
+
+                SAHPI_TIMEOUT_IMMEDIATE    0x0000000000000000LL
+
+               Used when textual convention is used to specify a time
+               value conveying a time independent wait should occur. 
+               Wait for all time if necessary.
+
+                SAHPI_TIMEOUT_BLOCK        -1LL
+                
+               In all cases, time will be displayed in network-byte
+               order - big endian."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 spec, pg 164-165."
+        SYNTAX OCTET STRING (SIZE (8))
+
+
+SaHpiSeverity ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the severity levels.
+                    
+                When using these event severities the event severity 
+                should match the event state (for example minor(3)
+                should have an event state of LOWER_MINOR).
+
+                The possible levels are:
+
+                     critical (1)
+                     major (2)
+                     minor (3)
+                     informational (4)
+                     ok (5)
+                     debug (6)
+                           
+                The last level, allSeverities(7) is only used with
+                Domain Alarm Table and Annunciator table.  It is not 
+                a valid severity for events or alarms.
+
+                Note: These values are offset by +1 as compared to
+                the  SAI-HPI-B.01.01 values."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 section 8.14."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        critical(1),
+                        major(2),
+                        minor(3),
+                        informational(4),
+                        ok(5),
+                        debug(6),
+                        allSeverities(7) }
+
+
+SaHpiStatusCondType ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the types of
+                announcements available:
+
+                     sensor (1),
+                     resource (2)
+                     oem (3)
+                     user (4)
+                "
+        REFERENCE
+
+                "Derived from SAI-HPI-B.01.01 section 8.15."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        sensor(1),
+                        resource(2),
+                        oem(3),
+                        user(4) }
+
+
+SaHpiEventCategory ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the enumeration
+                of event categories and is used extensivly by sensors
+                and events.
+
+                Depending on the event category, the event states
+               (defined by the textual convention SaHpiEventState)
+               takes on different meanings for events generated by
+               specific sensors.
+
+               For sensors, events contain an event category and event
+               state. 
+                        
+               The generic(128) category can be used for discrete
+               sensors which have state meanings other than those
+               identified with other event categories.
+
+                Note: Enumerated values are increased by one value
+                compared to SAI-HPI-B spec."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 section 8.3."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        unspecified(1),
+                        threshold(2),
+                        usage(3),
+                        state(4),
+                        predFail(5),
+                        limit(6),
+                        performance(7),
+                        severity(8),
+                        presence(9),
+                        enable(10),
+                        availability(11),
+                        redundancy(12),
+                        sensorSpecific(127),
+                        generic(128) }
+
+
+SaHpiEventState ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "255a"
+        STATUS current
+        DESCRIPTION
+               " The following event states are available for
+                 variables using the saHpiEventCategory textual
+                 convention to provide event origin information.
+                 
+                Each set of events is uniquely identified with a
+                label which easily refers back to the corresponding
+                category. Only events from the same category should be
+                coalesced in a variable of this type.
+                 
+                Each event will have one or more event states seperated
+                by a common delimiter (, or ;) associated with it.
+                When retrieving the event status, all applicable event
+                states can be used.  
+
+                Similarly, when setting the event enabled status a set 
+                of all applicable event states can be used.
+
+                For example, for the type threshold(2), the retrieved
+                states can be:
+                 
+                LOWER_MINOR, UPPER_CRIT, UPPER_MAJOR
+                        
+                When the event category is the unspecified(0) type,
+                the event can be:
+                 
+                UNSPECIFIED 
+                 
+                Event category of type threshold(2), can have the
+                following values :
+                        
+                LOWER_MINOR 
+                LOWER_MAJOR
+                LOWER_CRIT
+                UPPER_MINOR
+                UPPER_MAJOR
+                UPPER_CRIT
+                 
+                Event category of type usage(3), can have :
+                        
+                IDLE
+                ACTIVE
+                BUSY
+                 
+                Event category of type state(4), can have :
+                 
+                STATE_DEASSERTED
+                STATE_ASSERTED
+                        
+                Event category of type predFail(5), can have :
+                 
+                PRED_FAILURE_DEASSERT
+                PRED_FAILURE_ASSERT
+                        
+                Event category of type limit(6), can have :
+                        
+                LIMIT_NOT_EXCEEDED
+                LIMIT_EXCEEDED
+                 
+                Event category of type performance(7), can have :
+                 
+                PERFORMANCE_MET
+                PERFORMANCE_LAGS
+                        
+                Event category of type severity(8), can have :
+                 
+                OK
+                MINOR_FROM_OK
+                MAJOR_FROM_LESS
+                CRITICAL_FROM_LESS
+                MINOR_FROM_MORE
+                MAJOR_FROM_CRITICAL
+                CRITICAL
+                MONITOR
+                INFORMATIONAL
+                 
+                Event category of type presence(9), can be:
+                 
+                ABSENT
+                PRESENT
+                 
+                Event category of type enable(10), can be:
+                 
+                DISABLED
+                ENABLED
+                 
+               Event category of type availability(11), can have the
+               following values :
+                 
+                RUNNING
+                TEST
+                POWER_OFF
+                ON_LINE
+                OFF_LINE
+                OFF_DUTY
+                DEGRADED
+                POWER_SAVE
+                INSTALL_ERROR
+                        
+                Event category of type redundancy(12), can have:
+                 
+                FULLY_REDUNDANT
+                REDUNDANCY_LOST
+                REDUNDANCY_DEGRADED
+                REDUNDANCY_LOST_SUFFICIENT_RESOURCES
+                NON_REDUNDANT_SUFFICIENT_RESOURCES
+                NON_REDUNDANT_INSUFFICIENT_RESOURCES
+                REDUNDANCY_DEGRADED_FROM_FULL
+                REDUNDANCY_DEGRADED_FROM_NON
+                        
+                For the event category of generic(128) or
+                sensor-specific(127), permitted strings are
+                implementation-specific but can be from :
+                        
+                STATE_00
+                STATE_01
+                STATE_02
+                STATE_03
+                STATE_04
+                STATE_05
+                STATE_06
+                STATE_07
+                STATE_08
+                STATE_09
+                STATE_10
+                STATE_11
+                STATE_12
+                STATE_13
+                STATE_14
+                 
+                When using these event states, the event state should
+                match the event severity (for example LOWER_MINOR
+                should have an event severity of minor(3))."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 spec, pg 170-172."
+        SYNTAX OCTET STRING (SIZE (0..255))
+
+
+SaHpiHotSwapState ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the enumeration of
+                 states specific to Hot Swap records. They are:
+
+                inactive(1):
+
+                The inactive(1) state indicates that the FRU, which
+                supports the full hot swap model, is no longer active
+                in the system, and that it has completed the extraction
+                process. When a FRU completes the hardware
+                disconnection process, it is logically and electrically 
+                disconnected or isolated from the platform but still
+                physically located in the platform, so the associated
+                resource remains in the domain. Typically, a FRU will
+                be powered off or held in reset when in this state.
+                The HPI implementation should generate a hot swap 
+                event with SaHpiHotSwapState = inactive(1) when the
+                resource is transitioning to an inactive(1) state.
+
+                insertionPending(2):
+
+                The insertionPending(2) state is entered after a
+                resource that supports the full hot swap model has
+                been added to the domain, as a result of the
+                associated FRU being physically inserted into the
+                system. This state indicates the resource is
+                transitioning from a notPresent(5) state or
+                inactive(1) state into the ACTIVE state. When
+                transitioning into the insertionPending(2) state,
+                the resource should generate a hot swap 
+                event with SaHpiHotSwapState = insertionPending(2).
+                The event can be generated when the ejector latch is
+                shut (cPCI) or the device is seated in a slot. 
+                Upon receiving the event, the HPI User has the
+                opportunity to discover the capabilities of the
+                resource before allowing the FRU associated with 
+                the resource to power on and become an active
+                component in the system. 
+                During this state, the FRU can be commanded to
+                power on or de-assert reset.
+
+                active(3):
+
+                The active(3) state indicates that a resource is now
+                an active member of the domain.
+
+                After a FRU completes the hardware connection process,
+                the associated resource enters the active(3) state.
+                This does not mean that the FRU is now active at the
+                software level, but merely indicates that the FRU 
+                is now active in the system and that it should not be
+                abruptly removed. 
+                The HPI implementation generates a hot swap event with 
+                SaHpiHotSwapState = active(3) when the resource
+                transitions to the active(3) state.
+
+                extractionPending(4):
+
+                The extractionPending(4) state indicates that the
+                resource, which supports the full hot swap model, has
+                requested extraction of the associated FRU.
+
+                Typically, a resource enters an extractionPending(4)
+                state when an ejector latch is opened (PICMG 2.1) or
+                when a hot swap button is pressed. The HPI
+                implementation should generate a hot swap event with 
+                SaHpiHotSwapState = extractionPending(4) when a
+                resource that supports Managed Hot Swap requests
+                extraction.  Upon receiving the event, the HPI User
+                has the opportunity to unload software drivers,
+                relocate processes, or unmount file systems 
+                (software disconnect) before allowing a FRU to power
+                down and disconnect from the system.
+
+                notPresent(5):
+
+                 The notPresent(5) state is actually a virtual state
+                 that represents a resource that is not currently
+                 present in the domain, because the FRU associated
+                 with that resource is not currently present in the
+                 system. 
+                 A resource is in this state before the FRU is
+                 physically inserted into the system or if it has
+                 been removed from the system. A resource that 
+                 supports the full Hot Swap model typically
+                 transitions to this state from the inactive(1) state,
+                 but a resource can transition to this state 
+                 from any state due to a surprise extraction of
+                 the FRU. The HPI implementation should generate a
+                 hot swap event with SaHpiHotSwapState = notPresent(5)
+                 when the resource transitions from any state to the
+                 notPresent(5) state.
+
+                 The event can indicate a normal transition from
+                 inactive(1) to the notPresent(5) state or a surprise
+                 extraction from any other state.  
+                 Normal transition events are issued with a severity
+                 of informational(4).
+
+                 A resource following the simplified hot swap model
+                 always indicates the transition to the notPresent(5)
+                 state as a surprise extraction.
+                 When a resource associated with a FRU fails, many
+                 systems will detect this as a notPresent(5) state
+                 for the FRU, and report it as a transition 
+                 to the notPresent(5) state (a normal transition if
+                 the resource was in the inactive(1) state, or a
+                 surprise extraction if it was in a different state).  
+                 If the resource is subsequently restored to
+                 functionality, these systems will then detect the
+                 presence of the FRU, and report another state 
+                 transition from the notPresent(5) state to the
+                 current hot swap state for the restored resource. 
+                 If the current hot swap state is not the normal 
+                 ~initial~ state for the FRU when it is inserted
+                 (i.e., insertionPending(2) for a resource that uses
+                 the full hot swap model or active(3) for a resource 
+                 that uses the simplified hot swap model), then the
+                 severity of the ~unusual~ hot swap event showing a
+                 transition from notPresent(5) to a different state
+                 should be the severity contained in the
+                 ResourceSeverity field in the resource~s RPT entry.
+
+                Note: Enumerated values are increased by one value
+                      compared to SAI-HPI-B spec."
+        REFERENCE
+                "Derived from states described in the SAI-HPI-B.01.01
+                 section(s) 8.13."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        inactive(1),
+                        insertionPending(2),
+                        active(3),
+                        extractionPending(4),
+                        notPresent(5) }
+
+
+SaHpiWatchdogPreTimerAction ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the enumerations which
+                represent the possible types of interrupts that may be
+                triggered by a watchdog pre-timer event. The actual
+                meaning of these operations may differ depending on
+                the hardware architecture."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        none(1),
+                        smi(2),
+                        nmi(3),
+                        messageInterrupt(4),
+                        oem(16) }
+
+
+SaHpiWatchdogTimerUse ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "The textual convention defines the enumerations
+               which represent the possible watchdog uses that
+               may have caused the watchdog to expire. 
+
+               For instance, if watchdog is being used during power
+               on self test (POST), and it expires, the biosPost(3)
+               expiration type will be set.
+               Most specific uses for Watchdog timer by users of
+               HPI should indicate smsOs(5) if the use is to provide
+               an OS-healthy heartbeat, or oem(6) if it is used for
+               some other purpose.
+
+                Note: Enumerated values are increased by one value
+               compared to SAI-HPI-B.01.01 spec."
+        REFERENCE
+                "Derived from typedefs in SAI-HPI-B.01.01 section 8.11."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        none(1),
+                        biosFrb2(2),
+                        biosPost(3),
+                        osLoad(4),
+                        smsOs(5),
+                        oem(6),
+                        unspecified(16) }
+
+
+SaHpiTextType ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the enumeration
+                type of text value. 
+
+               The encoding of the SaHpiText type is defined by
+               this enumeration.  The following table describes
+               the various encodings:
+                        
+                  DataType                     Encoding
+                  --------                     --------
+                        
+                 unicode         16-bit Unicode, least significant
+                                 byte first.  Buffer must contain even
+                                 number of bytes.
+                        
+                 bcdplus         8-bit ASCII, '0'-'9' or space, dash,
+                                 period, colon, comma, or underscore
+                                 only.
+                        
+                 ascii6          8-bit ASCII, reduced set, 0x20=0x5f
+                                 only.
+                        
+                 text            8-bit ASCII+Latin 1
+                        
+                 binary          8-bit bytes, any values legal
+                        
+                Note: 'ASCII+Latin 1' is derived from the first 256
+                characters of Unicode 2.0. The first 256 codes of
+                Unicode follow ISO 646 (ASCII) and ISO 8859/1
+                (Latin 1). The Unicode 'C0 Controls and Basic Latin'
+                set defines the first 128 8-bit characters (00h-7Fh)
+                and the 'C1 Controls and Latin 1 Supplement' defines
+                the second 128 (80h-FFh).
+                        
+               Note: The bcdplus(2) and ascii6(3) encodings
+               use normal ASCII character encodings, but restrict the
+               allowed characters to a subset of the entire ASCII
+               character set. These encodings are used when the
+               target device contains restrictions on which
+               characters it can store or display.  BCDPLUS 
+               data may be stored externally as 4-bit values, and 
+               ASCII6 may be stored externally as 6-bit values. 
+               But, regardless of how the data is stored externally,
+               it is encoded as 8-bit ASCII in the SaHpiText
+               structure passed across the HPI.
+
+                Note: Enumerated values are increased by one value
+                     compared to SAI-HPI-B.01.01 spec."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 spec, pg 166-167."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        unicode(1),
+                        bcdplus(2),
+                        ascii6(3),
+                        text(4),
+                        binary(5) }
+
+
+SaHpiTextLanguage ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines these enumeration of
+                all of the languages that can be associated with text.
+                undefined (0) indicates that the language is
+                unspecified or unknown.
+
+                Note: Enumerated values are increased by one value
+                      compared to SAI-HPI-B.01.01 spec."
+        REFERENCE
+
+                "Derived from SAI-HPI-B.01.01 spec, pg 165-166."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        unknown(1),
+                        afar(2),
+                        abkhazian(3),
+                        afrikaans(4),
+                        amharic(5),
+                        arabic(6),
+                        assamese(7),
+                        aymara(8),
+                        azerbaijani(9),
+                        bashkir(10),
+                        byelorussian(11),
+                        bulgarian(12),
+                        bihari(13),
+                        bislama(14),
+                        bengali(15),
+                        tibetan(16),
+                        breton(17),
+                        catalan(18),
+                        corsican(19),
+                        czech(20),
+                        welsh(21),
+                        danish(22),
+                        german(23),
+                        bhutani(24),
+                        greek(25),
+                        english(26),
+                        esperanto(27),
+                        spanish(28),
+                        estonian(29),
+                        basque(30),
+                        persian(31),
+                        finnish(32),
+                        fiji(33),
+                        faeroese(34),
+                        french(35),
+                        frisian(36),
+                        irish(37),
+                        scotsgaelic(38),
+                        galician(39),
+                        guarani(40),
+                        gujarati(41),
+                        hausa(42),
+                        hindi(43),
+                        croatian(44),
+                        hungarian(45),
+                        armenian(46),
+                        interlingua(47),
+                        interlingue(48),
+                        inupiak(49),
+                        indonesian(50),
+                        icelandic(51),
+                        italian(52),
+                        hebrew(53),
+                        japanese(54),
+                        yiddish(55),
+                        javanese(56),
+                        georgian(57),
+                        kazakh(58),
+                        greenlandic(59),
+                        cambodian(60),
+                        kannada(61),
+                        korean(62),
+                        kashmiri(63),
+                        kurdish(64),
+                        kirghiz(65),
+                        latin(66),
+                        lingala(67),
+                        laothian(68),
+                        lithuanian(69),
+                        latvianlettish(70),
+                        malagasy(71),
+                        maori(72),
+                        macedonian(73),
+                        malayalam(74),
+                        mongolian(75),
+                        moldavian(76),
+                        marathi(77),
+                        malay(78),
+                        maltese(79),
+                        burmese(80),
+                        nauru(81),
+                        nepali(82),
+                        dutch(83),
+                        norwegian(84),
+                        occitan(85),
+                        afanoromo(86),
+                        oriya(87),
+                        punjabi(88),
+                        polish(89),
+                        pashtopushto(90),
+                        portuguese(91),
+                        quechua(92),
+                        rhaetoromance(93),
+                        kirundi(94),
+                        romanian(95),
+                        russian(96),
+                        kinyarwanda(97),
+                        sanskrit(98),
+                        sindhi(99),
+                        sangro(100),
+                        serbocroatian(101),
+                        singhalese(102),
+                        slovak(103),
+                        slovenian(104),
+                        samoan(105),
+                        shona(106),
+                        somali(107),
+                        albanian(108),
+                        serbian(109),
+                        siswati(110),
+                        sesotho(111),
+                        sudanese(112),
+                        swedish(113),
+                        swahili(114),
+                        tamil(115),
+                        telugu(116),
+                        tajik(117),
+                        thai(118),
+                        tigrinya(119),
+                        turkmen(120),
+                        tagalog(121),
+                        setswana(122),
+                        tonga(123),
+                        turkish(124),
+                        tsonga(125),
+                        tatar(126),
+                        twi(127),
+                        ukrainian(128),
+                        urdu(129),
+                        uzbek(130),
+                        vietnamese(131),
+                        volapuk(132),
+                        wolof(133),
+                        xhosa(134),
+                        yoruba(135),
+                        chinese(136),
+                        zulu(137) }
+
+
+SaHpiText ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the Text data.
+                The data can be in different languages (represented by 
+                SaHpiTextLanguage textual convention) and in different
+                encodings (represented by saHpiTextType textual
+                convention)."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 spec, pg 166."
+        SYNTAX OCTET STRING (SIZE (0..255))
+
+
+SaHpiSensorType ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention describes the general sensor
+                 types.
+
+                Note: Enumerated values are increased by one value
+                      compared to SAI-HPI-B.01.01 spec."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        temperature(2),
+                        voltage(3),
+                        current(4),
+                        fan(5),
+                        physicalSecurity(6),
+                        platformViolation(7),
+                        processor(8),
+                        powerSupply(9),
+                        powerUnit(10),
+                        coolingDevice(11),
+                        otherUnitsBasedSensor(12),
+                        memory(13),
+                        driveSlot(14),
+                        postMemoryResize(15),
+                        systemFwProgress(16),
+                        eventLoggingDisabled(17),
+                        reserved1(18),
+                        systemEvent(19),
+                        criticalInterrupt(20),
+                        button(21),
+                        moduleBoard(22),
+                        microcontrollerCoProcessor(23),
+                        addinCard(24),
+                        chassis(25),
+                        chipSet(26),
+                        otherFru(27),
+                        cableInterconnect(28),
+                        terminator(29),
+                        systemBootInitiated(30),
+                        bootError(31),
+                        osBoot(32),
+                        osCriticalStop(33),
+                        slotConnector(34),
+                        systemACPIPowerState(35),
+                        reserved2(36),
+                        platformAlert(37),
+                        entityPresence(38),
+                        monitorAsicIC(39),
+                        lan(40),
+                        managementSubsystemHealth(41),
+                        battery(42),
+                        operational(161),
+                        oemSensor(193) }
+
+
+SaHpiSensorUnits ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention enumerates the all of the
+                sensor units supported by HPI.
+
+                Note: Enumerated values are increased by one value
+                      compared to SAI-HPI-B.01.01 spec."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 spec, pg 172."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        unspecified(1),
+                        degreesC(2),
+                        degreesF(3),
+                        degreesK(4),
+                        volts(5),
+                        amps(6),
+                        watts(7),
+                        joules(8),
+                        coulombs(9),
+                        va(10),
+                        nits(11),
+                        lumen(12),
+                        lux(13),
+                        candela(14),
+                        kpa(15),
+                        psi(16),
+                        newton(17),
+                        cfm(18),
+                        rpm(19),
+                        hz(20),
+                        microsecond(21),
+                        millisecond(22),
+                        second(23),
+                        minute(24),
+                        hour(25),
+                        day(26),
+                        week(27),
+                        mil(28),
+                        inches(29),
+                        feet(30),
+                        cuInches(31),
+                        cuFeet(32),
+                        mm(33),
+                        cm(34),
+                        m(35),
+                        cuCm(36),
+                        cuM(37),
+                        liters(38),
+                        fluidOunce(39),
+                        radians(40),
+                        steradians(41),
+                        revolutions(42),
+                        cycles(43),
+                        gravities(44),
+                        ounce(45),
+                        pound(46),
+                        ftLbs(47),
+                        ozInches(48),
+                        gauss(49),
+                        gilberts(50),
+                        henry(51),
+                        millihenry(52),
+                        farad(53),
+                        microfarad(54),
+                        ohms(55),
+                        siemens(56),
+                        mole(57),
+                        becquerel(58),
+                        ppm(59),
+                        reserved(60),
+                        decibels(61),
+                        dba(62),
+                        dbc(63),
+                        gray(64),
+                        sievert(65),
+                        colorTempDegK(66),
+                        bit(67),
+                        kilobit(68),
+                        megabit(69),
+                        gigabit(70),
+                        byte(71),
+                        kilobyte(72),
+                        megabyte(73),
+                        gigabyte(74),
+                        word(75),
+                        dword(76),
+                        qword(77),
+                        line(78),
+                        hit(79),
+                        miss(80),
+                        retry(81),
+                        reset(82),
+                        overrun(83),
+                        underrun(84),
+                        collision(85),
+                        packets(86),
+                        messages(87),
+                        characters(88),
+                        errors(89),
+                        correctableErrors(90),
+                        uncorrectableErrors(91) }
+
+
+SaHpiSensorReadingType ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the enumeration of
+                the available data types that can be used for sensor
+                readings. 
+
+                Note: Enumerated values are increased by one value
+                compared to SAI-HPI-B.01.01 spec."
+        REFERENCE
+
+                "Derived from SAI-HPI-B.01.01 section 8.4."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        int64(1),
+                        uint64(2),
+                        float64(3),
+                        buffer(4),
+                        notSupported(5) }
+
+
+SaHpiSensorReadingValue ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the sensor reading
+                value as represented as one of the enumerated types
+                listed in SaHpiSensorReadingType textual convention.
+
+                This value by itself is of string type and needs to be 
+                evaluated in the context of SaHpiSensorReadingType
+                textual convention. 
+                
+                Signed integer values will be displayed using the ASCII 
+                decimal digit format. This means that each digit in the 
+                value will be displayed in its corresponding hexidecimal
+                value. For example, a signed integer value of '-11' will 
+                be displayed using the ASCII decimal notation for the 
+                character '-' and for each numeric character '1'.  The 
+                corresponding result is the hexidecimal string '2D 31 31'.
+                
+                Unsigned integer values will be displayed using the ASCII 
+                decimal digit format. This means that each digit in the 
+                value will be displayed in its corresponding hexidecimal
+                value. For example, an unsigned integer value of '99' will 
+                be displayed using the ASCII decimal notation for each numeric 
+                caharacter '9'.  The corresponding result is the hexidecimal 
+                string '39 39'.         
+
+                Floating point values will be displayed in the 'e'
+                notation, where e = 10^1, as ASCII decimal digits.  
+                For example, the value of .000000007 will be displayed
+                in ASCII decimal as '37 65 2D 39'.
+
+                When reading type is 'buffer' this object will hold arbitrary 
+                data."  
+                
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 section 8.4."
+                
+        SYNTAX OCTET STRING (SIZE (0..255))
+
+
+SaHpiGuid ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines the Globally Unique
+                Identifier (GUID) which is used to uniquely identify a
+                domain.
+
+                A GUID value of zero is not valid and indicates that
+                the domain does not have an associated GUID.
+                 
+                The format if the ID follows that specified by the
+                Wired for Management Baseline, Version 2.0
+                specification.  HPI uses version 1 of the GUID
+                 format, with a 3-bit variant field of 
+                10x (where x indicates 'don't care')"
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 section 8.21."
+        SYNTAX OCTET STRING (SIZE (0..15))
+
+
+SaHpiCtrlStateDigital ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Defines the types of digital control states.
+
+                Any of the four states may be set using
+                saHpiCtrlDigitalState columnar object. Only on(2) or
+                off(1) are appropriate returns from
+                saHpiCtrlDigitalState columnar object.
+
+                pulseOn(4) and pulseOff(3) are transitory and end
+                in off(1) and on(2) states, respectively.)
+
+                Explanations of states:
+
+                 off(1) - the control is off
+                 on(2)  - the control is on
+                 pulseOff(3) - the control is briefly turned off,
+                               and then turned back on
+                 pulseOn(4)  - the control is briefly turned on,
+                               and then turned back off "
+        SYNTAX INTEGER {
+                        undefined(0),
+                        off(1),
+                        on(2),
+                        pulseOff(3),
+                        pulseOn(4) }
+
+
+SaHpiCtrlOutputType ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "This textual convention defines what the control's
+                 output will be."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        generic(1),
+                        led(2),
+                        fanSpeed(3),
+                        dryContactClosure(4),
+                        powerSupplyInhibit(5),
+                        audible(6),
+                        frontPanelLockout(7),
+                        powerInterlock(8),
+                        powerState(9),
+                        lcdDisplay(10),
+                        oem(11) }
+
+
+SaHpiCtrlMode ::= TEXTUAL-CONVENTION
+        STATUS current
+        DESCRIPTION
+                "Controls may be in either auto(1) mode or
+                 manual(2) mode."
+        SYNTAX INTEGER {
+                        undefined(0),
+                        auto(1),
+                        manual(2) }
+                        
+
+-- *************************************
+-- **
+-- **   Administration
+-- **
+-- *************************************
+
+saHpiHpiVersion OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This scalar object provides the version of HPI
+                 this MIB is based on."
+        ::= { hpiAdministration 1 }
+
+
+saHpiAgentVersion OBJECT-TYPE
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This scalar object provides the version of the
+                 HPI-MIB SNMP implementation."
+        ::= { hpiAdministration 2 }
+
+
+saHpiSnmpResourceId OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This scalar object provides the Resource Id of the
+                domain the HPI-MIB SNMP implementation is running on.
+                This is to help prevent powering down the machine
+                providing the SNMP service."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 6.3.5."
+        ::= { hpiAdministration 3 }
+
+
+saHpiDiscover OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "This scalar object forces the discovery of all
+                resources and associated domains by the underlying
+                management service."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 6.1.3."
+        ::= { hpiAdministration 4 }
+
+
+-- *************************************
+-- **
+-- **   Domain
+-- **
+-- *************************************
+
+saHpiDomainInfoActiveEntries OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The number of Domain entries present in the system."
+        ::= { hpiDomain 1 }
+
+
+saHpiDomainInfoTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF SaHpiDomainInfoEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+              " This table represents the management attributes
+               common to all Domains within the managed platform.
+               The logical domain ID and the entity ID are used to
+               address an entity."
+        ::= { hpiDomain 2 }
+
+
+saHpiDomainInfoEntry OBJECT-TYPE
+        SYNTAX SaHpiDomainInfoEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "Domain Info:
+
+                This structure is used to store the information
+                regarding the domain including information regarding
+                the domain reference table (DRT) and the resource
+                presence table (RPT).
+
+                The DomainTag field is an informational value that
+                supplies an HPI SNMP Manager with naming information
+                for the domain.
+
+                NOTE: Regarding timestamps - If the implementation
+                cannot supply an absolute timestamp, then it may
+                supply a timestamp relative to some
+                system-defined  epoch, such as system boot. 
+
+                The value SAHPI_TIME_UNSPECIFIED indicates that the
+                time of the update cannot be determined. Otherwise,
+                If the value is less than or equal to
+                SAHPI_TIME_MAX_RELATIVE, then it is relative; if it is
+                greater than SAHPI_TIME_MAX_RELATIVE, then it is
+                absolute. 
+                See SaHpiTime textual convention for more details."
+        INDEX {
+                saHpiDomainId }
+        ::= { saHpiDomainInfoTable 1 }
+
+
+SaHpiDomainInfoEntry ::= SEQUENCE {
+        saHpiDomainId                              SaHpiDomainId,
+        saHpiDomainCapabilities                    BITS,
+        saHpiDomainIsPeer                          TruthValue,
+        saHpiDomainTagTextType                     SaHpiTextType,
+        saHpiDomainTagTextLanguage                 SaHpiTextLanguage,
+        saHpiDomainTag                             SaHpiText,
+        saHpiDomainReferenceUpdateCount            Unsigned32,
+        saHpiDomainReferenceUpdateTimestamp        SaHpiTime,
+        saHpiDomainResourcePresenceUpdateCount     Unsigned32,
+        saHpiDomainResourcePresenceUpdateTimestamp SaHpiTime,
+        saHpiDomainAlarmUpdateCount                Unsigned32,
+        saHpiDomainAlarmUpdateTimestamp            SaHpiTime,
+        saHpiDomainActiveAlarms                    Unsigned32,
+        saHpiDomainCriticalAlarms                  Unsigned32,
+        saHpiDomainMajorAlarms                     Unsigned32,
+        saHpiDomainMinorAlarms                     Unsigned32,
+        saHpiDomainAlarmUserLimit                  Unsigned32,
+        saHpiDomainAlarmOverflow                   TruthValue,
+        saHpiDomainGuid                            SaHpiGuid }
+
+
+saHpiDomainId OBJECT-TYPE
+        SYNTAX SaHpiDomainId
+        MAX-ACCESS not-accessible 
+        STATUS current
+        DESCRIPTION
+                "Domain identifier. The number is unique within
+                 the system."
+        ::= { saHpiDomainInfoEntry 1 }
+
+
+saHpiDomainCapabilities OBJECT-TYPE
+        SYNTAX BITS {
+                        undefined(0),
+                        autoInsertReadOnly(1) }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Domain Capabilities
+                        
+                This definition defines the capabilities of a given
+                domain.  A domain may support any number of
+                capabilities , each capability seperated by a
+                delimiter. See the textual convention.
+                        
+                autoInsertReadOnly(1):
+                  Indicates that the domain auto insert timeout
+                  value is read-only and may not be modified using the 
+                  saHpiAutoTimeoutForInsert columnar object.
+
+                "
+        ::= { saHpiDomainInfoEntry 2 }
+
+
+saHpiDomainIsPeer OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Indicates that this domain participates in a peer
+                 relationship.
+                TRUE = Domain is peer.  FALSE = Domain is not peer"
+        ::= { saHpiDomainInfoEntry 3 }
+
+
+saHpiDomainTagTextType OBJECT-TYPE
+        SYNTAX SaHpiTextType
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "Information tag associated with domain.
+                See Definition for SaHpiTextType for more details."
+        ::= { saHpiDomainInfoEntry 4 }
+
+
+saHpiDomainTagTextLanguage OBJECT-TYPE
+        SYNTAX SaHpiTextLanguage
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "Information tag associated with domain.
+                See Definition for SaHpiTextLanguage for more details."
+        ::= { saHpiDomainInfoEntry 5 }
+
+
+saHpiDomainTag OBJECT-TYPE
+        SYNTAX SaHpiText
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "Information tag associated with domain.
+                The type of data is specified
+                by saHpiDomainTagTextType and saHpiDomainTagLanguage."
+        ::= { saHpiDomainInfoEntry 6 }
+
+
+saHpiDomainReferenceUpdateCount OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This count is incremented any time the DRT
+                table is changed. It rolls over to zero when
+                the maximum value (2^32) is reached."
+        ::= { saHpiDomainInfoEntry 7 }
+
+
+saHpiDomainReferenceUpdateTimestamp OBJECT-TYPE
+        SYNTAX SaHpiTime
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This timestamp is set any time the DRT table
+                 is changed. Refer to SaHpiTime for full description."
+        ::= { saHpiDomainInfoEntry 8 }
+
+
+saHpiDomainResourcePresenceUpdateCount OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This count is incremented any time the RPT is changed.
+                 It rolls over to zero when the maximum (2^32) value
+                 is reached"
+        ::= { saHpiDomainInfoEntry 9 }
+
+
+saHpiDomainResourcePresenceUpdateTimestamp OBJECT-TYPE
+        SYNTAX SaHpiTime
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This timestamp is set any time the RPT table is
+                changed.  Refer to SaHpiTime for full description."
+        ::= { saHpiDomainInfoEntry 10 }
+
+
+saHpiDomainAlarmUpdateCount OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This count is incremented any time the DAT is changed.
+                It rolls over to zero when the maximum value (2^32)
+                is reached"
+        ::= { saHpiDomainInfoEntry 11 }
+
+
+saHpiDomainAlarmUpdateTimestamp OBJECT-TYPE
+        SYNTAX SaHpiTime
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This timestamp is set any time the DAT is changed.
+                Refer to SaHpiTime for full description."
+        ::= { saHpiDomainInfoEntry 12 }
+
+
+saHpiDomainActiveAlarms OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Count of active alarms in the DAT."
+        ::= { saHpiDomainInfoEntry 13 }
+
+
+saHpiDomainCriticalAlarms OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Count of active critical alarms in the DAT."
+        ::= { saHpiDomainInfoEntry 14 }
+
+
+saHpiDomainMajorAlarms OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Count of active major alarms in the DAT."
+        ::= { saHpiDomainInfoEntry 15 }
+
+
+saHpiDomainMinorAlarms OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Count of active minor alarms in the DAT."
+        ::= { saHpiDomainInfoEntry 16 }
+
+
+saHpiDomainAlarmUserLimit OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Maximum User Alarms that can be added to DAT.
+                0=no fixed limit."
+        ::= { saHpiDomainInfoEntry 17 }
+
+
+saHpiDomainAlarmOverflow OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Set to True if there are one or more non-User Alarms
+                that are missing from the DAT because of space
+                limitations."
+        ::= { saHpiDomainInfoEntry 18 }
+
+
+saHpiDomainGuid OBJECT-TYPE
+        SYNTAX SaHpiGuid
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The GUID is used to uniquely identify a domain. 
+                 A GUID value of zero is not valid and indicates
+                 that the domain does not have an associated GUID.
+                 
+                GUID - Globally Unique Identifier
+                        
+                A GUID value of zero is not valid and indicates that
+                the domain does not have an associated GUID.
+                See textual convention."
+        REFERENCE
+                "SAI-HPI-B.01.01 section 8.22."
+        ::= { saHpiDomainInfoEntry 19 }
+
+
+-- *************************************
+-- **
+-- **   Domain Reference Table
+-- **
+-- *************************************
+
+saHpiDomainReferenceActiveEntries OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The number of DRT entries present in the
+                 saHpiDomainReferenceTable."
+        ::= { hpiDomain 3 }
+
+
+saHpiDomainReferenceTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF SaHpiDomainReferenceEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "A table, provided by an HPI implementation, of
+                 additional domains related to the current domain."
+        ::= { hpiDomain 4 }
+
+
+saHpiDomainReferenceEntry OBJECT-TYPE
+        SYNTAX SaHpiDomainReferenceEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "The Domain Reference Table (DRT) which provides
+                 information about other domains associated with
+                 the domain. The two saHpiDomainId indices for this
+                 table are used to uniquely a domain and an associated 
+                 domain, that are in a peer or tiered domain
+                 relationship.
+
+                The DRT contains an entry for each associated domain,
+                and HPI MIB Users may read these entries to discover
+                the presence of additional domains within a 'System'.
+                The discovered domains can, in turn, be used to
+                discover additional resources and domains. The DRT
+                is automatically built and maintained by the HPI 
+                implementation.  Domain entries in the DRT may
+                change over time if the 'System' configuration
+                changes.  
+
+                There are two types of domain references:
+
+                - A peer domain architecture, which consists of two
+                or more domains that are expected to contain the
+                same resources and domain references.  Each domain 
+                in a peer relationship contains an RPT listing all
+                resources present in each domain. 
+
+                - A tiered (child) domain architecture is used when
+                  all the resources in a 'system' cannot be accessed
+                  in a single domain.  A 'parent' domain references 
+                  one or more 'child' domains in its DRT.  The 'child'
+                  domains may be simple domains containing only
+                  resources, or they may themselves be a 'parent' to 
+                  other 'child' domains.  Domains in a tiered
+                  relationship are disjointed and do not contain the
+                  same resources."
+        INDEX {
+                saHpiDomainId,
+                saHpiDomainRef }
+        ::= { saHpiDomainReferenceTable 1 }
+
+
+SaHpiDomainReferenceEntry ::= SEQUENCE {
+        saHpiDomainRef             SaHpiDomainId,
+        saHpiDomainReferenceIsPeer TruthValue }
+
+
+saHpiDomainRef OBJECT-TYPE
+        SYNTAX SaHpiDomainId
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "If a Peer or child domain exists this is the DomainID."
+        ::= { saHpiDomainReferenceEntry 1 }
+
+
+saHpiDomainReferenceIsPeer OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Indicates that this domain participates in a
+                peer relationship.
+
+                TRUE = Domain is peer. 
+                FALSE = Domain is not peer (is a child)"
+        ::= { saHpiDomainReferenceEntry 2 }
+
+
+-- *************************************
+-- **
+-- **   Domain Alarm Table
+-- **
+-- *************************************
+
+saHpiDomainAlarmActiveEntries OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The number of DomainAlarm entries present in the
+                 system."
+        ::= { hpiDomain 5 }
+
+
+saHpiDomainAlarmTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF SaHpiDomainAlarmEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "This table represents the management attributes
+                 common to all Domains within the managed platform.
+                 The logical domain ID and the entity ID are used to
+                 address an entity."
+        ::= { hpiDomain 6 }
+
+
+saHpiDomainAlarmEntry OBJECT-TYPE
+        SYNTAX SaHpiDomainAlarmEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "This table is used to store alarm information."
+        INDEX {
+                saHpiDomainId,
+                saHpiDomainAlarmId }
+        ::= { saHpiDomainAlarmTable 1 }
+
+
+SaHpiDomainAlarmEntry ::= SEQUENCE {
+        saHpiDomainAlarmId                 SaHpiEntryId,
+        saHpiDomainAlarmTimestamp          SaHpiTime,
+        saHpiDomainAlarmSeverity           SaHpiSeverity,
+        saHpiDomainAlarmAcknowledged       TruthValue,
+        saHpiDomainAlarmAckBySeverity      SaHpiSeverity,
+        saHpiDomainAlarmCondStatusCondType SaHpiStatusCondType,
+        saHpiDomainAlarmCondEntityPath     SaHpiEntityPath,
+        saHpiDomainAlarmCondSensorNum      Unsigned32,
+        saHpiDomainAlarmCondEventState     SaHpiEventState,
+        saHpiDomainAlarmCondNameValue      OCTET STRING,
+        saHpiDomainAlarmCondMid            SaHpiManufacturerId,
+        saHpiDomainAlarmCondTextType       SaHpiTextType,
+        saHpiDomainAlarmCondTextLanguage   SaHpiTextLanguage,
+        saHpiDomainAlarmCondText           SaHpiText,
+        saHpiDomainAlarmRowStatus          RowStatus }
+
+
+saHpiDomainAlarmId OBJECT-TYPE
+        SYNTAX SaHpiEntryId
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "DomainAlarm Id"
+        ::= { saHpiDomainAlarmEntry 1 }
+
+
+saHpiDomainAlarmTimestamp OBJECT-TYPE
+        SYNTAX SaHpiTime
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Time when alarm was added to the DAT table.
+                Refer to SaHpiTime for full description."
+        ::= { saHpiDomainAlarmEntry 2 }
+
+
+saHpiDomainAlarmSeverity OBJECT-TYPE
+        SYNTAX SaHpiSeverity
+        MAX-ACCESS read-create 
+        STATUS current
+        DESCRIPTION
+                "Severity of alarm.
+
+                Note: Enumerated values are increased by one value
+               compared to SAI-HPI-B.01.01 spec."
+        ::= { saHpiDomainAlarmEntry 3 }
+
+
+saHpiDomainAlarmAcknowledged OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Use this columnar object to acknowledge a specific Alarm.
+               An HPI SNMP Manager acknowledges an alarm to indicate
+               that it is aware of the alarm and to influence
+               platform-specific alarm annunciation that may be
+               provided  by the implementation.  Typically, an
+               implementation ignores acknowledged  alarms when
+               announcing an alarm on annunciation devices such as
+               audible  sirens and dry contact closures.  However,
+               An acknowledged alarm will have the Acknowledged field
+               in the alarm entry set to True.      
+
+               DomainAlarms are acknowledged by one of two ways:
+               a single alarm entry by DomainAlarmId regardless of
+               severity or as a group of alarm entries by Severity     
+               regardless of DomainAlarmId.    
+                                                                      
+              To acknowledge all alarms contained within the DAT,
+              set the Severity parameter to allSeverities(256),
+              and set the DomainAlarmId parameter to       
+                SAHPI_ENTRY_UNSPECIFIED.                     
+
+              To acknowledge all alarms of a specific severity
+              contained within the DAT, set the Severity parameter
+              to the appropriate value, and set the DomainAlarmId 
+              parameter to SAHPI_ENTRY_UNSPECIFIED.                   
+                                                                        
+              To acknowledge a single alarm entry, set the
+              DomainAlarmId parameter to a value   
+              other than SAHPI_ENTRY_UNSPECIFIED.  The DomainAlarmId
+              must be a valid identifier for an alarm entry present
+              in the DAT at the time of the function call.     
+                                           
+              If an alarm has been previously acknowledged,
+              acknowledging it again has no effect.  However,
+              this is not an error.                                     
+                                                                        
+              If the DomainAlarmId parameter has a value other than
+              SAHPI_ENTRY_UNSPECIFIED,  the Severity parameter is
+              ignored.                                          
+
+              If the DomainAlarmId parameter is passed as
+              SAHPI_ENTRY_UNSPECIFIED, and no alarms are present
+              that meet the requested Severity, this function will     
+              have no effect.  However, this is not an error.      
+
+              SAHPI_ENTRY_UNSPECIFIED is defined as the same value
+              as SAHPI_FIRST_ENTRY,  so using either symbol will
+              have the same effect.  However, SAHPI_ENTRY_UNSPECIFIED
+              should be used with this function for clarity.      
+                "
+        ::= { saHpiDomainAlarmEntry 4 }
+        
+
+saHpiDomainAlarmAckBySeverity OBJECT-TYPE
+        SYNTAX SaHpiSeverity
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Use this columnar object to acknowledge Alarms based
+              on severity.  An HPI SNMP Manager acknowledges an
+              alarm to indicate that it is aware of the alarm 
+              and to influence platform-specific alarm annunciation
+              that may be provided  by the implementation. 
+              Typically, an implementation ignores acknowledged   
+              alarms when announcing an alarm on annunciation
+              devices such as audible  sirens and dry contact
+              closures.  However, alarm annunciation is 
+              implementation-specific.
+
+              An acknowledged alarm will have the Acknowledged
+              field in the alarm entry  set to True.    
+              DomainAlarms are acknowledged by one of two ways:
+
+              a single alarm entry by DomainAlarmId 
+              regardless of severity or as a group of alarm
+              entries by Severity regardless of DomainAlarmId.  
+
+              To acknowledge all alarms contained within the DAT,
+              set the Severity parameter to allSeverities(256),
+              and set the DomainAlarmId parameter to         
+              SAHPI_ENTRY_UNSPECIFIED.       
+
+              To acknowledge all alarms of a specific severity
+              contained within the DAT,  set the Severity parameter
+              to the appropriate value, and set the DomainAlarmId    
+              parameter to SAHPI_ENTRY_UNSPECIFIED.   
+                                                     
+              To acknowledge a single alarm entry, set the
+              DomainAlarmId parameter to a value   
+              other than SAHPI_ENTRY_UNSPECIFIED.  The
+              DomainAlarmId must be a valid identifier 
+              for an alarm entry present in the DAT at the time
+              of the function call.     
+
+              If an alarm has been previously acknowledged,
+              acknowledging it again has no 
+              effect.  However, this is not an error.                   
+                                                                        
+              If the DomainAlarmId parameter has a value other than
+              SAHPI_ENTRY_UNSPECIFIED, the Severity parameter is
+              ignored.                                          
+                                 
+              If the DomainAlarmId parameter is passed as
+              SAHPI_ENTRY_UNSPECIFIED, and no  alarms are present
+              that meet the requested Severity, this function will     
+              have no effect.  However, this is not an error.          
+                                                                                            
+              SAHPI_ENTRY_UNSPECIFIED is defined as the same value
+              as SAHPI_FIRST_ENTRY, 
+              so using either symbol will have the same effect. 
+              However,  SAHPI_ENTRY_UNSPECIFIED should be used
+              with this function for clarity.      
+                "
+        ::= { saHpiDomainAlarmEntry 5 }
+
+
+
+saHpiDomainAlarmCondStatusCondType OBJECT-TYPE
+        SYNTAX SaHpiStatusCondType
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Enumeration of status condition type.
+
+                Note: Enumerated values are increased by one
+                     value compared to SAI-HPI-B.01.01 spec."
+        ::= { saHpiDomainAlarmEntry 6 }
+
+
+saHpiDomainAlarmCondEntityPath OBJECT-TYPE
+        SYNTAX SaHpiEntityPath
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "See Textual-Convention for details."
+        ::= { saHpiDomainAlarmEntry 7 }
+
+
+saHpiDomainAlarmCondSensorNum OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Sensor associated with status Only valid if
+                saHpiDomainAlarmCondStatusCondType is sensor(1)."
+        ::= { saHpiDomainAlarmEntry 8 }
+
+
+saHpiDomainAlarmCondEventState OBJECT-TYPE
+        SYNTAX SaHpiEventState
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Sensor event state.  Only valid if
+                saHpiDomainAlarmCondStatusCondType is sensor(1)."
+        ::= { saHpiDomainAlarmEntry 9 }
+
+
+saHpiDomainAlarmCondNameValue OBJECT-TYPE
+        SYNTAX OCTET STRING (SIZE (0..255))
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "AIS compatible identifier associated with Status
+                condition.
+                        
+                The Service Availability(TM) Forum Application
+                Interface Specification standardizes the interface
+                between Service Availability(TM) Forum compliant
+                High Availability (HA) middleware and service
+                applications. http://www.saforum.org"
+        ::= { saHpiDomainAlarmEntry 10 }
+
+
+saHpiDomainAlarmCondMid OBJECT-TYPE
+        SYNTAX SaHpiManufacturerId
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Manufacturer Id associated with status condition,
+                required when saHpiDomainAlarmCondStatusCondType
+                is oem(3)."
+        ::= { saHpiDomainAlarmEntry 11 }
+
+
+saHpiDomainAlarmCondTextType OBJECT-TYPE
+        SYNTAX SaHpiTextType
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Optional data associated with status condition
+                associated with Domain. 
+                For more details, see textual definition and 
+                saHpiDomainAlarmCondDomainTextType and 
+                saHpiDomainAlarmCondDomainTextLanguage"
+        ::= { saHpiDomainAlarmEntry 12 }
+
+
+saHpiDomainAlarmCondTextLanguage OBJECT-TYPE
+        SYNTAX SaHpiTextLanguage
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Optional data associated with status
+                condition. For more details, see textual definition"
+        ::= { saHpiDomainAlarmEntry 13 }
+
+
+saHpiDomainAlarmCondText OBJECT-TYPE
+        SYNTAX SaHpiText
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "Optional data associated with status condition.
+                The type of date is specified by
+                saHpiDomainAlarmCondDomainAlarmaTextType and 
+                saHpiDomainAlarmCondDomainAlarmaTextLanguage."
+        ::= { saHpiDomainAlarmEntry 14 }
+
+
+saHpiDomainAlarmRowStatus OBJECT-TYPE
+        SYNTAX RowStatus
+        MAX-ACCESS read-create
+        STATUS current
+        DESCRIPTION
+                "This columnar object contains the status of the
+                row and is also used to perform add and delete
+                operations.
+
+                The status column uses four defined values:
+
+                - `active(1)', which indicates that the conceptual
+                   row is available for use by the managed device;
+
+                - `notInService(2)', which indicates that the
+                   conceptual row exists in the agent, but is
+                   unavailable for use by the managed device
+                   (see NOTE below); 'notInService' has
+                   no implication regarding the internal
+                   consistency of the row, availability of
+                   resources, or consistency with
+                   the current state of the managed device.
+
+                - `createAndWait(5)', which is supplied by a management
+                station wishing to create a new instance of a
+                conceptual row (but not make it available for use by
+                the managed device). This operation is used to add
+                a User Alarm to the Domain Alarm Table.  It also
+                subsequently appears in the User Event Table
+                (a duplicate).  The row is created (and changes state
+                to 'active' when the saHpiDomainAlarmSeverity has
+                been set on) to a new instance of the conceptual row.
+                The dis-allowed saHpiDomainAlarmSeverity values are
+                minor(3), major(2), and critical(3). 
+
+                - `destroy(6)', which is supplied by a management station
+                wishing to delete all of the instances associated with
+                an existing conceptual row. This function allows the 
+                HPI MIB User to delete a single User Alarm or a group 
+                identified by  severity (saHpiDomainAlarmSeverity) from
+                the Domain Alarm Table. Note this has no efect on the 'User 
+                Event Table.'  Only User Alarms added to the DAT can be 
+                deleted. 
+                        
+                To delete a single, specific alarm, set the 
+                saHpiDomainAlarmId parameter to a value representing an 
+                actual User Alarm ( all three indices must be valid)
+                in the DAT.  
+                        
+                To delete a group of User Alarms by 
+                severity set saHpiDomainAlarmId == SAHPI_ENTRY_UNSPECIFIED
+                (see textual convention for more details.)"
+        REFERENCE
+                "SAI-HPI-B.01.01 section 6.6 and 6.6.5."
+        ::= { saHpiDomainAlarmEntry 15 }
+
+
+--/*************************************************************************
+-- * ***********************************************************************
+-- * **********                                                   **********
+-- * **********         Resource Presence Table                   **********
+-- * **********                                                   **********
+-- * ***********************************************************************
+-- * **********************************************************************/
+
+saHpiResourceActiveEntries OBJECT-TYPE
+        SYNTAX Gauge32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The number of RPT entries present in the system.
+                This field is used to determine if new resources have
+                been added or existing removed."
+        ::= { hpiDomain 7 }
+
+
+saHpiResourceTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF SaHpiResourceEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "The logical domain ID and the Resource ID are used
+                 to address a Resource."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 6.3"
+        ::= { hpiDomain 8 }
+
+
+saHpiResourceEntry OBJECT-TYPE
+        SYNTAX SaHpiResourceEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "A User access the Resource Presence Table (RPT) for
+                each domain in the system. This table represents
+                up-to-date information on the resources currently
+                present in the domain with which it is 
+                associated. The ResourceCapabilities field defines the
+                capabilities of the resource.  This field must be
+                non-zero for all valid resources.  The ResourceTag
+                field is an informational value.
+                        
+                The HotSwapCapabilities field denotes the capabilities
+                of the resource, specifically related to hot swap. This
+                field is only valid if the resource supports managed
+                hot swap, as indicated by the
+                 SAHPI_CAPABILITY_MANAGED_HOT_SWAP resource capability.
+
+                All of the fields in the following table may or may
+                not be used by a given resource."
+        REFERENCE
+                "See SAI-HPI-B.01.01 section 6.3"
+        INDEX {
+                saHpiDomainId,
+                saHpiResourceEntryId,
+                saHpiResourceIsHistorical }
+        ::= { saHpiResourceTable 1 }
+
+
+SaHpiResourceEntry ::= SEQUENCE {
+        saHpiResourceId                   Unsigned32,
+        saHpiResourceEntryId              SaHpiEntryId,
+        saHpiResourceEntityPath           SaHpiEntityPath,
+        saHpiResourceCapabilities         BITS,
+        saHpiResourceHotSwapCapabilities  BITS,
+        saHpiResourceSeverity             SaHpiSeverity,
+        saHpiResourceFailed               TruthValue,
+        saHpiResourceInfoResourceRev      Unsigned8,
+        saHpiResourceInfoSpecificVer      Unsigned8,
+        saHpiResourceInfoDeviceSupport    Unsigned8,
+        saHpiResourceInfoManufacturerId   SaHpiManufacturerId,
+        saHpiResourceInfoProductId        Unsigned16,
+        saHpiResourceInfoFirmwareMajorRev Unsigned8,
+        saHpiResourceInfoFirmwareMinorRev Unsigned8,
+        saHpiResourceInfoAuxFirmwareRev   Unsigned8,
+        saHpiResourceInfoGuid             SaHpiGuid,
+        saHpiResourceTagTextType          SaHpiTextType,
+        saHpiResourceTagTextLanguage      SaHpiTextLanguage,
+        saHpiResourceTag                  SaHpiText,
+        saHpiResourceParmControl          INTEGER,
+        saHpiResourceResetAction          INTEGER,
+        saHpiResourcePowerAction          INTEGER,
+        saHpiResourceIsHistorical         TruthValue }
+
+
+saHpiResourceId OBJECT-TYPE
+        SYNTAX Unsigned32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Resource identifier.
+
+                The SAHPI_UNSPECIFIED_RESOURCE_ID value is used to
+                specify the Domain Event Log and to specify that there
+                is no resource for such things as HPI User events/alarms.  
+
+                Note:
+                SAHPI_UNSPECIFIED_RESOURCE_ID 0xFFFFFFFF"
+        ::= { saHpiResourceEntry 1 }
+
+
+saHpiResourceEntryId OBJECT-TYPE
+        SYNTAX SaHpiEntryId
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+                "This index is here to help facilitate browsing a known
+                resources RDR's.  For example to find the first RDR's 
+                specify a value of SAHPI_FIRST_ENTRY. 
+                See textual-convention for further details."
+        ::= { saHpiResourceEntry 2 }
+
+
+saHpiResourceEntityPath OBJECT-TYPE
+        SYNTAX SaHpiEntityPath
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See Texual-Convention for details."
+        ::= { saHpiResourceEntry 3 }
+
+
+saHpiResourceCapabilities OBJECT-TYPE
+        SYNTAX BITS {
+                        undefined(0),
+                        sensor(1),
+                        rdr(2),
+                        eventLog(3),
+                        inventoryDate(4),
+                        reset(5),
+                        power(6),
+                        annunciator(7),
+                        fru(8),
+                        control(9),
+                        watchdog(10),
+                        managedHotSwap(11),
+                        configuration(12),
+                        aggregateStatus(13),
+                        evtDeAsserts(14),
+                        resource(15) }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "Resource Capabilities
+                        
+                This definition defines the capabilities of a given
+                resource by using a bit values.  One resource may
+                support any number of capabilities using the bits.
+
+                Because each entry in an Resource Table will have the 
+                resource(15) bit set; undefined(0) is not a valid value
+                for the capability flag, and is thus would be used to
+                indicate 'no resource present in' in some objects.
+                        
+                resource(15) 
+                evtDeAsserts(14) 
+
+                Indicates that all sensors on the resource have the
+                property that their Assertion and Deassertion event
+                enable flags are the same. That is, for all event states
+                whose assertion triggers an event, it is guaranteed that
+                the deassertion of that event will also trigger an event. 
+                        
+                Thus, an HPI SNMP Manager may track the state of sensors
+                on the resource by monitoring events rather than polling
+                for state changes.
+
+                aggregateStatus(13)
+                configuration(12)
+                managedHotSwap(11) 
+
+                Indicates that the resource supports the full managed
+                hot swap model. 
+                Since hot swap only makes sense for field-replaceable
+                units, the FRU capability string must also be set for
+                this columnar object.
+
+                watchdog(10)
+                control(9)
+                fru(8)
+
+                Indicates that the resource is a field-replaceable unit;
+                i.e., it is capable of being removed and replaced in a
+                live system. If managedHotSwap(11) is also set, the
+                resource supports the full hot swap model.  If
+                managedHotSwap(11) is not set, the resource supports
+                the simplified hot swap model.
+
+                annunciator(7)
+                power(6)
+                reset(5)
+                inventoryData(4)
+                eventLog(3)
+                rdr(2)
+
+                Indicates that a resource data record (RDR) repository
+                is supplied by the resource. Since the existence of an
+                RDR is mandatory for all management instruments, this
+                capability must be asserted if the resource contains any
+                annunciators, sensors, controls, watchdog timers
+                , or inventory data repositories.         
+                        
+                sensor(1)
+                        
+                See textual-convention for further definition."
+        ::= { saHpiResourceEntry 4 }
+
+
+saHpiResourceHotSwapCapabilities OBJECT-TYPE
+        SYNTAX BITS {
+                        undefined(0),
+                        autoExtractReadOnly(1),
+                        indicatorSupported(2) }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "This definition defines the managed hot swap
+                 capabilities of a given resource. 
+
+                autoExtractReadOnly(1)
+                        This capability indicates if the hot swap
+                        autoextract timer is read-only.
+
+                indicatorSupported(2)
+                        Indicates whether or not the resource has a
+                        hot swap indicator.
+                        
+                See textual convention for futher details."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3, 7.5 and 8.21"
+        ::= { saHpiResourceEntry 5 }
+
+
+saHpiResourceSeverity OBJECT-TYPE
+        SYNTAX SaHpiSeverity
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "Indicates the criticality that should be
+                raised when the resource is not responding.
+                        
+                Note: The enumerated named have +1 added as opposed to the 
+                SAI-HPI-B.01.01 spec for the same constants."
+        ::= { saHpiResourceEntry 6 }
+
+
+saHpiResourceFailed OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "TRUE = Resource Not Functional. 
+                 FALSE = Resource Functional"
+        ::= { saHpiResourceEntry 7 }
+
+
+saHpiResourceInfoResourceRev OBJECT-TYPE
+        SYNTAX Unsigned8
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "saHpiResourceInfo contains static configuration data
+                concerning the management controller associated with 
+                the resource, or the resource itself. 
+                        
+                Note this information is used to describe the resource; 
+                that is, the piece of infrastructure which manages an 
+                entity (or multiple entities) - NOT the entities for 
+                which the resource provides management. The purpose of the 
+                saHpiResourceInfoT structure is to provide information 
+                that the HPI SNMP Manager may need in order to interact 
+                correctly with the resource (e.g., recognize a 
+                specific management controller which may have defined 
+                oem fields in sensors, oem controls, etc."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 8 }
+
+
+saHpiResourceInfoSpecificVer OBJECT-TYPE
+        SYNTAX Unsigned8
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in SAI-HPI-B.01.01
+                 for overview."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 9 }
+
+
+saHpiResourceInfoDeviceSupport OBJECT-TYPE
+        SYNTAX Unsigned8
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in
+                  SAI-HPI-B.01.01 for overview."
+        REFERENCE
+
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 10 }
+
+
+saHpiResourceInfoManufacturerId OBJECT-TYPE
+        SYNTAX SaHpiManufacturerId
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in SAI-HPI-B.01.01
+                 for overview."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 11 }
+
+
+saHpiResourceInfoProductId OBJECT-TYPE
+        SYNTAX Unsigned16
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in SAI-HPI-B.01.01
+                 for overview."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 12 }
+
+
+saHpiResourceInfoFirmwareMajorRev OBJECT-TYPE
+        SYNTAX Unsigned8
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in SAI-HPI-B.01.01
+                for overview."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 13 }
+
+
+saHpiResourceInfoFirmwareMinorRev OBJECT-TYPE
+        SYNTAX Unsigned8
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in SAI-HPI-B.01.01
+                 for overview."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 14 }
+
+
+saHpiResourceInfoAuxFirmwareRev OBJECT-TYPE
+        SYNTAX Unsigned8
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "See saHpiResourceInfoResourceRev in SAI-HPI-B.01.01
+                 for overview."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 15 }
+
+
+saHpiResourceInfoGuid OBJECT-TYPE
+        SYNTAX SaHpiGuid
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The GUID is used to uniquely identify a Resource. A GUID
+                value of zero is not valid and indicates that the Resource
+                does not have an associated GUID.
+                See textual convention for more details."
+        REFERENCE
+                "See SAI-HPI-B.01.01 sections 6.3 and 8.21"
+        ::= { saHpiResourceEntry 16 }
+
+
+saHpiResourceTagTextType OBJECT-TYPE
+        SYNTAX SaHpiTextType
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "This object contains the resource tag information.
+
+                See textual convention for more information."
+        ::= { saHpiResourceEntry 17 }
+
+
+saHpiResourceTagTextLanguage OBJECT-TYPE
+        SYNTAX SaHpiTextLanguage
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "This object contains the resource tag text
+                language enumeration. 
+                See textual convention for more information."
+        ::= { saHpiResourceEntry 18 }
+
+
+saHpiResourceTag OBJECT-TYPE
+        SYNTAX SaHpiText
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "Resource tag. The type of data is specified by
+                saHpiResourceTagTextType and saHpiResourceTagLanguage."
+        ::= { saHpiResourceEntry 19 }
+
+
+saHpiResourceParmControl OBJECT-TYPE
+        SYNTAX INTEGER {
+                        undefined(0),
+                        restoreDefaultParm(1),
+                        saveParm(2),
+                        restoreParm(3),
+                        unsupported(4) }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "This object allows the user to save and restore parameters
+                associated with a specific resource. Valid actions for this 
+                function include:
+
+               undefined(0)   - resource has no concept of configurations.
+
+               restoreDefaultParm(1) - Restores factory default settings
+                                for a specific resource. Factory defaults 
+                                include sensor thresholds and
+                                configurations, and resource-specific
+                                configuration parameters.
+                saveParm(2) - Stores the resource configuration parameters
+                                in non-volatile storage. Resource
+                                configuration parameters stored in
+                                non-volatile storage will survive power
+                                cycles and resource resets.
+                restoreParm(3) - Restores resource configuration parameters 
+                                from non-volatile storage. Resource
+                                configuration parameters include sensor 
+                                thresholds and sensor configurations,
+                                as well as resource-specific parameters.
+                                
+                unsupported(4)  - Specifies if the resource does not
+                                 support parameter control.  This value
+                                 is not written but is read only.  
+                                 And states the above actions when
+                                 written are not supported and if
+                                 written a SNMP error code 
+                                'notWritable' will be generated.
+                                
+                SNMP error codes should be checked to see of
+               action written succeeded.
+                        
+
+                Note: Enumerated values are increased by one value
+               compared to SAI-HPI-B.01.01 spec."
+        REFERENCE
+                "Derived from SAI-HPI-B.01.01 section 7.8.and 8.18"
+        ::= { saHpiResourceEntry 20 }
+
+
+saHpiResourceResetAction OBJECT-TYPE
+        SYNTAX INTEGER {
+                        undefined(0),
+                        coldReset(1),
+                        warmReset(2),
+                        resetAssert(3),
+                        resetDeAssert(4),
+                        unsupported(5) }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "This function gets the reset state of an entity, allowing
+                the HPI SNMP Manager to determine if the entity is being
+                held with its reset asserted. If a

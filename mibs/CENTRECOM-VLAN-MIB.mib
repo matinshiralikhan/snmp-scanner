@@ -1,0 +1,196 @@
+
+-- ===============================================================================
+
+--
+-- Atkk Switch VLAN objects
+--
+
+CENTRECOM-VLAN-MIB DEFINITIONS ::= BEGIN
+
+-- ======================================================================
+--
+--	Interpretation of the Interface Table for VLAN and encapsulation
+--	interfaces:
+-- 
+--	OBJECT	VALUE/USE
+--
+--	ifIndex	Same interpretation as RFC1573.  A unique value,
+--			greater than zero for each VLAN/Encapsulation interface.
+--
+--	ifDescr	Same interpretation as RFC1573.  A textual string
+--			containing information about the interface.  This
+--			string should include the name of the manufacturer,
+--			the product name, the version of the software, and that
+--			the entry is a vlan or encapsulation interface.
+--
+--			Example: "VLAN Red"
+--			Example: "802.1Q Encapsulation Tag 004"
+--
+--	ifType	propVirtual(53)
+--
+--	ifMtu		Equivalent to the least common denominator MTU of the
+--			set of ports associated with the VLAN or ENCAPS interface.
+--			For example, if the VLAN contains one ethernet port, then
+--			the value of this object is 1518.  If the VLAN contains
+--			all FDDI ports, the value of this object is 4500.  If
+--			a vlan contains a mix of ethernet and FDDI ports, the
+--			value of this object is 1518.  If there are no ports associated
+--			with the interface, then the ifMtu is zero.
+--
+--	ifSpeed		The value of this object is zero, as defined by RFC1573
+--			for sub-layers that have no concept of bandwidth.             
+--
+--	ifPhysAddress	The value of this object is always equal to a null octet
+--			string.
+--
+--	ifAdminStatus	Always equal to up(1).  SetRequest-PDUs fail.
+--
+--	ifOperStatus	The value of this object is equal to up(1) if the
+--			ifOperStatus of at least one port in in the set of ports
+--			stacked below the VLAN layer is up(1).  The value of this 
+--			object is down(2) if the ifOperStatus of all ports stacked
+--			below the vlan layer is down(2).  The value of this
+--			object is down(2) if there are no ports stacked below the
+--	   		the vlan sublayer.
+--
+--	ifLastChange 	Same interpretation as RFC1573.  The value of sysUpTime
+--		 	at the time the interface entered its current operational
+--			state.  If the current state was entered prior to the 
+--			last re-initialization of the local network management
+--			subsystem, then this object contains a zero value.
+--	 
+--	ifInOctets	These objects  return NO_SUCH_NAME on reads and writes. 
+--	ifInUcastPkts  	This approach is more desireable than returning zero
+--	ifInNUcastPkt	on reads because NMS's cannot differentiate between
+--	ifInDiscards	returning a zero for non-support vs returning a real
+--	ifInErrors	zero value for the counter.  Inability to distinguish
+--	ifInUnknownProtos between these two cases would essentially prevent
+--	ifOutOctets	future implementation of these objects, therefore
+--	ifOutUcastPkts	NO_SUCH_NAME is returned to indicate no-support.
+--	ifOutNUcastPkts	Future implementations may choose to return real values
+--	ifOutDiscards	for these counters.
+--	ifOutDiscards				"
+--	ifOutErrors				"
+--	ifLinkUpDownTrapEnable                  "
+--	ifConnectorPresent			"
+--	ifHighSpeed				"
+--	ifName					"
+--
+--	ifOutQLen	Deprecated in RFC1573.  Set to zero if present.
+--	ifSpecific	Deprecated in RFC1573.  Set to {0.0} if present. 
+--
+--	linkUp TRAP	Not supported for the vlan/encaps sublayers
+--	linkDown TRAP	Not supported for the vlan/encaps sublayer
+--
+-- ======================================================================
+
+
+	IMPORTS
+                MODULE-IDENTITY FROM SNMPv2-SMI
+		RowStatus       FROM SNMPv2-TC
+		DisplayString   FROM RFC1213-MIB
+		OBJECT-TYPE     FROM RFC-1212
+        IpAddress 	    FROM SNMPv2-SMI
+        extSwitchMIB   FROM CENTRECOM-MIB;
+
+        atiVlan MODULE-IDENTITY
+                LAST-UPDATED "9803020000Z"
+                ORGANIZATION "Allied Telesis K.K"
+                CONTACT-INFO "www1.allied-telesis.co.jp/GIGA"
+                DESCRIPTION "Atkk Virtual LAN objects"
+        ::= { extSwitchMIB 4 }
+
+        --
+	-- The objects are arranged into the following groups:
+	--
+	atiVlanGroup		OBJECT IDENTIFIER ::= { atiVlan 1 }
+	atiVirtualGroup	        OBJECT IDENTIFIER ::= { atiVlan 2 }
+	atiEncapsulationGroup	OBJECT IDENTIFIER ::= { atiVlan 3 }
+	atiProtocolGroup	OBJECT IDENTIFIER ::= { atiVlan 5 }
+
+	--	
+	--
+	-- Simens Vlan Type Textual Convention
+	--
+	--	vlanLayer2(1) = The globally identified VLAN interface is protocol
+	--		independent and based on port grouping.  The configuration of
+	--		port grouping is controlled through the ifStackTable.
+	--
+
+	AtiSwitchVlanType ::= INTEGER {
+		vlanLayer2(1)
+	}
+
+	--
+	-- All groups in this MIB are optional.  Support for a 
+	-- particular group is dependent upon the capabilities
+	-- of the network device.
+	--
+	-- The VLAN Group
+	--
+	--	The VLAN mapping group contains objects for
+	--	identifying VLANs within a device.  It consists of the
+	--	atiVlanIfTable.
+	--
+	-- The Virtual Group
+	--
+	--	The virtual group contains the atiNextVirtIfIndex object.
+	--	In the future, other groups and object will be added as
+	--	capabilities are added.
+	--
+	-- The Encapsulation Group
+	--
+	--	The Encapsulation Group contains objects for identifying
+	--	and configuring encapsulation entries within a device.
+	--	It consists of the atiVlanEncapsIfTable.
+	--
+
+	--
+	-- The Atkk VLAN Interface Table
+	--
+
+        atiVlanIfTable OBJECT-TYPE
+		SYNTAX  SEQUENCE OF AtiVlanIfEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"This table lists VLAN interfaces that exist within
+			a device.  A single entry exists in this list for each
+			VLAN interface in the system.  A VLAN interface may
+			be created, destroyed and/or mapped to a globally identified
+			vlan."
+		::= { atiVlanGroup 2 }
+
+	atiVlanIfEntry OBJECT-TYPE
+		SYNTAX  AtiVlanIfEntry
+		ACCESS  not-accessible
+		STATUS  mandatory
+		DESCRIPTION
+			"An individual VLAN interface entry.  When an NMS wishes
+			to create a new entry in this table, it must obtain a 
+			non-zero index from the atiNextAvailableVirtIfIndex
+			object.  Row creation in this table will fail if the
+			chosen index value does not match the current value 
+			returned from the atiNextAvailableVirtIfIndex object."
+		INDEX { atiVlanIfIndex }
+		::= { atiVlanIfTable 1 }
+
+        AtiVlanIfEntry ::=
+		SEQUENCE {
+			atiVlanIfIndex
+				INTEGER,
+			atiVlanIfDescr
+				DisplayString,
+			atiVlanIfType
+				AtiSwitchVlanType,
+			atiVlanIfGlobalIdentifier
+				INTEGER,
+			atiVlanIfStatus
+				RowStatus
+		}
+
+        atiVlanIfIndex OBJECT-TYPE
+                SYNTAX  INTEGER
+                ACCESS 	read-write
+                STATUS  mandatory
+             

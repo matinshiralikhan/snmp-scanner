@@ -1,0 +1,567 @@
+-- *********************************************************************
+-- CISCO-LICENSE-MGR-MIB.my: Cisco mib to manage license file
+--   
+-- August 2003, Arul Mozhi
+--   
+-- Copyright (c) 2007-2008, 2019 by cisco Systems Inc.
+--   
+-- All rights reserved.
+--   
+-- *******************************************************************
+
+CISCO-LICENSE-MGR-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    OBJECT-TYPE,
+    MODULE-IDENTITY,
+    Integer32,
+    Unsigned32,
+    Gauge32,
+    NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP,
+    NOTIFICATION-GROUP
+        FROM SNMPv2-CONF
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    ifIndex
+        FROM IF-MIB
+    DateAndTime,
+    TruthValue,
+    TestAndIncr,
+    TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    ciscoMgmt
+        FROM CISCO-SMI;
+
+
+ciscoLicenseMgrMIB MODULE-IDENTITY
+    LAST-UPDATED    "201904150000Z"
+    ORGANIZATION    "Cisco Systems Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+            Postal: 170 W Tasman Drive
+            San Jose, CA  95134
+            USA
+            Tel: +1 800 553 -NETS
+            E-mail: cs-san@cisco.com"
+    DESCRIPTION
+        "The MIB module for a method of managing license files on
+        the system. 
+        Licensing mechanism provides more flexibility in supporting 
+        various features in the system. Feature License is the 
+        specification of the permission to use a particular feature,
+        indicated through  license file. The permissions can also
+        specify the limit on the number of concurrent usages of the 
+        feature, the limit on time period of the feature usage and 
+        the device where the feature has to be used. License files 
+        will be given to customers when they buy the licenses. User 
+        should copy the license file to some location on the system,
+        for installing."
+    REVISION        "200811040000Z"
+    DESCRIPTION
+        "Added the following enumerations to clmLicenseConfigCommandStatus
+        invalidLicFilenameSize, 
+        permanentLicenseExpiryConflict"
+    REVISION        "200804220000Z"
+    DESCRIPTION
+        "-Added clmLicenseFeatureStatus OBJECT IDENTIFIER.
+
+        -Added the following new objects under clmLicenseFeatureStatus 
+        clmMaxSslTransactions 
+        clmMaxVirtualizedContext 
+        clmModuleBandwidth 
+        clmCompressionPerformance 
+        clmWebOptimization
+
+        -Added clmLicenseFeatureStatusGroup OBJECT-GROUP.
+
+        -Deprecated ciscoLicenseMgrCompliance4 MODULE-COMPLIANCE.
+
+        -Added ciscoLicenseMgrCompliance5 MODULE-COMPLIANCE."
+    REVISION        "200708020000Z"
+    DESCRIPTION
+        "Added portActivation10G to Textual-Convention
+        ClmLicenseType."
+    REVISION        "200612170000Z"
+    DESCRIPTION
+        "Added new Textual-Convention ClmLicenseType
+        Added following tables: 
+            clmPortLicensingTable 
+            clmPortLicCountTable
+        Added clmLicenseDefaultLicenses object to  
+        clmLicenseFeatureUsageTable    
+        Added the following enums to clmLicenseConfigCommandStatus:
+            invalidLicenseFeature
+            noFeatureSupport
+            emptyLicenseFile
+            invalidServerLine
+            invalidVendorLine
+        Added clmLicenseInformationGroupSup2 OBJECT-GROUP
+        Added clmLicenseInformationPortLicGroup OBJECT-GROUP         
+        Added ciscoLicenseMgrCompliance4 MODULE-COMPLIANCE."
+    REVISION        "200509300000Z"
+    DESCRIPTION
+        "Added clmLicenseEnabled  and clmLicenseGracePeriodLeft
+        objects in clmLicenseFeatureUsageTable.
+        Deprecated clmLicenseGracePeriod object from 
+        clmLicenseFeatureUsageTable."
+    REVISION        "200412010000Z"
+    DESCRIPTION
+        "Added new error code  'licenseServerBusy' in
+        'clmLicenseConfigCommandStatus' object."
+    REVISION        "200407200000Z"
+    DESCRIPTION
+        "Added a new object for detecting the license violation in
+        the system."
+    REVISION        "200311270000Z"
+    DESCRIPTION
+        "Updated the description of 'clmLicenseFileURI',
+        'clmLicenseFileTargetName' and 'clmLicenseConfigCommand' to 
+        include the 'update' license operation.
+        Added one more new error code 'invalidPlatform' into the
+        'clmLicenseConfigCommandStatus' object."
+    REVISION        "200310300000Z"
+    DESCRIPTION
+        "New objects for checkin/checkout a licensed feature
+        have been added. 
+        New table 'clmFeatureUsageDetailsTable' has been added to 
+        show the list of applications, which are checked out the
+        licensed features."
+    REVISION        "200309120000Z"
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { ciscoMgmt 369 }
+
+
+
+ClmLicenseType ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "This textual convention identifies the license type and the
+        license that can be acquired on.
+          portActivation(1) - License for port 
+          activation for ports with port speed 1/2/4G. 
+          This is per interface.
+
+          portActivation10G(2) - License for port activation for ports 
+          with port speed 10G. This is per interface."
+    SYNTAX          INTEGER  {
+                        portActivation(1),
+                        portActivation10G(2)
+                    }
+ciscoLicenseMgrMIBObjects  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIB 1 }
+
+ciscoLicenseMgrMIBConform  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIB 2 }
+
+ciscoLicenseMgrMIBNotifs  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIB 3 }
+
+ciscoLicenseMgrConfig  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIBObjects 1 }
+
+clmLicenseConfiguration  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIBObjects 2 }
+
+clmLicenseInformation  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIBObjects 3 }
+
+ciscoLicenseMgrNotifications  OBJECT IDENTIFIER
+    ::= { ciscoLicenseMgrMIBNotifs 0 }
+
+
+clmHostId OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (40))
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object contains the 'License hostid' of the
+        local system. Its value is an opaque string, and is used
+        to identify the local system when requesting license(s) 
+        for this system." 
+    ::= { ciscoLicenseMgrConfig 1 }
+
+clmLicenseConfigSpinLock OBJECT-TYPE
+    SYNTAX          TestAndIncr
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object is used to facilitate modification
+        of clmLicenseFileURI, clmLicenseFileTargetName and
+        clmLicenseConfigCommand  objects by multiple managers.
+        The procedure for modifying the above three objects are 
+        as follows:
+        1. Determine new values for clmLicenseFileURI, 
+        clmLicenseFileTargetName and clmLicenseConfigCommand.
+
+        2. Retrieve the value of clmLicenseConfigSpinLock.
+
+        3. Set the value of clmLicenseConfigSpinLock to the
+        retrieved value, and (in the same PDU) the value of
+        clmLicenseFileURI to the new value. If the set fails for 
+        the clmLicenseConfigSpinLock object, go back to step 2.
+
+        4. Set the value of clmLicenseConfigSpinLock to the
+        retrieved value incremented by one, and (in the same PDU) 
+        the value of clmLicenseFileTargetName to its new value. If 
+        the set fails for clmLicenseConfigSpinLock, go back to 
+        step 2.
+
+        5. Set the value of clmLicenseConfigSpinLock to the
+        retrieved value incremented by two, and (in the same PDU) 
+        the value of clmLicenseConfigCommand to 'install' or 
+        'uninstall' or 'update'. If the set fails for 
+        clmLicenseConfigSpinLock, go back to step 2.
+
+        Note that if it's possible to include 
+        clmLicenseFileTargetName and/or clmLicenseConfigCommand in 
+        the (Set Request) PDU of an earlier step, then step 4 
+        and/or 5, can be eliminated." 
+    ::= { clmLicenseConfiguration 1 }
+
+clmLicenseFileURI OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..255))
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object represents the location on the local system,
+        from which the license file will be picked for installation 
+        or updating.
+        User should have copied the license file provided by  
+        CISCO-CCO , by some other means ( for example, thru CLI) 
+        to this location. For example, the value of this object 
+        could be 'bootflash:licfile1.lic'. This object MUST be 
+        set to a valid value before or concurrently with setting 
+        the value of the clmLicenseConfigCommand object 
+        to 'install' or 'update'.
+        For uninstall operation the value of this object is not
+        considered, it is irrelevant." 
+    ::= { clmLicenseConfiguration 2 }
+
+clmLicenseFileTargetName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..31))
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object represents the name with which the
+        license file will be installed, or the name of the license 
+        file for uninstall, or the name of the license file to be 
+        updated.
+
+        For 'uninstall' operation, this object must be set to the
+        appropriate value, i.e., a non-zero length string, before 
+        or concurrently with setting the value of 
+        clmLicenseConfigCommand object to 'uninstall'.
+
+        For 'install' operation, this object is set either to the
+        file name with which the license will be installed, or to
+        the zero-length string.  In the latter case, the filename
+        specified through clmLicenseFileURI will be used for 
+        installing the license.
+        For example, if the value of clmLicenseFileURI object is 
+        set to 'bootflash:licfile1.lic' and this object is set to
+        'target1.lic', then the license will be installed  
+        with the filename 'target1.lic'. 
+        If this object contains zero length string then license 
+        will be installed with the filename 'licfile1.lic'.
+
+        For 'update' operation, this object is set either to the
+        file name which is to be updated (overwritten), or to
+        the zero-length string.  In the latter case, the filename
+        specified through clmLicenseFileURI, will be updated.
+        For example, if the value of clmLicenseFileURI object is 
+        set to 'bootflash:licfile2.lic' and this object is set to
+        'target2.lic', then the already installed license file  
+        'target2.lic' will be updated by the contents of 
+        'bootflash:licfile2.lic'.
+        If this object contains zero length string then the 
+        already installed license file 'licfile2.lic' will be
+        updated with the contents of 'bootflash:licfile2.lic'."
+    DEFVAL          { "" } 
+    ::= { clmLicenseConfiguration 3 }
+
+clmLicenseConfigCommand OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        install(1),
+                        uninstall(2),
+                        noOp(3),
+                        update(4)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The command to be executed.
+        Command                 Remarks
+
+        install   Installs the license file specified thru the
+                  clmLicenseFileURI on the system, also performs 
+                  some verification on the license file before 
+                  installing. 
+
+        uninstall Uninstalls the license file specified in the  
+                  clmLicenseFileTargetName object. 
+
+        noOp      no operation will be performed. 
+
+        update    Updates (Overwrites) an already installed license 
+                  file.
+
+        The value of this object when read is always 'noOp'."
+    DEFVAL          { noOp } 
+    ::= { clmLicenseConfiguration 4 }
+
+clmLicenseConfigCommandStatus OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        success(1),
+                        inProgress(2),
+                        corruptedLicenseFile(3),
+                        targetLicenseFileAlreadyExist(4),
+                        invalidLicenseFileName(5),
+                        duplicateLicense(6),
+                        licenseInUse(7),
+                        generalLicensingFailure(8),
+                        none(9),
+                        licenseExpiryConflict(10),
+                        invalidLicenseCount(11),
+                        notThisHost(12),
+                        licenseInGraceExceeded(13),
+                        licenseFileNotFound(14),
+                        licenseFileMissing(15),
+                        invalidLicenseFileExtension(16),
+                        invalidURI(17),
+                        noDemoLicenseSupport(18),
+                        invalidPlatform(19),
+                        licenseServerBusy(20),
+                        invalidLicenseFeature(21),
+                        noFeatureSupport(22),
+                        emptyLicenseFile(23),
+                        invalidServerLine(24),
+                        invalidVendorLine(25),
+                        invalidLicFilenameSize(26),
+                        permanentLicenseExpiryConflict(27)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The status of the license install / uninstall / update
+        operation.
+        success (1) - install/uninstall/update operation completed 
+                       successfully. 
+        inProgress (2) - License install/uninstall/update operation
+                         is in progress.
+        corruptedLicenseFile (3) - License file content is 
+                                   Invalid/Corrupted.
+        targetLicenseFileAlreadyExist (4) - Target license file 
+                                            name already exist.
+        invalidLicenseFileName (5) - Invalid license file target
+                                     name for install / uninstall 
+                                     operation.
+        duplicateLicense (6) - License file is already installed.
+        licenseInUse (7) - Can't uninstall a license file which is 
+                           in use.
+        generalLicensingFailure (8) - General error from license 
+                                      Manager.
+        none (9) - no install/uninstall/update operation is 
+                   performed. 
+        licenseExpiryConflict(10) - License exists for the
+                                    feature.
+        invalidLicenseCount(11) - License count is invalid for 
+                                  the feature. 
+        notThisHost (12) - License host-id in the license file
+                           doesn't match.
+        licenseInGraceExceeded (13) - Number of licenses in grace 
+                                  period is more than the number 
+                                  in install license file.
+        licenseFileNotFound (14) - License file not found, for 
+                                   install / uninstall / update 
+                                   operation.
+        licenseFileMissing (15) - A previously installed license 
+                                  file is found missing.
+
+        invalidLicenseFileExtension (16) - License file does not 
+                                           have a .lic extension.
+        invalidURI (17) - Invalid license file URI, specified for 
+                          install operation.
+        noDemoLicenseSupport (18)  - Demo License Not Supported.
+
+        invalidPlatform (19) - Invalid Platform. 
+        licenseServerBusy (20) - License server is busy. 
+                                 Retry in a few seconds.
+        invalidLicenseFeature (21) - Invalid license feature.
+        noFeatureSupport (22) - License server does not support
+                                this feature.
+        emptyLicenseFile (23) - License file has no features.
+        invalidServerLine (24) - SERVER line in license file should
+                           have 'this_host ANY'.
+        invalidVendorLine (25) - VENDOR line in license should have
+                           'cisco'.
+        invalidLicFilenameSize (26) - If filename size 
+                                                       exceeds 30 chars.
+               permanetLicenseExpiryConflict (27) - Permanent
+                                                       license exists for feature." 
+    ::= { clmLicenseConfiguration 5 }
+
+clmLicenseRequestSpinLock OBJECT-TYPE
+    SYNTAX          TestAndIncr
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object is used to facilitate modification
+        of clmLicenseRequestFeatureName , clmLicenseRequestAppName
+        and clmLicenseRequestCommand  objects by multiple managers.
+        The procedure for modifying the above three objects are 
+        as follows:
+        1. Determine new values for clmLicenseRequestFeatureName, 
+           clmLicenseRequestAppName and clmLicenseConfigCommand.
+
+        2. Retrieve the value of clmLicenseRequestSpinLock.
+
+        3. Set the value of clmLicenseRequestSpinLock to the
+        retrieved value, and (in the same PDU) the value of
+        clmLicenseRequestFeatureName to the new value. If the set 
+        fails for the clmLicenseRequestSpinLock object, 
+        go back to step 2.
+
+        4. Set the value of clmLicenseRequestSpinLock to the
+        retrieved value incremented by one, and (in the same PDU)
+        the value of clmLicenseRequestAppName to its new value. If
+        the set fails for clmLicenseRequestSpinLock, go back to
+        step 2.
+
+        5. Set the value of clmLicenseRequestSpinLock to the
+        retrieved value incremented by two, and (in the same PDU) 
+        the value of clmLicenseRequestCommand to 'checkIn' or 
+        'checkOut'. If the set fails for clmLicenseRequestSpinLock, 
+        go back to step 2.
+
+        Note that if it's possible to include 
+        clmLicenseRequestAppName and/or clmLicenseRequestCommand
+        in the (Set Request) PDU of an earlier step, then 
+        step 4 and/or 5, can be eliminated." 
+    ::= { clmLicenseConfiguration 6 }
+
+clmLicenseRequestFeatureName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..30))
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object represents the licensed feature name,
+        requested for checkin / checkout a license. 
+        This object MUST be set to a valid value before or 
+        concurrently with setting the value of the 
+        clmLicenseRequestCommand object to 'checkIn' or
+        'checkOut'."
+    DEFVAL          { "" } 
+    ::= { clmLicenseConfiguration 7 }
+
+clmLicenseRequestAppName OBJECT-TYPE
+    SYNTAX          SnmpAdminString (SIZE  (0..31))
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This object is used to optionally associate an ID with
+        a license checkin/checkout request for the feature name 
+        specified in the 'clmLicenseRequestFeatureName' object. 
+        The application can choose to set a meaningful name for 
+        this object. If 2 requests have the same value for 
+        clmLicenseRequestAppName then they are treated as same 
+        requests. If this object is not set or contains zero length 
+        string then each checkin/checkout request is treated as a 
+        distinct request."
+    DEFVAL          { "" } 
+    ::= { clmLicenseConfiguration 8 }
+
+clmLicenseRequestCommand OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        checkIn(1),
+                        checkOut(2),
+                        noOp(3)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The command to be executed.
+        Command                 Remarks
+
+        checkIn   checkin a license for the feature name specified 
+                  thru 'clmLicenseRequestFeatureName' object.
+
+        checkOut  checkout a license for the feature name specified 
+                  thru 'clmLicenseRequestFeatureName' object. 
+
+        noOp      no operation will be performed. 
+
+        The value of this object when read is always 'noOp'."
+    DEFVAL          { noOp } 
+    ::= { clmLicenseConfiguration 9 }
+
+clmLicenseRequestCommandStatus OBJECT-TYPE
+    SYNTAX          INTEGER  {
+                        success(1),
+                        none(2),
+                        licenseDenied(3),
+                        licenseTooMany(4),
+                        generalLicensingFailure(5),
+                        invalidFeature(6),
+                        licenseExpired(7),
+                        licenseServerDown(8)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The status of the license checkin/checkout operation.
+        success (1) - license checkin/checkout operation completed 
+                       successfully. 
+        none (2) - no license checkin/checkout operation is 
+                   performed. 
+        licenseDenied (3)  - No license available for the requested
+                             feature. 
+        licenseTooMany (4) - license count exceed for counted 
+                             license.
+        generalLicensingFailure (5) - General error from license 
+                                      Manager.
+        invalidFeature (6) - Invalid license feature.
+        licenseExpired (7) - License expired.
+        licenseServerDown (8) - License server down.
+        ." 
+    ::= { clmLicenseConfiguration 10 }
+
+-- No.of License files installed
+
+clmNoOfLicenseFilesInstalled OBJECT-TYPE
+    SYNTAX          Integer32 (0..4095)
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "This object represents the number of license files
+        currently installed on this system." 
+    ::= { clmLicenseInformation 1 }
+-- license file contents table
+
+clmLicenseFileContentsTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF ClmLicenseFileContentsEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "Contains information about all the license files installed
+        on the system. 
+        License file is a 'textual file' provided by the CISCO-CCO,
+        when the user buys the license. This file contains licensing
+        details for one or more 'Feature License'.
+        'Feature License' is the specification of the permission to 
+        use a particular feature. The following attributes are 
+        specified in the 'Feature License'
+        FEATURE - specifies the license feature name.
+
+        HOSTID  - specifies the hostid of the system, where the
+                  feature has to be used. For Demo license, 
+                  'HOSTID' is specified as 'HOSTID=DEMO'.
+        permanent - specifies permanent license. 
+        uncounted- specifies the uncounted license for this feature.
+                    For counted license, instead of the attribute 
+                    'uncounted' , a number indicating the 'maximum 
+                    number of concurrent usages' of this lic

@@ -1,0 +1,285 @@
+NETI-TRUNK-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Counter64, IpAddress,
+    Unsigned32, Integer32, Gauge32
+        FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION, TimeStamp, TruthValue, RowPointer
+        FROM SNMPv2-TC
+    SnmpAdminString
+        FROM SNMP-FRAMEWORK-MIB
+    netiGeneric
+        FROM NETI-COMMON-MIB;
+
+netiTrunkMIB MODULE-IDENTITY
+    LAST-UPDATED
+        "201403140800Z"
+    ORGANIZATION
+        "Net Insight AB"
+    CONTACT-INFO
+        "Net Insight AB
+         Box 42093
+         SE-126 14 Stockholm
+         Sweden
+         Tel +46-8-685 0400
+         info@netinsight.se"
+    DESCRIPTION
+        "MIB for DTM network links (trunks). DTM trunks provide
+         transport of DTM data between two DTM networks nodes.  The
+         MIB currently includes the DPP-IP group (neti-dppip),
+         providing management of DPP-IP encapsulated DTM over
+         IP/Ethernet. It includes configuration information and
+         status."
+
+    REVISION
+        "201403140800Z"
+    DESCRIPTION
+        "Extended draft. This revision is preliminary. Read-write
+         objects have been added to give full managablity to the
+         interfaces in the DPP-IP group. Values that limits the
+         configuration of the local DPP-IP interfaces have been
+         introduced in the dppipLimitsTable. Similarly, limits of the
+         peer DPP-IP interfaces have been added in the
+         dppipPeerLimitsTable."
+
+    REVISION
+        "201308291600Z"
+    DESCRIPTION
+        "Extended draft. This revision is preliminary. The
+         dppipDelayVar01 object has been added to dppipEntry. All
+         objects in the MIB are read-only."
+
+    REVISION
+        "201301241500Z"
+    DESCRIPTION
+        "Extended draft. This revision is preliminary. More objects
+         have been added to dppipEntry to make the configuration
+         information and status more complete. All objects in the MIB
+         are read-only."
+
+    REVISION
+        "200908261500Z"
+    DESCRIPTION
+        "Draft. This revision is preliminary. Future revisions are
+         likely to be incompatible with this revision."
+
+    ::= { netiGeneric 3 }
+
+trunkObjects  OBJECT IDENTIFIER ::= { netiTrunkMIB 1 }
+
+-- -------------------------------------------------------------
+-- Groups in the NETI-TRUNK-MIB
+-- -------------------------------------------------------------
+
+dppipGroup  OBJECT IDENTIFIER ::= { trunkObjects 1 }
+
+-- -------------------------------------------------------------
+-- Textual conventions
+-- -------------------------------------------------------------
+
+FecMode ::= TEXTUAL-CONVENTION
+     STATUS      current
+     DESCRIPTION
+        "The mode of operation of the Forward Error Correction
+         function (FEC).  The FEC function may be not used (fecNone),
+         used for column correction (fec1D) or used for both row and
+         column correction (fec2D)."
+     SYNTAX INTEGER {
+                fecNone(1),
+                fec1D(2),
+                fec2D(3)
+            }
+
+DppipSupport ::= TEXTUAL-CONVENTION
+     DISPLAY-HINT "1d.1d"
+     STATUS      current
+     DESCRIPTION
+        "Represents the support of a specific DPP-IP function:
+
+                    octet    contents
+                    1        major version
+                    2        minor version
+
+         Any minor version N.x includes support for any minor version
+         M.y with major version M<N.  Minor version N.n includes
+         support for any minor version N.m with the same major version
+         N and m<n."
+     SYNTAX      OCTET STRING (SIZE (2))
+
+-- -------------------------------------------------------------
+-- The DPP-IP group
+-- -------------------------------------------------------------
+
+dppipNumber OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The number of DPP-IP interfaces (regardless of their current
+         state) present on this system."
+    ::= { dppipGroup 1 }
+
+dppipLastChange OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of sysUpTime when status or configuration of any
+         the objects in the dppipTable was last changed."
+     ::= { dppipGroup 2 }
+
+-- The DPP-IP table
+
+-- The DPP-IP table contains information on the system's
+-- DPP-IP interfaces.  Each interface is thought of as being
+-- attached to a `physical layer interface'.
+
+dppipTable OBJECT-TYPE
+     SYNTAX      SEQUENCE OF DppipEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "A list of DPP-IP interface entries.  The number of entries is
+         given by the value of dppipNumber.  The following objects
+         need to be written simultaneously, i.e. as a single write
+         operation, while dppipAdminStatus is `up': dppipTxSlots,
+         dppipMtu, dppipTxFecMode, dppipTxFecRows, dppipTxFecCols "
+     ::= { dppipGroup 3 }
+
+dppipEntry OBJECT-TYPE
+     SYNTAX      DppipEntry
+     MAX-ACCESS  not-accessible
+     STATUS      current
+     DESCRIPTION
+        "A DPP-IP interface entry containing objects at the subnetwork
+         layer and below for a particular interface."
+     INDEX { dppipIndex }
+     ::= { dppipTable 1 }
+
+DppipEntry ::= SEQUENCE {
+    dppipIndex              Unsigned32,
+    dppipName               SnmpAdminString,
+    dppipAddress            IpAddress,
+    dppipNetMask            IpAddress,
+    dppipDefaultGateway     IpAddress,
+    dppipPeerAddress        IpAddress,
+    dppipTxSlots            Unsigned32,
+    dppipTxUsedCapacity     Gauge32,
+    dppipRxSlots            Gauge32,
+    dppipRxUsedCapacity     Gauge32,
+    dppipDelayVariation     Unsigned32,
+    dppipOperStatus         INTEGER,
+    dppipFailure            SnmpAdminString,
+    dppipReceivedFrames     Counter64,
+    dppipMissingFrames      Counter64,
+    dppipDeliveredFrames    Counter64,
+    dppipDroppedFrames      Counter64,
+    dppipDuplicateFrames    Counter64,
+    dppipReorderedFrames    Counter64,
+    dppipLostFrames         Counter64,
+    dppipRecoveredFrames    Counter64,
+    dppipSentFrames           Counter64,
+    dppipDelayVarPtp        Unsigned32,
+    dppipDelayVar999        Unsigned32,
+    dppipAdminStatus        INTEGER,
+    dppipVlan               Integer32,
+    dppipDelayVar01         Unsigned32,
+    dppipPrio               Unsigned32,
+    dppipPhysIf             RowPointer,
+    dppipMtu                Unsigned32,
+    dppipTtl                Unsigned32,
+    dppipDscp               Unsigned32,
+    dppipRxSlotsPerFrame    Unsigned32,
+    dppipAvailTxSlots       Gauge32,
+    dppipAvailRxSlots       Gauge32,
+    dppipMinUsageRatio      Unsigned32,
+    dppipTxTranspSlots      Gauge32,
+    dppipRxTranspSlots      Gauge32,
+    dppipNomDTDelay         Unsigned32,
+    dppipTxFecMode          FecMode,
+    dppipTxFecRows          Unsigned32,
+    dppipTxFecCols          Unsigned32,
+    dppipRxFecMode          FecMode,
+    dppipRxFecRows          Unsigned32,
+    dppipRxFecCols          Unsigned32,
+    dppipCntControl         Integer32,
+    dppipSuppressAlarms     TruthValue,
+    dppipSigFailFilter      Unsigned32,
+    dppipDegThreshold       Unsigned32,
+    dppipDegPeriod          Unsigned32,
+    dppipTolJitter          Unsigned32 }
+
+dppipIndex OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A value greater than zero that is unique for each DPP-IP
+         interface. The value for each DPP-IP interface must remain
+         constant at least from one re-initialization of the entity's
+         network management system to the next re-initialization."
+    ::= { dppipEntry 1 }
+
+dppipName OBJECT-TYPE
+    SYNTAX      SnmpAdminString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The textual name of the interface. The value of this object
+         should be the name of the DPP-IP interface as assigned by the
+         local device."
+    ::= { dppipEntry 2 }
+
+dppipAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The IPv4 address of the DPP-IP interface."
+    ::= { dppipEntry 3 }
+
+dppipNetMask OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The subnet mask associated with the IP address of DPP-IP
+         interface.  The value of the mask is an IP address with all
+         the network bits set to 1 and all the hosts bits set to 0."
+    ::= { dppipEntry 4 }
+
+dppipDefaultGateway OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The IPv4 address of the default gateway. Packets addressed to
+         a destination outside the subnet of the DPP-IP interface are
+         by default routed to this gateway. "
+    ::= { dppipEntry 5 }
+
+dppipPeerAddress OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The IPv4 address of the peer DPP-IP interface at the remote
+         end of the DTM trunk."
+    ::= { dppipEntry 6 }
+
+dppipTxSlots OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The DPP-IP interface's current transmit side capacity in
+         slots per DTM frame."
+    ::= { dppipEntry 7 }
+
+dppipTxUsedCapacity OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "An estimate of the transmit side physical layer capacity used
+         by the DPP-IP

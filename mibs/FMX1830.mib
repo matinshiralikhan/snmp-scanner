@@ -1,0 +1,929 @@
+-- Title:       Fibronics' MIB  
+-- Description: Private SNMP MIB for :  FMX1830
+-- Version:     2.0  
+-- Date:        Oct 18, 1993 
+-- By:          David Bruce
+-- Contact      Edna Ganon
+-- Email:       edna@fibronics.co.il   
+-- Comments:    This file defines the OBJECTS in the Fibronics terminal   
+--	        server linecard private MIB.  
+  
+    FMX1830 DEFINITIONS ::= BEGIN  
+  
+    IMPORTS  
+      enterprises, Counter, IpAddress, TimeTicks  
+    FROM RFC1155-SMI  
+      OBJECT-TYPE  
+    FROM RFC-1212  
+      DisplayString  
+    FROM RFC1213-MIB;  
+  
+  
+      -- Object Identifiers  
+  
+           fibronics          OBJECT IDENTIFIER ::= { enterprises 22 }  
+           fmxbd              OBJECT IDENTIFIER ::= { fibronics 65 }  
+           devices            OBJECT IDENTIFIER ::= { fmxbd 1 }  
+           terminal-server    OBJECT IDENTIFIER ::= { devices 2 }  
+  
+           -- the following 4 entire subtrees are deprecated  
+  
+           port               OBJECT IDENTIFIER ::= { terminal-server 1 }  
+           server             OBJECT IDENTIFIER ::= { terminal-server 2 }  
+           service            OBJECT IDENTIFIER ::= { terminal-server 3 }  
+           slot               OBJECT IDENTIFIER ::= { terminal-server 4 }  
+  
+           -- the non-deprecated OBJECTs  
+  
+           serverAdmin        OBJECT IDENTIFIER ::= { terminal-server 5 }  
+           serverMibs         OBJECT IDENTIFIER ::= { terminal-server 6 }  
+  
+           -- serverDevice defines OBJECT IDENTIFIERs for different products  
+  
+           serverDevice       OBJECT IDENTIFIER ::= { serverAdmin 1 }  
+  
+           fmxServerDevice    OBJECT IDENTIFIER ::= { serverDevice 1 }  
+  
+           -- serverProtocol defines OBJECT IDENTIFIERs for different  
+           -- communications protocols.  
+  
+           serverProtocol     OBJECT IDENTIFIER ::= { serverAdmin 2 }  
+  
+           protNone            OBJECT IDENTIFIER ::= { serverProtocol 1 }  
+           protTelnet          OBJECT IDENTIFIER ::= { serverProtocol 2 }  
+           protRlogin          OBJECT IDENTIFIER ::= { serverProtocol 3 }  
+           protLt              OBJECT IDENTIFIER ::= { serverProtocol 4 }  
+  
+  
+           -- fmxServerMib defines MIB for the fmx terminal-server device  
+  
+           fmxServerMib       OBJECT IDENTIFIER ::= { serverMibs 1 }  
+  
+  
+           -- groups in fmxServerMib  
+  
+           fmxSystem          OBJECT IDENTIFIER ::= { fmxServerMib 1 }  
+           fmxPort            OBJECT IDENTIFIER ::= { fmxServerMib 2 }  
+           fmxService         OBJECT IDENTIFIER ::= { fmxServerMib 3 }  
+           fmxProfile         OBJECT IDENTIFIER ::= { fmxServerMib 4 }  
+           fmxIpSecurity      OBJECT IDENTIFIER ::= { fmxServerMib 5 }  
+           fmxHostname        OBJECT IDENTIFIER ::= { fmxServerMib 6 }  
+           fmxNameserver      OBJECT IDENTIFIER ::= { fmxServerMib 7 }  
+           fmxTacacs          OBJECT IDENTIFIER ::= { fmxServerMib 8 }  
+           fmxIp              OBJECT IDENTIFIER ::= { fmxServerMib 9 }  
+           fmxArp             OBJECT IDENTIFIER ::= { fmxServerMib 10 }  
+           fmxTcp             OBJECT IDENTIFIER ::= { fmxServerMib 11 }  
+           fmxTelnet          OBJECT IDENTIFIER ::= { fmxServerMib 12 }  
+           fmxRlogin          OBJECT IDENTIFIER ::= { fmxServerMib 13 }  
+           fmxLt              OBJECT IDENTIFIER ::= { fmxServerMib 14 }  
+           fmxQueue           OBJECT IDENTIFIER ::= { fmxServerMib 15 }  
+           fmxSnmp            OBJECT IDENTIFIER ::= { fmxServerMib 16 }  
+  
+           -- new types for convenience  
+  
+           Character      ::=  
+                INTEGER (0..255)  
+  
+           DisplayChar    ::=  
+                INTEGER (32..126)  
+  
+-- LtGroupList is an OCTET STRING which represents a set of LAT-compatible  
+-- groups (0-255).  Each LAT-compatible group is represented by one octet of  
+-- the string, the value of which is the LAT-compatible group number.  For  
+-- example, the value '0,1,35,124,255' would represent the set of LAT-  
+-- compatible groups 0, 1, 35, 124 and 255.  A zero-length string represents   
+-- an empty set.  Objects of type LtGroupList must have a length which is less  
+-- than or equal to 256 octets.  
+  
+           LtGroupList          ::=  
+                OCTET STRING  
+  
+  
+           -- the fmxSystem group  
+  
+           vSysIdentifier OBJECT-TYPE  
+             SYNTAX  OBJECT IDENTIFIER  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "A unique identifier of the server type.  The OID is  
+                     one of those found under { serverDevice }, such as  
+                     { fmxServerDevice }."  
+             ::= { fmxSystem 1 }  
+  
+           vSysReboot OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         ready(1),  
+                         execute(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "A control to reinitialize the server.  In response to a  
+                     get-request or get-next-request, the agent always   
+                     returns 'ready(1)' as the value.  Setting the value to   
+                     'execute(2)' causes the server to reboot."  
+             ::= { fmxSystem 2 }  
+  
+           vSysLtGroupStatus OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         present(1),  
+                         absent(2)  
+                     }  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An integer indicating whether the fmxLt group is  
+                     implemented on this particular unit.  That entire group  
+                     has a status of optional, as some software configurations  
+                     executing in a server unit may not implement the  
+                     group.  For example, the group is not implemented in a  
+                     unit which is configured without the Lat-compatible  
+                     protocol, and in this case the value of vSysLtGroupStatus  
+                     is absent(2).  This variable gives management stations an  
+                     easy way to determine whether the group is implemented in  
+                     the particular unit being managed."  
+             ::= { fmxSystem 3 }  
+  
+           vSysPrimaryBoot OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         rom(1),  
+                         mop(2),  
+                         bootp(3),  
+                         tftp(4),  
+                         card(5)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The primary boot method of the server.  This boot method  
+                     is attempted first on system re-initialization."  
+             ::= { fmxSystem 4 }  
+  
+           vSysSecondaryBoot OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         rom(1),  
+                         mop(2),  
+                         bootp(3),  
+                         tftp(4),  
+                         card(5),  
+                         none(6)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The secondary boot method of the server.  This boot  
+                     method is attempted on system re-initialization when the  
+                     primary boot method fails."  
+             ::= { fmxSystem 5 }  
+  
+           vSysBootFilePath OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (0..16))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The pathname on the remote boot host of the server's  
+                     boot file for boot through TFTP."  
+             ::= { fmxSystem 6 }  
+  
+           vSysBootFileName OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (0..9))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The filename of the server's boot file for boot through  
+                     MOP, TFTP, or Card."  
+             ::= { fmxSystem 7 }  
+  
+           vSysBootServer OBJECT-TYPE  
+             SYNTAX  IpAddress  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The IP address of the boot server for boot through  
+                     TFTP or BOOTP.  A value of '0.0.0.0' (on read or write)  
+                     indicates that no boot server is defined."  
+             ::= { fmxSystem 8 }  
+  
+           vSysRemoteBoot OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Indicates whether this server will supply system  
+                     software as a boot image for remote servers when they  
+                     request a network boot."  
+             ::= { fmxSystem 9 }  
+  
+           vSysEtherType OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         autoSelect(1),  
+                         thinWire(2),  
+                         thickWire(3),  
+                         tenBaseT(4)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Selects the operating ethernet interface.  
+                     'autoSelect(1)' indicates that the server will  
+                     automatically select an interface by identifying that  
+                     interface showing network activity.  Note that the  
+                     server must be rebooted before a change in the value of  
+                     this variable actually takes effect."  
+             ::= { fmxSystem 10 }  
+  
+           vSysBroadband OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines whether or not the server is configured to  
+                     interface with with broadband network tranceivers.  Note  
+                     that the server must be rebooted before a change in the  
+                     value of this variable actually takes effect."  
+             ::= { fmxSystem 11 }  
+  
+           vSysPasswordLimit OBJECT-TYPE  
+             SYNTAX  INTEGER (0..250)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines the number of times the server will allow a  
+                     user to mistype a local password, either to login to  
+                     a port or connect to a local service, before refusing  
+                     the login attempt.  The value 0 indicates infinite  
+                     password attempts."  
+             ::= { fmxSystem 12 }  
+  
+           vSysPrivPassword OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (1..6))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The password required for users to enter privileged  
+                     mode, and have access to privileged commands.  Note that  
+                     on a set-request, the new value is automatically  
+                     converted to upper-case, as is the user password input."  
+             ::= { fmxSystem 13 }  
+  
+           vSysMaintenancePassword OBJECT-TYPE  
+             SYNTAX  OCTET STRING (SIZE (8))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The password required for access to the server remote  
+                     console port through the MOP network protocol."  
+             ::= { fmxSystem 14 }  
+  
+  
+           -- the fmxPort group  
+  
+--            A port is an abstraction to represent an entity capable of  
+--            supporting one or more sessions.  Physical ports have a  
+--            one-to-one correspondence with hardware ports.  The hardware  
+--            port carries the character transmissions from each side of the  
+--            session.  Virtual ports are software entities analogous to  
+--            physical ports, but with no hardware connector.  A virtual port  
+--            is a channel through which sessions may be established.  For  
+--            example, virtual ports may permit session establishment from an  
+--            X.25 protocol stack to/from an IP protocol stack.  The movement  
+--            of data 'through' the virtual port is in the form of raw data  
+--            octets, these octets being packaged and transmitted on either  
+--            side of the virtual port by the protocol involved, and on an  
+--            appropriate interface.  
+  
+--            This group defines status variables and configuration  
+--            parameters for each port.  See the user manual for complete  
+--            description of how each parameter functions.  
+              
+           vPortBroadcast OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines whether or not port users may broadcast  
+                     text directly to other ports, using the local  
+                     'BROADCAST' command."  
+             ::= { fmxPort 1 }  
+  
+           vPortInactivityTimer OBJECT-TYPE  
+             SYNTAX  INTEGER (1..120)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The number of minutes that may pass with no port  
+                     activity before that port is automatically logged out,  
+                     if the port's inactivity logout feature is enabled."  
+             ::= { fmxPort 2 }  
+  
+           vPortAbsoluteTimer OBJECT-TYPE  
+             SYNTAX  INTEGER (1..1439)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The number of minutes that may pass with no port  
+                     activity before that port is automatically logged out,  
+                     if the port's absolute logout feature is enabled."  
+             ::= { fmxPort 3 }  
+  
+           vPortLock OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines whether or not the server will allow a user  
+                     to lock a port using the local 'LOCK' command."  
+             ::= { fmxPort 4 }  
+  
+           vPortLoginPassword OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (1..6))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The password required for users to login ports with  
+                     vPortPasswordEnable = 'enabled(1)'.  On a set-request  
+                     the agent converts lower case ASCII characters to upper  
+                     case for this object, because the user's password input  
+                     is also converted before comparison."  
+             ::= { fmxPort 5 }  
+  
+           vPortConsoleIndex OBJECT-TYPE  
+             SYNTAX  INTEGER  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The value of vPortIndex for the port which is serving  
+                     as the local console port.  Abnormal event messages are  
+                     automatically directed to the local console port.  A  
+                     value of 0 indicates that console messages are disabled."  
+             ::= { fmxPort 6 }  
+  
+           vPortFailover OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines whether or not the port failover feature is  
+                     enabled."  
+             ::= { fmxPort 7 }  
+  
+           vPortSignalCheck OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines whether or not the port signal check  
+                     feature can be enabled for individual ports."  
+             ::= { fmxPort 8 }  
+  
+           vPortLoginMsgEnable OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines whether or not the server prints an  
+                     introductory login message to the user when the user  
+                     completes a login to a port."  
+             ::= { fmxPort 9 }  
+  
+           vPortBreakDuration OBJECT-TYPE  
+             SYNTAX  INTEGER (10..200)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines the length, in milliseconds, of a BREAK  
+                     when transmitted from a physical port."  
+             ::= { fmxPort 10 }  
+  
+           vPortXoffMark OBJECT-TYPE  
+             SYNTAX  INTEGER (2..510)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines the number of free bytes in a port input  
+                     buffer at which point the port will XOFF the attached  
+                     device.  When set, the new value will not take effect  
+                     until the server is re-initialized."  
+             ::= { fmxPort 11 }  
+  
+           vPortXonMark OBJECT-TYPE  
+             SYNTAX  INTEGER (2..510)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Determines the number of used bytes in a port input  
+                     buffer at which point the port will XON the attached  
+                     device.  When set, the new value will not take effect  
+                     until the server is re-initialized."  
+             ::= { fmxPort 12 }  
+  
+           vPortNumber OBJECT-TYPE  
+             SYNTAX  INTEGER  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An integer indicating the number of entries in  
+                     vPortTable.  This value cannot change from one  
+                     re-initialization of the unit to the next  
+                     re-initialization."  
+             ::= { fmxPort 13 }  
+  
+           vPortTable OBJECT-TYPE  
+             SYNTAX  SEQUENCE OF VPortEntry  
+             ACCESS  not-accessible  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "A list of port entries.  The number of entries is given  
+                     by the value of vPortNumber."  
+             ::= { fmxPort 14 }  
+  
+           vPortEntry OBJECT-TYPE  
+             SYNTAX  VPortEntry  
+             ACCESS  not-accessible  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Status and parameter values for a port."  
+             INDEX   { vPortIndex }  
+             ::= { vPortTable 1 }  
+  
+          VPortEntry ::=  
+              SEQUENCE {  
+                  vPortIndex  
+                      INTEGER,  
+                  vPortType  
+                      INTEGER,  
+                  vPortName  
+                      DisplayString,  
+                  vPortUserName  
+                      DisplayString,  
+                  vPortState  
+                      INTEGER,  
+                  vPortLogout  
+                      INTEGER,  
+                  vPortActiveSessions  
+                      INTEGER,  
+                  vPortCurrSessNumber  
+                      INTEGER,  
+                  vPortCurrSessProt  
+                      OBJECT IDENTIFIER,  
+                  vPortAccess  
+                      INTEGER,  
+                  vPortVirtualEnable  
+                      INTEGER,  
+                  vPortVirtualString  
+                      OCTET STRING,  
+                  vPortSessionLimit  
+                      INTEGER,  
+                  vPortProfile  
+                      DisplayString,  
+                  vPortQueueing  
+                      INTEGER,  
+                  vPortPasswordEnable  
+                      INTEGER,  
+                  vPortTacacsEnable  
+                      INTEGER,  
+                  vPortSecurityEnable  
+                      INTEGER,  
+                  vPortGroups  
+                      LtGroupList,  
+                  vPortBreakMode  
+                      INTEGER,  
+                  vPortBackSwitch  
+                      Character,  
+                  vPortForwSwitch  
+                      Character,  
+                  vPortLocalSwitch  
+                      Character,  
+                  vPortPrefSvc  
+                      DisplayString,  
+                  vPortPrefNode  
+                      DisplayString,  
+                  vPortPrefPort  
+                      DisplayString,  
+                  vPortPrefMode  
+                      INTEGER,  
+                  vPortAutoConnect  
+                      INTEGER,  
+                  vPortPrompt  
+                      DisplayString,  
+                  vPortInactiveLogout  
+                      INTEGER,  
+                  vPortAutoPrompt  
+                      INTEGER,  
+                  vPortBroadcastEnable  
+                      INTEGER,  
+                  vPortInterrupts  
+                      INTEGER,  
+                  vPortMessageCodes  
+                      INTEGER,  
+                  vPortVerification  
+                      INTEGER,  
+                  vPortDialup  
+                      INTEGER,  
+                  vPortRemoteModify  
+                      INTEGER,  
+                  vPortAbsoluteLogout  
+                      INTEGER,  
+                  vPortIOflush  
+                      INTEGER,  
+                  vPortLogoutMsgEnable  
+                      INTEGER,  
+                  vPortScreenType  
+                      INTEGER,  
+                  vPortFlowType  
+                      INTEGER,  
+                  vPortInFlowState  
+                      INTEGER,  
+                  vPortOutFlowState  
+                      INTEGER,  
+                  vPortCTSstate  
+                      INTEGER,  
+                  vPortDSRstate  
+                      INTEGER,  
+                  vPortDCDstate  
+                      INTEGER,  
+                  vPortDTRstate  
+                      INTEGER,  
+                  vPortRIstate  
+                      INTEGER,  
+                  vPortRTSstate  
+                      INTEGER,  
+                  vPortSpeed  
+                      INTEGER,  
+                  vPortCharSize  
+                      INTEGER,  
+                  vPortParityType  
+                      INTEGER,  
+                  vPortAutobaud  
+                      INTEGER,  
+                  vPortModemControl  
+                      INTEGER,  
+                  vPortDSRlogout  
+                      INTEGER,  
+                  vPortRing  
+                      INTEGER,  
+                  vPortDTRwait  
+                      INTEGER,  
+                  vPortSignalCheckEnable  
+                      INTEGER,  
+                  vPortHandshake  
+                      INTEGER,  
+                  vPortRcvChars  
+                      Counter,  
+                  vPortTrnChars  
+                      Counter,  
+                  vPortFrameErrs  
+                      Counter,  
+                  vPortOverrunErrs  
+                      Counter,  
+                  vPortParityErrs  
+                      Counter,  
+                  vPortCharsDropped  
+                      Counter  
+              }  
+  
+           vPortIndex OBJECT-TYPE  
+             SYNTAX  INTEGER  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "A unique value for each port.  Its value ranges between  
+                     1 and the value of vPortNumber.  The value for each port  
+                     will remain constant at least from one re-initialization  
+                     of the unit's network management system to the next  
+                     re-initialization."  
+             ::= { vPortEntry 1 }  
+  
+           vPortType OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         unknown(1),  
+                         physicalRS-232(2),  
+                         physicalRS-423(3),  
+                         physicalModem(4),  
+                         physicalLCDPanel(5),  
+                         virtualConsole(6),  
+                         virtualNPT(7),  
+                         virtualX25(8),  
+                         virtual3270(9)  
+                     }  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An integer indicating the type of the port.  Virtual  
+                     ports should be considered communication channels to  
+                     their particular interface.  For example, a virtualX25(7)  
+                     port is a channel to an X.25 interface for establishing  
+                     connections to/from that interface."  
+             ::= { vPortEntry 2 }  
+  
+           vPortName OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (1..16))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "A textual name for the port.  This name is used in  
+                     LAT-compatible session start requests, where a device can  
+                     request to be connected to a port with a given name.  On  
+                     a set-request the agent converts lower case ASCII  
+                     characters to upper case for this object.  Note that for  
+                     ports with vPortType = 'physicalLCDPanel(5)' or vPortType  
+                     = 'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 3 }  
+  
+           vPortUserName OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (0..16))  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The textual username typed in by the user who logged  
+                     into the port."  
+             ::= { vPortEntry 4 }  
+  
+           vPortState OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         unknown(1),  
+                         idle(2),  
+                         local(3),  
+                         connecting(4),  
+                         connected(5),  
+                         locked(6),  
+                         serial-interface(7)  
+                     }  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The current operational state of the port.  'idle(2)'  
+                     indicates that the port has no sessions and is logged  
+                     out.  'local(3)' indicates that the port is currently  
+                     in local server mode, although suspended sessions may  
+                     exist on the port.  'connecting(4)' indicates that the  
+                     server is attempting to connect the port to a session.  
+                     'connected(5) indicates that the port is currently  
+                     connected to a protocol session.  'locked(6)' indicates  
+                     that the port has been locked by a local LOCK command and  
+                     is awaiting the unlock password.  'serial-interface(7)'  
+                     indicates that the port is acting as an interface for  
+                     a serial link controlled by SLIP, PPP, etc."  
+             ::= { vPortEntry 5 }  
+  
+           vPortLogout OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         ready(1),  
+                         execute(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "A control to logout a port.  In response to a  
+                     get-request or get-next-request, the agent always   
+                     returns 'ready(1)' as the value.  Setting the value to   
+                     'execute(2)' causes all sessions on the port to be  
+                     disconnected and the port is returned to idle state."  
+             ::= { vPortEntry 6 }  
+  
+           vPortActiveSessions OBJECT-TYPE  
+             SYNTAX  INTEGER  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The number of presently active sessions on the port,  
+                     whether current or suspended."  
+             ::= { vPortEntry 7 }  
+  
+           vPortCurrSessNumber OBJECT-TYPE  
+             SYNTAX  INTEGER  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The reference number of the port's current session.  
+                     There is a unique non-zero reference number for each  
+                     session on a port.  The reference number stays constant  
+                     for the life of the session.  It can be used in  
+                     conjunction with vPortIndex to index into the appropriate  
+                     session table for retrieval of session information  
+                     (vTelSessTable, vLtSessTable, or vRlogSessTable).  If  
+                     there are no sessions on the port, or if none of them is  
+                     current, this object will have the value 0."  
+             ::= { vPortEntry 8 }  
+  
+           vPortCurrSessProt OBJECT-TYPE  
+             SYNTAX  OBJECT IDENTIFIER  
+             ACCESS  read-only  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An identifier of which higher-level protocol the current  
+                     port session is running over.  The possibilities are  
+                     { protNone } (for no current session, or unknown),  
+                     { protTelnet }, { protRlogin }, or { protLt }."  
+             ::= { vPortEntry 9 }  
+  
+           vPortAccess OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         local(1),  
+                         remote(2),  
+                         dynamic(3),  
+                         none(4)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of the allowed types of access to the  
+                     port.  'local(1)' indicates that the port can only carry  
+                     sessions initiated by it.  'remote(2)' indicates that the  
+                     port can only accept connections initiated by another  
+                     entity.  'dynamic(3)' indicates that the port can both  
+                     initiate sessions and accept connections initiated by  
+                     another entity.  'none(4)' indicates that the port can  
+                     not pass any characters, and can neither initiate nor  
+                     accept connections.  Note that for ports with vPortType =  
+                     'physicalLCDPanel(5)' or vPortType = 'virtualConsole(6)'  
+                     this object is not modifiable.  The agent will accept any  
+                     valid value on a set-request for such ports."  
+             ::= { vPortEntry 10 }  
+  
+           vPortVirtualEnable OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of the current setting of the port's  
+                     virtual characteristic.  This parameter affects the  
+                     port's actions when connections are established.  Refer  
+                     to the user manual for a complete description of this  
+                     parameter.  Note that for ports with vPortType =  
+                     'physicalLCDPanel(5)' or vPortType = 'virtualConsole(6)'  
+                     this object is not modifiable.  The agent will accept any  
+                     valid value on a set-request for such ports."  
+             ::= { vPortEntry 11 }  
+  
+           vPortVirtualString OBJECT-TYPE  
+             SYNTAX  OCTET STRING (SIZE (0..112))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of the current setting of the port's  
+                     virtual text string.  This parameter affects the  
+                     port's actions when connections are established.  Refer  
+                     to the user manual for a complete description of this  
+                     parameter.  Note that for ports with vPortType =  
+                     'physicalLCDPanel(5)' or vPortType = 'virtualConsole(6)'  
+                     this object is not modifiable.  The agent will accept any  
+                     valid value on a set-request for such ports."  
+             ::= { vPortEntry 12 }  
+  
+           vPortSessionLimit OBJECT-TYPE  
+             SYNTAX  INTEGER (0..10)  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The maximum number of simultaneous sessions allowed on  
+                     the port.  Note that for ports with vPortType =  
+                     'physicalLCDPanel(5)' or vPortType = 'virtualConsole(6)'  
+                     this object is not modifiable.  The agent will accept  
+                     any valid value on a set-request for such ports."  
+             ::= { vPortEntry 13 }  
+  
+           vPortProfile OBJECT-TYPE  
+             SYNTAX  DisplayString (SIZE (0..16))  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "The name of the profile in use for the port.  The  
+                     profile contains session parameter information for Telnet  
+                     and Rlogin.  When the port initiates a Telnet or Rlogin  
+                     session, the parameters to be used for that session are  
+                     taken from the port's profile.  vPortProfilename can be  
+                     used to index into the profile table and retrieve/modify  
+                     the relevant parameters.  Note that for ports with  
+                     vPortType = 'physicalLCDPanel(5)' or vPortType =  
+                     'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 14 }  
+  
+           vPortQueueing OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of whether the LAT-compatible protocol  
+                     will request session queueing when attempting to  
+                     establish a session initiated at this port.  If queueing  
+                     is requested, a remote node will queue the connection  
+                     request in the case of resource failures and accept the  
+                     session when it is able.  Note that for ports with  
+                     vPortType = 'physicalLCDPanel(5)' or vPortType =  
+                     'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 15 }  
+  
+           vPortPasswordEnable OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of whether the system password must be  
+                     entered to login to the port.  Note that for ports with  
+                     vPortType = 'physicalLCDPanel(5)' or vPortType =  
+                     'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 16 }  
+  
+           vPortTacacsEnable OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of whether the username and password  
+                     entered at login must be verified by a Tacacs server  
+                     before port access is permitted.  Note for ports with  
+                     vPortType = 'physicalLCDPanel(5)' or vPortType =  
+                     'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 17 }  
+  
+           vPortSecurityEnable OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         enabled(1),  
+                         disabled(2)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of whether the port security feature  
+                     is enabled.  Ports for which security is enabled are  
+                     allowed to execute only a limited subset of the  
+                     available local commands.  Note that for ports with  
+                     vPortType = 'physicalLCDPanel(5)' or vPortType =  
+                     'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 18 }  
+  
+           vPortGroups OBJECT-TYPE  
+             SYNTAX  LtGroupList  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "Indicates which LAT-compatible groups are authorized  
+                     and currently enabled on the port.  There are 256  
+                     possible LAT-compatible groups (0-255).  Note that for  
+                     ports with vPortType = 'physicalLCDPanel(5)' or vPortType  
+                     = 'virtualConsole(6)' this object is not modifiable.  The  
+                     agent will accept any valid value on a set-request for  
+                     such ports."  
+             ::= { vPortEntry 19 }  
+  
+           vPortBreakMode OBJECT-TYPE  
+             SYNTAX  INTEGER {  
+                         local(1),  
+                         remote(2),  
+                         disabled(3)  
+                     }  
+             ACCESS  read-write  
+             STATUS  mandatory  
+             DESCRIPTION  
+                     "An indication of how a BREAK is interpreted when  
+                     received at the port as input.  'local(1)' indicates that  
+                     a received BREAK causes any current session to be  
+                     suspended and the port returned to local mode.  If there  
+              

@@ -1,0 +1,471 @@
+FOUNDRY-SN-SW-L4-SWITCH-GROUP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	MODULE-IDENTITY, OBJECT-TYPE,IpAddress, Counter32, TimeTicks,Counter64,Integer32
+			FROM SNMPv2-SMI
+
+	switch
+		FROM FOUNDRY-SN-ROOT-MIB
+
+	TEXTUAL-CONVENTION
+		FROM SNMPv2-TC
+
+	PhysAddress
+		FROM FOUNDRY-SN-SWITCH-GROUP-MIB
+
+	DisplayString
+		FROM FOUNDRY-SN-AGENT-MIB;
+
+snL4 MODULE-IDENTITY
+    LAST-UPDATED "201006020000Z"  -- 04 June 2010
+    ORGANIZATION "Brocade Communications Systems, Inc."
+    CONTACT-INFO
+             "Technical Support Center
+              130 Holger Way,
+              San Jose, CA  95134
+              Email:  ipsupport@brocade.com
+              Phone: 1-800-752-8061
+              URL:  www.brocade.com"
+    DESCRIPTION
+             "Copyright 1996-2010 Brocade Communications Systems, Inc.
+              All rights reserved.
+              This Brocade Communications Systems SNMP Management Information Base Specification
+              embodies Brocade Communications Systems' confidential and proprietary
+              intellectual property. Brocade Communications Systems retains all
+              title and ownership in the Specification, including any revisions.
+
+              This Specification is supplied AS IS, and Brocade Communications Systems makes
+              no warranty, either express or implied, as to the use,
+              operation, condition, or performance of the specification, and any unintended
+              consequence it may on the user environment."
+
+    REVISION        "201006020000Z"  -- 04 June 2010
+    DESCRIPTION
+        "Changed the ORGANIZATION, CONTACT-INFO and DESCRIPTION fields."
+
+    REVISION     "200909300000Z" -- September 30, 2009
+    DESCRIPTION
+			"convert from SMIv1 to SMIv2"
+   ::= { switch 4}
+
+	-- textual conventions
+
+	L4RowSts ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+			Row Creation/Deletion Values
+			"
+		SYNTAX	INTEGER {	other(1),
+							valid(2),
+							delete(3),
+							create(4),
+							modify(5)
+						}
+
+	L4Status ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+			L4 Status Values
+			"
+		SYNTAX	INTEGER { disabled(0), enabled(1) }
+
+	L4ServerName ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+			L4 Server Name
+			"
+		SYNTAX	OCTET STRING (SIZE(1..32))
+
+	L4Flag ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+				L4 Flag Values
+			"
+		SYNTAX	INTEGER { false(0), true(1) }
+
+	L4DeleteState ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+			L4 Delete Sate
+			"
+		SYNTAX	INTEGER {	done(0),
+							waitunbind(1),
+							waitdelete(2)
+						}
+
+	WebCacheState ::= TEXTUAL-CONVENTION
+		STATUS	  current
+		DESCRIPTION
+			"
+			WebCacheSate
+			"
+		SYNTAX	INTEGER {	disabled(0),
+							enabled(1),
+							failed(2),
+							testing(3),
+							suspect(4),
+							shutdown(5),
+							active(6)
+							}
+
+
+
+snL4Gen						OBJECT IDENTIFIER	  ::= { snL4 1  }
+snL4VirtualServer			OBJECT IDENTIFIER	  ::= { snL4 2  }
+snL4RealServer				OBJECT IDENTIFIER	  ::= { snL4 3  }
+snL4VirtualServerPort		OBJECT IDENTIFIER	  ::= { snL4 4  }
+snL4RealServerPort			OBJECT IDENTIFIER	  ::= { snL4 5  }
+snL4Bind					OBJECT IDENTIFIER	  ::= { snL4 6  }
+snL4VirtualServerStatus		OBJECT IDENTIFIER	  ::= { snL4 7  }
+snL4RealServerStatus		OBJECT IDENTIFIER	  ::= { snL4 8  }
+snL4VirtualServerPortStatus	OBJECT IDENTIFIER	  ::= { snL4 9  }
+snL4RealServerPortStatus	OBJECT IDENTIFIER	  ::= { snL4 10 }
+snL4Policy					OBJECT IDENTIFIER	  ::= { snL4 11 }
+snL4PolicyPortAccess		OBJECT IDENTIFIER	  ::= { snL4 12 }
+snL4Trap					OBJECT IDENTIFIER	  ::= { snL4 13 }
+snL4WebCache				OBJECT IDENTIFIER	  ::= { snL4 14 }
+snL4WebCacheGroup			OBJECT IDENTIFIER	  ::= { snL4 15 }
+snL4WebCacheTrafficStats	OBJECT IDENTIFIER	  ::= { snL4 16 }
+snL4WebUncachedTrafficStats	OBJECT IDENTIFIER	  ::= { snL4 17 }
+snL4WebCachePort			OBJECT IDENTIFIER	  ::= { snL4 18 }
+snL4RealServerCfg			OBJECT IDENTIFIER	  ::= { snL4 19 }
+snL4RealServerPortCfg		OBJECT IDENTIFIER	  ::= { snL4 20 }
+snL4VirtualServerCfg		OBJECT IDENTIFIER	  ::= { snL4 21  }
+snL4VirtualServerPortCfg	OBJECT IDENTIFIER	  ::= { snL4 22  }
+snL4RealServerStatistic		OBJECT IDENTIFIER	  ::= { snL4 23 }
+snL4RealServerPortStatistic	OBJECT IDENTIFIER	  ::= { snL4 24 }
+snL4VirtualServerStatistic		OBJECT IDENTIFIER	  ::= { snL4 25 }
+snL4VirtualServerPortStatistic	OBJECT IDENTIFIER	  ::= { snL4 26 }
+snL4GslbSiteRemoteServerIrons	OBJECT IDENTIFIER 	  ::= { snL4 27 }
+snL4History						OBJECT IDENTIFIER 	  ::= { snL4 28 }
+
+
+-- L4 General MIBs
+
+snL4MaxSessionLimit 		OBJECT-TYPE
+	SYNTAX	INTEGER	(0..1000000)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"numbers of maximum session (L4 cache) entries"
+	::= { snL4Gen 1 }
+
+snL4TcpSynLimit 		OBJECT-TYPE
+	SYNTAX	INTEGER	 (1..65535)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"Numbers of connection per second"
+	::= { snL4Gen 2 }
+
+--  Server load balancing
+snL4slbGlobalSDAType	OBJECT-TYPE
+	SYNTAX	 INTEGER {
+		leastconnection(1),
+		roundrobin(2),
+		weighted(3)
+	}
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"Global Session Distribution Algorithm(SDA)"
+	::= { snL4Gen 3 }
+
+snL4slbTotalConnections 		OBJECT-TYPE
+	SYNTAX	Counter32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Total connections in this device"
+	::= { snL4Gen 4 }
+
+snL4slbLimitExceeds 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"exceeds snL4TCPSynLimit (numbers of connection per second)"
+	::= { snL4Gen 5 }
+
+-- Server load balancing traffic info
+
+snL4slbForwardTraffic 		OBJECT-TYPE
+	SYNTAX	Counter32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Client->Server"
+	::= { snL4Gen 6 }
+
+snL4slbReverseTraffic 		OBJECT-TYPE
+	SYNTAX	Counter32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Server->Client"
+	::= { snL4Gen 7 }
+
+snL4slbDrops 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 8 }
+
+snL4slbDangling 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 9 }
+
+snL4slbDisableCount 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 10 }
+
+snL4slbAged 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 11 }
+
+snL4slbFinished 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"FIN_or_RST"
+	::= { snL4Gen 12 }
+
+--  Session
+
+snL4FreeSessionCount 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Maximum sessions - used sessions"
+	::= { snL4Gen 13 }
+
+
+--  Hot stand-by
+snL4BackupInterface 		OBJECT-TYPE
+	SYNTAX	INTEGER	  (0..26)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"backup monitoring port"
+	::= { snL4Gen 14 }
+
+snL4BackupMacAddr 		OBJECT-TYPE
+	SYNTAX	PhysAddress
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"Associated MAC address for backup monitoring port"
+	::= { snL4Gen 15 }
+
+snL4Active 		OBJECT-TYPE
+	SYNTAX	L4Flag
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 16 }
+
+snL4Redundancy 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 17 }
+
+snL4Backup 		OBJECT-TYPE
+	SYNTAX	L4Flag
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"true->StandBy,false->active"
+	::= { snL4Gen 18 }
+
+snL4BecomeActive 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"How many times this device become active"
+	::= { snL4Gen 19 }
+
+snL4BecomeStandBy 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"How many times this device become standby"
+	::= { snL4Gen 20 }
+
+snL4BackupState 		OBJECT-TYPE
+	SYNTAX	 INTEGER {
+		slbSyncComplete(0),
+		slbSyncReqMap(1),
+		slbSyncreqMac(2),
+		slbSyncreqServers(3),
+		slbSyncReqL4(4)
+	}
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Backup state"
+	::= { snL4Gen 21 }
+
+snL4NoPDUSent 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 22 }
+
+
+snL4NoPDUCount 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 23 }
+
+
+snL4NoPortMap 		OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		""
+	::= { snL4Gen 24 }
+
+snL4unsuccessfulConn 	OBJECT-TYPE
+	SYNTAX   Integer32
+	MAX-ACCESS  read-only
+	STATUS  current
+	DESCRIPTION
+		"Unsuccessfull connection"
+	::= { snL4Gen 25 }
+
+snL4PingInterval 	OBJECT-TYPE
+	SYNTAX	INTEGER	 (1..10)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"Ping retries interval"
+	DEFVAL { 2 }
+	::= { snL4Gen 26 }
+
+snL4PingRetry 	OBJECT-TYPE
+	SYNTAX	INTEGER	(2..10)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"Ping retries attempts"
+	DEFVAL { 4 }
+	::= { snL4Gen 27 }
+
+snL4TcpAge 	OBJECT-TYPE
+	SYNTAX	INTEGER	(2..60)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"TCP reset age"
+	DEFVAL { 30 }
+	::= { snL4Gen 28 }
+
+
+snL4UdpAge 	OBJECT-TYPE
+	SYNTAX	INTEGER	(2..60)
+	MAX-ACCESS  read-write
+	STATUS  current
+	DESCRIPTION
+		"UDP reset age"
+	DEFVAL { 5 }
+	::= { snL4Gen 29 }
+
+
+-- Enable/disable L4 traps
+
+snL4EnableMaxSessionLimitReachedTrap        OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable maximum number of connections reached trap."
+	::= { snL4Gen 30 }
+
+snL4EnableTcpSynLimitReachedTrap            OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable the number of TCP SYN limits reached trap."
+	::= { snL4Gen 31 }
+
+snL4EnableRealServerUpTrap                  OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable the real server up trap."
+	::= { snL4Gen 32 }
+
+snL4EnableRealServerDownTrap                OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable the real server down trap."
+	::= { snL4Gen 33 }
+
+snL4EnableRealServerPortUpTrap              OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable the real server TCP port up trap."
+	::= { snL4Gen 34 }
+
+snL4EnableRealServerPortDownTrap            OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable the real server TCP port down trap."
+	::= { snL4Gen 35 }
+
+snL4EnableRealServerMaxConnLimitReachedTrap OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable the real server maximum number of
+		connections reached trap."
+	::= { snL4Gen 36 }
+
+snL4EnableBecomeStandbyTrap                 OBJECT-TYPE
+	SYNTAX INTEGER { disabled(0), enabled(1) }
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"Enable/disable tr

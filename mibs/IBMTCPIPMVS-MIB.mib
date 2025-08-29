@@ -1,0 +1,1260 @@
+                                                                                
+ --
+ --                                                                             
+ -- March     23, 2001                                                          
+ --                                                                             
+ -- Kristine Adamson,  Internet: adamson§us.ibm.com                             
+ --    IBM Communications Server Development                                    
+ --    Research Triangle Park, NC                                               
+ --                                                                             
+ -- Replace   IBMTCPIPMVS                                                       
+ --           ibmTcpIpMvs                                                       
+ --                                                                             
+ -- Program name : IBM Communications Server                                    
+ --                Enterprise Specific MIB ASN.1 Description file               
+ -- Requires: IBM Communications Server                                         
+ --           Version 1 Release 2                                               
+ -- Description : Managing the IBM Communications Server                        
+ --               Enterprise Specific MIB                                       
+ --                                                                             
+ --
+ IBMTCPIPMVS-MIB DEFINITIONS ::= BEGIN                                          
+                                                                                
+        IMPORTS                                                                 
+            MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,                    
+            enterprises, Integer32, IpAddress, TimeTicks, Counter32,            
+            Unsigned32, Gauge32
+               FROM SNMPv2-SMI                 -- RFC1902                       
+                                                                                
+            TEXTUAL-CONVENTION, DisplayString, DateAndTime, TruthValue,         
+            RowStatus                                                           
+               FROM SNMPv2-TC                  -- RFC1903                       
+                                                                                
+           MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP                  
+              FROM SNMPv2-CONF                 -- RFC1904                       
+                                                                                
+           ifIndex                                                              
+              FROM IF-MIB                      -- RFC2233                       
+                                                                                
+           ipForwardEntry                                                       
+              FROM IP-FORWARD-MIB                                               
+                                                                                
+           tcpConnEntry                                                         
+              FROM TCP-MIB                     -- RFC2012                       
+                                                                                
+           udpEntry                                                             
+              FROM UDP-MIB                                                      
+                                                                                
+           SnmpAdminString                                                      
+              FROM SNMP-FRAMEWORK-MIB          -- RFC2571                       
+                                                                                
+           InetAddressType, InetAddress                                         
+              FROM INET-ADDRESS-MIB;           -- RFC2851                       
+                                                                                
+--                                                                              
+--      mvsSNMPagent OID mappings                                               
+--                                                                              
+--      mvsSNMPagent ::= { 1.3.6.1.4.1.2.6.19 }                                 
+--      mvsSNMPRemPing ::= { mvsSNMPagent 1 } <- obsolete                       
+--      ibmTCPIPmvsMIB ::= { mvsSNMPagent 2 }                                   
+--         ibmRemotePingGroup        ::= { ibmTCPIPmvsMIBObjects 1 }            
+--         ibmTcpipMvsSystem         ::= { ibmTCPIPmvsMIBObjects 2 }            
+--         ibmTcpipMvsInterfaceGroup ::= { ibmTCPIPmvsMIBObjects 3 }            
+--         ibmTcpipMvsPortGroup      ::= { ibmTCPIPmvsMIBObjects 4 }            
+--         ibmTcpipMvsRouteGroup     ::= { ibmTCPIPmvsMIBObjects 5 }            
+--         ibmTcpipMvsAtmGroup       ::= { ibmTCPIPmvsMIBObjects 6 }            
+--         ibmTcpipMvsTcpGroup       ::= { ibmTCPIPmvsMIBObjects 7 }            
+--         ibmTcpipMvsUdpGroup       ::= { ibmTCPIPmvsMIBObjects 8 }            
+--         ibmTcpipMvsIpGroup        ::= { ibmTCPIPmvsMIBObjects 9 }            
+--         ibmTcpipMvsOsaExpGroup    ::= { ibmTCPIPmvsMIBObjects 10 }           
+--         ibmTcpipMvsDVIPAGroup     ::= { ibmTCPIPmvsMIBObjects 11 }           
+--                                                                              
+--      SNMPv2 Agent's sysObjectId                                              
+--         ibmTcpIpMvs ::= { 1.3.6.1.4.1.2.3.13 }                               
+--      SNMPv2 Agent's sysORTable entry                                         
+--           ::= { 1.3.6.1.4.1.2.11.7.1 }                                       
+--      DPI Subagent OID used with DPI and placed in sysORTable                 
+--         ibmTcpIpMvsDpiSaCaps ::= { 1.3.6.1.4.1.2.11.7.2 }                    
+--                                                                              
+                                                                                
+        ibmTCPIPmvsMIB MODULE-IDENTITY                                          
+           LAST-UPDATED "200103230000Z"                                         
+           ORGANIZATION "IBM z/OS Communications Server                         
+                         Development"                                           
+           CONTACT-INFO                                                         
+               "        Kristine Adamson                                        
+                                                                                
+                Postal: International Business Machines Corporation             
+                        P.O. Box 12195                                          
+                        Dept. G86A/Bldg. 501                                    
+                        Research Triangle Park, NC 27709                        
+                        USA                                                     
+                                                                                
+                   Tel: +1 919 254 7911                                         
+                                                                                
+              Internet: adamson§us.ibm.com"                                     
+           DESCRIPTION                                                          
+               "The IBM Communications Server                                   
+                Enterprise Specific MIB definitions for enabling                
+                management of an IBM Communications Server                      
+                IP system.                                                      
+                                                                                
+                Licensed Materials - Property of IBM                            
+                Restricted Materials of IBM                                     
+                5694-A01 (C) Copyright IBM Corp. 1997, 2001                     
+                US Government Users Restricted Rights -                         
+                Use, duplication or disclosure restricted by                    
+                GSA ADP Schedule Contract with IBM Corp."                       
+           REVISION "200103230000Z"                                             
+           DESCRIPTION                                                          
+                  "Changes in this revision                                     
+                   - Obsoleted the following MIB objects:                       
+                       ibmMvsTcpConnTcpTimer                                    
+                       ibmMvsTcpConnTcpSig                                      
+                       ibmMvsTcpConnTcpSel                                      
+                       ibmMvsTcpConnTcpDet                                      
+                       ibmMvsTcpConnTcpPol                                      
+                   - Added ibmTCPIPmvsTcpGroup6                                 
+                   - Added the following TCP statistics MIB objects:            
+                       ibmMvsTcpConnsClosed                                     
+                       ibmMvsTcpPassiveDrops                                    
+                       ibmMvsTcpTimeWaitReused                                  
+                       ibmMvsTcpPredictAck                                      
+                       ibmMvsTcpPredictData                                     
+                       ibmMvsTcpInDupAck                                        
+                       ibmMvsTcpInBadSum                                        
+                       ibmMvsTcpInBadLen                                        
+                       ibmMvsTcpInShort                                         
+                       ibmMvsTcpInPawsDrop                                      
+                       ibmMvsTcpInAllBeforeWin                                  
+                       ibmMvsTcpInSomeBeforeWin                                 
+                       ibmMvsTcpInAllAfterWin                                   
+                       ibmMvsTcpInSomeAfterWin                                  
+                       ibmMvsTcpInOutOfOrder                                    
+                       ibmMvsTcpInAfterClose                                    
+                       ibmMvsTcpInWinProbes                                     
+                       ibmMvsTcpInWinUpdates                                    
+                       ibmMvsTcpOutWinUpdates                                   
+                       ibmMvsTcpOutDelayAcks                                    
+                       ibmMvsTcpOutWinProbes                                    
+                       ibmMvsTcpRxmtTimers                                      
+                       ibmMvsTcpRxmtDrops                                       
+                       ibmMvsTcpPMTURxmts                                       
+                       ibmMvsTcpPMTUErrors                                      
+                       ibmMvsTcpProbeDrops                                      
+                       ibmMvsTcpKeepAliveProbes                                 
+                       ibmMvsTcpKeepAliveDrops                                  
+                       ibmMvsTcpFinwait2Drops                                   
+                   - Added ibmTCPIPmvsIpGroup                                   
+                   - Added the following IP statistics MIB objects:             
+                       ibmMvsIpInDevLayerCalls                                  
+                       ibmMvsIpInUnpackErrors                                   
+                       ibmMvsIpInDiscardsMemory                                 
+                       ibmMvsIpOutDiscardsDlcSynch                              
+                       ibmMvsIpOutDiscardsDlcAsynch                             
+                       ibmMvsIpOutDiscardsMemory                                
+                   - Added the following MIB objects to the TCP                 
+                     connection table:                                          
+                       ibmMvsTcpConnSndBufSize                                  
+                       ibmMvsTcpConnAcceptCount                                 
+                       ibmMvsTcpConnExceedBacklog                               
+                       ibmMvsTcpConnCurrBacklog                                 
+                       ibmMvsTcpConnMaxBacklog                                  
+                       ibmMvsTcpConnWindowScale                                 
+                       ibmMvsTcpConnTimeStamp                                   
+                       ibmMvsTcpConnServerResourceId                            
+                   - Added ibmTCPIPmvsSystemGroup7                              
+                   - Added the following MIB objects to the System              
+                     group:                                                     
+                       ibmMvsTcpFinwait2Time                                    
+                       ibmMvsTcpTimeStamp                                       
+                       ibmMvsTcpipSubagentVersion                               
+                   - Added OSA-Express adapter management data                  
+                     - Added ibmTCPIPmvsOsaExpGroup                             
+                     - Added the following new MIB tables for                   
+                       OSA-Express adapters:                                    
+                         osaexpChannelTable                                     
+                         osaexpPerfTable                                        
+                         osaexpEthPortTable                                     
+                         osaexpEthSnaTable                                      
+                     - Moved channel management data for OSA-Express            
+                       ATM155 adapters from the osasfChannelTable to            
+                       the osaexpChannelTable                                   
+                   - The DeviceLinkTypes textual convention was                 
+                     updated                                                    
+                   - ibmMvsAtmSnaLeLlcTi object was updated                     
+                     - Removed range values from SYNTAX                         
+                     - Changed DESCRIPTION                                      
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeLlcT1                 
+                   - Changed DESCRIPTION of ibmMvsAtmSnaceLlcT2                 
+                   - Changed DESCRIPTION of                                     
+                     ibmMvsAtmOsasfPortIpAddress object                         
+                   - Changed SYNTAX and DESCRIPTION of the following            
+                     MIB objects:                                               
+                       ibmMvsDeviceNetmanEnabled                                
+                       ibmMvsDeviceRouterStatus                                 
+                       ibmMvsDeviceActualRouterStatus                           
+                       ibmMvsLinkIbmtrCanonical                                 
+                       ibmMvsLinkIbmtrBcast                                     
+                       ibmMvsAtmOsasfChannelSubType                             
+                   - Changed DESCRIPTION of ibmMvsTcpConnReXmt                  
+                   - Changed DESCRIPTION of ibmMvsTcpConnReXmtCount             
+                   - Added ibmTCPIPmvsInterfacesGroup5                          
+                   - Added the following MIB objects to the Device              
+                     table:                                                     
+                       ibmMvsDeviceConfigPackingMode                            
+                       ibmMvsDeviceActualPackingMode                            
+                   - Added MIB object ibmMvsLinkMacAddress to the               
+                     Link table                                                 
+                   - Added Dynamic VIPA management data                         
+                     - Added ibmTCPIPmvsDVIPAGroup                              
+                     - Added the following MIB tables:                          
+                         ibmMvsDVIPATable                                       
+                         ibmMvsDVIPARangeConfTable                              
+                         ibmMvsDVIPADistConfTable                               
+                         ibmMvsDVIPAConnRoutingTable                            
+                         ibmMvsDVIPADistPortTable                               
+                     - Added the following MIB traps:                           
+                         ibmMvsDVIPAStatusChange                                
+                         ibmMvsDVIPARemoved                                     
+                         ibmMvsDVIPATargetAdded                                 
+                         ibmMvsDVIPATargetRemoved                               
+                         ibmMvsDVIPATargetServerStarted                         
+                         ibmMvsDVIPATargetServerEnded                           
+                   - Added ibmTcpipMvsTcpListenerTable                          
+                   - Added Subagent MIB trap                                    
+                     ibmMvsTcpipSubagentColdStart"                              
+           REVISION "0005080000Z"                                               
+           DESCRIPTION                                                          
+                  "Changes in this revision                                     
+                   - Added ibmMvsPortBindIpAddr                                 
+                   - Added ibmMvsPortSAFResource                                
+                   - Changed DESCRIPTION of ibmMvsDeviceRouterStatus            
+                   - Added ibmMvsDeviceActualRouterStatus                       
+                   - Added ibmMvsLinkArpSupport                                 
+                   - Added enumerated values to object                          
+                     ibmMvsAtmOsasfChannelType                                  
+                   - Added an enumerated value to object                        
+                     ibmMvsAtmOsasfChannelSubType                               
+                   - Added an enumerated value to object                        
+                     ibmMvsAtmOsasfChannelHwModel                               
+                   - Obsoleted the following ATM MIB objects                    
+                       ibmMvsAtmOsasfChannelEcLevel                             
+                       ibmMvsAtmOsasfChannelDate                                
+                       ibmMvsAtmOsasfChannelTime                                
+                   - Changed DESCRIPTION of ibmMvsAtmOsasfPortType              
+                   - Changed DESCRIPTION of ibmMvsAtmOsasfPortPcmName           
+                   - Added an enumerated value to object                        
+                     ibmMvsAtmOsasfPortCodeLoadStatus                           
+                   - Changed the range of the values for objects                
+                     ibmMvsAtmSnaleMaxStations and                              
+                     ibmMvsAtmSnaleMaxSaps                                      
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeLlcTi                 
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeLlcT1                 
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeLlcT2                 
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeMaxStations           
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeMaxSaps               
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeMaxIn                 
+                   - Changed DESCRIPTION of ibmMvsAtmSnaLeMaxOut                
+                   - Changed DESCRIPTION of                                     
+                       ibmMvsAtmSnaLeTrEnableLoadBalancing                      
+                   - Changed DESCRIPTION of                                     
+                       ibmMvsAtmSnaLeTrLoadBalancing                            
+                   - Changed DESCRIPTION of                                     
+                       ibmMvsAtmSnaLeTrSessionDelay                             
+                   - Added ibmTCPIPmvsInterfacesGroup4                          
+                   - Added ibmTCPIPmvsPortGroup2                                
+                   - Added ibmTCPIPmvsAtmSupportGroup4                          
+                   - The DeviceLinkTypes textual convention was                 
+                     updated                                                    
+                   - Obsoleted the following TCP/UDP MIB objects                
+                       ibmMvsTcpConnIpTos                                       
+                       ibmMvsUdpTos                                             
+                   - Obsoleted the TypeOfService textual convention             
+                   - Added ibmMvsTcpConnDSField                                 
+                   - Added ibmMvsUdpDSField                                     
+                   - Added ibmTCPIPmvsTcpGroup5                                 
+                   - Added ibmTCPIPmvsUdpGroup3                                 
+                   - Changed DESCRIPTION of                                     
+                       ibmMvsAtmLecConfigTable                                  
+                       ibmMvsAtmLecStatusTable                                  
+                       ibmMvsAtmLecStatisticsTable                              
+                       ibmMvsAtmLecServerTable                                  
+                       ibmMvsAtmLecMacAddressTable                              
+                   - Added ibmMvsAtmLecPortName                                 
+                   - Added ibmMvsPortReuse                                      
+                   - Added an enumerated value to object                        
+                     ibmMvsAtmOsasfPortHardwareState                            
+                   - Added ibmTCPIPmvsSystemGroup6                              
+                   - Added ibmMvsDevRetryDuration"                              
+           REVISION "9904010000Z"                                               
+           DESCRIPTION                                                          
+                  "Changes in this revision                                     
+                   - The DeviceLinkTypes textual convention was                 
+                     updated                                                    
+                   - several MIB objects were changed from Integer32            
+                     to Counter32:                                              
+                       ibmMvsTcpConnUsrSndNxt                                   
+                       ibmMvsTcpConnSndNxt                                      
+                       ibmMvsTcpConnSndUna                                      
+                       ibmMvsTcpConnOutgoingPush                                
+                       ibmMvsTcpConnOutgoingUrg                                 
+                       ibmMvsTcpConnOutgoingWinSeq                              
+                       ibmMvsTcpConnRcvNxt                                      
+                       ibmMvsTcpConnUsrRcvNxt                                   
+                       ibmMvsTcpConnIncomingPush                                
+                       ibmMvsTcpConnIncomingUrg                                 
+                       ibmMvsTcpConnIncomingWinSeq                              
+                       ibmMvsTcpConnSndWl1                                      
+                       ibmMvsTcpConnSndWl2                                      
+                       ibmMvsTcpConnRttSeq                                      
+                       ibmMvsTcpConnRttSeq                                      
+                       ibmMvsUdpDgramIn                                         
+                       ibmMvsUdpBytesIn                                         
+                       ibmMvsUdpDgramOut                                        
+                       ibmMvsUdpBytesOut                                        
+                   - several MIB objects were changed from Integer32            
+                     to Unsigned32:                                             
+                       ibmMvsLinkMcastRefCount                                  
+                       ibmMvsAtmOsasfPvcFwdCellBurstSize                        
+                       ibmMvsAtmOsasfPvcBwdCellBurstSize                        
+                       ibmMvsAtmSnaLeBestEffortPeakRate                         
+                       ibmMvsAtmLecMulticastSendAvgRate                         
+                       ibmMvsAtmLecMulticastSendPeakRate                        
+                       ibmMvsTcpConnBytesIn                                     
+                       ibmMvsTcpConnBytesOut                                    
+                       ibmMvsTcpConnOutBuffered                                 
+                       ibmMvsTcpConnInBuffered                                  
+                       ibmMvsTcpConnMaxSndWnd                                   
+                       ibmMvsTcpConnCongestionWnd                               
+                       ibmMvsTcpConnSSThresh                                    
+                       ibmMvsTcpConnRoundTripTime                               
+                       ibmMvsTcpConnRoundTripVariance                           
+                       ibmMvsTcpConnInitSndSeq                                  
+                       ibmMvsTcpConnInitRcvSeq                                  
+                       ibmMvsTcpConnSendMSS                                     
+                       ibmMvsTcpConnSndWnd                                      
+                       ibmMvsTcpConnRcvBufSize                                  
+                       ibmMvsTcpConnSubtask                                     
+                       ibmMvsTcpConnResourceId                                  
+                       ibmMvsTcpConnDupAcks                                     
+                       ibmMvsUdpSubtask                                         
+                       ibmMvsUdpResourceId                                      
+                       ibmMvsUdpSendLim                                         
+                       ibmMvsUdpRecvLim                                         
+                   - A couple MIB objects were changed from Integer32           
+                     to OCTET STRING (SIZE(1)):                                 
+                       ibmMvsTcpConnTcpTimer                                    
+                       ibmMvsTcpConnTcpSig                                      
+                       ibmMvsTcpConnTcpSel                                      
+                   - Some MIB objects were changed from STATUS of               
+                     current to obsolete:                                       
+                       ibmMvsAtmOsasfChannelVtamid                              
+                       ibmMvsTcpConnActiveOpen                                  
+                       ibmMvsTcpConnPendTcpRecv                                 
+                       ibmMvsTcpConnBackoffCount                                
+                   - Updated description of ibmMvsTcpConnTcpSig                 
+                     MIB object                                                 
+                   - Added values to the DeviceLinkTypes textual                
+                     convention                                                 
+                   - Removed unused definition of ibmAgents                     
+                   - Corrected name of ibmAgentCapabilities to                  
+                     to ibmAgentCaps                                            
+                   - Obsoleted ibmMvsMultipathEnabled                           
+                   - Added ibmMvsMultipathType                                  
+                   - Added ibmMvsTcpConnInSegs                                  
+                   - Added ibmMvsTcpConnOutSegs                                 
+                   - Added ibmTCPIPmvsSystemGroup5                              
+                   - Added ibmTCPIPmvsTcpGroup4                                 
+                   - Added ibmTCPIPmvsAtmSupportGroup3                          
+                   - Added ibmMvsIpForwarding"                                  
+           REVISION "9809160000Z"                                               
+           DESCRIPTION                                                          
+                  "Changes in this revision                                     
+                   - Added ibmMvsLinkChecksumEnabled"                           
+           REVISION "9808260000Z"                                               
+           DESCRIPTION                                                          
+                  "Updated descriptions of following objects:                   
+                   - ibmMvsTcpConnSockOpt                                       
+                   - ibmMvsTcpConnTcpTimer                                      
+                   - ibmMvsTcpConnTcpSig                                        
+                   - ibmMvsTcpConnTcpSel                                        
+                   - ibmMvsTcpConnTcpDet                                        
+                   - ibmMvsTcpConnTcpPol"                                       
+           REVISION "9806030000Z"                                               
+           DESCRIPTION                                                          
+                  "Changes in this revision                                     
+                   - Added ibmTCPIPmvsSystemGroup4                              
+                   - Added ibmMvsPathMtuDscEnabled                              
+                   - Added ibmTCPIPmvsInterfacesGroup3                          
+                   - Added ibmMvsDeviceRouterStatus"                            
+           REVISION "9803050000Z"                                               
+           DESCRIPTION                                                          
+                  "Changes in this revision                                     
+                   - Added copyright                                            
+                   - Changed CONTACT-INFO                                       
+                   - Added ibmTCPIPmvsSystemGroup3                              
+                   - Added ibmTCPIPmvsInterfacesGroup2                          
+                   - Added ibmTCPIPmvsUdpGroup2                                 
+                   - Added ibmMvsTcpMaxReceiveBufferSize                        
+                   - Added ibmMvsMultipathEnabled                               
+                   - Added ibmMvsLinkMcast                                      
+                   - Added ibmMvsLinkMcastRefCount"                             
+        ::= { mvsSNMPagent 2 }                                                  
+                                                                                
+                                                                                
+        ibm OBJECT IDENTIFIER ::= { enterprises 2 }                             
+        ibmProd OBJECT IDENTIFIER ::= { ibm 6 }                                 
+        mvsSNMPagent OBJECT IDENTIFIER ::= { ibmProd 19 }                       
+        ibmAgentCaps OBJECT IDENTIFIER ::= { ibm 11 }                           
+                                                                                
+                                                                                
+ ibmTCPIPmvsMIBTraps     OBJECT IDENTIFIER ::= { ibmTCPIPmvsMIB 0 }             
+ ibmTCPIPmvsAdmin        OBJECT IDENTIFIER ::= { ibmTCPIPmvsMIB 1 }             
+ ibmTCPIPmvsMIBObjects   OBJECT IDENTIFIER ::= { ibmTCPIPmvsMIB 2 }             
+ ibmTCPIPmvsConformance  OBJECT IDENTIFIER ::= { ibmTCPIPmvsMIB 3 }             
+                                                                                
+ --
+ -- Textual Conventions                                                         
+ --
+                                                                                
+     TypeOfService ::= TEXTUAL-CONVENTION                                       
+          DISPLAY-HINT "1a"                                                     
+          STATUS       obsolete                                                 
+          DESCRIPTION                                                           
+           "Definition of Type-of-Service (tos). The TOS facility is            
+            one of the features of the Type of Service octet in the             
+            IP datagram header.  The Type of Service octet consists             
+            of three fields:                                                    
+                                                                                
+                 0     1     2     3     4     5     6     7                    
+              +-----+-----+-----+-----+-----+-----+-----+-----+                 
+              :                 :                       :     :                 
+              :   PRECEDENCE    :          TOS          : MBZ :                 
+              :                 :                       :     :                 
+              +-----+-----+-----+-----+-----+-----+-----+-----+                 
+                                                                                
+            The first field, labeled 'PRECEDENCE' above, is intended            
+            to denote the importance or priority of the datagram.               
+            The second field, labeled 'TOS' above, denotes how the              
+            network should make tradeoffs between throughput, delay,            
+            reliability, and cost.                                              
+                                                                                
+            The last field, labeled 'MBZ' (for 'must be zero') above,           
+            is currently unused.  The originator of a datagram sets             
+            this field zero (unless participating in an Internet                
+            protocol experiment which makes use of that bit).  Routers          
+            and recipients of datagrams ignore the value of this field.         
+            This field is copied fragmentation.                                 
+                                                                                
+            In the past there has been some confusion about the size            
+            of the TOS field.  RFC-791 defined it as a three bit field,         
+            including bits 3-5 in the figure above.  It included bit 6          
+            in the MBZ field.  RFC-1122 added bits 6 and 7 to the TOS           
+            field, eliminating the MBZ field.  RFC-1349 further                 
+            redefined the TOS field to be the four bits shown in the            
+            figure above.                                                       
+                                                                                
+            The semantics of the following TOS field values (expressed          
+            as binary numbers):                                                 
+                                                                                
+               1000   --   minimize delay                                       
+               0100   --   maximize throughput                                  
+               0010   --   maximize reliability                                 
+               0001   --   minimize monetary cost                               
+               0000   --   normal service                                       
+                                                                                
+            Precendence declarations                                            
+                                                                                
+                111   --    network control                                     
+                110   --    internetwork control                                
+                101   --    critic ECP                                          
+                100   --    flash override                                      
+                011   --    flash                                               
+                010   --    immediate                                           
+                001   --    priority                                            
+                000   --    routine                                             
+                                                                                
+            TOS default is 0."                                                  
+          SYNTAX       Integer32                                                
+-- OCTET STRING (SIZE(1))                                                       
+                                                                                
+     DeviceLinkTypes ::= TEXTUAL-CONVENTION                                     
+          DISPLAY-HINT "1a"                                                     
+          STATUS       current                                                  
+          DESCRIPTION                                                           
+           "Defines the various device and link types."                         
+          SYNTAX  INTEGER {                                                     
+                             unknown(0),                                        
+                             lcs(1),                                            
+                             ctc(2),                                            
+                             claw(3),                                           
+                             cdlc(4),                                           
+                             atm(5),                                            
+                             x25npsi(6),                                        
+                             vipa(7),                                           
+                             loopback(8),                                       
+                             hch(9),                                            
+                             ethernet(10),                                      
+                             t8023(11),                                         
+                             etheror8023(12),                                   
+                             ibmtr(13),                                         
+                             fddi(14),                                          
+                             ip(15),                                            
+                             iucv(16),                                          
+                             stack(17),                                         
+                             mpcptp(18),                                        
+                             snalu0(19),                                        
+                             snalu62(20),                                       
+                             mpcipa(21),                                        
+                             ipaqenet(22),                                      
+                             mpcosa(24),                                        
+                             osafddi(25),                                       
+                             osaenet(26),                                       
+                             ipaqtr(27),                                        
+                             ipaqidio(28)                                       
+                           }                                                    
+                                                                                
+ --
+ -- Define the groups of objects within the MIBObjects subtree                  
+ --
+                                                                                
+ ibmRemotePingGroup OBJECT IDENTIFIER ::= { ibmTCPIPmvsMIBObjects 1 }           
+ -- This group of objects provides the remote ping function for                 
+ -- release OS/390 TCP/IP OpenEdition and later releases.                       
+                                                                                
+ ibmTcpipMvsSystem OBJECT IDENTIFIER                                            
+          ::= { ibmTCPIPmvsMIBObjects 2 }                                       
+ -- This group defines various global controls or                               
+ -- system parameters/settings.                                                 
+                                                                                
+ ibmTcpipMvsInterfaceGroup OBJECT IDENTIFIER                                    
+          ::= { ibmTCPIPmvsMIBObjects 3 }                                       
+                                                                                
+ ibmTcpipMvsPortGroup OBJECT IDENTIFIER                                         
+          ::= { ibmTCPIPmvsMIBObjects 4 }                                       
+                                                                                
+ ibmTcpipMvsRouteGroup OBJECT IDENTIFIER                                        
+          ::= { ibmTCPIPmvsMIBObjects 5 }                                       
+                                                                                
+ ibmTcpipMvsAtmGroup OBJECT IDENTIFIER                                          
+          ::= { ibmTCPIPmvsMIBObjects 6 }                                       
+                                                                                
+ ibmTcpipMvsTcpGroup OBJECT IDENTIFIER                                          
+          ::= { ibmTCPIPmvsMIBObjects 7 }                                       
+                                                                                
+ ibmTcpipMvsUdpGroup OBJECT IDENTIFIER                                          
+          ::= { ibmTCPIPmvsMIBObjects 8 }                                       
+                                                                                
+ ibmTcpipMvsIpGroup  OBJECT IDENTIFIER                                          
+          ::= { ibmTCPIPmvsMIBObjects 9 }                                       
+                                                                                
+ ibmTcpipMvsOsaExpGroup OBJECT IDENTIFIER                                       
+          ::= { ibmTCPIPmvsMIBObjects 10 }                                      
+                                                                                
+ ibmTcpipMvsDVIPAGroup OBJECT IDENTIFIER                                        
+          ::= { ibmTCPIPmvsMIBObjects 11 }                                      
+                                                                                
+                                                                                
+ --                                                                             
+ --     This object is obsolete, don't use it}                                  
+ --                                                                             
+        ibmSNMPRemPing OBJECT-TYPE                                              
+           SYNTAX  Integer32                                                    
+           MAX-ACCESS  read-only                                                
+           STATUS  obsolete                                                     
+           DESCRIPTION                                                          
+                 "The number of milliseconds it takes for an icmp               
+                  echo request to respond.  ibmSNMPRemPing is -1 if             
+                  there is an internal error, -2 if the echo request            
+                  timed out, -4 if the packet size is invalid,                  
+                  -5 if the timeout is invalid, -6 if                           
+                  the IP address was not valid and -7 if the                    
+                  format of the MIB instance is not valid.                      
+                    To request the icmp response time for ip                    
+                  address a.b.c.d with a timeout of e and a packet              
+                  size of f, send an snmp get request for                       
+                  ibmSNMPRemPing.f.e.a.b.c.d.  For example,                     
+                  suppose one wanted to find out the number of                  
+                  milliseconds it took to ping address 9.67.30.4,               
+                  with a timeout of 8 seconds, and a packet size of             
+                  94 bytes.  Accordingly,                                       
+                  ibmSNMPRemPing.94.8.9.67.30.4 would identify the              
+                  number of milliseconds."                                      
+        REFERENCE                                                               
+                 "Refer to the IBM Communications Server:                       
+                  IP User's Guide for an explanation of the                     
+                  remote ping function."                                        
+        ::= { mvsSNMPagent 1 }                                                  
+                                                                                
+ --
+ -- ibmRemotePingGroup                                                          
+ --
+                                                                                
+        --                                                                      
+        -- Definition of the remote ping table for use in requesting            
+        -- the ping time between two TCP/IP hosts.                              
+        --                                                                      
+        ibmRemotePingTable OBJECT-TYPE                                          
+        SYNTAX SEQUENCE OF IbmRemotePingEntry                                   
+        MAX-ACCESS not-accessible                                               
+        STATUS current                                                          
+        DESCRIPTION                                                             
+           "Defines the a remote ping table in order to use                     
+            the various parameters as indeces into the table."                  
+        ::= { ibmRemotePingGroup 1 }                                            
+                                                                                
+        ibmRemotePingEntry OBJECT-TYPE                                          
+        SYNTAX IbmRemotePingEntry                                               
+        MAX-ACCESS not-accessible                                               
+        STATUS current                                                          
+        DESCRIPTION                                                             
+           "Defines an entry in the ibmRemotePingTable. This table              
+            does not actual exist, but is used to faciliate passing             
+            the remote ping parameters."                                        
+        INDEX { ibmMvsRPingPacketSize, ibmMvsRPingTimeOut,                      
+                ibmMvsRPingHostAddress }                                        
+        ::= { ibmRemotePingTable 1 }                                            
+                                                                                
+        IbmRemotePingEntry ::=                                                  
+          SEQUENCE                                                              
+          {                                                                     
+          ibmMvsRPingPacketSize    Integer32,                                   
+          ibmMvsRPingTimeOut       Integer32,                                   
+          ibmMvsRPingHostAddress   IpAddress,                                   
+          ibmMvsRPingResponseTime  Integer32                                    
+          }                                                                     
+                                                                                
+        ibmMvsRPingPacketSize OBJECT-TYPE                                       
+        SYNTAX Integer32                                                        
+        MAX-ACCESS not-accessible                                               
+        STATUS current                                                          
+        DESCRIPTION                                                             
+           "Specifies the packet size in octets of the PING request.            
+            Valid values for packet size are 0 or from 16 to 4096."             
+        ::= { ibmRemotePingEntry 1 }                                            
+                                                                                
+        ibmMvsRPingTimeOut OBJECT-TYPE                                          
+        SYNTAX Integer32                                                        
+        MAX-ACCESS not-accessible                                               
+        STATUS current                                                          
+        DESCRIPTION                                                             
+           "Specifies the time-out value, in seconds, for the actual            
+            PING request made by the remote host. Valid values for              
+            time out are 0 or 3 to 15 seconds."                                 
+        ::= { ibmRemotePingEntry 2 }                                            
+                                                                                
+        ibmMvsRPingHostAddress OBJECT-TYPE                                      
+        SYNTAX IpAddress                                                        
+        MAX-ACCESS not-accessible                                               
+        STATUS current                                                          
+        DESCRIPTION                                                             
+           "Specifies the host address used on by PING request by               
+            the remote host. The host address specified is                      
+            required to be an ipAddress."                                       
+        ::= { ibmRemotePingEntry 3 }                                            
+                                                                                
+        ibmMvsRPingResponseTime OBJECT-TYPE                                     
+        SYNTAX Integer32                                                        
+        MAX-ACCESS read-only                                                    
+        STATUS current                                                          
+        DESCRIPTION                                                             
+           "The result of the PING request made by the remote host:             
+            >0   Round-trip response time in milliseconds.                      
+            -1   Internal error.                                                
+            -2   ICMP echo request timed out.                                   
+            -4   Incorrect packet size.                                         
+            -5   Incorrect Time-out.                                            
+            -6   Unknown destination address.                                   
+            -7   Incorrect MIB instance format. The generic                     
+                 noSuchInstance SNMP error could also occur if the              
+                 instance specified is incorrect."                              
+        ::= { ibmRemotePingEntry 4 }                                            
+                                                                                
+ --
+ -- ibmTcpipMvsSystemGroup7                                                     
+ --
+                                                                                
+     --                                                                         
+     --         IBM TCPIP MVS System Group                                      
+     --                                                                         
+     --  Provides specific information and control for the                      
+     --  IBM TCP/IP MVS Product. All simple objects are                         
+     --  grouped within this object.                                            
+     --                                                                         
+                                                                                
+     ibmMvsSubagentCacheTime OBJECT-TYPE                                        
+     SYNTAX Integer32 (0 .. 3600)                                               
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Specifies the amount of time to wait for re-retrieval               
+            of specific MIB data from target. A value of 0                      
+            implies that every GET or GET-NEXT request should                   
+            result in the re-retrieval of the needed data. Maximum              
+            amount of time to cache is 1 hour (3600 seconds)."                  
+     DEFVAL { 30 }                                                              
+     ::= { ibmTcpipMvsSystem 1 }                                                
+                                                                                
+     ibmMvsIgnoreRedirect OBJECT-TYPE                                           
+     SYNTAX INTEGER { process(0), ignore(1) }                                   
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "IP Layer attribute, default of process redirects.                   
+            current stack: IGNOREREDIRECT parm on                               
+            ASSORTEDPARMS statement"                                            
+     DEFVAL { process }                                                         
+     ::= { ibmTcpipMvsSystem 2 }                                                
+                                                                                
+     ibmMvsArpCacheTimeout OBJECT-TYPE                                          
+     SYNTAX Integer32 (60 .. 86400)                                             
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "IF Layer attribute. ARP cache timeout - ARPAGE statement;           
+            default= 1200 seconds; 60 <= ARPAGE <= 86400 (24 hours).            
+            current stack: ARPAGE statement; default=                           
+            20 minutes (1200 seconds). The value of this object is              
+            expressed in seconds."                                              
+     DEFVAL { 1200 }                                                            
+     ::= { ibmTcpipMvsSystem 3 }                                                
+                                                                                
+     ibmMvsTcpKeepAliveTimer OBJECT-TYPE                                        
+     SYNTAX Integer32 (0..35791)                                                
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "TCP Keepalive timer, expressed in minutes.                          
+            A value of 0 deactivates the timer."                                
+     DEFVAL { 120 }                                                             
+     ::= { ibmTcpipMvsSystem 4 }                                                
+                                                                                
+     ibmMvsTcpReceiveBufferSize OBJECT-TYPE                                     
+     SYNTAX Integer32 (256..524288)                                             
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "TCP Receive buffer size, expressed in bytes."                       
+     DEFVAL { 16384 }                                                           
+     ::= { ibmTcpipMvsSystem 5 }                                                
+                                                                                
+     ibmMvsTcpSendBufferSize OBJECT-TYPE                                        
+     SYNTAX Integer32 (256..262144)                                             
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "TCP Send buffer size, expressed in bytes."                          
+     DEFVAL { 16384 }                                                           
+     ::= { ibmTcpipMvsSystem 6 }                                                
+                                                                                
+     ibmMvsUdpChecksum OBJECT-TYPE                                              
+     SYNTAX INTEGER { off(0), on(1) }                                           
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "UDP checksum - on or off"                                           
+     DEFVAL  {  on }                                                            
+     ::= { ibmTcpipMvsSystem 7 }                                                
+                                                                                
+     ibmMvsIplDateAndTime OBJECT-TYPE                                           
+     SYNTAX DateAndTime                                                         
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The date and time that this TCP/IP instance was                     
+            started. sysUpTime provides the time from when                      
+            the SNMP Agent was started, not corresponding TCP/IP                
+            instance."                                                          
+     ::= { ibmTcpipMvsSystem 8 }                                                
+                                                                                
+     ibmMvsNoUdpQueueLimit OBJECT-TYPE                                          
+     SYNTAX INTEGER { queueLimit(0), noQueueLimit(1) }                          
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates if the UDP queue limit of 163,840 bytes                   
+            of UDP data per socket is in effect or not.                         
+            163,840 is equal to 8K times 20 datagrams. This limit               
+            is based on the total number of bytes, not datagrams."              
+     DEFVAL { queueLimit }                                                      
+     ::= { ibmTcpipMvsSystem 9 }                                                
+                                                                                
+     ibmMvsSoMaxConn OBJECT-TYPE                                                
+     SYNTAX Integer32 (1..2147483647)                                           
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Maximum number of socket connections."                              
+     DEFVAL { 10 }                                                              
+     ::= { ibmTcpipMvsSystem 10 }                                               
+                                                                                
+     ibmMvsTcpipProcname OBJECT-TYPE                                            
+     SYNTAX DisplayString (SIZE(1..8))                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "MVS Procname of this TCP/IP instance."                              
+     ::= { ibmTcpipMvsSystem 11 }                                               
+                                                                                
+     ibmMvsTcpipAsid OBJECT-TYPE                                                
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "MVS Address Space  ID of this TCP/IP instance."                     
+     ::= { ibmTcpipMvsSystem 12 }                                               
+                                                                                
+     ibmMvsSourceVipaEnabled  OBJECT-TYPE                                       
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates if set to true(1) that SOURCEVIPA support                 
+            is enabled. This object can be changed via                          
+            the ASSORTEDPARMS TCP/IP Profile statement."                        
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 13 }                                               
+                                                                                
+     ibmMvsOsasfSysplexName OBJECT-TYPE                                         
+     SYNTAX DisplayString (SIZE(0..8))                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Sysplex name, if unknown the value of the zero length               
+            string"                                                             
+     ::= { ibmTcpipMvsSystem 14 }                                               
+                                                                                
+     ibmMvsOsasfHostName OBJECT-TYPE                                            
+     SYNTAX DisplayString (SIZE(0..8))                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "OSASF Host Name, if unknown the value of the zero length            
+            string"                                                             
+     ::= { ibmTcpipMvsSystem 15 }                                               
+                                                                                
+     ibmMvsOsasfProductVersion OBJECT-TYPE                                      
+     SYNTAX DisplayString (SIZE(0..8))                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "version/release of product, if unknown the value of the             
+            zero length string"                                                 
+     ::= { ibmTcpipMvsSystem 16 }                                               
+                                                                                
+     ibmMvsPrimaryInterfaceIfIndex OBJECT-TYPE                                  
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The ifIndex of the designated primary interface.                    
+            A value of zero implies that this option wasn't                     
+            configured."                                                        
+     DEFVAL { 0 }                                                               
+     ::= { ibmTcpipMvsSystem 17 }                                               
+                                                                                
+     ibmMvsIpMaxReassemblySize  OBJECT-TYPE                                     
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The maximum ip reassembly size in units of                          
+            octets."                                                            
+     DEFVAL { 65535 }                                                           
+     ::= { ibmTcpipMvsSystem 18 }                                               
+                                                                                
+     ibmMvsTcpRestrictLowPorts  OBJECT-TYPE                                     
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates if TCP low ports are restricted to                        
+            authorized servers/socket applications."                            
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 19 }                                               
+                                                                                
+     ibmMvsUdpRestrictLowPorts  OBJECT-TYPE                                     
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates if UDP low ports are restricted to                        
+            authorized servers/socket applications."                            
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 20 }                                               
+                                                                                
+     ibmMvsUdpSendBufferSize  OBJECT-TYPE                                       
+     SYNTAX Integer32 (1..65535)                                                
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The default UDP send buffer size."                                  
+     DEFVAL { 65535 }                                                           
+     ::= { ibmTcpipMvsSystem 21 }                                               
+                                                                                
+     ibmMvsUdpRecvBufferSize  OBJECT-TYPE                                       
+     SYNTAX Integer32 (1..65535)                                                
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The default UDP receive buffer size."                               
+     DEFVAL { 65535 }                                                           
+     ::= { ibmTcpipMvsSystem 22 }                                               
+                                                                                
+     ibmMvsTcpipStatisticsEnabled  OBJECT-TYPE                                  
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates if set to true(1) that the generation                     
+            of tcp/ip statistics is enabled. Statistics if                      
+            enabled will be recorded at the SMF interval                        
+            via SMF record subtype 5."                                          
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 23 }                                               
+                                                                                
+     ibmMvsFirewallEnabled  OBJECT-TYPE                                         
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates if set to true(1) that firewall support                   
+            is enabled. This object can be changed via                          
+            the IPCONFIG TCP/IP Profile statement."                             
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 24 }                                               
+                                                                                
+     ibmMvsMaximumRetransmitTime OBJECT-TYPE                                    
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Used in the TCP/IP re-transmission time-out calculation             
+            to determine how long to wait for an acknowledgement                
+            before resending a packet. Expressed as a integer in                
+            units of 100th of a second."                                        
+     DEFVAL { 120000 }                                                          
+     ::= { ibmTcpipMvsSystem 25 }                                               
+                                                                                
+     ibmMvsMinimumRetransmitTime OBJECT-TYPE                                    
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Used in the TCP/IP re-transmission time-out calculation             
+            to determine how long to wait for an acknowledgement                
+            before resending a packet. Expressed as a integer in                
+            units of 100th of a second."                                        
+     DEFVAL { 500 }                                                             
+     ::= { ibmTcpipMvsSystem 26 }                                               
+                                                                                
+     ibmMvsRoundTripGain OBJECT-TYPE                                            
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Used in the TCP/IP re-transmission time-out calculation             
+            to determine how long to wait for an acknowledgement                
+            before resending a packet. Expressed as a integer in                
+            units of .0001."                                                    
+     DEFVAL { 125 }                                                             
+     ::= { ibmTcpipMvsSystem 27 }                                               
+                                                                                
+     ibmMvsVarianceGain OBJECT-TYPE                                             
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Used in the TCP/IP re-transmission time-out calculation             
+            to determine how long to wait for an acknowledgement                
+            before resending a packet. Expressed as a integer in                
+            units of .0001."                                                    
+     DEFVAL { 250 }                                                             
+     ::= { ibmTcpipMvsSystem 28 }                                               
+                                                                                
+     ibmMvsVarianceMultiplier OBJECT-TYPE                                       
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Used in the TCP/IP re-transmission time-out calculation             
+            to determine how long to wait for an acknowledgement                
+            before resending a packet. Expressed as a integer in                
+            units of .0001."                                                    
+     DEFVAL { 2000 }                                                            
+     ::= { ibmTcpipMvsSystem 29 }                                               
+                                                                                
+     ibmMvsSendGarbageEnabled OBJECT-TYPE                                       
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "If true(1) indicates that the TCP option SENDGARBAGE                
+            is enabled."                                                        
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 30 }                                               
+                                                                                
+     ibmMvsTcpMaxReceiveBufferSize OBJECT-TYPE                                  
+     SYNTAX Integer32 (256..524288)                                             
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "TCP Maximum Receive buffer size, expressed in bytes."               
+     DEFVAL { 262144 }                                                          
+     ::= { ibmTcpipMvsSystem 31 }                                               
+                                                                                
+     ibmMvsMultipathEnabled OBJECT-TYPE                                         
+     SYNTAX      TruthValue                                                     
+     MAX-ACCESS  read-write                                                     
+     STATUS obsolete                                                            
+     DESCRIPTION                                                                
+           "If true(1) indicates that the MULTIPATH IP option                   
+            is enabled.  If false(2) indicates that the MULTIPATH               
+            IP option is disabled.                                              
+            This object is obsolete.  It has been replaced by the               
+            ibmMvsMultipathType object."                                        
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 32 }                                               
+                                                                                
+     ibmMvsPathMtuDscEnabled OBJECT-TYPE                                        
+     SYNTAX      TruthValue                                                     
+     MAX-ACCESS  read-write                                                     
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "If true(1) indicates that the PATHMTUDISCOVERY IP option            
+            is enabled.  If false(2) indicates that the                         
+            PATHMTUDISCOVERY IP option is disabled."                            
+     DEFVAL { false }                                                           
+     ::= { ibmTcpipMvsSystem 33 }                                               
+                                                                                
+     ibmMvsMultipathType    OBJECT-TYPE                                         
+     SYNTAX  INTEGER {                                                          
+                        nomultipath(0),                                         
+                        perconnection(2),                                       
+                        perpacket(3)                                            
+                     }                                                          
+     MAX-ACCESS  read-write                                                     
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The type of Multipath processing currently                          
+            active.  The types are defined under the MULTIPATH                  
+            parameter on the IPCONFIG Profile statement."                       
+     DEFVAL { nomultipath }                                                     
+     ::= { ibmTcpipMvsSystem 34 }                                               
+                                                                                
+     ibmMvsIpForwarding     OBJECT-TYPE                                         
+     SYNTAX  INTEGER {                                                          
+                        notForwarding(1),                                       
+                        forwardingNoMultipath(2),                               
+                        forwardingMultipathPkt(3)                               
+                     }                                                          
+     MAX-ACCESS  read-write                                                     
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The indication of whether this entity is acting as an IP            
+            router in respect to the forwarding of datagrams received           
+            by, but not addressed to, this entity.  If this entity is           
+            acting as a router, this object also indicates what type            
+            of forwarding is in effect.  The value of this object               
+            is originally determined by the TCP/IP Profile                      
+            ASSORTEDPARMS or IPCONFIG statements.  A value of                   
+            notForwarding(1) indicates that this entity is not                  
+            forwarding datagrams.  A value of forwardingNoMultipath(2)          
+            indicates that this entity is forwarding datagrams using            
+            the first available route.  A value of                              
+            forwardingMultipathPkt(3) indicates that this entity,               
+            when forwarding datagrams, will select a route on a                 
+            round-robin basis from a multipath routing list.                    
+               This object is related to the ipForwarding object                
+            from RFC2011.  If ipForwarding is set to notForwarding,             
+            this object will also be set to notForwarding.  If                  
+            ipForwarding is set to forwarding, this object will be              
+            set to forwardingNoMultipath.  If the value of this MIB             
+            object is changed, the value of ipForwarding will be                
+            changed accordingly."                                               
+     DEFVAL { forwardingNoMultipath }                                           
+     ::= { ibmTcpipMvsSystem 35 }                                               
+                                                                                
+     ibmMvsDevRetryDuration OBJECT-TYPE                                         
+     SYNTAX Unsigned32 (0..4294967295)                                          
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Specifies the duration of the retry period for a failed             
+            device. TCP/IP will perform reactivation attempts at 30             
+            second intervals during this retry period. The default              
+            duration is 90 seconds. A specification of 0 generates              
+            an infinite recovery period, meaning reactivation                   
+            attempts will be performed until the device is either               
+            successfully reactivated, or manually stopped.                      
+            The value of this object is originally determined by                
+            the DEVRETRYDURATION parameter on the IPCONFIG Profile              
+            statement."                                                         
+     DEFVAL { 90 }                                                              
+     ::= { ibmTcpipMvsSystem 36 }                                               
+                                                                                
+     ibmMvsTcpFinwait2Time  OBJECT-TYPE                                         
+     SYNTAX Integer32 (60..3600)                                                
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The number of seconds a TCP connection should remain in the         
+            FINWAIT2 state. When this timer expires, it is reset to             
+            75 seconds.  When it expires a second time the                      
+            connection is dropped."                                             
+     DEFVAL { 600 }                                                             
+     ::= { ibmTcpipMvsSystem 37 }                                               
+                                                                                
+     ibmMvsTcpTimeStamp     OBJECT-TYPE                                         
+     SYNTAX     TruthValue                                                      
+     MAX-ACCESS read-write                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "If true(1), indicates that the TCPTIMESTAMP option was              
+            specified (or defaulted to) on the TCPCONFIG Profile                
+            statement. For active connections (TCP/IP initiates the             
+            connection) a TCP timestamp option will be sent.  For               
+            passive connections (TCP/IP receives a connect request)             
+            TCP/IP will send a SYN-ACK with its own TCP timestamp               
+            option.                                                             
+            If false(2), indicates that the NOTCPTIMESTAMP                      
+            option was specified on the TCPCONFIG Profile statement.            
+            TCP/IP will not participate in TCP timestamp negotiations           
+            during connection setup or at any future time in the                
+            life of the connection."                                            
+     DEFVAL { true }                                                            
+     ::= { ibmTcpipMvsSystem 38 }                                               
+                                                                                
+     ibmMvsTcpipSubagentVersion    OBJECT-TYPE                                  
+     SYNTAX  INTEGER {                                                          
+                        v1r2(1)                                                 
+                     }                                                          
+     MAX-ACCESS  read-only                                                      
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "The version/release of the TCP/IP Subagent.  The actual             
+            product names associated with the values of this object             
+            are:                                                                
+               v1r2(1)    -  z/OS V1R2 Communications Server"                   
+     ::= { ibmTcpipMvsSystem 39 }                                               
+                                                                                
+ --
+ -- ibmTcpipMvsInterfacesGroup5                                                 
+ --
+                                                                                
+     --                                                                         
+     --         IBM TCPIP MVS Device Table                                      
+     --                                                                         
+     ibmTcpipMvsDeviceTable OBJECT-TYPE                                         
+     SYNTAX SEQUENCE OF IbmTcpipMvsDeviceEntry                                  
+     MAX-ACCESS not-accessible                                                  
+     STATUS current                                                             
+     DESCRIPTION                                                                
+          "Defines the device definition known to an IBM MVS                    
+           TCP/IP system. A virtual interface entry exists for                  
+           every entry in this table."                                          
+     ::= { ibmTcpipMvsInterfaceGroup 1 }                                        
+                                                                                
+     ibmTcpipMvsDeviceEntry OBJECT-TYPE                                         
+     SYNTAX IbmTcpipMvsDeviceEntry                                              
+     MAX-ACCESS not-accessible                                                  
+     STATUS current                                                             
+     DESCRIPTION                                                                
+          "Descibes a particular device definition"                             
+     INDEX { ifIndex }                                                          
+     ::= { ibmTcpipMvsDeviceTable 1 }                                           
+                                                                                
+     IbmTcpipMvsDeviceEntry ::=                                                 
+          SEQUENCE                                                              
+          {                                                                     
+          ibmMvsDeviceType                 DeviceLinkTypes,                     
+          ibmMvsDeviceBaseNumber           OCTET STRING,                        
+          ibmMvsDeviceIoBufferSize         Integer32,                           
+          ibmMvsDeviceAutoRestart          INTEGER,                             
+          ibmMvsDeviceNetmanEnabled        Integer32,                           
+          ibmMvsDeviceHostClawName         DisplayString,                       
+          ibmMvsDeviceWorkstationClawName  DisplayString,                       
+          ibmMvsDeviceReadBuffers          Integer32,                           
+          ibmMvsDeviceReadSize             Integer32,                           
+          ibmMvsDeviceWriteBuffers         Integer32,                           
+          ibmMvsDeviceWriteSize            Integer32,                           
+          ibmMvsDeviceProcname             DisplayString,                       
+          ibmMvsDeviceIncomingSvcEnabled   INTEGER,                             
+          ibmMvsDeviceLuName               DisplayString,                       
+          ibmMvsDeviceRouterStatus         Integer32,                           
+          ibmMvsDeviceActualRouterStatus   Integer32,                           
+          ibmMvsDeviceConfigPackingMode    Integer32,                           
+          ibmMvsDeviceActualPackingMode    Integer32                            
+          }                                                                     
+                                                                                
+     ibmMvsDeviceType OBJECT-TYPE                                               
+     SYNTAX DeviceLinkTypes                                                     
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+           "Indicates the device type."                                         
+     ::= { ibmTcpipMvsDeviceEntry 1 }                                           
+                                                                                
+     ibmMvsDeviceBaseNumber OBJECT-TYPE                                         
+     SYNTAX OCTET STRING (SIZE(2))                                              
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+          "If this entry is for a CTC, HCH or Vipa device then this             
+           object represents its base device number.  For an LCS                
+           device this object represents the lcs address.  For a CLAW           
+           device this object represents the device number of the               
+           RS/6000 device.  For a CDLC device this object represents            
+           the device number.  A value of 0 implies that this object            
+           is not valid for the associated device table entry."                 
+     ::= { ibmTcpipMvsDeviceEntry 2 }                                           
+                                                                                
+     ibmMvsDeviceIoBufferSize OBJECT-TYPE                                       
+     SYNTAX Integer32 (32768 .. 65535)                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+         "The I/O buffersize attribute for this device definition.              
+           This is only value for a CTC Device. A reported value                
+           of -1 implies that the corresponding device doesn't                  
+            not support this attribute."                                        
+     DEFVAL { 32768 }                                                           
+     ::= { ibmTcpipMvsDeviceEntry 3 }                                           
+                                                                                
+     ibmMvsDeviceAutoRestart  OBJECT-TYPE                                       
+     SYNTAX INTEGER { false(0), true(1) }                                       
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+        "A value of true indicates that this device was defined                 
+         as autorestartable. False indicates that it was not."                  
+     ::= { ibmTcpipMvsDeviceEntry 4 }                                           
+                                                                                
+     ibmMvsDeviceNetmanEnabled OBJECT-TYPE                                      
+     SYNTAX Integer32                                                           
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+        "A value of 1 indicates that this is an LCS device that                 
+         was defined to support the 3172 ICP MIB. A value of 0                  
+         indicates that this is an LCS device that was not defined              
+         to support the 3172 ICP MIB. A reported value of                       
+         -1 implies that this object is invalid for the                         
+         corresponding device table entry."                                     
+     DEFVAL { -1 }                                                              
+     ::= { ibmTcpipMvsDeviceEntry 5 }                                           
+                                                                                
+     ibmMvsDeviceHostClawName OBJECT-TYPE                                       
+     SYNTAX DisplayString (SIZE(0..8))                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                                             
+     DESCRIPTION                                                                
+        "A non NULL OCTET STRING implies that this is the Host Claw             
+         Name for a CLAW Device definition."                                    
+     ::= { ibmTcpipMvsDeviceEntry 6 }                                           
+                                                                                
+     ibmMvsDeviceWorkstationClawName  OBJECT-TYPE                               
+     SYNTAX DisplayString (SIZE(0..8))                                          
+     MAX-ACCESS read-only                                                       
+     STATUS current                                    

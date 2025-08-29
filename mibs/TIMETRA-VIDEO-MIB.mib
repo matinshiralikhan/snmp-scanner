@@ -1,0 +1,3462 @@
+TIMETRA-VIDEO-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+   MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+   Unsigned32, Counter32, Counter64, Gauge32
+       FROM SNMPv2-SMI
+
+   MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+       FROM SNMPv2-CONF
+
+   RowStatus, TimeStamp, TruthValue, TEXTUAL-CONVENTION, DateAndTime
+       FROM SNMPv2-TC
+
+   InetAddress, InetAddressType, InetAddressPrefixLength, InetPortNumber
+       FROM INET-ADDRESS-MIB
+
+   timetraSRMIBModules, tmnxSRObjs, tmnxSRConfs, 
+   tmnxSRNotifyPrefix
+       FROM TIMETRA-GLOBAL-MIB
+
+   TItemDescription, TmnxVdoGrpId, TmnxVdoGrpIdIndex, InterfaceIndex,
+   TmnxAdminState, TmnxOperState, TNamedItem, TmnxVdoOutputFormat, 
+   TSapIngressPolicyID, TSapEgressPolicyID, TmnxServId, TmnxStrSapId,
+   TmnxVdoFccServerMode, TmnxVdoIfName, TCpmProtPolicyID, TmnxEnabledDisabled,
+   TmnxVdoStatInt, TmnxVdoAnalyzerAlarmStates, TNamedItemOrEmpty, 
+   TmnxVdoAnalyzerAlarm
+       FROM TIMETRA-TC-MIB
+
+   tmnxChassisIndex, tmnxCardSlotNum, tmnxMDASlotNum
+       FROM TIMETRA-CHASSIS-MIB
+
+   svcId                                       
+       FROM TIMETRA-SERV-MIB
+
+   TmnxMcPathVdoBufferSize, TmnxMcPathVdoChlType
+       FROM TIMETRA-MCAST-PATH-MGMT-MIB
+
+   TIPFilterID, TMACFilterID
+       FROM TIMETRA-FILTER-MIB
+   ;
+
+timetraVideoMIBModule    MODULE-IDENTITY
+    LAST-UPDATED "201102010000Z"
+    ORGANIZATION "Alcatel-Lucent"
+    CONTACT-INFO
+        "Alcatel-Lucent SROS Support
+         Web: http://support.alcatel-lucent.com"
+    DESCRIPTION
+    "This document is the SNMP MIB module to manage and provision
+    the video-related features including Fast Channel Change (FCC),
+    Reliable Delivery (RD) and Ad Insert (ADI) for the Alcatel-Lucent SROS 
+    device.
+
+    Copyright 2008-2011 Alcatel-Lucent. All rights reserved.
+    Reproduction of this document is authorized on the condition that
+    the foregoing copyright notice is included.
+
+    This SNMP MIB module (Specification) embodies Alcatel-Lucent's
+    proprietary intellectual property. Alcatel-Lucent retains all title and
+    ownership in the Specification, including any revisions.
+
+    Alcatel-Lucent grants all interested parties a non-exclusive
+    license to use and distribute an unmodified copy of this
+    Specification in connection with management of Alcatel-Lucent products,
+    and without fee, provided this copyright notice and license appear
+    on all copies.
+
+    This Specification is supplied 'as is', and Alcatel-Lucent
+    makes no warranty, either express or implied, as to the use,
+    operation, condition, or performance of the Specification."
+
+--
+--  Revision History
+--
+    REVISION        "1102010000Z"
+    DESCRIPTION     "Rev 9.0                1 Feb 2011 00:00
+                     9.0 release of the TIMETRA-VIDEO-MIB.mib."
+
+    REVISION        "0902280000Z"
+    DESCRIPTION     "Rev 7.0                28 Feb 2009 00:00
+                     7.0 release of the TIMETRA-VIDEO-MIB.mib."
+
+    REVISION        "0807250000Z"
+    DESCRIPTION     "Rev 0.1            15 July 2008 00:00
+                     Initial version of the TIMETRA-VIDEO-MIB."
+
+    ::= { timetraSRMIBModules 61 }
+
+-- ----------------------------------------------------------------------------
+--  Alcatel-Lucent SROS series VIDEO MIB structure
+-- ----------------------------------------------------------------------------
+tmnxVdo                      OBJECT IDENTIFIER ::= { tmnxSRObjs 61 }
+    tmnxVdoObjs              OBJECT IDENTIFIER ::= { tmnxVdo 1 }
+    tmnxVdoGlobalObjs        OBJECT IDENTIFIER ::= { tmnxVdo 2 }
+    tmnxVdoNotificationObjs  OBJECT IDENTIFIER ::= { tmnxVdo 3 }
+
+tmnxVdoConformance           OBJECT IDENTIFIER ::= { tmnxSRConfs 61 }
+    tmnxVdoCompliances       OBJECT IDENTIFIER ::= { tmnxVdoConformance 1 }
+    tmnxVdoGroups            OBJECT IDENTIFIER ::= { tmnxVdoConformance 2 }
+
+tmnxVdoNotifyPrefix          OBJECT IDENTIFIER ::= { tmnxSRNotifyPrefix 61 }
+    tmnxVdoNotifications     OBJECT IDENTIFIER ::= { tmnxVdoNotifyPrefix 0 }
+
+--
+-- Textual Conventions
+--
+
+TmnxVdoPIDType ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "TmnxVdoPIDType is an enumerated integer whose value indicates the 
+         type of stream carried by this PID.
+
+         other  (0) - Unspecified stream type
+         audio  (1) - audio stream
+         video  (2) - video stream
+         data   (3) - data stream
+         ca     (4) - conditional access stream
+         scte35 (5) - Society of Cable Telecommunications
+                      Engineers 35 stream
+         pat    (6) - program association table
+         pcr    (7) - program clock reference
+         pmt    (8) - program map table."
+    SYNTAX      INTEGER {
+                         other  (0),
+                         audio  (1),
+                         video  (2),
+                         data   (3),
+                         ca     (4),
+                         scte35 (5),
+                         pat    (6),
+                         pcr    (7),
+                         pmt    (8)
+                    }
+
+TmnxVdoPTS ::= TEXTUAL-CONVENTION
+        STATUS     current
+        DESCRIPTION
+            "The data type describes the Presentation Timestamp (PTS) which            
+             indicates the time of presentation in the system decoder of a 
+             presentation unit of an elementary stream. The value of PTS is 
+             measured in units of 90-KHz clock periods.
+
+             Format of PTS is a 33-bit string, left bit first, where left is 
+             the order in which bit strings are written in 13818-1 
+             International Standard. The most significant 7 bits will be padded 
+             with zeroes."
+        REFERENCE  "ISO/IEC 13818-1:2000(E), Section 2.2.6"
+        SYNTAX     OCTET STRING (SIZE (5))
+
+TmnxMDILossRate ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION
+            "TmnxMDILossRate is an octet string encoding of Media Delivery Index 
+             (MDI) loss rate that is represented as an 64-bit unsigned 
+             fixed-point number. The integer part is in the first 32 bits and 
+             the fraction part is in the last 32 bits."
+        REFERENCE "RFC-4445, April 2006, Section 3.2"
+        SYNTAX     OCTET STRING (SIZE (8))
+
+-- --------------------------
+--  Mib objects
+-- --------------------------
+
+--
+--  Video Interfaces Table
+--
+
+tmnxVdoIfTableLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfTableLastChanged indicates the
+         sysUpTime at the time of the last modification to
+         tmnxVdoIfTable by adding, deleting an entry or change
+         to a writable object in the table.
+
+         If no changes were made to the table since the last
+         re-initialization of the local network management subsystem,
+         then this object contains a zero value."
+    ::= { tmnxVdoGlobalObjs 1 }
+
+tmnxVdoIfTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxVdoIfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxVdoIfTable has an entry for each video interface configured in
+         the system."
+    ::= { tmnxVdoObjs 1 }
+
+tmnxVdoIfEntry  OBJECT-TYPE
+    SYNTAX      TmnxVdoIfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a video interface in the system. Entries
+         can be created and deleted by the user."
+    INDEX { svcId, 
+            tmnxVdoIfName 
+    }
+    ::= { tmnxVdoIfTable 1 }
+
+TmnxVdoIfEntry ::= SEQUENCE {
+        tmnxVdoIfName                      TmnxVdoIfName,
+        tmnxVdoIfRowStatus                 RowStatus,
+        tmnxVdoIfLastChanged               TimeStamp,
+        tmnxVdoIfAdminState                TmnxAdminState,
+        tmnxVdoIfOperState                 TmnxOperState,
+        tmnxVdoIfVrtrIfIndex               InterfaceIndex,
+        tmnxVdoIfDescription               TItemDescription,
+        tmnxVdoIfVdoGrpId                  TmnxVdoGrpId,
+        tmnxVdoIfIngressQosPolicyId        TSapIngressPolicyID,
+        tmnxVdoIfEgressQosPolicyId         TSapEgressPolicyID,
+        tmnxVdoIfAdi                       TruthValue,
+        tmnxVdoIfRTClientAddrType          InetAddressType,
+        tmnxVdoIfRTClientAddr              InetAddress,
+        tmnxVdoIfGatewayAddrType           InetAddressType,
+        tmnxVdoIfGatewayAddr               InetAddress,
+        tmnxVdoIfMcastSvcId                TmnxServId,
+        tmnxVdoIfIngressIpFilterId         TIPFilterID,
+        tmnxVdoIfIngressMacFilterId        TMACFilterID,
+        tmnxVdoIfEgressIpFilterId          TIPFilterID,
+        tmnxVdoIfEgressMacFilterId         TMACFilterID,
+        tmnxVdoIfScte30ControlAddrType     InetAddressType,
+        tmnxVdoIfScte30ControlAddr         InetAddress,
+        tmnxVdoIfScte30DataAddrType        InetAddressType,
+        tmnxVdoIfScte30DataAddr            InetAddress,
+        tmnxVdoIfSapId                     TmnxStrSapId,
+        tmnxVdoIfMcastProtocol             INTEGER,
+        tmnxVdoIfSessions                  Unsigned32,
+        tmnxVdoIfCpmProtectPolicyId        TCpmProtPolicyID,
+        tmnxVdoIfRTMcastReply              TmnxEnabledDisabled,      
+        tmnxVdoIfRTCount                   Unsigned32,   
+        tmnxVdoIfRTInterval                Unsigned32,   
+        tmnxVdoIfRTHoldTime                Unsigned32,
+        tmnxVdoIfAcctPolicyId              Unsigned32,
+        tmnxVdoIfOutputFormat              TmnxVdoOutputFormat
+    }
+
+tmnxVdoIfName                OBJECT-TYPE 
+    SYNTAX         TmnxVdoIfName
+    MAX-ACCESS     not-accessible
+    STATUS         current
+    DESCRIPTION 
+        "The value of tmnxVdoIfName specifies the unique administrative name 
+         for this video interface. The name must begin with a letter and 
+         is restricted to a maximum length of 29 characters during row creation 
+         using the 'tmnxVdoIfRowStatus' object. The remaining 3 characters are 
+         used internally by the agent to distinguish between user created 
+         video interfaces and agent created video interfaces. The agent created 
+         video interfaces have the same name as the user created 
+         video interfaces but are appended with a suffix of '-S' or '-S2'. These 
+         agent created video interfaces can be viewed using SNMP operations only 
+         in MIB tables that hold video interface statistical values namely - 
+         'tmnxVdoGrpSrcStatTable', 'tmnxVdoPIDTable', 'tmnxVdoGrpSrcVqmTable' 
+         and 'tmnxVdoGrpSrcVqmStatTable'."
+    ::= { tmnxVdoIfEntry 1 }
+
+tmnxVdoIfRowStatus                OBJECT-TYPE
+    SYNTAX         RowStatus
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoIfRowStatus specifies the row status of this row.
+         It is used for creation/deletion of this video interface."
+    ::= { tmnxVdoIfEntry 2 }
+
+tmnxVdoIfLastChanged                OBJECT-TYPE
+    SYNTAX         TimeStamp
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoIfLastChanged indicates the timestamp of last
+         change to this row in tmnxVdoIfTable."
+    ::= { tmnxVdoIfEntry 3 }
+
+tmnxVdoIfAdminState                OBJECT-TYPE
+    SYNTAX         TmnxAdminState
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoIfAdminState specifies the desired administrative
+         state of this video interface."
+    DEFVAL { outOfService }
+    ::= { tmnxVdoIfEntry 4 }
+
+tmnxVdoIfOperState                OBJECT-TYPE
+    SYNTAX         TmnxOperState
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoIfOperState specifies the current operational
+         status of this video interface."
+    ::= { tmnxVdoIfEntry 5 }
+
+tmnxVdoIfVrtrIfIndex         OBJECT-TYPE
+    SYNTAX         InterfaceIndex
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoIfVrtrIfIndex specifies the secondary index in 
+         the TIMETRA-VRTR-MIB::vRtrIfTable corresponding to this video
+         interface. The value of svcId specifies the primary index in the
+         TIMETRA-VRTR-MIB::vRtrIfTable."
+    ::= { tmnxVdoIfEntry 6 }
+               
+tmnxVdoIfDescription                OBJECT-TYPE 
+    SYNTAX         TItemDescription 
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION 
+        "The value of tmnxVdoIfDescription specifies the user provided 
+         description string for this video interface."
+    DEFVAL { ''H }      -- the empty string
+    ::= { tmnxVdoIfEntry 7 }
+        
+tmnxVdoIfVdoGrpId                OBJECT-TYPE 
+    SYNTAX         TmnxVdoGrpId
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION 
+        "The value of tmnxVdoIfVdoGrpId specifies the row index in the 
+         TIMETRA-VIDEO-MIB::tmnxVdoGrpTable for the video group information
+         for this multicast information policy bundle.
+
+         A value '0' indicates that no video-group is assigned to this
+         video interface."
+    DEFVAL { 0 }
+    ::= { tmnxVdoIfEntry 8 }
+                   
+tmnxVdoIfIngressQosPolicyId                OBJECT-TYPE 
+    SYNTAX         TSapIngressPolicyID 
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION 
+        "The value of tmnxVdoIfIngressQosPolicyId specifies the row index
+         in the TIMETRA-QOS-MIB::tSapIngressTable corresponding to this
+         ingress QoS policy. It has a value of '1' if no policy is specified.
+
+         The value of this object can be set only when the value of 
+         tmnxVdoIfVdoGrpId has been set to a value other than '0'."
+    DEFVAL { 1 }
+    ::= { tmnxVdoIfEntry 9 }
+      
+tmnxVdoIfEgressQosPolicyId                OBJECT-TYPE 
+    SYNTAX         TSapEgressPolicyID 
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION 
+        "The value of tmnxVdoIfEgressQosPolicyId specifies the row index
+         in the TIMETRA-QOS-MIB::tSapEgressTable corresponding to this
+         egress QoS policy. It has a value of '1' if no policy is specified.
+    
+         The value of this object can be set only when the value of 
+         tmnxVdoIfVdoGrpId has been set to a value other than '0'."
+    DEFVAL { 1 }
+    ::= { tmnxVdoIfEntry 10 }
+       
+tmnxVdoIfAdi                OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoIfAdi specifies whether Ad-Insertion (ADI) is
+         enabled on this video interface."
+    DEFVAL { false }
+    ::= { tmnxVdoIfEntry 11 }
+
+tmnxVdoIfRTClientAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfRTClientAddrType specifies the type of 
+         address represented by tmnxVdoIfRTClientAddr."
+    DEFVAL { unknown }
+    ::= { tmnxVdoIfEntry 12 }
+
+tmnxVdoIfRTClientAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|16))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfRTClientAddr specifies the IP address for the 
+         retransmission (RT) client in the video interface within the service. 
+
+         The RT client IP address is the originating address used for 
+         communication with upstream RT servers. If no RT client address is 
+         assigned, the RT client is operationally down as the RT client 
+         configuration is incomplete. 
+        
+         For a VPLS service, the RT client address cannot be the same as an 
+         existing address for the video interface, but it must be an address 
+         within a video interface subnet. For IES and VPRN services, the RT 
+         client address can be the same as an existing address for the video 
+         interface or an address within a video interface subnet."
+    DEFVAL { ''H }
+    ::= { tmnxVdoIfEntry 13 }
+
+tmnxVdoIfGatewayAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfGatewayAddrType specifies the type of 
+         address represented by tmnxVdoIfGatewayAddr."
+    DEFVAL { unknown }
+    ::= { tmnxVdoIfEntry 14 }
+
+tmnxVdoIfGatewayAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|16))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfGatewayAddr specifies the gateway IP address 
+         for the video Interface within the VPLS service."
+    DEFVAL { ''H }
+    ::= { tmnxVdoIfEntry 15 }
+
+tmnxVdoIfMcastSvcId OBJECT-TYPE
+    SYNTAX     TmnxServId
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfMcastSvcId specifies the multicast service to 
+         be used for sending replies in the multicast service instance. In 
+         situations where multicast and unicast are carried in separate 
+         service instances, the value of this object should be set on the 
+         unicast video interface to form an association with the multicast 
+         service.
+
+         The default value of this object is same as the value of corresponding
+         TIMETRA-SERV-MIB::svcId."
+    ::= { tmnxVdoIfEntry 16 }
+
+tmnxVdoIfIngressIpFilterId OBJECT-TYPE
+    SYNTAX     TIPFilterID
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfIngressIpFilterId specifies the row index in 
+         the TIMETRA-FILTER-MIB::tIPFilterTable corresponding to this ingress 
+         filter. Filters control the forwarding and dropping of packets based 
+         on IP criteria.  A value of zero (0) indicates that there is no 
+         ip-filter-id associated with this interface.
+
+         The value of this object can be set only when the value of 
+         tmnxVdoIfVdoGrpId has been set to a value other than '0'."
+    DEFVAL { 0 }
+    ::= { tmnxVdoIfEntry 17 }
+
+tmnxVdoIfIngressMacFilterId OBJECT-TYPE
+    SYNTAX     TMACFilterID
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfIngressMacFilterId specifies the row index in 
+         the TIMETRA-FILTER-MIB::tMacFilterTable corresponding to this ingress 
+         filter. Filters control the forwarding and dropping of packets based 
+         on IP criteria.  A value of zero (0) indicates that there is no 
+         mac-filter-id associated with this interface.
+         
+         The value of this object can be set only when the value of 
+         tmnxVdoIfVdoGrpId has been set to a value other than '0'."
+    DEFVAL { 0 }
+    ::= { tmnxVdoIfEntry 18 }
+
+tmnxVdoIfEgressIpFilterId OBJECT-TYPE
+    SYNTAX     TIPFilterID
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfEgressIpFilterId specifies the row index in 
+         the TIMETRA-FILTER-MIB::tIPFilterTable corresponding to this egress 
+         filter. Filters control the forwarding and dropping of packets based 
+         on IP criteria.  A value of zero (0) indicates that there is no 
+         ip-filter-id associated with this interface.
+         
+         The value of this object can be set only when the value of 
+         tmnxVdoIfVdoGrpId has been set to a value other than '0'."
+    DEFVAL { 0 }
+    ::= { tmnxVdoIfEntry 19 }
+
+tmnxVdoIfEgressMacFilterId OBJECT-TYPE
+    SYNTAX     TMACFilterID
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfEgressMacFilterId specifies the row index in 
+         the TIMETRA-FILTER-MIB::tMacFilterTable corresponding to this egress 
+         filter. Filters control the forwarding and dropping of packets based 
+         on IP criteria.  A value of zero (0) indicates that there is no 
+         mac-filter-id associated with this interface.
+         
+         The value of this object can be set only when the value of 
+         tmnxVdoIfVdoGrpId has been set to a value other than '0'."
+    DEFVAL { 0 }
+    ::= { tmnxVdoIfEntry 20 }
+
+tmnxVdoIfScte30ControlAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfScte30ControlAddrType specifies the type of 
+         address represented by tmnxVdoIfScte30ControlAddr."
+    DEFVAL { unknown }
+    ::= { tmnxVdoIfEntry 21 }
+
+tmnxVdoIfScte30ControlAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|16))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfScte30ControlAddr specifies the local IP 
+         address to which ad servers send Society of Cable Telecommunications 
+         Engineers 30 (scte30) ad control streams. This address should be in the 
+         same subnet as the ip address assigned to the video interface.
+
+         The values of tmnxVdoIfScte30ControlAddr and tmnxVdoIfScte30DataAddr, 
+         which specifies the local IP address to which ad servers send scte30 
+         ad data streams, must be set together in the same SNMP request PDU 
+         or else the set request will fail with an inconsistentValue error."
+    DEFVAL { ''H }
+    ::= { tmnxVdoIfEntry 22 }
+
+tmnxVdoIfScte30DataAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfScte30DataAddrType specifies the type of 
+         address represented by tmnxVdoIfScte30DataAddr."
+    DEFVAL { unknown }
+    ::= { tmnxVdoIfEntry 23 }
+
+tmnxVdoIfScte30DataAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (0|4|16))
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfScte30DataAddr specifies the local IP address 
+         to which ad servers send Society of Cable Telecommunications 
+         Engineers 30 (scte30) ad data streams. This address should be in the 
+         same subnet as the ip address assigned to the video interface.
+
+         The values of tmnxVdoIfScte30DataAddr and tmnxVdoIfScte30ControlAddr, 
+         which specifies the local IP address to which ad servers send scte30 
+         ad control streams, must be set together in the same SNMP request PDU 
+         or else the set request will fail with an inconsistentValue error."
+    DEFVAL { ''H }
+    ::= { tmnxVdoIfEntry 24 }
+
+tmnxVdoIfSapId OBJECT-TYPE
+    SYNTAX     TmnxStrSapId
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfSapId indicates the control SAP for this video 
+         interface."
+    ::= { tmnxVdoIfEntry 25 }
+
+tmnxVdoIfMcastProtocol  OBJECT-TYPE
+    SYNTAX      INTEGER {
+                         none (1),
+                         pim  (2),
+                         igmpSnooping (3)
+                        }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfMcastProtocol indicates the multicast routing 
+         protocol where this video interface is configured. For video control 
+         and data traffic to flow correctly to the video ISA, the video 
+         interface must be configured in the corresponding multicast routing 
+         protocol. 
+
+         In the VPLS case, the video sap is automatically added to IGMP-snooping
+         and so the value of this object will be set to 'igmpSnooping'."
+    DEFVAL { none }
+    ::= { tmnxVdoIfEntry 26 }
+
+tmnxVdoIfSessions OBJECT-TYPE
+    SYNTAX     Unsigned32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfSessions indicates the number of active sessions
+         on this interface."
+    ::= { tmnxVdoIfEntry 27 }
+
+tmnxVdoIfCpmProtectPolicyId OBJECT-TYPE
+    SYNTAX     TCpmProtPolicyID
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoIfCpmProtectPolicyId specifies the row index
+         in the TIMETRA-SECURITY-MIB::tmnxCpmProtPolTable corresponding to the
+         CPM Protection policy that would be applied to all RTCP control 
+         traffic destined to this video interface. 
+
+         If the value of this object is set to '0', then no CPM protection 
+         policy has been provisioned for this video interface and the
+         DOS protection is disabled."
+    DEFVAL { 0 }
+    ::= { tmnxVdoIfEntry 28 }
+
+tmnxVdoIfRTMcastReply OBJECT-TYPE   
+    SYNTAX          TmnxEnabledDisabled     
+    MAX-ACCESS      read-create     
+    STATUS          current     
+    DESCRIPTION     
+        "The value of tmnxVdoIfRTMcastReply specifies whether   
+         or not the use of multicast retransmission packets is enabled      
+         by the Retransmission Server in response to a number of identical      
+         retransmission requests."      
+    DEFVAL { disabled }     
+    ::= { tmnxVdoIfEntry 29 }   
+    
+tmnxVdoIfRTCount OBJECT-TYPE    
+    SYNTAX          Unsigned32 (2..1024)    
+    MAX-ACCESS      read-create     
+    STATUS          current     
+    DESCRIPTION     
+        "The value of tmnxVdoIfRTCount specifies the integer number    
+         of identical retransmission requests received for a packet in a    
+         sampling interval after which a reply will be sent as multicast    
+         Payload Type 33."      
+    DEFVAL { 5 }    
+    ::= { tmnxVdoIfEntry 30 }   
+    
+tmnxVdoIfRTInterval OBJECT-TYPE     
+    SYNTAX          Unsigned32 (100..8000)      
+    UNITS           "milliseconds"      
+    MAX-ACCESS      read-create     
+    STATUS          current     
+    DESCRIPTION     
+        "The value of tmnxVdoIfRTInterval specifies the integer number      
+         of milliseconds for a sampling interval."      
+    DEFVAL { 100 }      
+    ::= { tmnxVdoIfEntry 31 }   
+    
+tmnxVdoIfRTHoldTime OBJECT-TYPE     
+    SYNTAX          Unsigned32 (0..1000)
+    UNITS           "milliseconds"      
+    MAX-ACCESS      read-create     
+    STATUS          current     
+    DESCRIPTION     
+        "The value of tmnxVdoIfRTHoldTime specifies the integer number      
+         of milliseconds after a multicast reply is sent that the Retransmission    
+         Server will wait before starting a new sampling period."   
+    DEFVAL { 50 }   
+    ::= { tmnxVdoIfEntry 32 }
+
+tmnxVdoIfAcctPolicyId OBJECT-TYPE     
+    SYNTAX          Unsigned32 (0|1..99)      
+    MAX-ACCESS      read-create     
+    STATUS          current     
+    DESCRIPTION     
+        "The value of tmnxVdoIfAcctPolicyId specifies the accounting policy 
+         associated with the given video interface.  The value 0 specifies that 
+         no accounting policy is associated." 
+    DEFVAL { 0 }     
+    ::= { tmnxVdoIfEntry 33 }  
+
+tmnxVdoIfOutputFormat OBJECT-TYPE     
+    SYNTAX          TmnxVdoOutputFormat      
+    MAX-ACCESS      read-create     
+    STATUS          current     
+    DESCRIPTION     
+        "The value of tmnxVdoIfOutputFormat specifies the output format of the 
+         associated video stream." 
+    DEFVAL { rtp-udp }     
+    ::= { tmnxVdoIfEntry 34 } 
+
+--
+--  Video Interface Address Table
+--
+
+tmnxVdoIfAddrTableLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfAddrTableLastChanged indicates the
+         sysUpTime at the time of the last modification to
+         tmnxVdoIfAddrTable by adding, deleting an entry or change
+         to a writable object in the table.
+
+         If no changes were made to the table since the last
+         re-initialization of the local network management subsystem,
+         then this object contains a zero value."
+    ::= { tmnxVdoGlobalObjs 2 }
+
+tmnxVdoIfAddrTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxVdoIfAddrEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxVdoIfAddrTable has an entry for each IP address configured 
+         for a video interface in the system. Each interface may have more
+         than one IP address assigned to it."
+    ::= { tmnxVdoObjs 2 }
+
+tmnxVdoIfAddrEntry  OBJECT-TYPE
+    SYNTAX      TmnxVdoIfAddrEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents an IP address assigned to a video interface.
+         Entries can be created and deleted by the user."
+    INDEX { svcId, 
+            tmnxVdoIfName, 
+            tmnxVdoIfAddrIpAddrType, 
+            tmnxVdoIfAddrIpAddress, 
+            tmnxVdoIfAddrPrefixLen 
+    }
+    ::= { tmnxVdoIfAddrTable 1 }
+
+TmnxVdoIfAddrEntry ::= SEQUENCE {
+        tmnxVdoIfAddrIpAddrType         InetAddressType,
+        tmnxVdoIfAddrIpAddress          InetAddress,
+        tmnxVdoIfAddrPrefixLen          InetAddressPrefixLength,
+        tmnxVdoIfAddrRowStatus          RowStatus
+    }
+
+tmnxVdoIfAddrIpAddrType  OBJECT-TYPE
+    SYNTAX      InetAddressType
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfAddrIpAddrType specifies the type of the
+         tmnxVdoIfAddrIpAddress address assigned to the video interface."
+    ::= { tmnxVdoIfAddrEntry 1 }
+
+tmnxVdoIfAddrIpAddress  OBJECT-TYPE
+    SYNTAX      InetAddress (SIZE(4|16))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfAddrIpAddress specifies the IP address of
+         the video interface."
+    ::= { tmnxVdoIfAddrEntry 2 }
+
+tmnxVdoIfAddrPrefixLen  OBJECT-TYPE
+    SYNTAX      InetAddressPrefixLength
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfAddrPrefixLen specifies the length of
+         the IP netmask for this video interface address."
+    ::= { tmnxVdoIfAddrEntry 3 }
+
+tmnxVdoIfAddrRowStatus  OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoIfAddrRowStatus specifies the row status of
+         this row. The row status is used for creation, deletion or control
+         of tmnxVdoIfAddrTable entries."
+    ::= { tmnxVdoIfAddrEntry 4 }
+
+
+--
+-- Video ISA Group table
+--
+
+tmnxVdoGrpTableLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoGrpTableLastChanged indicates the
+         sysUpTime at the time of the last modification to
+         tmnxVdoGrpTable by adding, deleting an entry or change
+         to a writable object in the table.
+
+         If no changes were made to the table since the last
+         re-initialization of the local network management subsystem,
+         then this object contains a zero value."
+    ::= { tmnxVdoGlobalObjs 3 }
+
+tmnxVdoGrpTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxVdoGrpEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "tmnxVdoGrpTable has an entry for each video group configured 
+         in the system.
+         
+         The table tmnxVdoGrpTable is used to create and remove Video ISA
+         groups. A Video ISA group is used to configure properties relating to
+         video interfaces and services." 
+    ::= { tmnxVdoObjs 3 }
+
+tmnxVdoGrpEntry OBJECT-TYPE
+    SYNTAX      TmnxVdoGrpEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a video group in the system. Entries
+         can be created and deleted by the user."
+    INDEX { tmnxVdoGrpId }
+    ::= { tmnxVdoGrpTable 1 }
+
+TmnxVdoGrpEntry ::= SEQUENCE {
+    tmnxVdoGrpId                     TmnxVdoGrpIdIndex,
+    tmnxVdoGrpRowStatus              RowStatus,
+    tmnxVdoGrpLastChanged            TimeStamp,
+    tmnxVdoGrpAdminState             TmnxAdminState,
+    tmnxVdoGrpOperState              TmnxOperState,
+    tmnxVdoGrpDescription            TItemDescription,
+    tmnxVdoGrpLocalRTServerState     TruthValue,
+    tmnxVdoGrpFCCServerState         TruthValue,
+    tmnxVdoGrpADIServerState         TruthValue,
+    tmnxVdoGrpResvRet                Unsigned32,
+    tmnxVdoGrpAnalyzerState          TruthValue,
+    tmnxVdoGrpStreamSelectionState   TruthValue
+}
+
+tmnxVdoGrpId                 OBJECT-TYPE
+    SYNTAX         TmnxVdoGrpIdIndex
+    MAX-ACCESS     not-accessible
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpId specifies the identifier for this 
+         video group."
+    ::= { tmnxVdoGrpEntry 1 }
+
+tmnxVdoGrpRowStatus                 OBJECT-TYPE
+    SYNTAX         RowStatus
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpRowStatus specifies the row status of this row.
+         It is used for creation/deletion of a video group."
+    ::= { tmnxVdoGrpEntry 2 }
+
+tmnxVdoGrpLastChanged                 OBJECT-TYPE
+    SYNTAX         TimeStamp
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpLastChanged indicates the timestamp of the 
+         last change to this row in tmnxVdoGrpTable."
+    ::= { tmnxVdoGrpEntry 3 }
+
+tmnxVdoGrpAdminState                 OBJECT-TYPE
+    SYNTAX         TmnxAdminState
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpAdminState specifies the desired administrative
+         state of this video group."
+    DEFVAL { outOfService }
+    ::= { tmnxVdoGrpEntry 4 }
+
+tmnxVdoGrpOperState                 OBJECT-TYPE
+    SYNTAX         TmnxOperState
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpOperState specifies the current operational
+         status of this video group."
+    ::= { tmnxVdoGrpEntry 5 }
+
+tmnxVdoGrpDescription                 OBJECT-TYPE
+    SYNTAX         TItemDescription 
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpDescription specifies the user provided 
+         description string for this video group."
+    DEFVAL { ''H }      -- the empty string
+    ::= { tmnxVdoGrpEntry 6 }
+
+tmnxVdoGrpLocalRTServerState            OBJECT-TYPE
+    SYNTAX         TruthValue
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpLocalRTServerState specifies whether or not 
+         local Retransmission (RT) server is enabled on this video group."
+    DEFVAL { false }
+    ::= { tmnxVdoGrpEntry 7 }
+          
+tmnxVdoGrpFCCServerState            OBJECT-TYPE
+    SYNTAX         TruthValue
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpFCCServerState specifies whether of not Fast
+         Channel Change (FCC) server is enabled on this video group."
+    DEFVAL { false }
+    ::= { tmnxVdoGrpEntry 8 }
+              
+tmnxVdoGrpADIServerState                 OBJECT-TYPE
+    SYNTAX         TruthValue
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpADIServerState specifies whether or not Ad
+         Insert (ADI) server is enabled on this video group."
+    DEFVAL { false }
+    ::= { tmnxVdoGrpEntry 9 }
+
+tmnxVdoGrpResvRet                 OBJECT-TYPE
+    SYNTAX         Unsigned32
+    UNITS          "mbps"
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpResvRet specifies to reserve egress bandwidth 
+         for Retransmission (RET) in all the ISAs within a video group. If the 
+         amount of egress bandwidth is less than the reserved amount, the Fast
+         Channel Change (FCC) requests are discarded and only the Retransmission
+         (RET) requests are processed."
+    DEFVAL { 0 }
+    ::= { tmnxVdoGrpEntry 10 }
+
+tmnxVdoGrpAnalyzerState                 OBJECT-TYPE
+    SYNTAX         TruthValue
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpAnalyzerState specifies whether or not the video 
+         analyzer is enabled for all streams on this video group."
+    DEFVAL { false }
+    ::= { tmnxVdoGrpEntry 11 }
+
+tmnxVdoGrpStreamSelectionState                 OBJECT-TYPE
+    SYNTAX         TruthValue
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpStreamSelectionState specifies whether or not 
+         stream selection is enabled on this video group."
+    DEFVAL { false }
+    ::= { tmnxVdoGrpEntry 12 }
+
+--
+--      Video ISA Group MDA table
+--
+
+tmnxVdoGrpMDATableLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMDATableLastChanged indicates the
+         sysUpTime at the time of the last modification to
+         tmnxVdoGrpMDATable by adding, deleting an entry or change
+         to a writable object in the table.
+
+         If no changes were made to the table since the last
+         re-initialization of the local network management subsystem,
+         then this object contains a zero value."
+    ::= { tmnxVdoGlobalObjs 4 }
+
+tmnxVdoGrpMDATable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxVdoGrpMDAEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxVdoGrpMDATable has an entry for each MDA configured for 
+         the Video ISP Group in the system. A specific MDA is configured
+         for only a tmnxVdoGrpId."
+    ::= { tmnxVdoObjs 4 }
+
+tmnxVdoGrpMDAEntry       OBJECT-TYPE
+    SYNTAX      TmnxVdoGrpMDAEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents an MDA configured for a Video ISA Group
+         in the system. Entries are created and deleted by the user." 
+    INDEX { tmnxVdoGrpId, 
+            tmnxChassisIndex, 
+            tmnxCardSlotNum, 
+            tmnxMDASlotNum 
+    }
+    ::= { tmnxVdoGrpMDATable 1 }
+
+TmnxVdoGrpMDAEntry ::= SEQUENCE {
+        tmnxVdoGrpMdaRowStatus            RowStatus,
+        tmnxVdoGrpMdaAdminState           TmnxAdminState,
+        tmnxVdoGrpMdaOperState            TmnxOperState,
+        tmnxVdoGrpMdaUsedMemory           Gauge32,
+        tmnxVdoGrpMdaAvailableMemory      Gauge32,
+        tmnxVdoGrpMdaChannels             Gauge32,
+        tmnxVdoGrpMdaChannelAllocFails    Counter32,
+        tmnxVdoGrpMdaMaxBwExceeded        Counter32,
+        tmnxVdoGrpMdaBwInUse              Gauge32,
+        tmnxVdoGrpMdaActiveRtcpSessions   Gauge32,
+        tmnxVdoGrpMdaEgressStreamResets   Counter32,
+        tmnxVdoGrpMdaIngressStreamResets  Counter32,
+        tmnxVdoGrpMdaAdStreamResets       Counter32,
+        tmnxVdoGrpMdaAdStreamAborts       Counter32,
+        tmnxVdoGrpMdaSsrcCollisions       Counter32,
+        tmnxVdoGrpMdaRxDataPackets        Counter64,
+        tmnxVdoGrpMdaRxDataPacketsLow32   Counter32,
+        tmnxVdoGrpMdaRxDataPacketsHigh32  Counter32,
+        tmnxVdoGrpMdaRxDataOctets         Counter64,
+        tmnxVdoGrpMdaRxDataOctetsLow32    Counter32,
+        tmnxVdoGrpMdaRxDataOctetsHigh32   Counter32,
+        tmnxVdoGrpMdaRxDataPacketErrors   Counter64,
+        tmnxVdoGrpMdaRxDataPktErrsLow32   Counter32,
+        tmnxVdoGrpMdaRxDataPktErrsHigh32  Counter32,
+        tmnxVdoGrpMdaTxDataPackets        Counter64,
+        tmnxVdoGrpMdaTxDataPacketsLow32   Counter32,
+        tmnxVdoGrpMdaTxDataPacketsHigh32  Counter32,
+        tmnxVdoGrpMdaTxDataOctets         Counter64,
+        tmnxVdoGrpMdaTxDataOctetsLow32    Counter32,
+        tmnxVdoGrpMdaTxDataOctetsHigh32   Counter32,
+        tmnxVdoGrpMdaTxDataPacketErrors   Counter64,
+        tmnxVdoGrpMdaTxDataPktErrsLow32   Counter32,
+        tmnxVdoGrpMdaTxDataPktErrsHigh32  Counter32,
+        tmnxVdoGrpMdaRtcpParseErrors      Counter32,
+        tmnxVdoGrpMdaRtcpConfigErrors     Counter32,
+        tmnxVdoGrpMdaRtcpIpcErrors        Counter32,
+        tmnxVdoGrpMdaRtcpSgErrors         Counter32,
+        tmnxVdoGrpMdaRtcpSubErrors        Counter32,
+        tmnxVdoGrpMdaRtcpIntErrors        Counter32,
+        tmnxVdoGrpMdaTxLostPackets        Counter32,
+        tmnxVdoGrpMdaRequestedRtpPkts     Counter32,
+        tmnxVdoGrpMdaHighPktPoolLimitHit  Counter32,
+        tmnxVdoGrpMdaMallocFailures       Counter32,
+        tmnxVdoGrpMdaDentDroppedPkts      Counter32,
+        tmnxVdoGrpMdaBwPeak               Gauge32,
+        tmnxVdoGrpMdaCurTotalRetBw        Gauge32,
+        tmnxVdoGrpMdaPeakRetBw            Gauge32,
+        tmnxVdoGrpMdaCurFccBw             Gauge32,
+        tmnxVdoGrpMdaFccDropCntReq        Gauge32,
+        tmnxVdoGrpMdaMcRtcp               Counter64,  
+        tmnxVdoGrpMdaMcRtcpLow32          Counter32,  
+        tmnxVdoGrpMdaMcRtcpHigh32         Counter32,  
+        tmnxVdoGrpMdaMcRudp               Counter64,
+        tmnxVdoGrpMdaMcRudpLow32          Counter32,
+        tmnxVdoGrpMdaMcRudpHigh32         Counter32,
+        tmnxVdoGrpMdaMcRetReqCrt          Counter64,
+        tmnxVdoGrpMdaMcRetReqCrtLow32     Counter32,  
+        tmnxVdoGrpMdaMcRetReqCrtHigh32    Counter32,
+        tmnxVdoGrpMdaRetReqQnc            Counter64,
+        tmnxVdoGrpMdaRetReqQncLow32       Counter32,
+        tmnxVdoGrpMdaRetReqQncHigh32      Counter32,
+        tmnxVdoGrpMdaPktsLostInSeq10      Counter32,
+        tmnxVdoGrpMdaPktsLostInSeq20      Counter32,
+        tmnxVdoGrpMdaPktsLostInSeq30      Counter32,
+        tmnxVdoGrpMdaPktsLostInSeq40      Counter32,
+        tmnxVdoGrpMdaPktsLostInSeqMore    Counter32
+    }
+
+tmnxVdoGrpMdaRowStatus                  OBJECT-TYPE
+    SYNTAX         RowStatus
+    MAX-ACCESS     read-create
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRowStatus specifies the row status of this
+         row entry. It is used for the association or removal of an MDA in the 
+         Video ISA Group."
+    ::= { tmnxVdoGrpMDAEntry 1 }
+
+tmnxVdoGrpMdaAdminState                 OBJECT-TYPE
+    SYNTAX         TmnxAdminState
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaAdminState indicates the administrative 
+         state of the video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 2 }
+
+tmnxVdoGrpMdaOperState                  OBJECT-TYPE
+    SYNTAX         TmnxOperState
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaOperState indicates the current operational 
+         state of the video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 3 }
+
+tmnxVdoGrpMdaUsedMemory                 OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "Bytes"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaUsedMemory indicates the amount of cache 
+         being used by the video group for storing the video stream."
+    ::= { tmnxVdoGrpMDAEntry 4 }
+
+tmnxVdoGrpMdaAvailableMemory            OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "Bytes"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaAvailableMemory indicates the amount of
+         cache available on the MDA for storing the video stream."
+    ::= { tmnxVdoGrpMDAEntry 5 }
+
+tmnxVdoGrpMdaChannels                   OBJECT-TYPE
+    SYNTAX         Gauge32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaChannels indicates the number of channels
+         being served on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 6 }
+
+tmnxVdoGrpMdaChannelAllocFails          OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaChannelAllocFails indicates the number of 
+         failed channel allocations on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 7 }
+
+tmnxVdoGrpMdaMaxBwExceeded              OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMaxBwExceeded indicates the number of times
+         maximum allowed bandwidth has been exceeded for each egress stream."
+    ::= { tmnxVdoGrpMDAEntry 8 }
+
+tmnxVdoGrpMdaBwInUse                    OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "kbps"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaBwInUse indicates the total aggregate 
+         bandwidth of the currently running egress streams."
+    ::= { tmnxVdoGrpMDAEntry 9 }
+
+tmnxVdoGrpMdaActiveRtcpSessions         OBJECT-TYPE
+    SYNTAX         Gauge32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaActiveRtcpSessions indicates the number 
+         of active Real Time Transport Control Protocol (RTCP) sessions on 
+         this MDA."
+    ::= { tmnxVdoGrpMDAEntry 10 }
+
+tmnxVdoGrpMdaEgressStreamResets         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaEgressStreamResets indicates the number of 
+         egress stream resets on this MDA. An egress stream reset occurs when 
+         there are no packets to transmit on the MDA."
+    ::= { tmnxVdoGrpMDAEntry 11 }
+
+tmnxVdoGrpMdaIngressStreamResets        OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaIngressStreamResets indicates the number of
+         ingress stream resets on this MDA. An ingress stream reset occurs when 
+         the ingress stream stopped coming in for more than one second."
+    ::= { tmnxVdoGrpMDAEntry 12 }
+
+tmnxVdoGrpMdaAdStreamResets             OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaAdStreamResets indicates the number of ad 
+         stream resets on this MDA. An ad stream reset occurs when the ingress
+         ad stream stops."
+    ::= { tmnxVdoGrpMDAEntry 13 }
+
+tmnxVdoGrpMdaAdStreamAborts             OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaAdStreamAborts indicates the number of ad 
+         stream aborts on this MDA. An ad stream abort could happen when an 
+         egress reset happens."
+    ::= { tmnxVdoGrpMDAEntry 14 }
+
+tmnxVdoGrpMdaSsrcCollisions             OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaSsrcCollisions indicates the number of 
+         synchronization source (SSRC) id collisions on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 15 }
+
+tmnxVdoGrpMdaRxDataPackets              OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataPackets indicates the number of data 
+         packets received on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 16 }
+
+tmnxVdoGrpMdaRxDataPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataPacketsLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaRxDataPackets."
+    ::= { tmnxVdoGrpMDAEntry 17 }
+
+tmnxVdoGrpMdaRxDataPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataPacketsHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaRxDataPackets."
+    ::= { tmnxVdoGrpMDAEntry 18 }
+
+tmnxVdoGrpMdaRxDataOctets               OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataOctets indicates the number of data 
+         octets received on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 19 }
+
+tmnxVdoGrpMdaRxDataOctetsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataOctetsLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaRxDataOctets."
+    ::= { tmnxVdoGrpMDAEntry 20 }
+
+tmnxVdoGrpMdaRxDataOctetsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataOctetsHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaRxDataOctets."
+    ::= { tmnxVdoGrpMDAEntry 21 }
+
+tmnxVdoGrpMdaRxDataPacketErrors         OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataPacketErrors indicates the number of 
+         malformed or non-RTP (Real Time Transport Protocol) packets received 
+         on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 22 }
+
+tmnxVdoGrpMdaRxDataPktErrsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataPktErrsLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaRxDataPacketErrors."
+    ::= { tmnxVdoGrpMDAEntry 23 }
+
+tmnxVdoGrpMdaRxDataPktErrsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRxDataPktErrsHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaRxDataPacketErrors."
+    ::= { tmnxVdoGrpMDAEntry 24 }
+
+tmnxVdoGrpMdaTxDataPackets              OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataPackets indicates the number of data 
+         packets transmitted on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 25 }
+
+tmnxVdoGrpMdaTxDataPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataPacketsLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaTxDataPackets."
+    ::= { tmnxVdoGrpMDAEntry 26 }
+
+tmnxVdoGrpMdaTxDataPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataPacketsHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaTxDataPackets."
+    ::= { tmnxVdoGrpMDAEntry 27 }
+
+tmnxVdoGrpMdaTxDataOctets               OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataOctets indicates the number of data 
+         octets transmitted on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 28 }
+
+tmnxVdoGrpMdaTxDataOctetsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataOctetsLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaTxDataOctets."
+    ::= { tmnxVdoGrpMDAEntry 29 }
+
+tmnxVdoGrpMdaTxDataOctetsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataOctetsHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaTxDataOctets."
+    ::= { tmnxVdoGrpMDAEntry 30 }
+
+tmnxVdoGrpMdaTxDataPacketErrors         OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataPacketErrors indicates the number of 
+         failed data packets due to lack of resources to be transmitted on 
+         this MDA."
+    ::= { tmnxVdoGrpMDAEntry 31 }
+
+tmnxVdoGrpMdaTxDataPktErrsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataPktErrsLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaTxDataPacketErrors."
+    ::= { tmnxVdoGrpMDAEntry 32 }
+
+tmnxVdoGrpMdaTxDataPktErrsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxDataPktErrsHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaTxDataPacketErrors."
+    ::= { tmnxVdoGrpMDAEntry 33 }
+
+tmnxVdoGrpMdaRtcpParseErrors         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRtcpParseErrors indicates the number of 
+         Real-time Transport Control Protocol (RTCP) packet parsing errors on 
+         this MDA."
+    ::= { tmnxVdoGrpMDAEntry 34 }
+
+tmnxVdoGrpMdaRtcpConfigErrors         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRtcpConfigErrors indicates the number of 
+         Real-time Transport Control Protocol (RTCP) config errors on 
+         this MDA. These errors occur when there is inconsistency between the 
+         RTCP values and the configured values."
+    ::= { tmnxVdoGrpMDAEntry 35 }
+
+tmnxVdoGrpMdaRtcpIpcErrors         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRtcpIpcErrors indicates the number of 
+         Real-time Transport Control Protocol (RTCP) inter-process communication
+         message processing errors on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 36 }
+
+tmnxVdoGrpMdaRtcpSgErrors         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRtcpSgErrors indicates the number of 
+         Real-time Transport Control Protocol (RTCP) channel errors on 
+         this MDA. These errors occue when a channel is not found for a given 
+         interface to process RTCP packets."
+    ::= { tmnxVdoGrpMDAEntry 37 }
+
+tmnxVdoGrpMdaRtcpSubErrors         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRtcpSubErrors indicates the number of 
+         Real-time Transport Control Protocol (RTCP) subscriber parameter errors 
+         on this MDA. These errors occur when the subscriber calculations 
+         exceed the maximum allowed bandwidth."
+    ::= { tmnxVdoGrpMDAEntry 38 }
+
+tmnxVdoGrpMdaRtcpIntErrors         OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRtcpIntErrors indicates the number of 
+         Real-time Transport Control Protocol (RTCP) interface related errors 
+         on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 39 }
+
+tmnxVdoGrpMdaTxLostPackets        OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaTxLostPackets indicates the number of 
+         packets not found in the video MDA buffer for retransmission. When a 
+         retransmission request arrives, packets are checked in the buffer and 
+         if they are not found, the value of this object is incremented."
+    ::= { tmnxVdoGrpMDAEntry 40 }
+
+tmnxVdoGrpMdaRequestedRtpPkts    OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRequestedRtpPkts indicates the number of 
+         Real-time Transport Protocol (RTP) packets requested in the Real-time 
+         Transport Control Protocol (RTCP) feedback (FB) messages received on 
+         this MDA."
+    ::= { tmnxVdoGrpMDAEntry 41 }
+
+tmnxVdoGrpMdaHighPktPoolLimitHit    OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaHighPktPoolLimitHit indicates the number of 
+         times the high packet pool limit has been hit. A high value of this 
+         object indicates potential failure in ingress packet storage."
+    ::= { tmnxVdoGrpMDAEntry 42 }
+
+tmnxVdoGrpMdaMallocFailures    OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMallocFailures indicates the number of 
+         memory allocation failures on the management core of the video MDA."
+    ::= { tmnxVdoGrpMDAEntry 43 }
+
+tmnxVdoGrpMdaDentDroppedPkts    OBJECT-TYPE
+    SYNTAX         Counter32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaDentDroppedPkts indicates the number of 
+         packets dropped by the video MDA due to denting."
+    ::= { tmnxVdoGrpMDAEntry 44 }
+
+tmnxVdoGrpMdaBwPeak                 OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "kbps"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaBwPeak indicates the maximum bandwidth
+         of the currently running egress streams since the last clear event."
+    ::= { tmnxVdoGrpMDAEntry 45 }
+
+tmnxVdoGrpMdaCurTotalRetBw          OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "kbps"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaCurTotalRetBw indicates the current total 
+         Retransmission (RET) bandwidth in use."
+    ::= { tmnxVdoGrpMDAEntry 46 }
+
+tmnxVdoGrpMdaPeakRetBw                OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "kbps"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaPeakRetBw indicates the maximum  
+         Retransmission (RET) bandwidth used since the last clear event."
+    ::= { tmnxVdoGrpMDAEntry 47 }
+
+tmnxVdoGrpMdaCurFccBw                 OBJECT-TYPE
+    SYNTAX         Gauge32
+    UNITS          "kbps"
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaCurFccBw indicates the current Fast Channel 
+         Change (FCC) bandwidth in use."
+    ::= { tmnxVdoGrpMDAEntry 48 }
+
+tmnxVdoGrpMdaFccDropCntReq          OBJECT-TYPE
+    SYNTAX         Gauge32
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaCurFccBw indicates the drop count for the 
+         Fast Channel Change (FCC) requests due to reserved Retransmission (RET) 
+         bandwidth."
+    ::= { tmnxVdoGrpMDAEntry 49 }    
+
+tmnxVdoGrpMdaMcRtcp          OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRtcp indicates the number of 
+         multicast retransmissions done in response to Real Time Transport 
+         Control Protocol (RTCP) requests."
+    ::= { tmnxVdoGrpMDAEntry 50 }
+
+tmnxVdoGrpMdaMcRtcpLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRtcpLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaMcRtcp."
+    ::= { tmnxVdoGrpMDAEntry 51 }
+
+tmnxVdoGrpMdaMcRtcpHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRtcpHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaMcRtcp."
+    ::= { tmnxVdoGrpMDAEntry 52 }
+
+tmnxVdoGrpMdaMcRudp          OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRudp indicates the number of 
+         multicast retransmissions done in response to Reliable User Datagram 
+         Protocol (RUDP) requests."
+    ::= { tmnxVdoGrpMDAEntry 53 }
+
+tmnxVdoGrpMdaMcRudpLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRtcpLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaMcRtcp."
+    ::= { tmnxVdoGrpMDAEntry 54 }
+
+tmnxVdoGrpMdaMcRudpHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRudpHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaMcRudp."
+    ::= { tmnxVdoGrpMDAEntry 55 }
+
+tmnxVdoGrpMdaMcRetReqCrt          OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRetReqCrt indicates the total number
+         of mcast retransmission requests created in response to the unicast 
+         retransmission requests."
+    ::= { tmnxVdoGrpMDAEntry 56 }
+
+tmnxVdoGrpMdaMcRetReqCrtLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRetReqCrtLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaMcRetReqCrt."
+    ::= { tmnxVdoGrpMDAEntry 57 }
+
+tmnxVdoGrpMdaMcRetReqCrtHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaMcRetReqCrtHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaMcRetReqCrt."
+    ::= { tmnxVdoGrpMDAEntry 58 }
+
+tmnxVdoGrpMdaRetReqQnc          OBJECT-TYPE
+    SYNTAX         Counter64
+    MAX-ACCESS     read-only
+    STATUS         current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRetReqQnc indicates the total 
+         number of unicast retransmission requests quenched with the mulicast 
+         retransmission."
+    ::= { tmnxVdoGrpMDAEntry 59 }
+
+tmnxVdoGrpMdaRetReqQncLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRetReqQncLow32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpMdaRetReqQnc."
+    ::= { tmnxVdoGrpMDAEntry 60 }
+
+tmnxVdoGrpMdaRetReqQncHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaRetReqQncHigh32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpMdaRetReqQnc."
+    ::= { tmnxVdoGrpMDAEntry 61 }
+
+tmnxVdoGrpMdaPktsLostInSeq10 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaPktsLostInSeq10 indicates the total number 
+         of packets within sequences of 2 to 10 consecutive lost packets of the
+         video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 62 }
+
+tmnxVdoGrpMdaPktsLostInSeq20 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaPktsLostInSeq20 indicates the total number 
+         of packets within sequences of 11 to 20 consecutive lost packets of the
+         video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 63 }
+
+tmnxVdoGrpMdaPktsLostInSeq30 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaPktsLostInSeq30 indicates the total number 
+         of packets within sequences of 21 to 30 consecutive lost packets of the
+         video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 64 }
+
+tmnxVdoGrpMdaPktsLostInSeq40 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaPktsLostInSeq40 indicates the total number 
+         of packets within sequences of 31 to 40 consecutive lost packets of the
+         video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 65 }
+
+tmnxVdoGrpMdaPktsLostInSeqMore OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpMdaPktsLostInSeqMore indicates the total number 
+         of packets within sequences of 41 or more consecutive lost packets of 
+         the video group on this MDA."
+    ::= { tmnxVdoGrpMDAEntry 66 }
+
+--
+--      ADI Channel table
+--
+
+tmnxVdoAdiChlTableLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlTableLastChanged indicates the
+         sysUpTime at the time of the last modification to
+         tmnxVdoAdiChlTable by adding, deleting an entry or change
+         to a writable object in the table.
+
+         If no changes were made to the table since the last
+         re-initialization of the local network management subsystem,
+         then this object contains a zero value."
+    ::= { tmnxVdoGlobalObjs 5 }
+
+tmnxVdoAdiChlTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxVdoAdiChlEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxVdoAdiChlTable has an entry for each channel configured for the
+         ADI (Ad Insertion) in the system. It lists the IP multicast groups and 
+         corresponding IP multicast sources."
+    ::= { tmnxVdoObjs 5 }
+
+tmnxVdoAdiChlEntry OBJECT-TYPE
+    SYNTAX      TmnxVdoAdiChlEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a source address from which receivers are 
+         interested or not interested in receiving multicast traffic."
+    INDEX      { svcId,
+                 tmnxVdoIfName,
+                 tmnxVdoAdiChlGrpAddrType,
+                 tmnxVdoAdiChlGrpAddress,
+                 tmnxVdoAdiChlSrcAddrType,
+                 tmnxVdoAdiChlSrcAddress }
+    ::= { tmnxVdoAdiChlTable 1 }
+
+TmnxVdoAdiChlEntry ::= SEQUENCE {
+    tmnxVdoAdiChlGrpAddrType   InetAddressType,
+    tmnxVdoAdiChlGrpAddress    InetAddress,
+    tmnxVdoAdiChlSrcAddrType   InetAddressType,
+    tmnxVdoAdiChlSrcAddress    InetAddress,
+    tmnxVdoAdiChlRowStatus     RowStatus, 
+    tmnxVdoAdiChlName          TNamedItem, 
+    tmnxVdoAdiChlDescription   TItemDescription,
+    tmnxVdoAdiChlForwardScte35 TruthValue
+}
+
+tmnxVdoAdiChlGrpAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlGrpAddrType indicates the type of
+         address to be used for IP multicast group address."
+    ::= { tmnxVdoAdiChlEntry 1 }
+
+tmnxVdoAdiChlGrpAddress OBJECT-TYPE
+    SYNTAX          InetAddress (SIZE(4|16))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlGrpAddress indicates the IP multicast
+         group address for which this entry contains information."
+    ::= { tmnxVdoAdiChlEntry 2 }                
+
+tmnxVdoAdiChlSrcAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlSrcAddrType indicates the type of
+         address to be used for source address."
+    ::= { tmnxVdoAdiChlEntry 3 }
+
+tmnxVdoAdiChlSrcAddress OBJECT-TYPE
+    SYNTAX          InetAddress (SIZE(4|16))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlSrcAddress indicates the source address
+         for which this entry contains information."
+    ::= { tmnxVdoAdiChlEntry 4 }
+
+tmnxVdoAdiChlRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlRowStatus specifies the row status of this
+         row entry."
+    ::= { tmnxVdoAdiChlEntry 5 }
+
+tmnxVdoAdiChlName OBJECT-TYPE
+    SYNTAX          TNamedItem (SIZE(1..30))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlName specifies the name for this channel."
+    DEFVAL { ''H }      -- the empty string
+    ::= { tmnxVdoAdiChlEntry 6 }
+
+tmnxVdoAdiChlDescription OBJECT-TYPE
+    SYNTAX          TItemDescription
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlDescription specifies the user provided
+         description string for this channel."
+    DEFVAL { ''H }      -- the empty string
+    ::= { tmnxVdoAdiChlEntry 7 }
+
+tmnxVdoAdiChlForwardScte35 OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiChlForwardScte35 specifies whether the Society 
+         of Cable Telecommunications Engineers 35 (scte35) cue avails in the 
+         stream need to be forwarded or not. If the value of this object is 
+         set to 'true', then scte35 messages will be forwarded in the 
+         downstream."
+    DEFVAL { true }
+    ::= { tmnxVdoAdiChlEntry 8 }
+
+--
+--      ADI Zone Channel table
+--
+
+tmnxVdoAdiZoneChlTableLastChngd OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlTableLastChngd indicates the
+         sysUpTime at the time of the last modification to
+         tmnxVdoAdiZoneChlTable by adding, deleting an entry or change
+         to a writable object in the table.
+
+         If no changes were made to the table since the last
+         re-initialization of the local network management subsystem,
+         then this object contains a zero value."
+    ::= { tmnxVdoGlobalObjs 6 }
+
+tmnxVdoAdiZoneChlTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxVdoAdiZoneChlEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxVdoAdiZoneChlTable has an entry for each zone channel 
+         configured for the ADI (Ad Insertion) in the system. It lists the IP 
+         multicast groups and corresponding IP multicast sources."
+    ::= { tmnxVdoObjs 6 }
+
+tmnxVdoAdiZoneChlEntry OBJECT-TYPE
+    SYNTAX      TmnxVdoAdiZoneChlEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a source address from which receivers are
+         interested or not interested in receiving multicast traffic."
+    INDEX      { svcId,
+                 tmnxVdoIfName,
+                 tmnxVdoAdiChlGrpAddrType,
+                 tmnxVdoAdiChlGrpAddress,
+                 tmnxVdoAdiChlSrcAddrType,
+                 tmnxVdoAdiChlSrcAddress,
+                 tmnxVdoAdiZoneChlGrpAddrType,
+                 tmnxVdoAdiZoneChlGrpAddress,
+                 tmnxVdoAdiZoneChlSrcAddrType,
+                 tmnxVdoAdiZoneChlSrcAddress }
+    ::= { tmnxVdoAdiZoneChlTable 1 }
+
+TmnxVdoAdiZoneChlEntry ::= SEQUENCE {
+    tmnxVdoAdiZoneChlGrpAddrType   InetAddressType,
+    tmnxVdoAdiZoneChlGrpAddress    InetAddress,
+    tmnxVdoAdiZoneChlSrcAddrType   InetAddressType,
+    tmnxVdoAdiZoneChlSrcAddress    InetAddress,
+    tmnxVdoAdiZoneChlRowStatus     RowStatus,
+    tmnxVdoAdiZoneChlName          TNamedItem
+}
+
+tmnxVdoAdiZoneChlGrpAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlGrpAddrType indicates the type of
+         address to be used for IP multicast group address."
+    ::= { tmnxVdoAdiZoneChlEntry 1 }
+
+tmnxVdoAdiZoneChlGrpAddress OBJECT-TYPE
+    SYNTAX          InetAddress (SIZE(4|16))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlGrpAddress indicates the IP multicast
+         group address for which this entry contains information."
+    ::= { tmnxVdoAdiZoneChlEntry 2 }
+
+tmnxVdoAdiZoneChlSrcAddrType OBJECT-TYPE
+    SYNTAX          InetAddressType
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlSrcAddrType indicates the type of
+         address to be used for source address."
+    ::= { tmnxVdoAdiZoneChlEntry 3 }
+
+tmnxVdoAdiZoneChlSrcAddress OBJECT-TYPE
+    SYNTAX          InetAddress (SIZE(4|16))
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlSrcAddress indicates the source address
+         for which this entry contains information."
+    ::= { tmnxVdoAdiZoneChlEntry 4 }
+
+tmnxVdoAdiZoneChlRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlRowStatus specifies the row status of 
+         this row entry."
+    ::= { tmnxVdoAdiZoneChlEntry 5 }
+
+tmnxVdoAdiZoneChlName OBJECT-TYPE
+    SYNTAX          TNamedItem (SIZE(1..30))
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of tmnxVdoAdiZoneChlName specifies the name for this zone 
+         channel."
+    DEFVAL { ''H }      -- the empty string
+    ::= { tmnxVdoAdiZoneChlEntry 6 }
+
+--
+-- Video Source Group Statistics Table
+--
+
+tmnxVdoGrpSrcStatTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF TmnxVdoGrpSrcStatEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "tmnxVdoGrpSrcStatTable contains channel information and 
+         statistics for the multicast groups."
+    ::= { tmnxVdoObjs 7 }
+
+tmnxVdoGrpSrcStatEntry OBJECT-TYPE
+    SYNTAX     TmnxVdoGrpSrcStatEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "An entry in the tmnxVdoGrpSrcStatTable. Each entry represents a 
+         source address for the corresponding multicast group."
+    INDEX      { 
+                 svcId,
+                 tmnxVdoIfName,
+                 tmnxVdoGrpSrcGrpAddrType, 
+                 tmnxVdoGrpSrcGroupAddress,
+                 tmnxVdoGrpSrcSrcAddrType, 
+                 tmnxVdoGrpSrcSourceAddress
+               }
+    ::= { tmnxVdoGrpSrcStatTable 1 }
+
+TmnxVdoGrpSrcStatEntry ::= SEQUENCE {
+    tmnxVdoGrpSrcGrpAddrType              InetAddressType,
+    tmnxVdoGrpSrcGroupAddress             InetAddress,
+    tmnxVdoGrpSrcSrcAddrType              InetAddressType,
+    tmnxVdoGrpSrcSourceAddress            InetAddress,
+    tmnxVdoGrpSrcStreamType               INTEGER,
+    tmnxVdoGrpSrcVdoGrpId                 TmnxVdoGrpId,
+    tmnxVdoGrpSrcAdminRTBufferSize        TmnxMcPathVdoBufferSize,
+    tmnxVdoGrpSrcSSRCId                   Unsigned32,
+    tmnxVdoGrpSrcUDPSrcPort               InetPortNumber,
+    tmnxVdoGrpSrcUDPDestPort              InetPortNumber,
+    tmnxVdoGrpSrcUptime                   Unsigned32,
+    tmnxVdoGrpSrcAdminBW                  Unsigned32,
+    tmnxVdoGrpSrcBufferSize               Gauge32,
+    tmnxVdoGrpSrcRxBytes                  Counter64,
+    tmnxVdoGrpSrcRxPackets                Counter64,
+    tmnxVdoGrpSrcRxInvalidPackets         Counter64,
+    tmnxVdoGrpSrcTxBytes                  Counter64,
+    tmnxVdoGrpSrcTxPackets                Counter64,
+    tmnxVdoGrpSrcTxFailedPackets          Counter64,
+    tmnxVdoGrpSrcRTClientAdminState       TmnxAdminState,
+    tmnxVdoGrpSrcRTClntRTSvrAddrType      InetAddressType,
+    tmnxVdoGrpSrcRTClntRTSvrAddr          InetAddress,
+    tmnxVdoGrpSrcRTClientRTSrvrPort       InetPortNumber,
+    tmnxVdoGrpSrcRTClientRxReTxBytes      Counter64,
+    tmnxVdoGrpSrcRTClientRxReTxPkts       Counter64,
+    tmnxVdoGrpSrcRTClientTxRTReq          Counter32,
+    tmnxVdoGrpSrcRTClientTxRTReqReTx      Counter32,
+    tmnxVdoGrpSrcRTClientGapsDetectd      Counter32,
+    tmnxVdoGrpSrcRTClientFailedReq        Counter32,
+    tmnxVdoGrpSrcRTSrvrAdminState         TmnxAdminState,
+    tmnxVdoGrpSrcRTSrvrRtpPktsReq         Counter32,
+    tmnxVdoGrpSrcRTSrvrRxRTReq            Counter32,
+    tmnxVdoGrpSrcRTSrvrRxFailedReq        Counter32,
+    tmnxVdoGrpSrcRTSrvrTxRTReplies        Counter32,
+    tmnxVdoGrpSrcRTSrvrTxBytes            Counter64,
+    tmnxVdoGrpSrcRTSrvrTxPackets          Counter64,
+    tmnxVdoGrpSrcFCCSrvrAdminState        TmnxAdminState,
+    tmnxVdoGrpSrcFCCSrvrChnlType          TmnxMcPathVdoChlType,
+    tmnxVdoGrpSrcFCCSrvrRxFCCReq          Counter32,
+    tmnxVdoGrpSrcFCCSrvrRxFailedReq       Counter32,
+    tmnxVdoGrpSrcFCCSrvrTxFCCReplies      Counter32,
+    tmnxVdoGrpSrcFCCSrvrTxBytes           Counter64,
+    tmnxVdoGrpSrcFCCSrvrTxPackets         Counter64,
+    tmnxVdoGrpSrcADIAdminState            TmnxAdminState,
+    tmnxVdoGrpSrcADICurrentState          INTEGER,
+    tmnxVdoGrpSrcADIPATVersion            Unsigned32,          
+    tmnxVdoGrpSrcADIPMTVersion            Unsigned32,
+    tmnxVdoGrpSrcADIPATChanges            Counter32,
+    tmnxVdoGrpSrcADIPMTChanges            Counter32,
+    tmnxVdoGrpSrcADIRxPackets             Counter64,
+    tmnxVdoGrpSrcADITxPackets             Counter64,
+    tmnxVdoGrpSrcADIRxSCTE35Msgs          Counter32,
+    tmnxVdoGrpSrcADIRxSCTE35MsgEnc        Counter32,
+    tmnxVdoGrpSrcADIRxSCTE35MsgUnsup      Counter32,
+    tmnxVdoGrpSrcADIRxSCTE35MsgDisc       Counter32,
+    tmnxVdoGrpSrcADIUnsuppTSLenPkts       Counter32,
+    tmnxVdoGrpSrcRTClientPort             Unsigned32,
+    tmnxVdoGrpSrcDupSeqNumber             Counter32,
+    tmnxVdoGrpSrcRTSTxMcRetPkts           Counter64,  
+    tmnxVdoGrpSrcRTSTxMcRetPktsL32        Counter32,  
+    tmnxVdoGrpSrcRTSTxMcRetPktsH32        Counter32,  
+    tmnxVdoGrpSrcRTSTxMcRetBytes          Counter64,
+    tmnxVdoGrpSrcRTSTxMcRetBytesL32       Counter32,
+    tmnxVdoGrpSrcRTSTxMcRetBytesH32       Counter32,
+    tmnxVdoGrpSrcRTSTxMcRetErrs           Counter64,   
+    tmnxVdoGrpSrcRTSTxMcRetErrsL32        Counter32,   
+    tmnxVdoGrpSrcRTSTxMcRetErrsH32        Counter32,
+    tmnxVdoGrpSrcRTSRetReqQnc             Counter64,   
+    tmnxVdoGrpSrcRTSRetReqQncL32          Counter32,   
+    tmnxVdoGrpSrcRTSRetReqQncH32          Counter32,
+    tmnxVdoGrpSrcRTSRetReqCrt             Counter64,  
+    tmnxVdoGrpSrcRTSRetReqCrtL32          Counter32,  
+    tmnxVdoGrpSrcRTSRetReqCrtH32          Counter32,
+    tmnxVdoGrpSrcRxDupSsrcDrops           Counter32,
+    tmnxVdoGrpSrcDupSsrc                  Counter32,
+    tmnxVdoGrpSrcFccMinDuration           Unsigned32,
+    tmnxVdoGrpSrcAudioReorder             Unsigned32,
+    tmnxVdoGrpSrcRxBytesSaved             Counter64,
+    tmnxVdoGrpSrcRxBytesSavedL32          Counter32,
+    tmnxVdoGrpSrcRxBytesSavedH32          Counter32,
+    tmnxVdoGrpSrcRxPacketsSaved           Counter64,
+    tmnxVdoGrpSrcRxPacketsSavedL32        Counter32,
+    tmnxVdoGrpSrcRxPacketsSavedH32        Counter32,
+    tmnxVdoGrpSrcStatOperBW               Unsigned32,
+    tmnxVdoGrpSrcRouterIfName             TNamedItemOrEmpty,
+    tmnxVdoGrpSrcNumFccDentedPkts         Counter32
+}
+
+tmnxVdoGrpSrcGrpAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcGrpAddrType indicates the type of 
+         IP multicast group address represented by tmnxVdoGrpSrcGroupAddress."
+    ::= { tmnxVdoGrpSrcStatEntry 1 }
+
+tmnxVdoGrpSrcGroupAddress OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (4|16))
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcGroupAddress indicates the IP multicast 
+         group address for which this entry contains information."
+    ::= { tmnxVdoGrpSrcStatEntry 2 }
+
+tmnxVdoGrpSrcSrcAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcSrcAddrType indicates the type of 
+         IP multicast source address represented by 
+         tmnxVdoGrpSrcSourceAddress."
+    ::= { tmnxVdoGrpSrcStatEntry 3 }
+
+tmnxVdoGrpSrcSourceAddress OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (4|16))
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcSourceAddress indicates the IP multicast 
+         source address for which this entry contains information."
+    ::= { tmnxVdoGrpSrcStatEntry 4 }
+
+tmnxVdoGrpSrcStreamType OBJECT-TYPE
+    SYNTAX     INTEGER {
+                   network (0),
+                   zone (1)                 
+               }
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcStreamType indicates the type of stream 
+         being transmitted from the video ISA perspective. Network stream is 
+         the stream ingressing the video ISA and being stored by it. Zone
+         stream is the stream egressing the video ISA into which AD streams 
+         will be inserted."
+    ::= { tmnxVdoGrpSrcStatEntry 5 }
+
+tmnxVdoGrpSrcVdoGrpId OBJECT-TYPE
+    SYNTAX     TmnxVdoGrpId
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcVdoGrpId indicates the identifier of the 
+         video group."
+    ::= { tmnxVdoGrpSrcStatEntry 6 }
+
+tmnxVdoGrpSrcAdminRTBufferSize OBJECT-TYPE
+    SYNTAX     TmnxMcPathVdoBufferSize
+    UNITS      "milliseconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcAdminRTBufferSize indicates the number
+         of milliseconds worth of channel packets to store for the
+         Retransmission (RT) server."
+    ::= { tmnxVdoGrpSrcStatEntry 7 }
+
+tmnxVdoGrpSrcSSRCId OBJECT-TYPE
+    SYNTAX     Unsigned32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcSSRCId indicates the synchronization source 
+         (SSRC) identifier carried in the Real-time Transport Protocol (RTP) 
+         header to identify the source of a stream of RTP packets."
+    ::= { tmnxVdoGrpSrcStatEntry 8 }
+
+tmnxVdoGrpSrcUDPSrcPort OBJECT-TYPE
+    SYNTAX     InetPortNumber
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcUDPSrcPort indicates the UDP source port 
+         in the received RTP multicast stream."
+    ::= { tmnxVdoGrpSrcStatEntry 9 }
+
+tmnxVdoGrpSrcUDPDestPort OBJECT-TYPE
+    SYNTAX     InetPortNumber
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcUDPDestPort indicates the UDP destination 
+         port in the received RTP multicast stream."
+    ::= { tmnxVdoGrpSrcStatEntry 10 }
+
+tmnxVdoGrpSrcUptime OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS      "seconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcUptime indicates the time since this 
+         source group entry was created."
+    ::= { tmnxVdoGrpSrcStatEntry 11 }
+
+tmnxVdoGrpSrcAdminBW OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS      "kbps"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcAdminBW indicates the administrative 
+         bandwidth of the multicast group."
+    ::= { tmnxVdoGrpSrcStatEntry 12 }
+
+tmnxVdoGrpSrcBufferSize OBJECT-TYPE
+    SYNTAX     Gauge32
+    UNITS      "milliseconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcBufferSize indicates the number of 
+         milliseconds worth of channel packets stored by the Retransmission 
+         (RT) server or Fast Channel Change (FCC) server on this channel."
+    ::= { tmnxVdoGrpSrcStatEntry 13 }
+
+tmnxVdoGrpSrcRxBytes OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxBytes indicates the total number of 
+         bytes received on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 14 }
+
+tmnxVdoGrpSrcRxPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxPackets indicates the total number of 
+         packets received on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 15 }
+
+tmnxVdoGrpSrcRxInvalidPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxInvalidPackets indicates the total 
+         number of invalid packets received on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 16 }
+
+tmnxVdoGrpSrcTxBytes OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcTxBytes indicates the total number of
+         bytes transmitted on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 17 }
+
+tmnxVdoGrpSrcTxPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcTxPackets indicates the total number of
+         packets transmitted on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 18 }
+
+tmnxVdoGrpSrcTxFailedPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcTxFailedPackets indicates the total 
+         number of failures during the transmission of packets on this multicast 
+         channel. Failure happens when the packet to be sent is not stored 
+         in the video cache."
+    ::= { tmnxVdoGrpSrcStatEntry 19 }
+
+tmnxVdoGrpSrcRTClientAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientAdminState indicates the 
+         administrative state of the retransmission client."
+    ::= { tmnxVdoGrpSrcStatEntry 20 }
+
+tmnxVdoGrpSrcRTClntRTSvrAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClntRTSvrAddrType indicates the type of 
+         address represented by tmnxVdoGrpSrcRTClntRTSvrAddr."
+    ::= { tmnxVdoGrpSrcStatEntry 21 }
+
+tmnxVdoGrpSrcRTClntRTSvrAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (4|16))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClntRTSvrAddr indicates the address of 
+         the Retransmission (RT) server for this channel."
+    ::= { tmnxVdoGrpSrcStatEntry 22 }
+
+tmnxVdoGrpSrcRTClientRTSrvrPort OBJECT-TYPE
+    SYNTAX     InetPortNumber
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientRTSrvrPort indicates the 
+         Retransmission (RT) server port for this channel."
+    ::= { tmnxVdoGrpSrcStatEntry 23 }
+
+tmnxVdoGrpSrcRTClientRxReTxBytes OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientRxReTxBytes indicates the total 
+         number of retransmitted bytes received by the Retransmission (RT) 
+         client."
+    ::= { tmnxVdoGrpSrcStatEntry 24 }
+
+tmnxVdoGrpSrcRTClientRxReTxPkts OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientRxReTxPkts indicates the total 
+         number of retransmitted packets received by the Retransmission (RT) 
+         client."
+    ::= { tmnxVdoGrpSrcStatEntry 25 }
+
+tmnxVdoGrpSrcRTClientTxRTReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientTxRTReq indicates the total number 
+         of Retransmission (RT) requests sent by the RT client."
+    ::= { tmnxVdoGrpSrcStatEntry 26 }
+
+tmnxVdoGrpSrcRTClientTxRTReqReTx OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientTxRTReqReTx indicates the total 
+         number of repeat Retransmission (RT) requests attempted by the RT 
+         client."
+    ::= { tmnxVdoGrpSrcStatEntry 27 }
+
+tmnxVdoGrpSrcRTClientGapsDetectd OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientGapsDetectd indicates the total 
+         number of gaps in the sequence numbers detected by the Retransmission 
+         (RT) client."
+    ::= { tmnxVdoGrpSrcStatEntry 28 }
+
+tmnxVdoGrpSrcRTClientFailedReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientFailedReq indicates the total 
+         number of Retransmission (RT) requests that could not be generated by 
+         the RT client due to gaps in the sequence numbers."
+    ::= { tmnxVdoGrpSrcStatEntry 29 }
+
+tmnxVdoGrpSrcRTSrvrAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrAdminState indicates the 
+         administrative state of the Retransmission (RT) server."
+    ::= { tmnxVdoGrpSrcStatEntry 30 }
+
+tmnxVdoGrpSrcRTSrvrRtpPktsReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrRtpPktsReq indicates the totoal number 
+         of Real-time Transport Protocol (RTP) packets requested in the 
+         Real-time Transport Control Protocol (RTCP) feedback (FB) messages 
+         received on this channel."
+    ::= { tmnxVdoGrpSrcStatEntry 31 }
+
+tmnxVdoGrpSrcRTSrvrRxRTReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrRxRTReq indicates the total number 
+         of RT requests received by the Retransmission (RT) server."
+    ::= { tmnxVdoGrpSrcStatEntry 32 }
+
+tmnxVdoGrpSrcRTSrvrRxFailedReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrRxFailedReq indicates the total 
+         number of failed requests at the Retransmission (RT) server due 
+         to congestion or lack of resources."
+    ::= { tmnxVdoGrpSrcStatEntry 33 }
+
+tmnxVdoGrpSrcRTSrvrTxRTReplies OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrTxRTReplies indicates the total 
+         number of Retransmission (RT) replies sent by the RT server."
+    ::= { tmnxVdoGrpSrcStatEntry 34 }
+
+tmnxVdoGrpSrcRTSrvrTxBytes OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrTxBytes indicates the total 
+         number of bytes sent by the Retransmission (RT) server."
+    ::= { tmnxVdoGrpSrcStatEntry 35 }
+
+tmnxVdoGrpSrcRTSrvrTxPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSrvrTxPackets indicates the total 
+         number of packets sent by the Retransmission (RT) server."
+    ::= { tmnxVdoGrpSrcStatEntry 36 }
+
+tmnxVdoGrpSrcFCCSrvrAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrAdminState indicates whether the 
+         Fast Channel Change (FCC) server is enabled on this channel."
+    ::= { tmnxVdoGrpSrcStatEntry 37 }
+
+tmnxVdoGrpSrcFCCSrvrChnlType OBJECT-TYPE
+    SYNTAX     TmnxMcPathVdoChlType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrChnlType indicates the type of 
+         channel served by the Fast Channel Change (FCC) server."
+    ::= { tmnxVdoGrpSrcStatEntry 38 }
+
+tmnxVdoGrpSrcFCCSrvrRxFCCReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrRxFCCReq indicates the total number 
+         of Fast Channel Change (FCC) requests received by the FCC server."
+    ::= { tmnxVdoGrpSrcStatEntry 39 }
+
+tmnxVdoGrpSrcFCCSrvrRxFailedReq OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrRxFailedReq indicates the total 
+         number of failed requests at the Fast Channel Change (FCC) server."
+    ::= { tmnxVdoGrpSrcStatEntry 40 }
+
+tmnxVdoGrpSrcFCCSrvrTxFCCReplies OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrTxFCCReplies indicates the total 
+         number of Fast Channel Change (FCC) replies sent by the FCC server."
+    ::= { tmnxVdoGrpSrcStatEntry 41 }
+
+tmnxVdoGrpSrcFCCSrvrTxBytes OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrTxBytes indicates the total 
+         number of bytes sent by the Fast Channel Change (FCC) server."
+    ::= { tmnxVdoGrpSrcStatEntry 42 }
+
+tmnxVdoGrpSrcFCCSrvrTxPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFCCSrvrTxPackets indicates the total 
+         number of packets sent by the Fast Channel Change (FCC) server."
+    ::= { tmnxVdoGrpSrcStatEntry 43 }
+
+tmnxVdoGrpSrcADIAdminState OBJECT-TYPE
+    SYNTAX     TmnxAdminState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIAdminState indicates whether Ad Insertion
+         is enabled on the video ISA."
+    ::= { tmnxVdoGrpSrcStatEntry 44 }
+
+tmnxVdoGrpSrcADICurrentState OBJECT-TYPE
+    SYNTAX     INTEGER {
+                   network (0),
+                   ad (1)
+               }
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADICurrentState indicates whether the video 
+         ISA is transmitting network stream or ads."
+    ::= { tmnxVdoGrpSrcStatEntry 45 }
+
+tmnxVdoGrpSrcADIPATVersion OBJECT-TYPE
+    SYNTAX     Unsigned32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIPATVersion indicates the version of the 
+         Program Association Table (PAT)."
+    ::= { tmnxVdoGrpSrcStatEntry 46 }
+
+tmnxVdoGrpSrcADIPMTVersion OBJECT-TYPE
+    SYNTAX     Unsigned32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIPMTVersion indicates the version of the 
+         Program Map Table (PMT)."
+    ::= { tmnxVdoGrpSrcStatEntry 47 }
+
+tmnxVdoGrpSrcADIPATChanges OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIPATChanges indicates the total number 
+         of Program Association Table (PAT) version changes."
+    ::= { tmnxVdoGrpSrcStatEntry 48 }
+
+tmnxVdoGrpSrcADIPMTChanges OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIPMTChanges indicates the total number 
+         of Program Map Table (PMT) version changes."
+    ::= { tmnxVdoGrpSrcStatEntry 49 }
+
+tmnxVdoGrpSrcADIRxPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIRxPackets indicates the total number 
+         of Ad Insert (ADI) packets received by the video ISA."
+    ::= { tmnxVdoGrpSrcStatEntry 50 }
+
+tmnxVdoGrpSrcADITxPackets OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADITxPackets indicates the total number 
+         of Ad Insert (ADI) packets sent by the video ISA."
+    ::= { tmnxVdoGrpSrcStatEntry 51 }
+
+tmnxVdoGrpSrcADIRxSCTE35Msgs OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIRxSCTE35Msgs indicates the total number 
+         of Society of Cable Telecommunications Engineers (SCTE-35) messages 
+         received by the video ISA."
+    ::= { tmnxVdoGrpSrcStatEntry 52 }
+
+tmnxVdoGrpSrcADIRxSCTE35MsgEnc OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIRxSCTE35MsgEnc indicates the total number 
+         of encrypted Society of Cable Telecommunications Engineers (SCTE-35) 
+         messages received by the video ISA."
+    ::= { tmnxVdoGrpSrcStatEntry 53 }
+
+tmnxVdoGrpSrcADIRxSCTE35MsgUnsup OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIRxSCTE35MsgUnsup indicates the total 
+         number of unsupported Society of Cable Telecommunications Engineers 
+         (SCTE-35) messages received by the video ISA."
+    ::= { tmnxVdoGrpSrcStatEntry 54 }
+
+tmnxVdoGrpSrcADIRxSCTE35MsgDisc OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIRxSCTE35MsgDisc indicates the total number 
+         of Society of Cable Telecommunications Engineers (SCTE-35) messages 
+         received by the video ISA and discarded. SCTE-35 messages with 
+         unsupported commands and encrypted SCTE-35 messages are 
+         discarded."
+    ::= { tmnxVdoGrpSrcStatEntry 55 }
+
+tmnxVdoGrpSrcADIUnsuppTSLenPkts OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcADIUnsuppTSLenPkts indicates the total number
+         of data packets received whose size is not equal to 188 bytes. The 
+         value of this object is valid only when the corresponding 
+         tmnxVdoGrpADIServerState value is set to 'true'."
+    ::= { tmnxVdoGrpSrcStatEntry 56 }
+
+tmnxVdoGrpSrcRTClientPort OBJECT-TYPE
+    SYNTAX     Unsigned32 (6000..7000)
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTClientPort indicates the local port 
+         on which the Retransmission (RT) requests are received."
+    ::= { tmnxVdoGrpSrcStatEntry 57 }
+
+tmnxVdoGrpSrcDupSeqNumber OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcDupSeqNumber indicates the total number of
+         Real-time Transport Protocol (RTP) packets detected with a duplicate 
+         sequence number."
+    ::= { tmnxVdoGrpSrcStatEntry 58 }
+
+tmnxVdoGrpSrcRTSTxMcRetPkts OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetPkts indicates the total number 
+         of multicast packets sent in response to retransmission requests."
+    ::= { tmnxVdoGrpSrcStatEntry 59 }
+
+tmnxVdoGrpSrcRTSTxMcRetPktsL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetPktsL32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpSrcRTSTxMcRetPkts."
+    ::= { tmnxVdoGrpSrcStatEntry 60 }
+
+tmnxVdoGrpSrcRTSTxMcRetPktsH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetPktsH32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpSrcRTSTxMcRetPkts."
+    ::= { tmnxVdoGrpSrcStatEntry 61 }
+
+tmnxVdoGrpSrcRTSTxMcRetBytes OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetBytes indicates the total number 
+         of multicast bytes sent in response to retransmission requests."
+    ::= { tmnxVdoGrpSrcStatEntry 62 }
+
+tmnxVdoGrpSrcRTSTxMcRetBytesL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetBytesL32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpSrcRTSTxMcRetBytes."
+    ::= { tmnxVdoGrpSrcStatEntry 63 }
+
+tmnxVdoGrpSrcRTSTxMcRetBytesH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetBytesH32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpSrcRTSTxMcRetBytes."
+    ::= { tmnxVdoGrpSrcStatEntry 64 }
+
+tmnxVdoGrpSrcRTSTxMcRetErrs OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetErrs indicates the total number
+         of errors occured while doing  multicast retransmission in response to 
+         requests."
+    ::= { tmnxVdoGrpSrcStatEntry 65 }
+
+tmnxVdoGrpSrcRTSTxMcRetErrsL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetErrsL32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpSrcRTSTxMcRetErrs."
+    ::= { tmnxVdoGrpSrcStatEntry 66 }
+
+tmnxVdoGrpSrcRTSTxMcRetErrsH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSTxMcRetErrsH32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpSrcRTSTxMcRetErrs."
+    ::= { tmnxVdoGrpSrcStatEntry 67 }
+
+
+tmnxVdoGrpSrcRTSRetReqQnc OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSRetReqQnc indicates the total 
+         number of unicast retransmission requests quenced by carrying out  
+         multicast response requests."
+    ::= { tmnxVdoGrpSrcStatEntry 68 }
+
+tmnxVdoGrpSrcRTSRetReqQncL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSRetReqQncL32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpSrcRTSRetReqQnc."
+    ::= { tmnxVdoGrpSrcStatEntry 69 }
+
+tmnxVdoGrpSrcRTSRetReqQncH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSRetReqQncH32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpSrcRTSRetReqQnc."
+    ::= { tmnxVdoGrpSrcStatEntry 70 }
+
+tmnxVdoGrpSrcRTSRetReqCrt OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSRetReqCrt indicates the total 
+         number of multicast retransmission requests created in response to the 
+         unicast retransmission."
+    ::= { tmnxVdoGrpSrcStatEntry 71 }
+
+tmnxVdoGrpSrcRTSRetReqCrtL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSRetReqCrtL32 indicates the lower 32 
+         bits of the value of tmnxVdoGrpSrcRTSRetReqCrt."
+    ::= { tmnxVdoGrpSrcStatEntry 72 }
+
+tmnxVdoGrpSrcRTSRetReqCrtH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRTSRetReqCrtH32 indicates the higher 32 
+         bits of the value of tmnxVdoGrpSrcRTSRetReqCrt."
+    ::= { tmnxVdoGrpSrcStatEntry 73 }
+
+tmnxVdoGrpSrcRxDupSsrcDrops OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxDupSsrcDrops indicates the number of
+         receive-packets dropped with a duplicate synchronization source (SSRC) 
+         identifier."
+    ::= { tmnxVdoGrpSrcStatEntry 74 }
+
+tmnxVdoGrpSrcDupSsrc OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcDupSsrc indicates the number of packets
+         detected with a duplicate synchronization source (SSRC) identifier."
+    ::= { tmnxVdoGrpSrcStatEntry 75 }
+
+tmnxVdoGrpSrcFccMinDuration OBJECT-TYPE
+    SYNTAX     Unsigned32 (1..100000)
+    UNITS      "milliseconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcFccMinDuration indicates the minimum FCC 
+         duration in msecs for FCC requests for this channel."
+    ::= { tmnxVdoGrpSrcStatEntry 76 }
+
+tmnxVdoGrpSrcAudioReorder OBJECT-TYPE
+    SYNTAX     Unsigned32 (1..100000)
+    UNITS      "milliseconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcAudioReorder indicates in msecs how much 
+         earlier the audio frames are sent during an FCC burst to achieve a 
+         good audio fast-channel-change experience."
+    ::= { tmnxVdoGrpSrcStatEntry 77 }
+
+tmnxVdoGrpSrcRxBytesSaved OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxBytesSaved indicates the total number of 
+         received bytes that are saved on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 78 }
+
+tmnxVdoGrpSrcRxBytesSavedL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxBytesSavedL32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcRxBytesSaved."
+    ::= { tmnxVdoGrpSrcStatEntry 79 }
+
+tmnxVdoGrpSrcRxBytesSavedH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxBytesSavedH32 indicates the higher 32 bits
+         of the value of tmnxVdoGrpSrcRxBytesSaved."
+    ::= { tmnxVdoGrpSrcStatEntry 80 }
+
+tmnxVdoGrpSrcRxPacketsSaved OBJECT-TYPE
+    SYNTAX     Counter64
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxPacketsSaved indicates the total number of 
+         received packets that are saved on this multicast channel."
+    ::= { tmnxVdoGrpSrcStatEntry 81 }
+
+tmnxVdoGrpSrcRxPacketsSavedL32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxPacketsSavedL32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcRxPacketsSaved."
+    ::= { tmnxVdoGrpSrcStatEntry 82 }
+
+tmnxVdoGrpSrcRxPacketsSavedH32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRxPacketsSavedH32 indicates the higher 32
+         bits of the value of tmnxVdoGrpSrcRxPacketsSaved."
+    ::= { tmnxVdoGrpSrcStatEntry 83 }
+
+tmnxVdoGrpSrcStatOperBW OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS      "kbps"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcStatOperBW indicates the most recently
+         computed bandwidth of the video stream averaged over the last one 
+         second."
+    ::= { tmnxVdoGrpSrcStatEntry 84 }
+
+tmnxVdoGrpSrcRouterIfName OBJECT-TYPE
+    SYNTAX     TNamedItemOrEmpty
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcRouterIfName indicates the ingress interface 
+         name for this video channel."
+    ::= { tmnxVdoGrpSrcStatEntry 85 }
+
+tmnxVdoGrpSrcNumFccDentedPkts OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoGrpSrcNumFccDentedPkts indicates the number of 
+         packets in the unicast FCC stream that were dropped due to denting."
+    ::= { tmnxVdoGrpSrcStatEntry 86 }
+
+--
+-- Video Source Group Statistics SNMPv1 Table
+--
+
+tmnxVdoSGStatV1Table OBJECT-TYPE
+    SYNTAX     SEQUENCE OF TmnxVdoSGStatV1Entry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The tmnxVdoSGStatV1Table provides an extension of the
+         tmnxVdoGrpSrcStatTable and contains channel statistics for the
+         multicast groups."
+    ::= { tmnxVdoObjs 8 }
+
+tmnxVdoSGStatV1Entry OBJECT-TYPE
+    SYNTAX     TmnxVdoSGStatV1Entry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "An entry in the tmnxVdoSGStatV1Table containing channel statistics.
+
+         The counters in this table are defined as 32-bit entries which hold
+         the values of 64-bit entries in tmnxVdoGrpSrcStatTable."
+    AUGMENTS    {  tmnxVdoGrpSrcStatEntry  }
+    ::= { tmnxVdoSGStatV1Table 1 }
+
+TmnxVdoSGStatV1Entry ::= SEQUENCE {
+    tmnxVdoSGV1RxBytesLow32               Counter32,
+    tmnxVdoSGV1RxBytesHigh32              Counter32,
+    tmnxVdoSGV1RxPacketsLow32             Counter32,
+    tmnxVdoSGV1RxPacketsHigh32            Counter32,
+    tmnxVdoSGV1RxInvalidPacketsLow32      Counter32,
+    tmnxVdoSGV1RxInvalidPacketsHgh32      Counter32,
+    tmnxVdoSGV1TxBytesLow32               Counter32,
+    tmnxVdoSGV1TxBytesHigh32              Counter32,
+    tmnxVdoSGV1TxPacketsLow32             Counter32,
+    tmnxVdoSGV1TxPacketsHigh32            Counter32,
+    tmnxVdoSGV1TxFailedPacketsLow32       Counter32,
+    tmnxVdoSGV1TxFailedPacketsHigh32      Counter32,
+    tmnxVdoSGV1RTClntRxReTxBytsLow32      Counter32,
+    tmnxVdoSGV1RTClntRxReTxBytsHgh32      Counter32,
+    tmnxVdoSGV1RTClntRxReTxPktsLow32      Counter32,
+    tmnxVdoSGV1RTClntRxReTxPktsHgh32      Counter32,
+    tmnxVdoSGV1RTSrvrTxBytesLow32         Counter32,
+    tmnxVdoSGV1RTSrvrTxBytesHigh32        Counter32,
+    tmnxVdoSGV1RTSrvrTxPacketsLow32       Counter32,
+    tmnxVdoSGV1RTSrvrTxPacketsHigh32      Counter32,
+    tmnxVdoSGV1FCCSrvrTxBytesLow32        Counter32,
+    tmnxVdoSGV1FCCSrvrTxBytesHigh32       Counter32,
+    tmnxVdoSGV1FCCSrvrTxPacketsLow32      Counter32,
+    tmnxVdoSGV1FCCSrvrTxPacketsHgh32      Counter32,
+    tmnxVdoSGV1ADIRxPacketsLow32          Counter32,
+    tmnxVdoSGV1ADIRxPacketsHigh32         Counter32,
+    tmnxVdoSGV1ADITxPacketsLow32          Counter32,
+    tmnxVdoSGV1ADITxPacketsHigh32         Counter32
+}
+
+tmnxVdoSGV1RxBytesLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RxBytesLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcRxBytes."
+    ::= { tmnxVdoSGStatV1Entry 1 }
+
+tmnxVdoSGV1RxBytesHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RxBytesHigh32 indicates the higher 32 bits
+         of the value of tmnxVdoGrpSrcRxBytes."
+    ::= { tmnxVdoSGStatV1Entry 2 }
+
+tmnxVdoSGV1RxPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RxPacketsLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcRxPackets."
+    ::= { tmnxVdoSGStatV1Entry 3 }
+
+tmnxVdoSGV1RxPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RxPacketsHigh32 indicates the higher 32 bits
+         of the value of tmnxVdoGrpSrcRxPackets."
+    ::= { tmnxVdoSGStatV1Entry 4 }
+
+tmnxVdoSGV1RxInvalidPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RxInvalidPacketsLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcRxInvalidPackets."
+    ::= { tmnxVdoSGStatV1Entry 5 }
+
+tmnxVdoSGV1RxInvalidPacketsHgh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RxInvalidPacketsHgh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcRxInvalidPackets."
+    ::= { tmnxVdoSGStatV1Entry 6 }
+
+tmnxVdoSGV1TxBytesLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1TxBytesLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 7 }
+
+tmnxVdoSGV1TxBytesHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1TxBytesHigh32 indicates the higher 32 bits
+         of the value of tmnxVdoGrpSrcTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 8 }
+
+tmnxVdoSGV1TxPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1TxPacketsLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcTxPackets."
+    ::= { tmnxVdoSGStatV1Entry 9 }
+
+tmnxVdoSGV1TxPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1TxPacketsHigh32 indicates the higher 32 bits
+         of the value of tmnxVdoGrpSrcTxPackets."
+    ::= { tmnxVdoSGStatV1Entry 10 }
+
+tmnxVdoSGV1TxFailedPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1TxFailedPacketsLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcTxFailedPackets."
+    ::= { tmnxVdoSGStatV1Entry 11 }
+
+tmnxVdoSGV1TxFailedPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1TxFailedPacketsHigh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcTxFailedPackets."
+    ::= { tmnxVdoSGStatV1Entry 12 }
+
+tmnxVdoSGV1RTClntRxReTxBytsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTClntRxReTxBytsLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcRTClientRxReTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 13 }
+
+tmnxVdoSGV1RTClntRxReTxBytsHgh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTClntRxReTxBytsHgh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcRTClientRxReTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 14 }
+
+tmnxVdoSGV1RTClntRxReTxPktsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTClntRxReTxPktsLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcRTClientRxReTxPkts."
+    ::= { tmnxVdoSGStatV1Entry 15 }
+
+tmnxVdoSGV1RTClntRxReTxPktsHgh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTClntRxReTxPktsHgh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcRTClientRxReTxPkts."
+    ::= { tmnxVdoSGStatV1Entry 16 }
+
+tmnxVdoSGV1RTSrvrTxBytesLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTSrvrTxBytesLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcRTSrvrTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 17 }
+
+tmnxVdoSGV1RTSrvrTxBytesHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTSrvrTxBytesHigh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcRTSrvrTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 18 }
+
+tmnxVdoSGV1RTSrvrTxPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTSrvrTxPacketsLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcRTSrvrTxPackets."
+    ::= { tmnxVdoSGStatV1Entry 19 }
+
+tmnxVdoSGV1RTSrvrTxPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1RTSrvrTxPacketsHigh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcRTSrvrTxPackets."
+    ::= { tmnxVdoSGStatV1Entry 20 }
+
+tmnxVdoSGV1FCCSrvrTxBytesLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1FCCSrvrTxBytesLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcFCCSrvrTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 21 }
+
+tmnxVdoSGV1FCCSrvrTxBytesHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1FCCSrvrTxBytesHigh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcFCCSrvrTxBytes."
+    ::= { tmnxVdoSGStatV1Entry 22 }
+
+tmnxVdoSGV1FCCSrvrTxPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1FCCSrvrTxPacketsLow32 indicates the lower
+         32 bits of the value of tmnxVdoGrpSrcFCCSrvrTxPackets."
+    ::= { tmnxVdoSGStatV1Entry 23 }
+
+tmnxVdoSGV1FCCSrvrTxPacketsHgh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1FCCSrvrTxPacketsHgh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcFCCSrvrTxPackets."
+    ::= { tmnxVdoSGStatV1Entry 24 }
+
+tmnxVdoSGV1ADIRxPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1ADIRxPacketsLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcADIRxPackets."
+    ::= { tmnxVdoSGStatV1Entry 25 }
+
+tmnxVdoSGV1ADIRxPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1ADIRxPacketsHigh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcADIRxPackets."
+    ::= { tmnxVdoSGStatV1Entry 26 }
+
+tmnxVdoSGV1ADITxPacketsLow32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1ADITxPacketsLow32 indicates the lower 32 bits
+         of the value of tmnxVdoGrpSrcADITxPackets."
+    ::= { tmnxVdoSGStatV1Entry 27 }
+
+tmnxVdoSGV1ADITxPacketsHigh32 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSGV1ADITxPacketsHigh32 indicates the higher
+         32 bits of the value of tmnxVdoGrpSrcADITxPackets."
+    ::= { tmnxVdoSGStatV1Entry 28 }
+
+--
+-- Video Session Table
+--
+
+tmnxVdoSessionTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF TmnxVdoSessionEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "tmnxVdoSessionTable contains information and statistics for each 
+         session."
+    ::= { tmnxVdoObjs 9 }
+
+tmnxVdoSessionEntry OBJECT-TYPE
+    SYNTAX     TmnxVdoSessionEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "An entry in the tmnxVdoSessionTable. Each entry represents the source 
+         address for the session."
+    INDEX      { 
+                 svcId,
+                 tmnxVdoIfName,
+                 tmnxVdoSessionSourceAddrType,
+                 tmnxVdoSessionSourceAddr,
+                 tmnxVdoSessionSourcePort
+               }
+    ::= { tmnxVdoSessionTable 1 }
+
+TmnxVdoSessionEntry ::= SEQUENCE {
+    tmnxVdoSessionSourceAddrType          InetAddressType,
+    tmnxVdoSessionSourceAddr              InetAddress,
+    tmnxVdoSessionSourcePort              InetPortNumber,
+    tmnxVdoSessionSSRCId                  Counter32,
+    tmnxVdoSessionUpTime                  Unsigned32,
+    tmnxVdoSessionExpireTime              Unsigned32,
+    tmnxVdoSessionCName                   TNamedItem,
+    tmnxVdoSessionDestAddrType            InetAddressType,
+    tmnxVdoSessionDestAddr                InetAddress,
+    tmnxVdoSessionRxFCCRequests           Counter32,
+    tmnxVdoSessionTxFCCReplies            Counter32,
+    tmnxVdoSessionTxFCCPackets            Counter32,
+    tmnxVdoSessionTxFCCOctets             Counter32,
+    tmnxVdoSessionTxFCCFailedPackets      Counter32,    
+    tmnxVdoSessionRxRTRequests            Counter32,
+    tmnxVdoSessionTxRTReplies             Counter32,
+    tmnxVdoSessionTxRTPackets             Counter32,
+    tmnxVdoSessionTxRTOctets              Counter32,
+    tmnxVdoSessionTxRTFailedPackets       Counter32,
+    tmnxVdoSessionRequestedRtpPkts        Counter32,
+    tmnxVdoSessionRTReqQuenched           Counter32,
+    tmnxVdoSessionRTMcastReqCreated       Counter32,
+    tmnxVdoSessionPktsLostInSeq10         Counter32,
+    tmnxVdoSessionPktsLostInSeq20         Counter32,
+    tmnxVdoSessionPktsLostInSeq30         Counter32,
+    tmnxVdoSessionPktsLostInSeq40         Counter32,
+    tmnxVdoSessionPktsLostInSeqMore       Counter32
+}
+
+tmnxVdoSessionSourceAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionSourceAddrType indicates the type of 
+         address represented by tmnxVdoSessionSourceAddr."
+    ::= { tmnxVdoSessionEntry 1 }
+
+tmnxVdoSessionSourceAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (4|16))
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionSourceAddr indicates the address of the 
+         Fast Channel Change (FCC) server or Retransmission (RT) server."
+    ::= { tmnxVdoSessionEntry 2 }
+
+tmnxVdoSessionSourcePort OBJECT-TYPE
+    SYNTAX     InetPortNumber
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionSourcePort indicates the server port on 
+         which the Fast Channel Change or Retransmission services are being 
+         provided."
+    ::= { tmnxVdoSessionEntry 3 }
+
+tmnxVdoSessionSSRCId OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionSSRCId indicates the synchronization 
+         source (SSRC) identifier of the server."
+    ::= { tmnxVdoSessionEntry 4 }
+
+tmnxVdoSessionUpTime OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS      "seconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionUpTime indicates how long it has been 
+         since the session was established."
+    ::= { tmnxVdoSessionEntry 5 }
+
+tmnxVdoSessionExpireTime OBJECT-TYPE
+    SYNTAX     Unsigned32
+    UNITS      "seconds"
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionExpireTime indicates the expiry time of 
+         this session. The value of this object ticks backwards and indicates 
+         the remaining time that the row may exist before it is aged out." 
+    ::= { tmnxVdoSessionEntry 6 }
+
+tmnxVdoSessionCName OBJECT-TYPE
+    SYNTAX     TNamedItem
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionCName indicates the canonical name of 
+         the server."
+    ::= { tmnxVdoSessionEntry 7 }
+
+tmnxVdoSessionDestAddrType OBJECT-TYPE
+    SYNTAX     InetAddressType
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionDestAddrType indicates the type of address 
+         represented by tmnxVdoSessionDestAddr."
+    ::= { tmnxVdoSessionEntry 8 }
+
+tmnxVdoSessionDestAddr OBJECT-TYPE
+    SYNTAX     InetAddress (SIZE (4|16))
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionDestAddr indicates the address of the 
+         destionation in this session."
+    ::= { tmnxVdoSessionEntry 9 }
+
+tmnxVdoSessionRxFCCRequests OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionRxFCCRequests indicates the total number 
+         of Fast Channel Change (FCC) requests received by the server."
+    ::= { tmnxVdoSessionEntry 10 }
+
+tmnxVdoSessionTxFCCReplies OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxFCCReplies indicates the total number 
+         of Fast Channel Change (FCC) replies sent by the server."
+    ::= { tmnxVdoSessionEntry 11 }
+
+tmnxVdoSessionTxFCCPackets OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxFCCPackets indicates the total number 
+         of Fast Channel Change (FCC) packets sent by the server."
+    ::= { tmnxVdoSessionEntry 12 }
+
+tmnxVdoSessionTxFCCOctets OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxFCCOctets indicates the total number 
+         of Fast Channel Change (FCC) octets sent by the server."
+    ::= { tmnxVdoSessionEntry 13 }
+
+tmnxVdoSessionTxFCCFailedPackets OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxFCCFailedPackets indicates the total 
+         number of failures during the transmission of Fast Channel Change (FCC) 
+         packets. Failure happens when the packet to be sent is not stored 
+         in the video cache."
+    ::= { tmnxVdoSessionEntry 14 }
+
+tmnxVdoSessionRxRTRequests OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionRxRTRequests indicates the total number 
+         of Retransmission (RT) requests received by the server."
+    ::= { tmnxVdoSessionEntry 15 }
+
+tmnxVdoSessionTxRTReplies OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxRTReplies indicates the total number 
+         of Retransmission (RT) replies sent by the server."
+    ::= { tmnxVdoSessionEntry 16 }
+
+tmnxVdoSessionTxRTPackets OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxRTPackets indicates the total number 
+         of Retransmission (RT) packets sent by the server."
+    ::= { tmnxVdoSessionEntry 17 }
+
+tmnxVdoSessionTxRTOctets OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxRTOctets indicates the total number 
+         of Retransmission (RT) octets sent by the server."
+    ::= { tmnxVdoSessionEntry 18 }
+
+tmnxVdoSessionTxRTFailedPackets OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionTxRTFailedPackets indicates the total 
+         number of failures during the transmission of Retransmission (RT) 
+         packets. Failure happens when the packet to be sent is not stored 
+         in the video cache."
+    ::= { tmnxVdoSessionEntry 19 }
+
+tmnxVdoSessionRequestedRtpPkts OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionRequestedRtpPkts indicates the number of 
+         Real-time Transport Protocol (RTP) packets requested in the Real-time 
+         Transport Control Protocol (RTCP) feedback (FB) messages received in 
+         this session."
+    ::= { tmnxVdoSessionEntry 20 }
+
+tmnxVdoSessionRTReqQuenched OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionRTReqQuenched indicates the number of 
+         unicast retransmission requests quenched with multicast retransmission 
+         in this session."
+    ::= { tmnxVdoSessionEntry 21 }
+
+tmnxVdoSessionRTMcastReqCreated OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionRTMcastReqCreated indicates the number of 
+        multicast retransmission requests created in response to unicast 
+        retransmission requests in this session."
+    ::= { tmnxVdoSessionEntry 22 }
+
+tmnxVdoSessionPktsLostInSeq10 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+        "The value of tmnxVdoSessionPktsLostInSeq10 indicates the total number 
+         of packets within sequences of 2 to 10 consecutive lost packets in 
+         this session."
+    ::= { tmnxVdoSessionEntry 23 }
+
+tmnxVdoSessionPktsLostInSeq20 OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only

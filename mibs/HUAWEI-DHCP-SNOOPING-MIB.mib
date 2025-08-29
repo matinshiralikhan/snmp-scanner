@@ -1,0 +1,244 @@
+-- =================================================================
+-- Copyright (C) 2014 by HUAWEI TECHNOLOGIES. All rights reserved
+-- 
+-- Description:HUAWEI DHCP SNOOPING MIB
+-- Reference:
+-- Version: V2.03
+-- History:
+--    wangcheng 60005987 initial    16/02/2006
+--  hexiaoqin 60020960 modified   25/12/2006
+--      wangcheng 64651    modified   1/3/2007  
+--      modified by huangjun 2009-12-08
+--      modified by xiazhaolin 2013-06-19
+--      modified by huangxiaomin 221241 2014/01/27
+--      modified by caojingyun 00273809 2014/07/18
+-- =================================================================
+    
+    HUAWEI-DHCP-SNOOPING-MIB DEFINITIONS ::= BEGIN
+     
+        IMPORTS
+            hwDatacomm            
+                FROM HUAWEI-MIB
+            NOTIFICATION-GROUP,OBJECT-GROUP,MODULE-COMPLIANCE        
+                FROM SNMPv2-CONF
+            MODULE-IDENTITY, IpAddress, OBJECT-TYPE,
+            NOTIFICATION-TYPE,Integer32,Counter32                 
+               FROM SNMPv2-SMI    
+            InterfaceIndexOrZero
+                FROM IF-MIB
+            VlanId     
+                FROM Q-BRIDGE-MIB
+            VlanIdOrNone     
+                FROM Q-BRIDGE-MIB
+            EnabledStatus
+                FROM P-BRIDGE-MIB                                             
+            RowStatus,MacAddress,DisplayString,TEXTUAL-CONVENTION            
+                FROM SNMPv2-TC;
+            
+                    
+--
+-- Textual conventions                
+--
+
+     HWVlanId ::= TEXTUAL-CONVENTION
+        STATUS      current
+        DESCRIPTION
+                "A 12-bit VLAN ID used in the VLAN Tag header.
+                 When the value is 0, it means do not belong to a VLAN."
+        SYNTAX      Integer32(0..4094)   
+
+     HWMatchMode ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                " 
+                The VLAN mode of DHCP  packets matched in the snooping bind table.
+                PVLAN(1),
+                CVLAN(2),
+                all(3)
+                "
+            SYNTAX INTEGER
+                { 
+                pvlan(1),
+                cvlan(2),
+                all(3)
+                }  
+     HWTransmitAction ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                " The action of specific color packet.
+                  discard (1)
+                  pass (2)
+                "
+            SYNTAX INTEGER
+                { 
+                discard(1),
+                pass(2)
+                }
+               
+    
+--
+-- Module Identifier                
+--
+    hwDhcpSnpMib MODULE-IDENTITY 
+        LAST-UPDATED "201407180000Z"            -- july 18th, 2014 at 16:00 GMT
+        ORGANIZATION 
+             "Huawei Technologies Co.,Ltd."
+        CONTACT-INFO 
+"Huawei Industrial Base  Bantian, Longgang   Shenzhen 518129   People's Republic of China   Website: http://www.huawei.com   Email: support@huawei.com "
+       DESCRIPTION
+            "This MIB describes objects used for DHCP Snooping."
+       REVISION "201407180000Z"      
+       DESCRIPTION 
+            "This MIB describes objects used for DHCP Snooping."
+       REVISION "201401270000Z"         -- Jan 1st, 2014 at 20:00 GMT
+       DESCRIPTION
+            "This revision adds MIB trap of bridge domain."
+        REVISION "201306191800Z"            -- Sep 19th, 2013 at 18:00 GMT
+        DESCRIPTION 
+            "This MIB describes objects used for DHCP Snooping,including
+            configuring snooping,creating snooping bind table and collecting
+            false packets' statistic information. When the system is attacked,
+            some traps will be given."
+        REVISION "200609161800Z"            -- Sep 16th, 2006 at 18:00 GMT
+        DESCRIPTION
+            "The initial revision of this MIB module."
+        ::= { hwDatacomm 112 }
+    
+--
+-- Objects Identifier
+--
+
+    hwDhcpSnpObjects OBJECT IDENTIFIER ::= { hwDhcpSnpMib 1 }
+
+--
+-- Nodes Identifier
+--
+    
+    hwDhcpSnpGlobal OBJECT-TYPE
+        SYNTAX     INTEGER
+            {
+            enable(1),
+            disable(0)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The Global Snooping. Enable this before you want to enable
+             the port,vlan,other interfaces snooping,default is disable. "
+        ::= { hwDhcpSnpObjects 1 }
+    
+    
+    hwDhcpPktRateCheck OBJECT-TYPE
+        SYNTAX     INTEGER
+            {
+            enable(1),
+            disable(0)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "Whether to check the rate of DHCP packets received,default is disabling. "
+        ::= { hwDhcpSnpObjects 2 }
+    
+            
+    hwDhcpPktRate     OBJECT-TYPE
+        SYNTAX     Integer32(1..1000)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The area of Dhcp packets received rate,default is 100. "
+        ::= { hwDhcpSnpObjects 3 }    
+    
+            
+    hwDhcpPktRateAlarmThreshold OBJECT-TYPE
+        SYNTAX     Integer32(1..1000)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The threshold of the DHCP packets rate Alarm. When the actual rate
+             beyond the maximum rate configured and reach this threshold once, 
+             there will be a notification can be sent at the same time,default is 100. "
+        ::= { hwDhcpSnpObjects 4 }
+    
+            
+    hwDhcpPktRateAlarmEnable OBJECT-TYPE
+        SYNTAX     INTEGER
+            {
+            enable(1),
+            disable(0)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "Whether to send the DHCP packets rate alarm when the actual rate beyond
+             the maximum rate configured and reach the rate threshold,default is disabling. "
+        ::= { hwDhcpSnpObjects 5 }
+    
+    
+    hwDhcpSnpBindTblNomatchedArpGlobalAction OBJECT-TYPE
+        SYNTAX     INTEGER
+            {
+            forward(0),
+            discard(1)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "How to deal with the ARP packets that do not match the DHCP snooping 
+             bind table in global view,default is forward. "
+        ::= { hwDhcpSnpObjects 6 }        
+    
+    
+    hwDhcpSnpBindTblNomatchedIpGlobalAction OBJECT-TYPE
+        SYNTAX     INTEGER
+            {
+            forward(0),
+            discard(1)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "How to deal with the Ip packets that do not match the DHCP snooping 
+             bind table in global view,default is forward. "
+        ::= { hwDhcpSnpObjects 7 }        
+    
+    
+    hwDhcpSnpBindTblAutosaveFilename OBJECT-TYPE
+        SYNTAX     DisplayString(SIZE(1..51))
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "Auto save file name. Make sure the disk name have been given, and the file
+             must be named with '.tbl' postfixally. "
+        ::= { hwDhcpSnpObjects 8 }
+    
+            
+    hwDhcpSnpBindTblAutosave OBJECT-TYPE
+        SYNTAX     INTEGER
+            {
+            enable(1),
+            disable(0)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "Whether to save snooping bind table,default is disabling . "
+        ::= { hwDhcpSnpObjects 9 }    
+       
+        
+    hwDhcpSnpGlobalThreshold OBJECT-TYPE
+        SYNTAX     Integer32(1..1000)
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "DHCP snooping global threshold,default is disabling. "
+        ::= { hwDhcpSnpObjects 10 }    
+               
+    
+    hwDhcpPktRateDiscardNum OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "DHCP packets that discarded for the rate limit. "
+        ::= { hwDhcpSnpOb

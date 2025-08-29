@@ -1,0 +1,1650 @@
+-- *****************************************************************************
+-- draft-ietf-idr-bgp4-mibv2-03.txt
+--
+-- Copyright (c) 2002 The Internet Society.
+-- Copyright (c) 2003-2013, Juniper Networks, Inc.
+-- All rights reserved.
+--
+-- Juniper Networks edits to this MIB:                               *** JNX ***
+--   09/09/03  Assigned an enterprise experimental OID and added "jnx" prefix.
+--             Fixed AUGMENTS entry for the bgpM2CfgPeerConfedMemberTable.
+--             Added bgpM2PeerRoutingInstance to bgpM2PeerTable.
+--             Added REVISION clause to MODULE-IDENTITY.
+--             Fixed conformance clauses.
+--   12/12/17  Redefines the value for jnxBgpM2PrefixesInPrefixesRejected
+--             so that it conforms to the definition.
+--             Add a new counter in the same sequence to return the number
+--             of activeprefixes received from the peer
+--             jnxBgpM2PrefixInPrefixesActive.
+-- *****************************************************************************
+
+BGP4-V2-MIB-JUNIPER DEFINITIONS ::= BEGIN
+
+    IMPORTS
+        MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE,
+        Counter32, Gauge32, Unsigned32, Integer32, TimeTicks      -- *** JNX ***
+            FROM SNMPv2-SMI
+        -- Note that the following reference to INET-ADDRESS-MIB
+        -- refers to the version as published in the RFC 2851
+        -- update internet draft.
+        InetAddressType, InetAddress, InetPortNumber,
+        InetAutonomousSystemNumber, InetAddressPrefixLength
+            FROM INET-ADDRESS-MIB
+    -- Juniper specific                                              *** JNX ***
+    jnxBgpM2Experiment                                            -- *** JNX ***
+        FROM JUNIPER-EXPERIMENT-MIB                               -- *** JNX ***
+        TEXTUAL-CONVENTION, TruthValue, RowPointer, StorageType,
+        RowStatus
+            FROM SNMPv2-TC
+        MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+            FROM SNMPv2-CONF
+        SnmpAdminString
+            FROM SNMP-FRAMEWORK-MIB;
+
+    jnxBgpM2 MODULE-IDENTITY
+        LAST-UPDATED "200309091508Z"  -- 09-Sep-03 11:08 AM EDT      *** JNX ***
+        ORGANIZATION "IETF IDR Working Group"
+        CONTACT-INFO "E-mail:  idr@merit.net
+
+                      Jeffrey Haas  (Editor)
+                      825 Victors Way, Suite 100
+                      Ann Arbor, MI  48108
+                      Tel: +1 734 222-1600
+                      Fax: +1 734 222-1602
+                      E-mail: jhaas@nexthop.com"
+
+        DESCRIPTION
+            "This MIB module defines management objects for
+             the Border Gateway Protocol, Version 4."
+        REVISION    "201212170000Z"                               -- *** JNX ***
+        DESCRIPTION                                               -- *** JNX ***
+            "This change redefines the value returned for the     -- *** JNX ***
+            variable jnxBgpM2PrefixesInPrefixesRejected so that   -- *** JNX ***
+            it conforms to the definition.                        -- *** JNX ***
+            It also adds a new counter in the same sequence to    -- *** JNX ***
+            return the number of active prefixes received from    -- *** JNX ***
+            the peer:  jnxBgpM2PrefixInPrefixesActive"            -- *** JNX ***
+        REVISION    "200309091508Z"  -- 09-Sep-03 11:08 AM EDT       *** JNX ***
+        DESCRIPTION                                               -- *** JNX ***
+            "This is a proprietary implementation of the          -- *** JNX ***
+            draft-ietf-idr-bgp4-mibv2-03.txt MIB as written by    -- *** JNX ***
+            the IETF Inter-Domain Routing Working Group.          -- *** JNX ***
+            This Juniper experimental MIB will be retired when a  -- *** JNX ***
+            valid oid branch is assigned."                        -- *** JNX ***
+        REVISION    "200211040000Z"                               -- *** JNX ***
+        DESCRIPTION                                               -- *** JNX ***
+            "draft-ietf-idr-bgp4-mibv2-03.txt version written by  -- *** JNX ***
+            the IETF Inter-Domain Routing Working Group."         -- *** JNX ***
+--        ::= { mib-2 XXX }                                          *** JNX ***
+     ::= { jnxBgpM2Experiment 1 }                                 -- *** JNX ***
+
+
+    JnxBgpM2Identifier ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "1d."
+        STATUS       current
+        DESCRIPTION
+            "The representation of a BGP Identifier.  The BGP
+             Identifier should be represented in the OCTET STRING
+             as with the first OCTET of the string containing
+             the first OCTET of the BGP Identifier received or sent
+             in the OPEN packet and so on.
+
+             Even though the BGP Identifier is trending away from
+             an IP address it is still displayed as if it was one,
+             even when it would be an illegal IP address."
+        SYNTAX OCTET STRING(SIZE (4))
+
+
+    JnxBgpM2Safi ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "d"
+        STATUS       current
+        DESCRIPTION
+            "The representation of a BGP Safi"
+        SYNTAX Unsigned32(0..255)
+
+
+    JnxBgpM2Community ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "2d:"
+        STATUS       current
+        DESCRIPTION
+            "The representation of a BGP Community."
+        SYNTAX OCTET STRING(SIZE(4))
+
+
+    JnxBgpM2ExtendedCommunity ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "1x:"
+        STATUS       current
+        DESCRIPTION
+            "The representation of a BGP Extended Community."
+        SYNTAX OCTET STRING(SIZE(8))
+
+
+    jnxBgpM2BaseScalars
+        OBJECT IDENTIFIER ::= { jnxBgpM2 1 }
+
+
+    --
+    -- Notifications
+    --
+
+    jnxBgpM2BaseNotifications
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalars 0 }
+
+
+    jnxBgpM2Established NOTIFICATION-TYPE
+        OBJECTS {
+            jnxBgpM2PeerLocalAddrType,
+            jnxBgpM2PeerLocalAddr,
+            jnxBgpM2PeerRemoteAddrType,
+            jnxBgpM2PeerRemoteAddr,
+            jnxBgpM2PeerLastErrorReceived,
+            jnxBgpM2PeerState
+        }
+        STATUS  current
+        DESCRIPTION
+            "The BGP Established event is generated when
+             the BGP FSM enters the ESTABLISHED state."
+        ::= { jnxBgpM2BaseNotifications 1 }
+
+
+    jnxBgpM2BackwardTransition NOTIFICATION-TYPE
+        OBJECTS {
+            jnxBgpM2PeerLocalAddrType,
+            jnxBgpM2PeerLocalAddr,
+            jnxBgpM2PeerRemoteAddrType,
+            jnxBgpM2PeerRemoteAddr,
+            jnxBgpM2PeerLastErrorReceived,
+            jnxBgpM2PeerLastErrorReceivedText,
+            jnxBgpM2PeerState
+        }
+        STATUS  current
+        DESCRIPTION
+            "The BGPBackwardTransition Event is generated
+             when the BGP FSM moves from a higher numbered
+             state to a lower numbered state."
+        ::= { jnxBgpM2BaseNotifications 2 }
+
+
+    --
+    -- BGP Supported Version Table
+    --
+    jnxBgpM2Version
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalars 1 }
+
+
+    jnxBgpM2VersionTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2VersionEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Table of supported BGP versions."
+        ::= { jnxBgpM2Version 1 }
+
+
+    jnxBgpM2VersionEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2VersionEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Entry containing data on a given supported version
+             of the Border Gateway Protocol and the level of
+             support provided.  It is expected that any agent
+             implementation supporting this MIB module will
+             report support for Version 4 of the Border Gateway
+             Protocol at the very minimum."
+        INDEX {
+            jnxBgpM2VersionIndex
+        }
+        ::= { jnxBgpM2VersionTable 1 }
+
+
+    JnxBgpM2VersionEntry ::= SEQUENCE {
+            jnxBgpM2VersionIndex
+                Unsigned32,
+            jnxBgpM2VersionSupported
+                TruthValue
+    }
+
+
+    jnxBgpM2VersionIndex OBJECT-TYPE
+        SYNTAX     Unsigned32(0..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The version number of the BGP Protocol."
+        ::= { jnxBgpM2VersionEntry 1 }
+
+
+    jnxBgpM2VersionSupported OBJECT-TYPE
+        SYNTAX     TruthValue
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This value is TRUE if this version of the BGP protocol
+             identified in 'jnxBgpM2VersionIndex' is supported.  The absence
+             of a row for a particular jnxBgpM2VersionIndex indicates that
+             that jnxBgpM2VersionIndex protocol version number is not
+             supported."
+        ::= { jnxBgpM2VersionEntry 2 }
+
+
+    --
+    -- Supported authentication mechanisms
+    --
+
+    jnxBgpM2SupportedAuthentication
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalars 2 }
+
+
+    jnxBgpM2SupportedAuthTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2SupportedAuthEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "The supported BGP authentication mechanisms."
+        ::= { jnxBgpM2SupportedAuthentication 1 }
+
+
+    jnxBgpM2SupportedAuthEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2SupportedAuthEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Entry containing information whether a given BGP
+             authentication mechanism is supported by this
+             implementation."
+        INDEX {
+            jnxBgpM2SupportedAuthCode
+        }
+        ::= { jnxBgpM2SupportedAuthTable 1 }
+
+
+    JnxBgpM2SupportedAuthEntry ::= SEQUENCE {
+        jnxBgpM2SupportedAuthCode
+            Unsigned32,
+        jnxBgpM2SupportedAuthValue
+            TruthValue
+    }
+
+
+    jnxBgpM2SupportedAuthCode OBJECT-TYPE
+        SYNTAX     Unsigned32(0..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The BGP authentication code."
+        ::= { jnxBgpM2SupportedAuthEntry 1 }
+
+
+    jnxBgpM2SupportedAuthValue OBJECT-TYPE
+        SYNTAX     TruthValue
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This value is TRUE if a given authentication method
+             is supported by the local implementation."
+        ::= { jnxBgpM2SupportedAuthEntry 2 }
+
+
+    --
+    -- Supported BGP Capabilities
+    --
+
+    jnxBgpM2SupportedCapabilities
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalars 3 }
+
+
+    jnxBgpM2CapabilitySupportAvailable OBJECT-TYPE
+        SYNTAX     TruthValue
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This value is TRUE if capability support is
+             available and is enabled."
+        ::= { jnxBgpM2SupportedCapabilities 1 }
+
+
+    jnxBgpM2SupportedCapabilitiesTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2SupportedCapabilitiesEntry -- *** JNX ***
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Table of supported BGP-4 capabilities."
+        ::= { jnxBgpM2SupportedCapabilities 2 }
+    jnxBgpM2SupportedCapabilitiesEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2SupportedCapabilitiesEntry             -- *** JNX ***
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Information about supported capabilities indexed
+             by capability number."
+        INDEX {
+            jnxBgpM2SupportedCapabilityCode
+        }
+        ::= { jnxBgpM2SupportedCapabilitiesTable 1 }
+
+
+    JnxBgpM2SupportedCapabilitiesEntry ::= SEQUENCE {             -- *** JNX ***
+        jnxBgpM2SupportedCapabilityCode
+            Unsigned32,
+        jnxBgpM2SupportedCapability
+            TruthValue
+    }
+
+
+    jnxBgpM2SupportedCapabilityCode OBJECT-TYPE
+        SYNTAX     Unsigned32 (0..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Index of supported capability.  The index directly
+             corresponds with the BGP-4 Capability Advertisement
+             Capability Code."
+        ::= { jnxBgpM2SupportedCapabilitiesEntry 1 }
+
+
+    jnxBgpM2SupportedCapability OBJECT-TYPE
+        SYNTAX     TruthValue
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This value is True if this capability is supported,
+             False otherwise."
+        ::= { jnxBgpM2SupportedCapabilitiesEntry 2 }
+
+
+    --
+    -- Base Scalars
+    --
+
+
+    jnxBgpM2AsSize OBJECT-TYPE
+        SYNTAX     INTEGER {
+            twoOctet(1),
+            fourOctet(2)
+        }
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The size of the AS value in this implementation.
+
+             The semantics of this are determined as per the
+             as-4bytes draft."
+        REFERENCE
+            "draft-ietf-idr-as4bytes-04"
+        ::= { jnxBgpM2BaseScalars 4 }
+
+
+    jnxBgpM2LocalAs OBJECT-TYPE
+        SYNTAX     InetAutonomousSystemNumber
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The local autonomous system number.
+
+             If the jnxBgpM2AsSize is twoOctet, then the range is
+             constrained to be 0-65535."
+        ::= { jnxBgpM2BaseScalars 5 }
+
+
+    jnxBgpM2LocalIdentifier OBJECT-TYPE
+        SYNTAX     JnxBgpM2Identifier
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The BGP Identifier of local system.
+
+             Current practice is trending away from this value being
+             treated as an IP address and more as a generic
+             identifier."
+        ::= { jnxBgpM2BaseScalars 6 }
+
+
+    --
+    -- Base Scalar Extensions
+    --
+
+    jnxBgpM2BaseScalarExtensions
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalars 7 }
+    jnxBgpM2BaseScalarNonCapExts
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalarExtensions 1 }
+
+
+    jnxBgpM2BaseScalarCapExts
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalarExtensions 2 }
+
+
+    --
+    -- Base Scalar Route Reflection Extensions
+    --
+
+    jnxBgpM2BaseScalarRouteReflectExts OBJECT IDENTIFIER ::=
+        { jnxBgpM2BaseScalarNonCapExts 2796 }
+
+
+    jnxBgpM2RouteReflector OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "This value is TRUE if this implementation supports the
+             BGP Route Reflection Extension and is enabled as a
+             route reflector.  If the BGP Route Reflection extension
+             is not supported this value must be FALSE."
+        REFERENCE
+            "RFC 2796 - BGP Route Reflection"
+        ::= { jnxBgpM2BaseScalarRouteReflectExts 1 }
+
+
+    jnxBgpM2ClusterId OBJECT-TYPE
+        SYNTAX      JnxBgpM2Identifier
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "The configured Cluster-ID of the BGP Speaker.  This will
+             default to the BGP Speaker's JnxBgpM2Identifier if this
+             speaker is functioning as a route reflector and an
+             explicit Cluster-ID has not been configured.
+
+             A value of 0.0.0.0 will be present if Route Reflection is
+             not enabled."
+        REFERENCE
+            "RFC 2796 - BGP Route Reflection"
+        ::= { jnxBgpM2BaseScalarRouteReflectExts 2 }
+
+
+    --
+    -- Base Scalar AS Confederation Extensions
+    --
+
+    jnxBgpM2BaseScalarASConfedExts OBJECT IDENTIFIER ::=
+         { jnxBgpM2BaseScalarNonCapExts 3065 }
+
+
+    jnxBgpM2ConfederationRouter OBJECT-TYPE
+        SYNTAX     TruthValue
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This value is TRUE if this implementation supports the
+             BGP AS Confederations Extension and this router is
+             configured to be in a confederation."
+        REFERENCE
+            "RFC 3065 - Autonomous System Confederations for BGP"
+        ::= { jnxBgpM2BaseScalarASConfedExts 1 }
+
+
+    jnxBgpM2ConfederationId OBJECT-TYPE
+        SYNTAX     InetAutonomousSystemNumber
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The local Confederation Identification Number.
+
+             This value will be zero (0) if this BGP Speaker is not
+             a confederation router."
+        REFERENCE
+            "RFC 3065 - Autonomous System Confederations for BGP"
+        ::= { jnxBgpM2BaseScalarASConfedExts 2 }
+
+
+    --
+    -- Base Configuration Objects
+    --
+
+    jnxBgpM2BaseScalarConfiguration
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalars 8 }
+
+
+    jnxBgpM2CfgBaseScalarStorageType OBJECT-TYPE
+        SYNTAX     StorageType
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+            "This object specifies the intended storage type for
+             all configurable base scalars."
+        ::= { jnxBgpM2BaseScalarConfiguration 1 }
+
+
+    jnxBgpM2CfgLocalAs OBJECT-TYPE
+        SYNTAX     InetAutonomousSystemNumber
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+            "The local autonomous system number.
+
+             If the jnxBgpM2AsSize is twoOctet, then the range is
+             constrained to be 0-65535."
+        ::= { jnxBgpM2BaseScalarConfiguration 2 }
+
+
+    jnxBgpM2CfgLocalIdentifier OBJECT-TYPE
+        SYNTAX     JnxBgpM2Identifier
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+            "The BGP Identifier of local system.
+
+             Current practice is trending away from this value being
+             treated as an IP address and more as a generic
+             identifier."
+        ::= { jnxBgpM2BaseScalarConfiguration 3 }
+
+
+    --
+    -- Base Scalar Extensions
+    --
+
+    jnxBgpM2CfgBaseScalarExtensions
+        OBJECT IDENTIFIER ::= { jnxBgpM2BaseScalarConfiguration 4 }
+
+
+    jnxBgpM2CfgBaseScalarNonCapExts
+        OBJECT IDENTIFIER ::= { jnxBgpM2CfgBaseScalarExtensions 1 }
+
+
+    jnxBgpM2CfgBaseScalarCapExts
+        OBJECT IDENTIFIER ::= { jnxBgpM2CfgBaseScalarExtensions 2 }
+
+
+    --
+    -- Base Scalar Route Reflection Extensions
+    --
+    jnxBgpM2CfgBaseScalarReflectorExts
+        OBJECT IDENTIFIER ::= { jnxBgpM2CfgBaseScalarNonCapExts 2796 }
+
+
+    jnxBgpM2CfgRouteReflector OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "This value is set to true if this implementation will
+             be supporting route reflection."
+        REFERENCE
+            "RFC 2796 - BGP Route Reflection"
+        ::= { jnxBgpM2CfgBaseScalarReflectorExts 1 }
+
+
+    jnxBgpM2CfgClusterId OBJECT-TYPE
+        SYNTAX      JnxBgpM2Identifier
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION
+            "The configured Cluster-ID of the BGP Speaker.  This will
+             default to the BGP Speaker's JnxBgpM2Identifier if this
+             speaker is functioning as a route reflector and an
+             explicit Cluster-ID has not been configured.
+
+             A value of 0.0.0.0 will be present if Route Reflection is
+             not enabled."
+        REFERENCE
+            "RFC 2796 - BGP Route Reflection"
+        ::= { jnxBgpM2CfgBaseScalarReflectorExts 2 }
+
+
+    --
+    -- Base Scalar AS Confederation Extensions
+    --
+
+    jnxBgpM2CfgBaseScalarASConfedExts
+        OBJECT IDENTIFIER ::= { jnxBgpM2CfgBaseScalarNonCapExts 3065 }
+
+
+    jnxBgpM2CfgConfederationRouter OBJECT-TYPE
+        SYNTAX     TruthValue
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+            "This value is set to true if this implementation will be
+             supporting BGP AS Confederations."
+        REFERENCE
+            "RFC 3065 - Autonomous System Confederations for BGP"
+        ::= { jnxBgpM2CfgBaseScalarASConfedExts 1 }
+
+
+    jnxBgpM2CfgConfederationId OBJECT-TYPE
+        SYNTAX     InetAutonomousSystemNumber
+        MAX-ACCESS read-write
+        STATUS     current
+        DESCRIPTION
+            "The local Confederation Identification Number.
+
+             This value will be zero (0) if this BGP Speaker is not
+             a confederation router."
+        REFERENCE
+            "RFC 3065 - Autonomous System Confederations for BGP"
+        ::= { jnxBgpM2CfgBaseScalarASConfedExts 2 }
+
+
+    --
+    -- BGP Peer Data
+    --
+
+    jnxBgpM2Peer
+        OBJECT IDENTIFIER ::= { jnxBgpM2 2 }
+
+
+    jnxBgpM2PeerData
+        OBJECT IDENTIFIER ::= { jnxBgpM2Peer 1 }
+
+
+    jnxBgpM2PeerTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "BGP peer table.
+
+             This table contains, one entry per remote BGP peer,
+             any information about the connections with the remote
+             BGP peers."
+        ::= { jnxBgpM2PeerData 1 }
+
+
+    jnxBgpM2PeerEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Entry containing information about the connection with
+             a remote BGP peer."
+        INDEX {
+            jnxBgpM2PeerRoutingInstance,
+            jnxBgpM2PeerLocalAddrType,
+            jnxBgpM2PeerLocalAddr,
+            jnxBgpM2PeerRemoteAddrType,
+            jnxBgpM2PeerRemoteAddr
+        }
+        ::= { jnxBgpM2PeerTable 1 }
+
+
+    JnxBgpM2PeerEntry ::= SEQUENCE {
+        jnxBgpM2PeerIdentifier
+            JnxBgpM2Identifier,
+        jnxBgpM2PeerState
+            INTEGER,
+        jnxBgpM2PeerStatus
+            INTEGER,
+        jnxBgpM2PeerConfiguredVersion
+            Unsigned32,
+        jnxBgpM2PeerNegotiatedVersion
+            Unsigned32,
+        jnxBgpM2PeerLocalAddrType
+            InetAddressType,
+        jnxBgpM2PeerLocalAddr
+            InetAddress,
+        jnxBgpM2PeerLocalPort
+            InetPortNumber,
+        jnxBgpM2PeerLocalAs
+            InetAutonomousSystemNumber,
+        jnxBgpM2PeerRemoteAddrType
+            InetAddressType,
+        jnxBgpM2PeerRemoteAddr
+            InetAddress,
+        jnxBgpM2PeerRemotePort
+            InetPortNumber,
+        jnxBgpM2PeerRemoteAs
+            InetAutonomousSystemNumber,
+        jnxBgpM2PeerIndex
+            Unsigned32,                                           -- *** JNX ***
+        jnxBgpM2PeerRoutingInstance                               -- *** JNX ***
+            Unsigned32
+    }
+
+
+    jnxBgpM2PeerIdentifier OBJECT-TYPE
+        SYNTAX     JnxBgpM2Identifier
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The BGP Identifier of this entry's remote BGP peer.
+
+             This entry should be 0.0.0.0 unless the jnxBgpM2PeerState is
+             in the OpenConfirm or the Established state."
+        REFERENCE
+            "draft-ietf-idr-bgp4-17.txt, Sec. 4.2"
+        ::= { jnxBgpM2PeerEntry 1 }
+
+
+    jnxBgpM2PeerState OBJECT-TYPE
+        SYNTAX     INTEGER {
+            idle(1),
+            connect(2),
+            active(3),
+            opensent(4),
+            openconfirm(5),
+            established(6)
+        }
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The remote BGP peer's FSM state."
+        REFERENCE
+            "draft-ietf-idr-bgp4-17.txt, Sec. 8"
+        ::= { jnxBgpM2PeerEntry 2 }
+
+
+    jnxBgpM2PeerStatus OBJECT-TYPE
+        SYNTAX     INTEGER {
+            halted(1),
+            running(2)
+        }
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Whether or not the BGP FSM for this remote peer is halted
+             or running.  The BGP FSM for a remote peer is halted after
+             processing a Stop event.  Likewise, it is in the running
+             state after a Start event.
+
+             The jnxBgpM2PeerState will generally be in the idle state when
+             the FSM is halted, although some extensions such as
+             Graceful Restart will leave the peer in the Idle state
+             but with the FSM running."
+        ::= { jnxBgpM2PeerEntry 3 }
+    jnxBgpM2PeerConfiguredVersion OBJECT-TYPE
+        SYNTAX     Unsigned32 (1..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The configured version to originally start with this
+             remote peer.  The BGP speaker may permit negotiation to a
+             lower version number of the protocol."
+        ::= { jnxBgpM2PeerEntry 4 }
+
+
+    jnxBgpM2PeerNegotiatedVersion OBJECT-TYPE
+        SYNTAX     Unsigned32 (1..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The negotiated version of BGP running between the two
+             peers."
+        ::= { jnxBgpM2PeerEntry 5 }
+
+
+    jnxBgpM2PeerLocalAddrType OBJECT-TYPE
+        SYNTAX     InetAddressType
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The address family of the local end of the peering
+             session."
+        ::= { jnxBgpM2PeerEntry 6 }
+
+
+    jnxBgpM2PeerLocalAddr OBJECT-TYPE
+        SYNTAX     InetAddress (SIZE(4..20))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The address of the local end of the peering session."
+        ::= { jnxBgpM2PeerEntry 7 }
+
+
+    jnxBgpM2PeerLocalPort OBJECT-TYPE
+        SYNTAX     InetPortNumber
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The local port for the TCP connection between the BGP
+             peers."
+        ::= { jnxBgpM2PeerEntry 8 }
+    jnxBgpM2PeerLocalAs OBJECT-TYPE
+        SYNTAX     InetAutonomousSystemNumber
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Some implementations of BGP can represent themselves
+             as multiple ASs.  This is the AS that this peering
+             session is representing itself as to the remote peer."
+        ::= { jnxBgpM2PeerEntry 9 }
+
+
+    jnxBgpM2PeerRemoteAddrType OBJECT-TYPE
+        SYNTAX     InetAddressType
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The address family of the remote end of the peering
+             session."
+        ::= { jnxBgpM2PeerEntry 10 }
+
+
+    jnxBgpM2PeerRemoteAddr OBJECT-TYPE
+        SYNTAX     InetAddress (SIZE(4..20))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The address of the remote end of the peering session."
+        ::= { jnxBgpM2PeerEntry 11 }
+
+
+    jnxBgpM2PeerRemotePort OBJECT-TYPE
+        SYNTAX     InetPortNumber
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The remote port for the TCP connection between the BGP
+             peers.  In the case of a transport for which the notion
+             of 'port' is irrelevant, an instance value of -1
+             should be returned by the agent for this object.
+
+             Note that the objects jnxBgpM2PeerLocalAddr,
+             jnxBgpM2PeerLocalPort, jnxBgpM2PeerRemoteAddr and
+             jnxBgpM2PeerRemotePort provide the appropriate reference to
+             the standard MIB TCP connection table. or even the ipv6
+             TCP MIB as in rfc2452."
+        REFERENCE
+            "RFC 2012 - SNMPv2 Management Information Base for the
+             Transmission Control Protocol using SMIv2.
+             RFC 2542 - IP Version 6 Management Information Base
+             for the Transmission Control Protocol."
+        ::= { jnxBgpM2PeerEntry 12 }
+
+
+    jnxBgpM2PeerRemoteAs OBJECT-TYPE
+        SYNTAX     InetAutonomousSystemNumber
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The remote autonomous system number."
+        ::= { jnxBgpM2PeerEntry 13 }
+
+
+    jnxBgpM2PeerIndex OBJECT-TYPE
+        SYNTAX      Unsigned32
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION
+            "This value is a unique index for the remote peer entry
+             in the jnxBgpM2PeerTable.  It is assigned by the agent
+             at the point of creation of the jnxBgpM2PeerTable row
+             entry.  While its value is guaranteed to be unique at
+             any time, it is otherwise opaque to the management
+             application with respect to its value or the contiguity
+             of jnxBgpM2PeerIndex row instance values across rows of
+             the jnxBgpM2PeerTable.  It is used to provide an index
+             structure for other tables whose data is logically
+             per-peer.
+
+             For explicitly configured peers, this value will remain
+             consistent until this row is deleted by deleting the
+             configured peers.  Unconfigured peers will generate
+             a monotonically increasing number when a BGP FSM is
+             built to process the peering session.  Values in the
+             jnxBgpM2PeerTable and other tables utilizing jnxBgpM2PeerIndex
+             are expected to remain in existence for an arbitrary
+             time after the unconfigured peer has been deleted
+             in order to allow management applications to extract
+             useful management information for those peers.  Thus,
+             an unconfigured peer using the same indices as the
+             jnxBgpM2PeerTable that comes up while this row still
+             exists will re-utilize the same row."
+         ::= { jnxBgpM2PeerEntry 14 }
+
+    jnxBgpM2PeerRoutingInstance OBJECT-TYPE                       -- *** JNX ***
+        SYNTAX      Unsigned32                                    -- *** JNX ***
+        MAX-ACCESS  read-only                                     -- *** JNX ***
+        STATUS      current                                       -- *** JNX ***
+        DESCRIPTION                                               -- *** JNX ***
+        "Routing instance index."                                 -- *** JNX ***
+         ::= { jnxBgpM2PeerEntry 15 }                             -- *** JNX ***
+
+    --
+    -- Errors
+    --
+
+    jnxBgpM2PeerErrors
+        OBJECT IDENTIFIER ::= { jnxBgpM2Peer 2 }
+
+    jnxBgpM2PeerErrorsTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerErrorsEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "On a per peer basis, this table reflects the last
+             protocol-defined error encountered and reported on
+             the peer session.  If no entry for a given peer,
+             by its jnxBgpM2PeerIndex, exists in this table, then no
+             such errors have been observed, reported, and
+             recorded on the  session."
+        ::= { jnxBgpM2PeerErrors 1 }
+
+
+    jnxBgpM2PeerErrorsEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerErrorsEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Each entry contains information about errors sent
+             and received for a particular BGP peer."
+        AUGMENTS {
+            jnxBgpM2PeerEntry
+        }
+        ::= { jnxBgpM2PeerErrorsTable 1 }
+
+
+    JnxBgpM2PeerErrorsEntry ::= SEQUENCE {
+        jnxBgpM2PeerLastErrorReceived
+            OCTET STRING,
+        jnxBgpM2PeerLastErrorSent
+            OCTET STRING,
+        jnxBgpM2PeerLastErrorReceivedTime
+            TimeTicks,
+        jnxBgpM2PeerLastErrorSentTime
+            TimeTicks,
+        jnxBgpM2PeerLastErrorReceivedText
+            SnmpAdminString,
+        jnxBgpM2PeerLastErrorSentText
+            SnmpAdminString,
+        jnxBgpM2PeerLastErrorReceivedData
+            OCTET STRING,
+        jnxBgpM2PeerLastErrorSentData
+            OCTET STRING
+    }
+
+
+    jnxBgpM2PeerLastErrorReceived OBJECT-TYPE
+        SYNTAX     OCTET STRING (SIZE (2))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The last error code and subcode received by this BGP
+             Speaker via a NOTIFICATION message for this peer.
+             If no error has occurred, this field is zero.
+             Otherwise, the first byte of this two byte
+             OCTET STRING contains the error code, and the second
+             byte contains the subcode."
+        REFERENCE
+            "draft-ietf-idr-bgp4-15.txt, Sec. 4.5"
+        ::= { jnxBgpM2PeerErrorsEntry 1 }
+
+
+    jnxBgpM2PeerLastErrorSent OBJECT-TYPE
+        SYNTAX     OCTET STRING (SIZE (2))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The last error code and subcode sent by this BGP
+             Speaker via a NOTIFICATION message to this peer.
+             If no error has occurred, this field is zero.
+             Otherwise, the first byte of this two byte
+             OCTET STRING contains the error code, and the second
+             byte contains the subcode."
+        REFERENCE
+            "draft-ietf-idr-bgp4-15.txt, Sec. 4.5"
+        ::= { jnxBgpM2PeerErrorsEntry 2 }
+
+
+    jnxBgpM2PeerLastErrorReceivedTime OBJECT-TYPE
+        SYNTAX     TimeTicks
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The timestamp that the last NOTIFICATION was received from
+             this peer."
+        REFERENCE
+            "draft-ietf-idr-bgp4-15.txt, Sec. 4.5"
+        ::= { jnxBgpM2PeerErrorsEntry 3 }
+    jnxBgpM2PeerLastErrorSentTime OBJECT-TYPE
+        SYNTAX     TimeTicks
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The timestamp that the last NOTIFICATION was sent to
+             this peer."
+        REFERENCE
+            "draft-ietf-idr-bgp4-15.txt, Sec. 4.5"
+        ::= { jnxBgpM2PeerErrorsEntry 4 }
+
+
+    jnxBgpM2PeerLastErrorReceivedText OBJECT-TYPE
+        SYNTAX     SnmpAdminString
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This object contains an implementation specific
+             explanation of the error that was reported."
+        ::= { jnxBgpM2PeerErrorsEntry 5 }
+
+
+    jnxBgpM2PeerLastErrorSentText OBJECT-TYPE
+        SYNTAX     SnmpAdminString
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This object contains an implementation specific
+             explanation of the error that is being reported."
+        ::= { jnxBgpM2PeerErrorsEntry 6 }
+
+
+    jnxBgpM2PeerLastErrorReceivedData OBJECT-TYPE
+        SYNTAX     OCTET STRING (SIZE(0..4075))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The last error code's data seen by this peer."
+        REFERENCE
+            "draft-ietf-idr-bgp4-15.txt, Sec. 4.5"
+        ::= { jnxBgpM2PeerErrorsEntry 7 }
+
+
+    jnxBgpM2PeerLastErrorSentData OBJECT-TYPE
+        SYNTAX     OCTET STRING (SIZE(0..4075))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The last error code's data sent to this peer."
+        REFERENCE
+            "draft-ietf-idr-bgp4-15.txt, Sec. 4.5"
+        ::= { jnxBgpM2PeerErrorsEntry 8 }
+
+
+    --
+    -- Peer Authentication
+    --
+
+    jnxBgpM2PeerAuthentication
+        OBJECT IDENTIFIER ::= { jnxBgpM2Peer 3 }
+
+
+    jnxBgpM2PeerAuthTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerAuthEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "BGP peer authentication table.
+
+             This table contains, one entry per BGP peer,
+             information about the authentication with BGP peers."
+        ::= { jnxBgpM2PeerAuthentication 1 }
+
+
+    jnxBgpM2PeerAuthEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerAuthEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Entry containing information about the authentication
+             with a BGP peer."
+        AUGMENTS {
+            jnxBgpM2PeerEntry
+        }
+        ::= { jnxBgpM2PeerAuthTable 1 }
+
+
+    JnxBgpM2PeerAuthEntry ::= SEQUENCE {
+        jnxBgpM2PeerAuthSent
+            TruthValue,
+        jnxBgpM2PeerAuthSentCode
+            Unsigned32,
+        jnxBgpM2PeerAuthSentValue
+            OCTET STRING,
+        jnxBgpM2PeerAuthRcvd
+            TruthValue,
+        jnxBgpM2PeerAuthRcvdCode
+            Unsigned32,
+        jnxBgpM2PeerAuthRcvdValue
+            OCTET STRING
+    }
+
+
+    jnxBgpM2PeerAuthSent OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The local peer has sent authentication information
+             to the remote peer in the BGP Authentication field."
+        ::= { jnxBgpM2PeerAuthEntry 1 }
+
+
+     jnxBgpM2PeerAuthSentCode OBJECT-TYPE
+        SYNTAX  Unsigned32 (0..255)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The code of the authentication information sent to
+             the remote peer."
+        ::= { jnxBgpM2PeerAuthEntry 2 }
+
+
+    jnxBgpM2PeerAuthSentValue OBJECT-TYPE
+        SYNTAX  OCTET STRING (SIZE (0..252))
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The payload of the authentication information
+             from the remote peer."
+        ::= { jnxBgpM2PeerAuthEntry 3 }
+
+
+    jnxBgpM2PeerAuthRcvd OBJECT-TYPE
+        SYNTAX TruthValue
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The local peer has received authentication information
+             from the remote peer in the BGP Authentication field."
+        ::= { jnxBgpM2PeerAuthEntry 4 }
+
+
+    jnxBgpM2PeerAuthRcvdCode OBJECT-TYPE
+        SYNTAX  Unsigned32 (0..255)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The code of the authentication information received from
+             the remote peer."
+        ::= { jnxBgpM2PeerAuthEntry 5 }
+
+
+    jnxBgpM2PeerAuthRcvdValue OBJECT-TYPE
+        SYNTAX  OCTET STRING (SIZE (0..252))
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "The payload of the authentication information from
+            the remote peer."
+        ::= { jnxBgpM2PeerAuthEntry 6 }
+
+
+    --
+    -- Peer Event Times
+    --
+
+    jnxBgpM2PeerTimers
+        OBJECT IDENTIFIER ::= { jnxBgpM2Peer 4 }
+
+
+    jnxBgpM2PeerEventTimesTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerEventTimesEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "A table reporting the per-peering session amount
+             of time elapsed and update events since the peering
+             session advanced into the Established state."
+        ::= { jnxBgpM2PeerTimers 1 }
+
+
+    jnxBgpM2PeerEventTimesEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerEventTimesEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Each row contains a set of statistics about time
+             spent and events encountered in the peer session
+             Established state."
+        AUGMENTS {
+            jnxBgpM2PeerEntry
+        }
+        ::= { jnxBgpM2PeerEventTimesTable 1 }
+
+
+    JnxBgpM2PeerEventTimesEntry ::= SEQUENCE {
+        jnxBgpM2PeerFsmEstablishedTime
+            Gauge32,
+        jnxBgpM2PeerInUpdatesElapsedTime
+            Gauge32
+    }
+
+
+    jnxBgpM2PeerFsmEstablishedTime OBJECT-TYPE
+        SYNTAX     Gauge32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "This timer indicates how long (in seconds) this
+             peer has been in the Established state or how long
+             since this peer was last in the Established state.
+             It is set to zero when a new peer is configured or
+             the router is booted."
+        ::= { jnxBgpM2PeerEventTimesEntry 1 }
+
+
+    jnxBgpM2PeerInUpdatesElapsedTime OBJECT-TYPE
+        SYNTAX     Gauge32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Elapsed time in seconds since the last BGP UPDATE
+             message was received from the peer.  Each time
+             jnxBgpM2PeerInUpdates is incremented, the value of this
+             object is set to zero (0).  This value shall also be
+             zero (0) when the peer is not in the Established state"
+        ::= { jnxBgpM2PeerEventTimesEntry 2 }
+
+
+    --
+    -- Peer Configured Timers
+    --
+
+    jnxBgpM2PeerConfiguredTimersTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerConfiguredTimersEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Per peer management data on BGP session timers."
+        ::= { jnxBgpM2PeerTimers 2 }
+
+    jnxBgpM2PeerConfiguredTimersEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerConfiguredTimersEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Each entry corresponds to the current state of
+             BGP timers on a given peering session."
+        AUGMENTS {
+            jnxBgpM2PeerEntry
+        }
+        ::= { jnxBgpM2PeerConfiguredTimersTable 1 }
+
+
+    JnxBgpM2PeerConfiguredTimersEntry ::= SEQUENCE {
+        jnxBgpM2PeerConnectRetryInterval
+            Unsigned32,
+        jnxBgpM2PeerHoldTimeConfigured
+            Unsigned32,
+        jnxBgpM2PeerKeepAliveConfigured
+            Unsigned32,
+        jnxBgpM2PeerMinASOrigInterval
+            Unsigned32,
+        jnxBgpM2PeerMinRouteAdverInterval
+            Unsigned32
+    }
+
+
+    jnxBgpM2PeerConnectRetryInterval OBJECT-TYPE
+        SYNTAX     Unsigned32 (1..65535)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Time interval in seconds for the ConnectRetry
+             timer.  The suggested value for this timer is 120
+             seconds."
+        ::= { jnxBgpM2PeerConfiguredTimersEntry 1 }
+
+
+    jnxBgpM2PeerHoldTimeConfigured OBJECT-TYPE
+        SYNTAX     Unsigned32 ( 0 | 3..65535 )
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Time interval in seconds for the Hold Time configured
+             for this BGP speaker with this peer.  This value
+             is placed in an OPEN message sent to this peer by
+             this BGP speaker, and is compared with the Hold
+             Time field in an OPEN message received from the
+             peer when determining the Hold Time (jnxBgpM2PeerHoldTime)
+             with the peer.  This value must not be less than
+             three seconds if it is not zero (0) in which case
+             the Hold Time is NOT to be established with the
+             peer.  The suggested value for this timer is 90
+             seconds."
+        REFERENCE
+            "draft-ietf-idr-bgp4-17.txt, Appendix 6.4"
+        ::= { jnxBgpM2PeerConfiguredTimersEntry 2 }
+
+
+    jnxBgpM2PeerKeepAliveConfigured OBJECT-TYPE
+        SYNTAX     Unsigned32 ( 0 | 1..21845 )
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Time interval in seconds for the KeepAlive timer
+             configured for this BGP speaker with this peer.
+             The value of this object will only determine the
+             KEEPALIVE messages frequency relative to the value
+             specified in jnxBgpM2PeerHoldTimeConfigured; the actual
+             time interval for the KEEPALIVE messages is indicated
+             by jnxBgpM2PeerKeepAlive.  A reasonable maximum value
+             for this timer would be configured to be one third
+             of that of jnxBgpM2PeerHoldTimeConfigured.
+
+             If the value of this object is zero (0), no
+             periodical KEEPALIVE messages are sent to the peer
+             after the BGP connection has been established.
+             The suggested value for this timer is 30 seconds."
+        REFERENCE
+            "draft-ietf-idr-bgp4-17.txt, Appendix 6.4"
+        ::= { jnxBgpM2PeerConfiguredTimersEntry 3 }
+
+
+    jnxBgpM2PeerMinASOrigInterval OBJECT-TYPE
+        SYNTAX     Unsigned32 (0..65535)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Time interval in seconds for the MinASOriginationInterval
+             timer.  The suggested value for this timer is 15
+             seconds."
+        ::= { jnxBgpM2PeerConfiguredTimersEntry 4 }
+    jnxBgpM2PeerMinRouteAdverInterval OBJECT-TYPE
+        SYNTAX     Unsigned32 (0..65535)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Time interval in seconds for the
+             MinRouteAdvertisementInterval timer.  The suggested
+             value for this timer is 30 seconds."
+        ::= { jnxBgpM2PeerConfiguredTimersEntry 5 }
+
+
+    --
+    -- Peer Negotiated Timers
+    --
+
+    jnxBgpM2PeerNegotiatedTimersTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerNegotiatedTimersEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Current values of per-peer timers which can be
+             dynamically set in the jnxBgpM2PeerConfiguredTimersTable.
+             Values reflected in this table are the current
+             operational values, after negotiation from values
+             derived from initial configuration or last set from
+             jnxBgpM2PeerConfiguredTimersTable row instances."
+        ::= { jnxBgpM2PeerTimers 3 }
+
+
+    jnxBgpM2PeerNegotiatedTimersEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerNegotiatedTimersEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Each entry reflects a value of the currently
+             operational, negotiated timers as reflected in the
+             JnxBgpM2PeerNegotiatedTimersEntry."
+        AUGMENTS {
+            jnxBgpM2PeerEntry
+        }
+        ::= { jnxBgpM2PeerNegotiatedTimersTable 1 }
+
+
+    JnxBgpM2PeerNegotiatedTimersEntry ::= SEQUENCE {
+        jnxBgpM2PeerHoldTime
+            Unsigned32,
+        jnxBgpM2PeerKeepAlive
+            Unsigned32
+    }
+
+
+    jnxBgpM2PeerHoldTime OBJECT-TYPE
+        SYNTAX     Unsigned32  ( 0 | 3..65535 )
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The value of this object is calculated by this BGP
+             Speaker as being;
+
+             zero (0) - if this was the value sent by the peer and
+             this value is permitted by this BGP Speaker.  In this
+             case, no keepalive messages are sent and the Hold Timer
+             is not set.
+
+             At least three (3).  This value is the smaller of
+             the value sent by this peer in the OPEN message and
+             jnxBgpM2PeerHoldTimeConfigured for this peer.
+
+             This value is only defined when the peering session is
+             in the Established state."
+        REFERENCE
+            "draft-ietf-idr-bgp4-17.txt, Sec. 4.2"
+        ::= { jnxBgpM2PeerNegotiatedTimersEntry 1 }
+
+
+    jnxBgpM2PeerKeepAlive OBJECT-TYPE
+        SYNTAX     Unsigned32 ( 0 | 1..21845 )
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Time interval in seconds for the KeepAlive timer
+             established with the peer.  The value of this object
+             is calculated by this BGP speaker such that, when
+             compared with jnxBgpM2PeerHoldTime, it has the same
+             proportion as what jnxBgpM2PeerKeepAliveConfigured has
+             when compared with jnxBgpM2PeerHoldTimeConfigured.  If
+             the value of this object is zero (0), it indicates
+             that the KeepAlive timer has not been established
+             with the peer, or, the value of
+             jnxBgpM2PeerKeepAliveConfigured is zero (0).
+
+             This value is only defined when the peering session is
+             in the Established state."
+        REFERENCE
+            "draft-ietf-idr-bgp4-17, Sec. 4.4"
+        ::= { jnxBgpM2PeerNegotiatedTimersEntry 2 }
+    --
+    -- Peer Capabilities
+    --
+
+    jnxBgpM2PeerCapabilities
+        OBJECT IDENTIFIER ::= { jnxBgpM2Peer 5 }
+
+
+    --
+    -- Announced Capabilities
+    --
+
+    jnxBgpM2PeerCapsAnnouncedTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerCapsAnnouncedEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "This table contains the capabilities
+             that are supported for a given peer."
+        ::= { jnxBgpM2PeerCapabilities 1 }
+
+
+    jnxBgpM2PeerCapsAnnouncedEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerCapsAnnouncedEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "These entries are keyed by a BGP-4 peer remote
+             address and the BGP Capability Code"
+        INDEX {
+            jnxBgpM2PeerIndex,
+            jnxBgpM2PeerCapAnnouncedCode,
+            jnxBgpM2PeerCapAnnouncedIndex
+        }
+        ::= { jnxBgpM2PeerCapsAnnouncedTable 1 }
+
+
+    JnxBgpM2PeerCapsAnnouncedEntry ::= SEQUENCE {
+        jnxBgpM2PeerCapAnnouncedCode
+            Unsigned32,
+        jnxBgpM2PeerCapAnnouncedIndex
+            Unsigned32,
+        jnxBgpM2PeerCapAnnouncedValue
+            OCTET STRING
+    }
+
+
+    jnxBgpM2PeerCapAnnouncedCode OBJECT-TYPE
+        SYNTAX     Unsigned32 (0..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The BGP Capability Advertisement Capability Code."
+        ::= { jnxBgpM2PeerCapsAnnouncedEntry 1 }
+
+
+    jnxBgpM2PeerCapAnnouncedIndex OBJECT-TYPE
+        SYNTAX     Unsigned32 (1..128)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Multiple instances of a given capability may be sent
+             bgp a BGP speaker.  This variable is used to index them."
+        ::= { jnxBgpM2PeerCapsAnnouncedEntry 2 }
+
+
+    jnxBgpM2PeerCapAnnouncedValue OBJECT-TYPE
+        SYNTAX     OCTET STRING (SIZE(0..255))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The value of the announced capability."
+        ::= { jnxBgpM2PeerCapsAnnouncedEntry 3 }
+
+
+    --
+    -- Received Capabilities
+    --
+
+    jnxBgpM2PeerCapsReceivedTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerCapsReceivedEntry      -- *** JNX ***
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "This table contains the capabilities
+            that are supported for a given peer."
+        ::= { jnxBgpM2PeerCapabilities 2 }
+
+
+    jnxBgpM2PeerCapsReceivedEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerCapsReceivedEntry                  -- *** JNX ***
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "These entries are keyed by a BGP-4 peer remote
+            address and the BGP Capability Code"
+        INDEX {
+            jnxBgpM2PeerIndex,
+            jnxBgpM2PeerCapReceivedCode,
+            jnxBgpM2PeerCapReceivedIndex
+        }
+        ::= { jnxBgpM2PeerCapsReceivedTable 1 }
+
+
+    JnxBgpM2PeerCapsReceivedEntry ::= SEQUENCE {                  -- *** JNX ***
+        jnxBgpM2PeerCapReceivedCode
+            Unsigned32,
+        jnxBgpM2PeerCapReceivedIndex
+            Unsigned32,
+        jnxBgpM2PeerCapReceivedValue
+            OCTET STRING
+    }
+
+
+    jnxBgpM2PeerCapReceivedCode OBJECT-TYPE
+        SYNTAX     Unsigned32 (0..255)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The BGP Capability Advertisement Capability Code."
+        ::= { jnxBgpM2PeerCapsReceivedEntry 1 }
+
+
+    jnxBgpM2PeerCapReceivedIndex OBJECT-TYPE
+        SYNTAX     Unsigned32 (1..128)
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "Multiple instances of a given capability may be sent
+             bgp a BGP speaker.  This variable is used to index them."
+        ::= { jnxBgpM2PeerCapsReceivedEntry 2 }
+
+
+    jnxBgpM2PeerCapReceivedValue OBJECT-TYPE
+        SYNTAX     OCTET STRING (SIZE(0..255))
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The value of the announced capability."
+        ::= { jnxBgpM2PeerCapsReceivedEntry 3 }
+
+
+    --
+    -- Per-peer counters
+    --
+
+    jnxBgpM2PeerCounters
+        OBJECT IDENTIFIER ::= { jnxBgpM2Peer 6 }
+
+
+    jnxBgpM2PeerCountersTable OBJECT-TYPE
+        SYNTAX     SEQUENCE OF JnxBgpM2PeerCountersEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "The counters associated with a BGP Peer."
+        ::= { jnxBgpM2PeerCounters 1 }
+
+
+    jnxBgpM2PeerCountersEntry OBJECT-TYPE
+        SYNTAX     JnxBgpM2PeerCountersEntry
+        MAX-ACCESS not-accessible
+        STATUS     current
+        DESCRIPTION
+            "Each entry contains counters of message transmissions
+             and FSM transitions for a given BGP Peering session."
+        AUGMENTS {
+            jnxBgpM2PeerEntry
+        }
+        ::= { jnxBgpM2PeerCountersTable 1 }
+
+
+    JnxBgpM2PeerCountersEntry ::= SEQUENCE {
+        jnxBgpM2PeerInUpdates
+            Counter32,
+        jnxBgpM2PeerOutUpdates
+            Counter32,
+        jnxBgpM2PeerInTotalMessages
+            Counter32,
+        jnxBgpM2PeerOutTotalMessages
+            Counter32,
+        jnxBgpM2PeerFsmEstablishedTrans
+            Counter32
+    }
+
+
+-- +++wayne need to describe what happens if connection is broken
+-- and then reestablished. Does the prior counter value accumulate?
+    jnxBgpM2PeerInUpdates OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The number of BGP UPDATE messages received on this
+             connection.  This object should be initialized to zero
+             (0) when the connection is established."
+        ::= { jnxBgpM2PeerCountersEntry 1 }
+
+
+    jnxBgpM2PeerOutUpdates OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The number of BGP UPDATE messages transmitted on this
+             connection.  This object should be initialized to zero
+             (0) when the connection is established."
+        ::= { jnxBgpM2PeerCountersEntry 2 }
+
+
+    jnxBgpM2PeerInTotalMessages OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The total number of messages received from the remote
+             peer on this connection.  This object should be
+             initialized to zero when the connection is established."
+        ::= { jnxBgpM2PeerCountersEntry 3 }
+
+
+    jnxBgpM2PeerOutTotalMessages OBJECT-TYPE
+        SYNTAX     Counter32
+        MAX-ACCESS read-only
+        STATUS     current
+        DESCRIPTION
+            "The total number of messages transmitted to the remote
+             peer on this connection.  This object should be
+             initialized to zero when the connection is established."
+  

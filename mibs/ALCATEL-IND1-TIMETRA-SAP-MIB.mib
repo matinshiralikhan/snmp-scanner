@@ -1,0 +1,2261 @@
+ALCATEL-IND1-TIMETRA-SAP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE,
+    NOTIFICATION-TYPE, Gauge32,
+    Integer32, Unsigned32, IpAddress,
+    Counter64, Counter32                        FROM SNMPv2-SMI
+
+    MODULE-COMPLIANCE, OBJECT-GROUP,
+    NOTIFICATION-GROUP                          FROM SNMPv2-CONF
+
+    DisplayString,
+    RowStatus, MacAddress, TimeStamp,
+    TruthValue                                  FROM SNMPv2-TC
+
+    InterfaceIndexOrZero                        FROM IF-MIB
+
+    InetAddressType, InetAddress                FROM INET-ADDRESS-MIB
+
+    AtmTrafficDescrParamIndex                   FROM ATM-TC-MIB
+
+    ServiceAdminStatus,
+    TmnxPortID, TmnxEncapVal, TmnxServId, TmnxCustId, TNamedItem,
+    TIngressQueueId, TEgressQueueId, TNamedItemOrEmpty, TPortSchedulerPIR,
+    TmnxActionType, TmnxOperState, TmnxIgmpVersion,
+    TCpmProtPolicyID, TCIRRate, TPIRRate, TmnxEnabledDisabled, TItemDescription,
+    TPolicyStatementNameOrEmpty, TSapIngressPolicyID, TSapEgressPolicyID
+                                                FROM ALCATEL-IND1-TIMETRA-TC-MIB
+
+    tmnxServObjs, tmnxServConformance, tmnxServNotifications,
+    custId, svcId, svcVpnId, tlsMstiInstanceId, tstpTraps,
+    tmnxOtherBridgeId, tmnxCustomerBridgeId, tmnxCustomerRootBridgeId,
+    protectedMacForNotify, tlsDhcpLseStateNewCiAddr,
+    tlsDhcpLseStateNewChAddr, tlsDHCPClientLease, tlsDhcpLseStateOldCiAddr,
+    tlsDhcpLseStateOldChAddr, hostConnectivityCiAddrType,
+    hostConnectivityCiAddr, hostConnectivityChAddr,
+    staticHostDynamicMacIpAddress, staticHostDynamicMacConflict,
+    svcTlsMacMoveMaxRate, svcDhcpProxyError,
+    svcDhcpCoAError, svcDhcpSubAuthError,
+    tlsDhcpPacketProblem, svcDhcpLseStateNewCiAddr,
+    svcDhcpLseStateNewChAddr, svcDhcpClientLease,
+    svcDhcpLseStateOldCiAddr, svcDhcpLseStateOldChAddr, svcDhcpPacketProblem,
+    svcDhcpLseStatePopulateError,
+    ServObjName, ServObjDesc, ServType, VpnId,
+    TlsLimitMacMoveLevel, TlsLimitMacMove, StpExceptionCondition,
+    BridgeId, TSapIngQueueId, TSapEgrQueueId, TStpPortState, StpPortRole,
+    StpProtocol, MvplsPruneState, TQosQueueAttribute, TVirtSchedAttribute,
+    MstiInstanceIdOrZero, TdmOptionsCasTrunkFraming, CemSapReportAlarm,
+    CemSapEcid, L2ptProtocols, ConfigStatus     FROM ALCATEL-IND1-TIMETRA-SERV-MIB
+    timetraSRMIBModules                         FROM ALCATEL-IND1-TIMETRA-GLOBAL-MIB
+
+    TBurstSize, TBurstPercentOrDefault,
+    TAdaptationRule,
+    tVirtualSchedulerName, tSchedulerPolicyName FROM ALCATEL-IND1-TIMETRA-QOS-MIB
+
+    TFilterID                                   FROM ALCATEL-IND1-TIMETRA-FILTER-MIB;
+
+timetraSvcSapMIBModule   MODULE-IDENTITY
+    LAST-UPDATED    "0710010000Z"
+    ORGANIZATION    "Alcatel"
+    CONTACT-INFO
+        "Alcatel 7x50 Support
+         Web: http://www.alcatel.com/comps/pages/carrier_support.jhtml"
+    DESCRIPTION
+        "This  document  is the SNMP MIB module to manage and provision
+        the various services of the Alcatel 7x50 SR system.
+
+        Copyright  2003-2008 Alcatel-Lucent. All rights reserved. Reproduction
+        of  this  document  is  authorized  on  the  condition that the
+        foregoing copyright notice is included.
+
+        This   SNMP   MIB  module  (Specification)  embodies  Alcatel's
+        proprietary  intellectual  property.  Alcatel retains all title
+        and ownership in the Specification, including any revisions.
+
+        Alcatel  grants  all interested parties a non-exclusive license
+        to  use and distribute an unmodified copy of this Specification
+        in  connection with management of Alcatel products, and without
+        fee,  provided  this copyright notice and license appear on all
+        copies.
+
+        This  Specification  is  supplied `as is', and Alcatel makes no
+        warranty,  either express or implied, as to the use, operation,
+        condition, or performance of the Specification."
+
+--
+--  Revision History
+--
+    REVISION        "0710010000Z"
+    DESCRIPTION     "Rev 1.0                01 OCT 2007 00:00
+                     1.0 release of the TIMETRA-SAP-MIB from TIMETRA-SERV-MIB."
+
+    ::= { timetraSRMIBModules 55 }
+
+-- --------------------------------------------------------------------
+--      ALCATEL-IND1-TIMETRA-SAP-MIB organisation
+-- --------------------------------------------------------------------
+tmnxSapObjs             OBJECT IDENTIFIER ::= { tmnxServObjs 3 }
+    tmnxSapNotifyObjs       OBJECT IDENTIFIER ::= { tmnxSapObjs 100 }
+
+tmnxSapConformance      OBJECT IDENTIFIER ::= { tmnxServConformance 3 }
+
+sapTrapsPrefix          OBJECT IDENTIFIER ::= { tmnxServNotifications 3 }
+    sapTraps                OBJECT IDENTIFIER ::= { sapTrapsPrefix 0 }
+
+-- --------------------------------------------------------------------
+-- tmnxSapObjs group
+-- --------------------------------------------------------------------
+sapNumEntries OBJECT-TYPE
+    SYNTAX          Integer32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The current number of SAPs configured in this
+                     device."
+    ::= { tmnxSapObjs 1 }
+
+-- ----------------------------------
+-- Base SAP Table
+-- ----------------------------------
+sapBaseInfoTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF SapBaseInfoEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "A table that contains basic SAP information."
+    ::= { tmnxSapObjs 2 }
+
+sapBaseInfoEntry OBJECT-TYPE
+    SYNTAX          SapBaseInfoEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "Information about a specific SAP."
+    INDEX           { svcId, sapPortId, sapEncapValue }
+    ::= { sapBaseInfoTable 1 }
+
+SapBaseInfoEntry ::=
+    SEQUENCE {
+        sapPortId                       TmnxPortID,
+        sapEncapValue                   TmnxEncapVal,
+        sapRowStatus                    RowStatus,
+        sapType                         ServType,
+        sapDescription                  ServObjDesc,
+        sapAdminStatus                  ServiceAdminStatus,
+        sapOperStatus                   INTEGER,
+        sapIngressQosPolicyId           TSapIngressPolicyID,
+        sapIngressMacFilterId           TFilterID,
+        sapIngressIpFilterId            TFilterID,
+        sapEgressQosPolicyId            TSapEgressPolicyID,
+        sapEgressMacFilterId            TFilterID,
+        sapEgressIpFilterId             TFilterID,
+        sapMirrorStatus                 INTEGER,
+        sapIesIfIndex                   InterfaceIndexOrZero,
+        sapLastMgmtChange               TimeStamp,
+        sapCollectAcctStats             TruthValue,
+        sapAccountingPolicyId           Unsigned32,
+        sapVpnId                        VpnId,
+        sapCustId                       TmnxCustId,
+        sapCustMultSvcSite              ServObjName,
+        sapIngressQosSchedulerPolicy    ServObjName,
+        sapEgressQosSchedulerPolicy     ServObjName,
+        sapSplitHorizonGrp              ServObjName,
+        sapIngressSharedQueuePolicy     ServObjName,
+        sapIngressMatchQinQDot1PBits    INTEGER,
+        sapOperFlags                    BITS,
+        sapLastStatusChange             TimeStamp,
+        sapAntiSpoofing                 INTEGER,
+        sapIngressIpv6FilterId          TFilterID,
+        sapEgressIpv6FilterId           TFilterID,
+        sapTodSuite                     TNamedItemOrEmpty,
+        sapIngUseMultipointShared       TruthValue,
+        sapEgressQinQMarkTopOnly        TruthValue,
+        sapEgressAggRateLimit           TPortSchedulerPIR,
+        sapEndPoint                     ServObjName,
+        sapIngressVlanTranslation       INTEGER,
+        sapIngressVlanTranslationId     Integer32,
+        sapSubType                      INTEGER,
+        sapCpmProtPolicyId              TCpmProtPolicyID,
+        sapCpmProtMonitorMac            TruthValue,
+        sapEgressFrameBasedAccounting   TruthValue
+    }
+
+sapPortId OBJECT-TYPE
+    SYNTAX          TmnxPortID
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The ID of the access port where this SAP
+                     is defined."
+    ::= { sapBaseInfoEntry 1 }
+
+sapEncapValue OBJECT-TYPE
+    SYNTAX          TmnxEncapVal
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the label used to identify this
+                     SAP on the access port specified by sapPortId."
+    ::= { sapBaseInfoEntry 2 }
+
+sapRowStatus OBJECT-TYPE
+    SYNTAX          RowStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object indicates the status of this row. The
+                     only values supported during a set operation are
+                     'createAndGo' and 'destroy'."
+    ::= { sapBaseInfoEntry 3 }
+
+sapType OBJECT-TYPE
+    SYNTAX          ServType
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "This object indicates the type of service where
+                     this SAP is defined."
+    ::= { sapBaseInfoEntry 4 }
+
+sapDescription OBJECT-TYPE
+    SYNTAX          ServObjDesc
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "Generic information about this SAP."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 5 }
+
+sapAdminStatus OBJECT-TYPE
+    SYNTAX          ServiceAdminStatus
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The desired state of this SAP."
+    DEFVAL          { down }
+    ::= { sapBaseInfoEntry 6 }
+
+sapOperStatus OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        up                 (1),
+                        down               (2),
+                        ingressQosMismatch (3),
+                        egressQosMismatch  (4),
+                        portMtuTooSmall    (5),
+                        svcAdminDown       (6),
+                        iesIfAdminDown     (7)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapOperStatus indicates the
+                     operating state of this SAP."
+    ::= { sapBaseInfoEntry 7 }
+
+sapIngressQosPolicyId OBJECT-TYPE
+    SYNTAX          TSapIngressPolicyID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapIngressQosPolicyId specifies
+                     the row index in the tSapIngressTable corresponding to this
+                     ingress QoS policy, or one if no policy is specified.
+                     The value 0 is needed for mirror SAPs that
+                     cannot have a qos policy assigned."
+    DEFVAL          { 1 }
+    ::= { sapBaseInfoEntry 8 }
+
+sapIngressMacFilterId OBJECT-TYPE
+    SYNTAX          TFilterID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapIngressMacFilterId specifies
+                     the row index in the tMacFilterTable corresponding to this
+                     ingress filter, or zero if no filter is specified."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 9 }
+
+sapIngressIpFilterId OBJECT-TYPE
+    SYNTAX          TFilterID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapIngressIpFilterId specifies the
+                     row index in the tIPFilterTable corresponding to this
+                     ingress filter, or zero if no filter is specified."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 10 }
+
+sapEgressQosPolicyId OBJECT-TYPE
+    SYNTAX          TSapEgressPolicyID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The row index in the tSapEgressTable
+                     corresponding to this egress QoS policy,
+                     or one if no policy is specified."
+    DEFVAL          { 1 }
+    ::= { sapBaseInfoEntry 11 }
+
+sapEgressMacFilterId OBJECT-TYPE
+    SYNTAX          TFilterID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The row index in the tMacFilterTable
+                     corresponding to this egress filter,
+                     or zero if no filter is specified."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 12 }
+
+sapEgressIpFilterId OBJECT-TYPE
+    SYNTAX          TFilterID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The row index in the tIPFilterTable
+                     corresponding to this egress filter,
+                     or zero if no filter is specified."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 13 }
+
+sapMirrorStatus OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        ingress          (1),
+                        egress           (2),
+                        ingressAndEgress (3),
+                        disabled         (4)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "This object specifies whether traffic
+                     mirroring has been enabled on this SAP."
+    ::= { sapBaseInfoEntry 14 }
+
+sapIesIfIndex OBJECT-TYPE
+    SYNTAX          InterfaceIndexOrZero
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "When the value of sapType is 'ies' this
+                     object specifies the index of the IES interface
+                     where this SAP is defined. The value of this object
+                     can be set only when the row is created and cannot
+                     be changed while the row status is 'active'. This
+                     object is otherwise not significant and should have
+                     the value zero."
+    ::= { sapBaseInfoEntry 15 }
+
+sapLastMgmtChange OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sysUpTime at the time of the
+                     most recent management-initiated change to
+                     this SAP."
+    ::= { sapBaseInfoEntry 16 }
+
+sapCollectAcctStats OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "When the value of this object is 'true' the agent
+                     collects accounting statistics on this SAP."
+    DEFVAL          { false }
+    ::= { sapBaseInfoEntry 17 }
+
+sapAccountingPolicyId OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object specifies the policy to use to collect
+                     accounting statistics on this SAP. The value zero
+                     indicates that the agent should use the default
+                     accounting policy, if one exists."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 18 }
+
+sapVpnId OBJECT-TYPE
+    SYNTAX          VpnId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The VPN ID of the associated service."
+    ::= { sapBaseInfoEntry 19 }
+
+sapCustId OBJECT-TYPE
+    SYNTAX          TmnxCustId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The Customer ID of the associated service."
+    ::= { sapBaseInfoEntry 20 }
+
+sapCustMultSvcSite OBJECT-TYPE
+    SYNTAX          ServObjName
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of this object, when not null, indicates
+                     the Multi-Service Site this SAP is a member of. This
+                     information is used to configure the ingress and
+                     egress QoS schedulers for this SAP."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 21 }
+
+sapIngressQosSchedulerPolicy OBJECT-TYPE
+    SYNTAX          ServObjName
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object can be set only when sapCustMultSvcSite
+                     is null. It indicates the ingress QoS scheduler for
+                     this SAP."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 22 }
+
+sapEgressQosSchedulerPolicy OBJECT-TYPE
+    SYNTAX          ServObjName
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object can be set only when sapCustMultSvcSite
+                     is null. It indicates the egress QoS scheduler for
+                     this SAP."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 23 }
+
+sapSplitHorizonGrp OBJECT-TYPE
+    SYNTAX          ServObjName
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object specifies the name of the split-horizon
+                     group where the SAP belongs to. This object can be
+                     set only at the time the row is created. Per default
+                     a SAP does not belong to any split-horizon group. The
+                     name specified must correspond to an existing split-
+                     horizon group in the TLS service where this SAP is
+                     defined."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 24 }
+
+sapIngressSharedQueuePolicy OBJECT-TYPE
+    SYNTAX          ServObjName
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object indicates the ingress shared queue policy
+                     used by this SAP. When the value of this object is null
+                     it means that the SAP will use individual ingress QoS
+                     queues, instead of the shared ones."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 25 }
+
+sapIngressMatchQinQDot1PBits OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        default (1),
+                        top     (2),
+                        bottom  (3)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "This object applies only to SAP's defined on a port
+                     configured for qinq service encapsulation. It indicates
+                     which 802.1P bits will be used to match a QoS or a MAC
+                     filter policy when a double-tagged frame is received on
+                     this SAP."
+    DEFVAL          { default }
+    ::= { sapBaseInfoEntry 26 }
+
+sapOperFlags OBJECT-TYPE
+    SYNTAX          BITS {
+                        sapAdminDown         (0),  -- SAP is admin down
+                        svcAdminDown         (1),  -- Service is admin down
+                        iesIfAdminDown       (2),  -- IP interface is admin down
+                                                   -- (IES and VPRN only)
+                        portOperDown         (3),  -- Access port is oper down
+                        portMtuTooSmall      (4),  -- Access port's MTU is less 
+                                                   -- than Service MTU
+                        l2OperDown           (5),  -- L2 PVC/PVP is oper down 
+                                                   -- (FR and ATM only)
+                        ingressQosMismatch   (6),  -- Mismatch between ingress 
+                                                   -- QoS and Scheduler policies
+                        egressQosMismatch    (7),  -- Mismatch between egress 
+                                                   -- QoS and Scheduler policies
+                        relearnLimitExceeded (8),  -- MAC relearn limit was 
+                                                   -- exceeded (TLS only)
+                        recProtSrcMac        (9),  -- Received a packet with a 
+                                                   -- protected source MAC 
+                                                   -- (TLS only)
+                        subIfAdminDown       (10), -- Subscriber interface is 
+                                                   -- admin down (group-interface
+                                                   -- SAP only)
+                        sapIpipeNoCeIpAddr   (11), -- CE IP Address not 
+                                                   -- configured for Ipipe SAP 
+                                                   -- (IPIPE SAP only)
+                        sapTodResourceUnavail (12),-- SAP with ToD had 
+                                                   -- insufficient resources
+                                                   -- at boot time and got
+                                                   -- default policies.
+                        sapTodMssResourceUnavail (13), -- MSS of this SAP uses
+                                                       -- ToD and due to
+                                                       -- insufficient resources
+                                                       -- at boot time got
+                                                       -- default scheduler
+                                                       -- policies.
+                        sapParamMismatch      (14),    -- Service specific local
+                                                       -- parameter mismatch
+                        sapCemNoEcidOrMacAddr (15),    -- ECID or MAC address not
+                                                       -- configured (CEM SAP
+                                                       -- only)
+                        sapStandbyForMcRing   (16),    -- mc-ring keeps this SAP
+                                                       -- standby for the
+                                                       -- corresponding SAP on
+                                                       -- peer
+                        sapSvcMtuTooSmall     (17),    -- Service MTU is less
+                                                       -- than the SAP payload
+                        ingressNamedPoolMismatch (18), -- Invalid named-pool
+                                                       -- on the ingress side
+                        egressNamedPoolMismatch  (19), -- Invalid named-pool
+                                                       -- on the egress side
+                        ipMirrorNoMacAddr     (20),    -- No MAC Address configured
+                                                       -- for the ip-mirror
+                        sapEpipeNoRingNode (21) -- No TIMETRA-MC-REDUNDANCY-MIB
+                                                -- ::tmnxMcEpipeSapEntry object
+                                                -- configured for Epipe SAP
+                                                -- (EPIPE SAP only)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "This object specifies all the conditions that
+                     affect the operating status of this SAP."
+    ::= { sapBaseInfoEntry 27 }
+
+sapLastStatusChange OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sysUpTime at the time of the
+                     most recent operating status change to this
+                     SAP."
+    ::= { sapBaseInfoEntry 28 }
+
+sapAntiSpoofing OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        disabled            (0),
+                        sourceIpAddr        (1),
+                        sourceMacAddr       (2),
+                        sourceIpAndMacAddr  (3),
+                        nextHopIpAndMacAddr (4)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapAntiSpoofing specifies
+                     the type of anti-spoof filtering applicable on this SAP.
+
+                     'nextHopIpAndMacAddr (4)' is not supported on SR-1, where
+                     the value of ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisType is '5'."
+    DEFVAL { disabled }
+    ::= { sapBaseInfoEntry 29 }
+
+sapIngressIpv6FilterId OBJECT-TYPE
+    SYNTAX          TFilterID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapIngressIpv6FilterId specifies
+                     the row index in the tIPv6FilterTable corresponding to
+                     this ingress ipv6 filter, or zero if no ipv6 filter is
+                     specified."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 30 }
+
+sapEgressIpv6FilterId OBJECT-TYPE
+    SYNTAX          TFilterID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapEgressIpv6FilterId specifies
+                     the row index in the tIPv6FilterTable corresponding to
+                     this egress ipv6 filter, or zero if no ipv6 filter is
+                     specified."
+    DEFVAL          { 0 }
+    ::= { sapBaseInfoEntry 31 }
+
+sapTodSuite OBJECT-TYPE
+    SYNTAX          TNamedItemOrEmpty
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTodSuite specifies the Time of
+                     Day (ToD) suite to be applied on this SAP.
+                     An empty string indicates that no ToD suite is applied
+                     on this SAP.
+                     A set request will only be allowed, if the indicated suite
+                     is defined in TIMETRA-SCHEDULER-MIB::tmnxTodSuiteTable."
+    DEFVAL          { ''H }
+    ::= { sapBaseInfoEntry 32 }
+
+sapIngUseMultipointShared       OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "When the value of sapIngressSharedQueuePolicy is not null,
+                     the value of the object sapIngUseMultipointShared
+                     specifies whether this SAP uses the multipoint-shared
+                     queues of the shared policy."
+    DEFVAL          { false }
+    ::= { sapBaseInfoEntry 33 }
+    
+sapEgressQinQMarkTopOnly OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "When the encapsulation type of the access port where
+                     this SAP is defined is qinq, the value of the object
+                     sapEgressQinQMarkTopOnly specifies which P-bits to mark
+                     during packet egress. When the value is false both set
+                     of P-bits are marked. When the value is true, only the
+                     P-bits in the top Q-tag are marked."
+    DEFVAL          { false }
+    ::= { sapBaseInfoEntry 34 }
+
+sapEgressAggRateLimit   OBJECT-TYPE
+    SYNTAX          TPortSchedulerPIR
+    UNITS           "kbps"
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapEgressAggRateLimit
+                     specifies the maximum total rate of all egress queues for
+                     this SAP. The value '-1' means that there
+                     is no limit."
+    DEFVAL          { -1 }
+    ::= { sapBaseInfoEntry 35 }
+
+sapEndPoint         OBJECT-TYPE
+    SYNTAX          ServObjName
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapEndPoint specifies the service
+                     endpoint to which this SAP is attached. The svcId of the 
+                     SAP MUST match the svcId of the service endpoint."
+    DEFVAL          { "" }
+    ::= { sapBaseInfoEntry 36 }
+
+sapIngressVlanTranslation OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        none        (1),
+                        vlanId      (2),
+                        copyOuter   (3)
+                        }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of sapIngressVlanTranslation specifies the 
+                     desired Ingress Vlan Translation.
+                     
+                     A value of 'vlanId' specifies that the value of
+                     sapIngressVlanTranslationId is to be used to overwrite
+                     the preserved VLAN id in the packet.
+
+                     A value of 'copyOuter' specifies that the outer VLAN
+                     id should be used to overwrite the preserved VLAN id in
+                     the packet.
+
+                     An 'inconsistentValue' error is returned when an attempt
+                     is made to set the value of sapIngressVlanTranslation
+                     to 'vlanId' and sapIngressVlanTranslationId is
+                     set to '-1'."
+    DEFVAL          { none }
+    ::= { sapBaseInfoEntry 37 }
+
+sapIngressVlanTranslationId OBJECT-TYPE
+    SYNTAX          Integer32  (-1|0..4094)
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of sapIngressVlanTranslationId specifies the
+                     VLAN id to be used to overwrite the preserved VLAN id
+                     in the packet.
+                     
+                     An 'inconsistentValue' error is returned when an
+                     attempt is made to set the value of
+                     sapIngressVlanTranslationId to other than '-1' and
+                     sapIngressVlanTranslation is not set to 'vlanId'."
+    DEFVAL          { -1 }
+    ::= { sapBaseInfoEntry 38 }
+
+sapSubType          OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        regular  (0),
+                        capture  (1),
+                        managed  (2)
+                    }
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     "The value of the object sapSubType indicates the
+                     sub-type for this SAP.
+
+                     A value of 'regular' indicates a standard SAP.
+
+                     A value of 'capture' specifies a capturing SAP
+                     in which triggering packets will be sent to the CPM.
+                     Non-triggering packets captured by the 'capture' SAP
+                     will be dropped.
+
+                     A value of 'managed' indicates a managed SAP which
+                     was created dynamically after receiving triggering
+                     packets on a SAP with a sapSubType value of
+                     'capture'. Entries with a value of 'managed'
+                     are not user editable and are not maintained
+                     in the configuration file.
+
+                     Whereas any of the three values may be returned in
+                     in response to an SNMP GET request, only two values
+                     may be specified in an SNMP SET request: 'regular'
+                     and 'capture'. An attempt to specify a value
+                     of 'managed' in an SNMP SET request will fail
+                     with an error of 'wrongValue'.
+
+                     The value of this object cannot be changed after creation."
+    DEFVAL          { regular }
+    ::= { sapBaseInfoEntry 39 }
+
+sapCpmProtPolicyId  OBJECT-TYPE
+    SYNTAX          TCpmProtPolicyID
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION
+        "The value of sapCpmProtPolicyId associates a CPM Protection policy
+         with a SAP. 
+         
+         A value of zero (0) specifies that no CPM Protection policy is
+         associated with this SAP.
+
+         A value of one (1) specifies that the default CPM Protection policy is
+         associated with this SAP.
+
+         If no value for sapCpmProtPolicyId is specified when the 
+         sapBaseInfoEntry is created, the system assigns a default value 
+         as follows: if the system creates a corresponding entry
+         in the sapSubMgmtInfoTable, the default value is 'one'; otherwise,
+         the default value is 'zero'. This means that all SAP's that
+         support Enhanced Subscriber Management get a default value of 'one'.
+
+         If a SAP would get a default value of 'one', it is not
+         allowed to set the value of sapCpmProtPolicyId to 'zero'.
+
+         If a SAP would get a default value of 'zero', it is not
+         allowed to modify the value of sapCpmProtPolicyId.
+
+         This object is not supported on SR-1 and ESS-1, where the 
+         value of ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisType is '5',
+         and 7710, where the value of ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisType is
+         '7' or '9'."
+    ::= { sapBaseInfoEntry 40 }
+
+sapCpmProtMonitorMac OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-create
+    STATUS          current
+    DESCRIPTION     
+         "The value of sapCpmProtMonitorMac specifies whether the 
+         tmnxCpmProtPolPerSrcRateLimit of the CPM Protection policy must be applied.
+         
+         If the value of sapCpmProtMonitorMac is 'true', the per-source rate limit
+         must be applied.
+         
+         If the value of sapCpmProtPolicyId is equal to zero (0), the value of
+         sapCpmProtMonitorMac is irrelevant and will be ignored.
+
+         This object is not supported on SR-1 and ESS-1, where the 
+         value of ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisType is '5',
+         and 7710, where the value of ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisType is
+         '7' or '9'."
+    DEFVAL          { false }
+    ::= { sapBaseInfoEntry 41 }
+
+sapEgressFrameBasedAccounting OBJECT-TYPE
+    SYNTAX       TruthValue
+    MAX-ACCESS   read-create
+    STATUS       current
+    DESCRIPTION
+        "The value of sapEgressFrameBasedAccounting specifies whether
+         to use frame-based accounting when evaluating 
+         sapEgressAggRateLimit for all egress queues for this SAP.
+
+         If the value is 'false', the default packet-based accounting
+         method will be used."
+    DEFVAL { false }
+    ::= { sapBaseInfoEntry 42 }
+
+-- -------------------------------------
+-- TLS SAP Table
+-- -------------------------------------
+sapTlsInfoTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF SapTlsInfoEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "A table that contains TLS SAP information."
+    ::= { tmnxSapObjs 3 }
+
+sapTlsInfoEntry OBJECT-TYPE
+    SYNTAX          SapTlsInfoEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "TLS specific information about a SAP."
+    INDEX           { svcId, sapPortId, sapEncapValue }
+    ::= { sapTlsInfoTable 1 }
+
+SapTlsInfoEntry ::=
+    SEQUENCE {
+        sapTlsStpAdminStatus            TmnxEnabledDisabled,
+        sapTlsStpPriority               INTEGER,
+        sapTlsStpPortNum                INTEGER,
+        sapTlsStpPathCost               INTEGER,
+        sapTlsStpRapidStart             TmnxEnabledDisabled,
+        sapTlsStpBpduEncap              INTEGER,
+        sapTlsStpPortState              TStpPortState,
+        sapTlsStpDesignatedBridge       BridgeId,
+        sapTlsStpDesignatedPort         Integer32,
+        sapTlsStpForwardTransitions     Gauge32,
+        sapTlsStpInConfigBpdus          Gauge32,
+        sapTlsStpInTcnBpdus             Gauge32,
+        sapTlsStpInBadBpdus             Gauge32,
+        sapTlsStpOutConfigBpdus         Gauge32,
+        sapTlsStpOutTcnBpdus            Gauge32,
+        sapTlsStpOperBpduEncap          INTEGER,
+        sapTlsVpnId                     VpnId,
+        sapTlsCustId                    TmnxCustId,
+        sapTlsMacAddressLimit           Integer32,
+        sapTlsNumMacAddresses           Integer32,
+        sapTlsNumStaticMacAddresses     Integer32,
+        sapTlsMacLearning               TmnxEnabledDisabled,
+        sapTlsMacAgeing                 TmnxEnabledDisabled,
+        sapTlsStpOperEdge               TruthValue,
+        sapTlsStpAdminPointToPoint      INTEGER,
+        sapTlsStpPortRole               StpPortRole,
+        sapTlsStpAutoEdge               TmnxEnabledDisabled,
+        sapTlsStpOperProtocol           StpProtocol,
+        sapTlsStpInRstBpdus             Gauge32,
+        sapTlsStpOutRstBpdus            Gauge32,
+        sapTlsLimitMacMove              TlsLimitMacMove,
+        sapTlsDhcpSnooping              TmnxEnabledDisabled,
+        sapTlsMacPinning                TmnxEnabledDisabled,
+        sapTlsDiscardUnknownSource      TmnxEnabledDisabled,
+        sapTlsMvplsPruneState           MvplsPruneState,
+        sapTlsMvplsMgmtService          TmnxServId,
+        sapTlsMvplsMgmtPortId           TmnxPortID,
+        sapTlsMvplsMgmtEncapValue       TmnxEncapVal,
+        sapTlsArpReplyAgent             INTEGER,
+        sapTlsStpException              StpExceptionCondition,
+        sapTlsAuthenticationPolicy      TPolicyStatementNameOrEmpty,
+        sapTlsL2ptTermination           TmnxEnabledDisabled,
+        sapTlsBpduTranslation           INTEGER,
+        sapTlsStpRootGuard              TruthValue,
+        sapTlsStpInsideRegion           TruthValue,
+        sapTlsEgressMcastGroup          TNamedItemOrEmpty,
+        sapTlsStpInMstBpdus             Gauge32,
+        sapTlsStpOutMstBpdus            Gauge32,
+        sapTlsRestProtSrcMac            TruthValue,
+        sapTlsRestUnprotDstMac          TruthValue,
+        sapTlsStpRxdDesigBridge         BridgeId,
+        sapTlsStpRootGuardViolation     TruthValue,
+        sapTlsShcvAction                INTEGER,
+        sapTlsShcvSrcIp                 IpAddress,
+        sapTlsShcvSrcMac                MacAddress,
+        sapTlsShcvInterval              Unsigned32,
+        sapTlsMvplsMgmtMsti             MstiInstanceIdOrZero,
+        sapTlsMacMoveNextUpTime         Unsigned32,
+        sapTlsMacMoveRateExcdLeft       Unsigned32,
+        sapTlsRestProtSrcMacAction      INTEGER,
+        sapTlsL2ptForceBoundary         TruthValue,
+        sapTlsLimitMacMoveLevel         TlsLimitMacMoveLevel,
+        sapTlsBpduTransOper             INTEGER,
+        sapTlsDefMsapPolicy             TPolicyStatementNameOrEmpty,
+        sapTlsL2ptProtocols             L2ptProtocols,
+        sapTlsL2ptForceProtocols        L2ptProtocols,
+        sapTlsPppoeMsapTrigger          TruthValue,
+        sapTlsDhcpMsapTrigger           TruthValue,
+        sapTlsMrpJoinTime               Unsigned32,
+        sapTlsMrpLeaveTime              Unsigned32,
+        sapTlsMrpLeaveAllTime           Unsigned32,
+        sapTlsMrpPeriodicTime           Unsigned32,
+        sapTlsMrpPeriodicEnabled        TruthValue
+    }
+
+sapTlsStpAdminStatus OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpAdminStatus specifies
+                     whether this SAP participates in the TLS's Spanning Tree
+                     Protocol."
+    DEFVAL          { enabled }
+    ::= { sapTlsInfoEntry 1 }
+
+sapTlsStpPriority OBJECT-TYPE
+    SYNTAX          INTEGER (0..255)
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpPriority specifies
+                     the value of the port priority field which is contained in
+                     the most significant 4 bits of the 16-bit Port ID
+                     associated with this SAP. As only the most significant 4
+                     bits of the value are used, the actual value of this object
+                     is limited to multiples of 16: e.g. the agent rounds down
+                     the value to one of: 0, 16, 32, .. , 224, 240."
+    DEFVAL          { 128 }
+    ::= { sapTlsInfoEntry 2 }
+
+sapTlsStpPortNum OBJECT-TYPE
+    SYNTAX          INTEGER (0..4094)
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpPortNum specifies the
+                     value of the port number field which is contained in the
+                     least significant 12 bits of the 16-bit Port ID associated
+                     with this SAP. Values in the range 2048..4094 are
+                     automatically assigned by the agent when the SAP is
+                     created or when the value of this object is set to zero
+                     via management. Values in the range 1..2047 can be set
+                     via management, to allow this object to have a
+                     deterministic value across system reboots."
+    ::= { sapTlsInfoEntry 3 }
+
+sapTlsStpPathCost OBJECT-TYPE
+    SYNTAX          INTEGER (1..200000000)
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object  sapTlsStpPathCost specifies the
+                     contribution of this port to the path cost of paths
+                     towards the spanning tree root which include this port."
+    DEFVAL          { 10 }
+    ::= { sapTlsInfoEntry 4 }
+
+sapTlsStpRapidStart OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpRapidStart specifies
+                     whether Rapid Start is enabled on this SAP. When the value
+                     is 'enabled' the Spanning Tree Protocol state transitions
+                     on this SAP are driven by the value of the 'HelloTime'
+                     instead of the value of 'ForwardDelay', thus allowing a
+                     faster transition into the forwarding state. This
+                     parameter is also referred to as 'adminEdge'. "
+    DEFVAL          { disabled }
+    ::= { sapTlsInfoEntry 5 }
+
+sapTlsStpBpduEncap OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        dynamic (1),
+                        dot1d   (2),
+                        pvst    (3)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpBpduEncap specifies the
+                     type of encapsulation used on BPDUs sent out and received
+                     on this SAP."
+    DEFVAL          { dynamic }
+    ::= { sapTlsInfoEntry 6 }
+
+sapTlsStpPortState OBJECT-TYPE
+    SYNTAX          TStpPortState
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpPortState indicates the
+                     port's current state as defined by application of the
+                     Spanning Tree Protocol. This state controls what action a
+                     port takes on reception of a frame. If the bridge has
+                     detected a port that is malfunctioning it will
+                     place that port into the 'broken' state."
+    ::= { sapTlsInfoEntry 7 }
+
+sapTlsStpDesignatedBridge OBJECT-TYPE
+    SYNTAX          BridgeId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpDesignatedBridge
+                     indicates  the Bridge Identifier of the bridge which this
+                     port considers to be the Designated Bridge for this port's
+                     segment."
+    ::= { sapTlsInfoEntry 8 }
+
+sapTlsStpDesignatedPort OBJECT-TYPE
+    SYNTAX          Integer32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpDesignatedPort indicates
+                     the Port Identifier of the port on the Designated Bridge
+                     for this port's segment."
+    ::= { sapTlsInfoEntry 9 }
+
+sapTlsStpForwardTransitions OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpForwardTransitions
+                     indicates the number of times this port has transitioned
+                     from the Learning state to the Forwarding state."
+    ::= { sapTlsInfoEntry 10 }
+
+sapTlsStpInConfigBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpInConfigBpdus indicates
+                     the number of Configuration BPDUs received on this SAP."
+    ::= { sapTlsInfoEntry 11 }
+
+sapTlsStpInTcnBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object  sapTlsStpInTcnBpdus indicates the
+                     number of Topology Change Notification BPDUs received on
+                     this SAP."
+    ::= { sapTlsInfoEntry 12 }
+
+sapTlsStpInBadBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "This object specifies the number of bad
+                     BPDUs received on this SAP."
+    ::= { sapTlsInfoEntry 13 }
+
+sapTlsStpOutConfigBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpOutConfigBpdus indicates
+                     the number of Configuration BPDUs sent out this SAP."
+    ::= { sapTlsInfoEntry 14 }
+
+sapTlsStpOutTcnBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "This object specifies the number of Topology
+                     Change Notification BPDUs sent out this SAP."
+    ::= { sapTlsInfoEntry 15 }
+
+sapTlsStpOperBpduEncap OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        dynamic (1),
+                        dot1d   (2),
+                        pvst    (3)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpOperBpduEncap indicates
+                     the operating encapsulation  type used on BPDUs sent out
+                     and received on this SAP."
+    ::= { sapTlsInfoEntry 16 }
+
+sapTlsVpnId OBJECT-TYPE
+    SYNTAX          VpnId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsVpnId indicates the VPN ID
+                     of the associated service."
+    ::= { sapTlsInfoEntry 17 }
+
+sapTlsCustId OBJECT-TYPE
+    SYNTAX          TmnxCustId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The Customer ID of the associated service."
+    ::= { sapTlsInfoEntry 18 }
+
+sapTlsMacAddressLimit OBJECT-TYPE
+    SYNTAX          Integer32(0..196607)
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMacAddressLimit specifies
+                     the maximum number of learned and static entries allowed
+                     in the FDB of this SAP. The value 0 means: no limit for
+                     this SAP. When the value of
+                     ALCATEL-IND1-TIMETRA-CHASSIS-MIB::tmnxChassisOperMode is not 'c', the
+                     maximum value of sapTlsMacAddressLimit is '131071'."
+    DEFVAL          { 0 }
+    ::= { sapTlsInfoEntry 19 }
+
+sapTlsNumMacAddresses OBJECT-TYPE
+    SYNTAX          Integer32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsNumMacAddresses indicates
+                     the number of MAC addresses  currently present in the FDB
+                     that belong to this  SAP  (Both  learned and static MAC
+                     addresses are counted)."
+    ::= { sapTlsInfoEntry 20 }
+
+sapTlsNumStaticMacAddresses OBJECT-TYPE
+    SYNTAX          Integer32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsNumStaticMacAddresses
+                     indicates the number of static MAC addresses currently
+                     present in the FDB that belong to this SAP."
+    ::= { sapTlsInfoEntry 21 }
+
+sapTlsMacLearning OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMacLearning specifies
+                     whether the MAC learning process  is enabled for this SAP.
+                     The value is ignored if MAC learning is disabled on
+                     service level."
+    DEFVAL          { enabled }
+    ::= { sapTlsInfoEntry 22 }
+
+sapTlsMacAgeing OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMacAgeing specifies whether
+                     the MAC aging process  is enabled for this SAP. the value
+                     is ignored if MAC aging is disabled on service level."
+    DEFVAL          { enabled }
+    ::= { sapTlsInfoEntry 23 }
+
+sapTlsStpOperEdge OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpOperEdge indicates the
+                     operational value of the Edge Port parameter. The object
+                     is initialized to the value of sapTlsStpRapidStart and is
+                     set FALSE on reception of a BPDU."
+    REFERENCE
+                    "IEEE 802.1t clause 14.8.2, 18.3.4"
+    ::= { sapTlsInfoEntry 24 }
+
+sapTlsStpAdminPointToPoint OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        forceTrue  (0),
+                        forceFalse (1)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpAdminPointToPoint
+                     specifies the administrative point-to-point  status  of
+                     the LAN segment attached to this  sap. The value
+                     'forceTrue' means that this port should  always  be
+                     treated as if it is connected to a point-to-point link.
+                     The value of 'forceFalse' means that this port should
+                     be treated as having a shared media connection."
+    REFERENCE
+                    "IEEE 802.1w clause 6.4.3, 6.5, 14.8.2"
+    DEFVAL          { forceTrue }
+    ::= { sapTlsInfoEntry 25 }
+
+sapTlsStpPortRole OBJECT-TYPE
+    SYNTAX          StpPortRole
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "sapTlsStpPortRole indicates the current role of the
+                     sap as defined by the Rapid Spanning Tree Protocol."
+    ::= { sapTlsInfoEntry 26 }
+
+sapTlsStpAutoEdge OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "sapTlsStpAutoEdge specifies whether this SAP
+                     is enabled for auto-edge detection as defined by Rapid
+                     Spanning Tree Protocol."
+    DEFVAL          { enabled }
+    ::= { sapTlsInfoEntry 27 }
+
+sapTlsStpOperProtocol OBJECT-TYPE
+    SYNTAX          StpProtocol
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "sapTlsStpOperProtocol indicates whether stp, rstp or
+                     mstp is  running  on this SAP. If the protocol is not
+                     enabled  on  this  SAP,  the  value  notApplicable  is
+                     returned."
+    ::= { sapTlsInfoEntry 28 }
+
+sapTlsStpInRstBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object  sapTlsStpInRstBpdus indicates
+                     the number of Rapid Spanning Tree (RST) BPDUs received on
+                     this SAP."
+    ::= { sapTlsInfoEntry 29 }
+
+sapTlsStpOutRstBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the  object sapTlsStpOutRstBpdus indicates
+                     the number of Rapid Spanning Tree (RST) BPDUs sent out on
+                     this SAP."
+    ::= { sapTlsInfoEntry 30 }
+
+sapTlsLimitMacMove OBJECT-TYPE
+    SYNTAX          TlsLimitMacMove
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "When sapTlsLimitMacMove value is set  to  'blockable'
+                     the  agent will monitor the MAC relearn rate on this
+                     SAP,  and it will  block  it  when the re-learn rate
+                     specified  by  svcTlsMacMoveMaxRate  is exceeded. When
+                     the  value is  'nonBlockable'  this  SAP will not be
+                     blocked,  and  another  blockable  SAP will be blocked
+                     instead."
+    DEFVAL          { blockable }
+    ::= { sapTlsInfoEntry 31 }
+
+sapTlsDhcpSnooping OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          obsolete
+    DESCRIPTION     "The value of the object sapTlsDhcpSnooping specifies
+                     whether or not DHCP packets received on this SAP will be
+                     snooped. This object was made obsolete in the 3.0 release."
+    DEFVAL          { disabled }
+    ::= { sapTlsInfoEntry 32 }
+
+sapTlsMacPinning OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMacPinning specifies whether
+                     or not MAC address pinning is active on this SAP. The
+                     value will be set by default to disabled. However for a
+                     SAP that belongs to a residential SHG, the value is set to
+                     enabled by the system, and cannot be altered by the
+                     operator. Setting the value to enable disables
+                     re-learning of MAC addresses on other SAPs or
+                     spoke-SDPs within the same VPLS; the MAC address will
+                     hence remain attached to the SAP for the duration of
+                     its age-timer. This object has effect only for MAC
+                     addresses learned via the normal MAC learning
+                     process, and not for entries learned via DHCP."
+    ::= { sapTlsInfoEntry 33 }
+
+sapTlsDiscardUnknownSource OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "with   the object sapTlsMacAddressLimit a limit can be
+                     configured  for  the  max number of MAC addresses that
+                     will  be learned on this  SAP.  When  this limit is
+                     reached, packets with unknown source MAC address are
+                     forwarded by default. By setting
+                     sapTlsDiscardUnknownSource  to enabled, packets with
+                     unknown source MAC will be dropped in stead."
+    DEFVAL          { disabled }
+    ::= { sapTlsInfoEntry 34 }
+
+sapTlsMvplsPruneState OBJECT-TYPE
+    SYNTAX          MvplsPruneState
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMvplsPruneState indicates the mVPLS
+                     prune state of the SAP. The object will be set to
+                     notApplicable if the SAP is not managed by a mVPLS. If
+                     the SAP is managed the state reflects whether or not
+                     the SAP is pruned by the STP instance running in the
+                     mVPLS instance."
+    ::= { sapTlsInfoEntry 35 }
+
+sapTlsMvplsMgmtService OBJECT-TYPE
+    SYNTAX          TmnxServId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMvplsMgmtService indicates the
+                     service Id of the service where the STP instance is
+                     running that is managing this SAP. This object is
+                     only valid if sapTlsMvplsPruneState is different from
+                     notApplicable."
+    ::= { sapTlsInfoEntry 36 }
+
+sapTlsMvplsMgmtPortId OBJECT-TYPE
+    SYNTAX          TmnxPortID
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMvplsMgmtPortId indicates the SAP
+                     port Id of the SAP in the mVPLS instance specified in
+                     sapTlsMvplsMgmtService that is controlling this SAP.
+                     This object is only valid if sapTlsMvplsPruneState is
+                     different from notApplicable."
+    ::= { sapTlsInfoEntry 37 }
+
+sapTlsMvplsMgmtEncapValue OBJECT-TYPE
+    SYNTAX          TmnxEncapVal
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMvplsMgmtEncapValue indicates the
+                     SAP Encap value of the SAP in the mVPLS instance
+                     specified in sapTlsMvplsMgmtService that is
+                     controlling this SAP. This object is only valid if
+                     sapTlsMvplsPruneState is different from notApplicable."
+    ::= { sapTlsInfoEntry 38 }
+
+sapTlsArpReplyAgent OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        disabled               (1),
+                        enabled                (2),
+                        enabledWithSubscrIdent (3)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsArpReplyAgent specifies
+                     the status of the special ARP response mechanism in the
+                     system for ARP requests destined to static or dynamic hosts
+                     associated with this SAP.
+                     disabled: the ARP reply function is not operational
+                     enabled: the ARP reply function is enabled without
+                              subscriber identification.
+                     enabledWithSubscrIdent: the ARP reply function is enabled
+                                             with subscriber identification."
+    DEFVAL { disabled }
+    ::= { sapTlsInfoEntry 39 }
+
+sapTlsStpException OBJECT-TYPE
+    SYNTAX          StpExceptionCondition
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpException indicates
+                     whether an STP exception condition is present on this
+                     Sap.
+                     - none : no exception condition found.
+                     - oneWayCommuniation : The neighbor RSTP peer on this link
+                                            is not able to detect our presence.
+                     - downstreamLoopDetected :A loop is detected on this link."
+    ::= { sapTlsInfoEntry 40 }
+
+sapTlsAuthenticationPolicy OBJECT-TYPE
+    SYNTAX      TPolicyStatementNameOrEmpty
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION  "The value of the object sapTlsAuthenticationPolicy specifies
+                  which subscriber authentication policy  must  be applied when
+                  a DHCP msg is received on the interface.  The  authentication
+                  policies  must be defined  in  tmnxSubAuthPlcyTable. The policy
+                  will only be applied when sapTlsDhcpSnoop is enabled."
+    DEFVAL { ''H }
+    ::= { sapTlsInfoEntry 41 }
+
+sapTlsL2ptTermination OBJECT-TYPE
+    SYNTAX          TmnxEnabledDisabled
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsL2ptTermination specifies
+                     whether received L2 Protocol Tunnel pdu's are terminated
+                     on this port or sap"
+    DEFVAL          { disabled }
+    ::= { sapTlsInfoEntry 42 }
+
+sapTlsBpduTranslation OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        auto     (1),
+                        disabled (2),
+                        pvst     (3),
+                        stp      (4)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsBpduTranslation specifies
+                     whether received L2 Protocol Tunnel pdu's are
+                     translated before being sent out on this port or sap"
+    DEFVAL          { disabled }
+    ::= { sapTlsInfoEntry 43 }
+
+sapTlsStpRootGuard OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpRootGuard specifies
+                     whether this port is allowed to become STP root port.
+                     It corresponds to the parameter 'restrictedRole' in 802.1Q.
+                     If set, it can cause lack of spanning tree connectivity."
+    DEFVAL          { false }
+    ::= { sapTlsInfoEntry 44 }
+
+sapTlsStpInsideRegion OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpInsideRegion indicates
+                     whether the network connected to the SAP is in the same
+                     MST region. It corresponds to the parameter 'infoInternal'
+                     in 802.1Q."
+    ::= { sapTlsInfoEntry 45 }
+
+sapTlsEgressMcastGroup OBJECT-TYPE
+    SYNTAX          TNamedItemOrEmpty
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsEgressMcastGroup specifies
+                     the Egress Multicast Group this SAP belongs to."
+    DEFVAL          { "" }
+    ::= { sapTlsInfoEntry 46 }
+
+sapTlsStpInMstBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpInMstBpdus indicates
+                     the number of Multiple Spanning Tree (MST) BPDUs received
+                     on this SAP."
+    ::= { sapTlsInfoEntry 47 }
+
+sapTlsStpOutMstBpdus OBJECT-TYPE
+    SYNTAX          Gauge32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpOutMstBpdus indicates
+                     the number of Multiple Spanning Tree (MST) BPDUs sent out
+                     on this SAP."
+    ::= { sapTlsInfoEntry 48 }
+
+sapTlsRestProtSrcMac OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsRestProtSrcMac specifies
+                     how the agent will handle relearn requests for protected
+                     MAC addresses. When the value of this object is 'true'
+                     requests to relearn a protected MAC address will be
+                     ignored.
+                     In addition, if the value of sapTlsRestProtSrcMacAction
+                     is 'disable', then the SAP where the protected source
+                     MAC was seen will be brought operationally down."
+    DEFVAL          { false }
+    ::= { sapTlsInfoEntry 49 }
+
+sapTlsRestUnprotDstMac OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsRestUnprotDstMac specifies
+                     how the system will forward packets destined to an
+                     unprotected MAC address. When the value of this object is
+                     'true' packets destined to an unprotected MAC address
+                     will be dropped."
+    DEFVAL          { false }
+    ::= { sapTlsInfoEntry 50 }
+
+sapTlsStpRxdDesigBridge OBJECT-TYPE
+    SYNTAX          BridgeId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpRxdDesigBridge
+                     indicates  the designated Bridge Identifier in the last
+                     BPDU which was received on this SAP. It identifies
+                     which bridge is connected to the SAP."
+    ::= { sapTlsInfoEntry 51 }
+
+sapTlsStpRootGuardViolation OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsStpRootGuardViolation
+                     indicates whether there is a root-guard violation at the
+                     present time. This can only happen when sapTlsStpRootGuard
+                     is set to true."
+    ::= { sapTlsInfoEntry 52 }
+
+
+sapTlsShcvAction OBJECT-TYPE
+    SYNTAX          INTEGER {
+                         alarm  (1),
+                         remove (2)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsShcvAction
+                     indicates whether any action should be triggered when
+                     the connectivity check fails."
+    DEFVAL          { alarm }
+    ::= { sapTlsInfoEntry 53 }
+
+
+sapTlsShcvSrcIp OBJECT-TYPE
+    SYNTAX          IpAddress
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsShcvSrcIp
+                     specifies the source IP address used when doing the
+                     connectivity check. The value 0.0.0.0 indicates that
+                     no host IP address is specified."
+    ::= { sapTlsInfoEntry 54 }
+
+sapTlsShcvSrcMac OBJECT-TYPE
+    SYNTAX          MacAddress
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsShcvSrcMac
+                     specifies the MAC address used when doing the connectivity
+                     check. The value 0:0:0:0:0:0 indicates that no host MAC
+                     address is specified."
+    ::= { sapTlsInfoEntry 55 }
+
+sapTlsShcvInterval OBJECT-TYPE
+    SYNTAX          Unsigned32 (0..6000)
+    UNITS           "minutes"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsShcvInterval specifies
+                     the interval in minutes between connectivity checks.
+                     Zero means no connectivity checking."
+    DEFVAL          { 0 }
+    ::= { sapTlsInfoEntry 56 }
+
+sapTlsMvplsMgmtMsti OBJECT-TYPE
+    SYNTAX          MstiInstanceIdOrZero
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMvplsMgmtMsti indicates the
+                     MST-instance in the mVPLS instance specified in
+                     sapTlsMvplsMgmtService that is controlling this SAP. A
+                     value of 0 indicates the CIST.
+                     This object is only valid if sapTlsMvplsPruneState is
+                     different from notApplicable."
+    ::= { sapTlsInfoEntry 57 }
+
+sapTlsMacMoveNextUpTime OBJECT-TYPE
+    SYNTAX          Unsigned32
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMacMoveNextUpTime counts down
+                     the time in seconds until a SAP that has been brought down
+                     due to exceeding the TLS svcTlsMacMoveMaxRate, sapOperFlags
+                     'relearnLimitExceeded', is automatically brought up again. 
+                     When this value is 0xffff, the SAP will never be 
+                     automatically brought up. The value is zero when 
+                     sapOperStatus is 'up'."
+    ::= { sapTlsInfoEntry 58 }
+
+sapTlsMacMoveRateExcdLeft   OBJECT-TYPE
+    SYNTAX          Unsigned32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsMacMoveRateExcdLeft
+                     counts down the number of times this SAP can exceed the 
+                     TLS svcTlsMacMoveMaxRate and still be automatically
+                     brought up."
+    ::= { sapTlsInfoEntry 59 }
+    
+sapTlsRestProtSrcMacAction OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        disable    (1),
+                        alarm-only (2)
+                    }
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsRestProtSrcMacAction
+                     indicates the action to take whenever a relearn request
+                     for a protected MAC is received on a restricted SAP.
+                     When the value of this object is 'disable' the SAP
+                     will be placed in the operational down state, with the
+                     operating flag 'recProtSrcMac' set. When the value of
+                     this object is 'alarm-only', the SAP will be left up
+                     and only a notification, sapReceivedProtSrcMac,  will be 
+                     generated."
+    DEFVAL          { disable }    
+    ::= { sapTlsInfoEntry 60 }
+
+sapTlsL2ptForceBoundary OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsL2ptForceBoundary specifies if
+                     sapTlsL2ptTermination is enforced for its managed SAP's.  
+                     Setting the value of the object sapTlsL2ptForceBoundary of
+                     a SAP in a Management VPLS to `true' forces all its 
+                     managed SAP's to have sapTlsL2ptTermination enabled. This
+                     value can only be `true' if the SAP belongs to a 
+                     management VPLS. 
+                     If this SAP has managed SAP's already with
+                     sapTlsL2ptTermination disabled, it is not allowed
+                     to set sapTlsL2ptForceBoundary to `true'."
+    DEFVAL          { false }
+    ::= { sapTlsInfoEntry 61 }
+
+sapTlsLimitMacMoveLevel OBJECT-TYPE
+    SYNTAX          TlsLimitMacMoveLevel
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsLimitMacMoveLevel
+                     specifies the hierarchy in which SAPs are
+                     blocked when a MAC-move limit is exceeded. When a MAC is
+                     moving among multiple SAPs or spoke-SDPs, the SAP bind
+                     or spoke-SDP bind with the lower level is blocked first.
+                     (tertiary is the lowest)"
+    DEFVAL          { tertiary }
+    ::= { sapTlsInfoEntry 62 }
+
+sapTlsBpduTransOper OBJECT-TYPE
+    SYNTAX          INTEGER {
+                        undefined (1),
+                        disabled  (2),
+                        pvst      (3),
+                        stp       (4)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsBpduTransOper indicates
+                     the operational bpdu encapsulation used for BPDU 
+                     translated frames."
+    ::= { sapTlsInfoEntry 63 }
+
+sapTlsDefMsapPolicy OBJECT-TYPE
+    SYNTAX          TPolicyStatementNameOrEmpty
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsDefMsapPolicy specifies the
+                     default Managed SAP policy to use to create
+                     Managed SAPs when the response from the Radius
+                     server does not specify a Managed SAP policy.
+
+                     The value of sapTlsDefMsapPolicy is only valid for
+                     a SAP with a sapSubType value of 'capture'.
+                     If the value is set to a non-empty string for a 
+                     SAP with a sapSubType value other than 'capture',
+                     an 'inconsistentValue' error will be returned.
+
+                     The Managed SAP policy must be defined in
+                     msapPlcyTable, otherwise an 'inconsistentValue'
+                     error will be returned."
+    DEFVAL         { "" }
+    ::= { sapTlsInfoEntry 64 }
+
+sapTlsL2ptProtocols OBJECT-TYPE
+    SYNTAX          L2ptProtocols
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsL2ptTermination specifies
+                     which L2 Protocol Tunnel pdu's are terminated
+                     on this port or sap"
+    DEFVAL          { { stp } }
+    ::= { sapTlsInfoEntry 65 }
+
+sapTlsL2ptForceProtocols OBJECT-TYPE
+    SYNTAX          L2ptProtocols
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of the object sapTlsL2ptForceProtocols specifies
+                     which L2 Protocol Tunnel pdu's must be terminated by 
+                     SAP's managed by this SAP.
+                     This object is only relevant if the value of the object 
+                     sapTlsL2ptForceBoundary is 'true'.
+                     For every SAP managed by this SAP, each L2 protocol
+                     specified by sapTlsL2ptForceProtocols must be terminated,
+                     while other L2 protocols may or may not be terminated,
+                     depending on the value of sapTlsL2ptProtocols of that
+                     managed SAP."
+    DEFVAL          { { stp } }
+    ::= { sapTlsInfoEntry 66 }
+
+sapTlsPppoeMsapTrigger OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsPppoeMsapTrigger specifies whether 
+                     the receipt of PPPoE trigger packets on a VPLS SAP
+                     with a sapSubType value of 'capture' will result in
+                     a Radius authentication that will provide a service
+                     context and the creation of a SAP with a sapSubType
+                     value of 'managed'.
+
+                     An attempt to set the value sapTlsPppoeMsapTrigger to 
+                     'true' on a SAP with sapSubType other than 'capture'
+                     will return an 'inconsistentValue' error."
+    DEFVAL         { false }
+    ::= { sapTlsInfoEntry 67 }
+
+sapTlsDhcpMsapTrigger OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsDhcpMsapTrigger specifies whether
+                     the receipt of DHCP trigger packets on this VPLS SAP
+                     with a sapSubType value of 'capture' will result in
+                     a Radius authentication that will provide a service
+                     context and the creation of a SAP with a sapSubType
+                     value of 'managed'.
+
+                     An attempt to set the value sapTlsDhcpMsapTrigger to 
+                     'true' on a SAP with sapSubType other than 'capture'
+                     will return an 'inconsistentValue' error."
+    DEFVAL         { false }
+    ::= { sapTlsInfoEntry 68 }
+
+sapTlsMrpJoinTime OBJECT-TYPE
+    SYNTAX          Unsigned32 (1..10)
+    UNITS           "deci-seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMrpJoinTime specifies a timer value in
+                    10ths of seconds which determines the maximum rate at
+                    which attribute join messages can be sent on the SAP."
+    DEFVAL         { 2 }
+    ::= { sapTlsInfoEntry 69 }
+
+sapTlsMrpLeaveTime OBJECT-TYPE
+    SYNTAX          Unsigned32 (30..60)
+    UNITS           "deci-seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMrpLeaveTime specifies a timer value in
+                    10ths of seconds which determines the amount of time a
+                    registered attribute is held in leave state before the
+                    registration is removed."
+    DEFVAL         { 30 }
+    ::= { sapTlsInfoEntry 70 }
+    
+sapTlsMrpLeaveAllTime OBJECT-TYPE
+    SYNTAX          Unsigned32 (60..300)
+    UNITS           "deci-seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMrpLeaveAllTime specifies the a timer
+                    value in 10ths of seconds which determines the frequency
+                    where all attribute declarations on the SAP are all
+                    refreshed."
+    DEFVAL         { 100 }
+    ::= { sapTlsInfoEntry 71 }
+    
+sapTlsMrpPeriodicTime OBJECT-TYPE
+    SYNTAX          Unsigned32 (10..100)
+    UNITS           "deci-seconds"
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMrpPeriodicTime specifies a timer value
+                    in 10ths of seconds which determines the frequency of
+                    re-transmission of attribute declarations."
+    DEFVAL         { 10 }
+    ::= { sapTlsInfoEntry 72 }
+    
+sapTlsMrpPeriodicEnabled OBJECT-TYPE
+    SYNTAX          TruthValue
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION     "The value of sapTlsMrpPeriodicEnabled specifies whether
+                    re-transmission of attribute declarations is enabled."
+    DEFVAL         { false }
+    ::= { sapTlsInfoEntry 73 }
+
+
+-- ---------------------------------------------------------------------
+-- ATM SAP Table
+--
+--
+--  Sparse Dependent Extention of the sapBaseInfoTable.
+--
+--  The same indexes are used for both the base table, sapBaseInfoTable,
+--  and the sparse dependent table, sapAtmInfoTable.
+--
+--  This in effect extends the sapBaseInfoTable with additional columns.
+--  Rows are created in the sapAtmInfoTable only for those entries
+--  in the sapBaseInfoTable that are created on a port that 'atmEncap' set
+--- for port encapsulation.
+--
+--  Deletion of a row in the sapBaseInfoTable results in the
+--  same fate for the row in the sapAtmInfoTable.
+-- ---------------------------------------------------------------------
+sapAtmInfoTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF SapAtmInfoEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "A table that contains ATM SAP information."
+    ::= { tmnxSapObjs 4 }
+
+sapAtmInfoEntry OBJECT-TYPE
+    SYNTAX          SapAtmInfoEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "Information about a specific ATM SAP."
+    INDEX           { svcId, sapPortId, sapEncapValue }
+    ::= { sapAtmInfoTable 1 }
+
+SapAtmInfoEntry ::=
+    SEQUENCE {
+        sapAtmEncapsulation             INTEGER,
+        sapAtmIngressTrafficDescIndex   AtmTrafficDescrParamIndex,
+        sapAtmEgressTrafficDescIndex    AtmTrafficDescrParamIndex,
+        sapAtmOamAlarmCellHandling      ServiceAdminStatus,
+        sapAtmOamTerminate              ServiceAdminStatus,
+        sapAtmOamPeriodicLoopback       ServiceAdminStatus
+  }
+
+sapAtmEncapsulation OBJECT-TYPE
+    SYNTAX          INTEGER {
+                         vcMultiplexRoutedProtocol      (1),
+                         vcMultiplexBridgedProtocol8023 (2),
+                         llcSnapRoutedProtocol          (7),
+                         multiprotocolFrameRelaySscs    (8),
+                         unknown                        (10),
+                         llcSnapBridgedProtocol8023     (11)
+                     }
+    MAX-ACCESS       read-write
+    STATUS           current
+    DESCRIPTION      "This object specifies the data encapsulation used
+                      over the AAL5 SSCS layer.  The definition references
+                      RFC 2684 Multiprotocol Encapsulation over ATM AAL5
+                      and to the ATM Forum LAN Emulation specification."
+    DEFVAL           { llcSnapRoutedProtocol }
+    ::= { sapAtmInfoEntry 1 }
+
+sapAtmIngressTrafficDescIndex OBJECT-TYPE
+    SYNTAX           AtmTrafficDescrParamIndex(1..1000)
+    MAX-ACCESS       read-write
+    STATUS           current
+    DESCRIPTION      "This object specifies the index of the ATM traffic
+                      descriptor in the ATM traffic data encapsulation used
+                      in for the ingress direction over the AAL5 SSCS layer.
+                      The definition references RFC 2684 Multiprotocol
+                      Encapsulation over ATM AAL5 and to the ATM Forum LAN
+                      Emulation specification."
+    DEFVAL           { 1 }
+    ::= { sapAtmInfoEntry 2 }
+
+sapAtmEgressTrafficDescIndex OBJECT-TYPE
+    SYNTAX           AtmTrafficDescrParamIndex(1..1000)
+    MAX-ACCESS       read-write
+    STATUS           current
+    DESCRIPTION      "This object specifies the index of the ATM traffic
+                      descriptor in the ATM traffic data encapsulation used
+                      in for the egress direction over the AAL5 SSCS layer.
+                      The definition references RFC 2684 Multiprotocol
+                      Encapsulation over ATM AAL5 and to the ATM Forum LAN
+                      Emulation specification."
+    DEFVAL           { 1 }
+    ::= { sapAtmInfoEntry 3 }
+
+sapAtmOamAlarmCellHandling OBJECT-TYPE
+    SYNTAX           ServiceAdminStatus
+    MAX-ACCESS       read-write
+    STATUS           current
+    DESCRIPTION      "A value of up specifies that the OAM status of a pvc
+                      affects  the  sap  operational  status and OAM AIS/RDI
+                      cell generation upon a sap operational status of down.
+                      A value of down specifies that the OAM status of a pvc
+                      will   not   affect  the  operational  status  of  the
+                      associated   sap   and   no   OAM  AIS/RDI  cells  are
+                      generated."
+    DEFVAL          { up }
+    ::= { sapAtmInfoEntry 4 }
+
+sapAtmOamTerminate OBJECT-TYPE
+    SYNTAX           ServiceAdminStatus
+    MAX-ACCESS       read-write
+    STATUS           current
+    DESCRIPTION      "The sapAtmOamTerminate object specifies whether this
+                      SAP will act as an OAM termination point.
+                      If enabled, OAM cells will be sunk by the SAP and can
+                      affect the SAP's operational status (if
+                      sapAtmOamAlarmCellHandling is also enabled). Otherwise
+                      the OAM cells will be passed into the APIPE service.
+                      This object is only configurable for ATM SAPs that are
+                      part of an APIPE service SDU or VCC mode. If the 
+                      sapPortId belongs to an Multi-Chassis APS port, the
+                      default value is up."
+    DEFVAL           { down }
+    ::= { sapAtmInfoEntry 5 }
+
+sapAtmOamPeriodicLoopback OBJECT-TYPE
+    SYNTAX           ServiceAdminStatus
+    MAX-ACCESS       read-write
+    STATUS           current
+    DESCRIPTION      "The sapAtmOamPeriodicLoopback object specifies whether
+                      this SAP will run periodic OAM loopbacks or not.  If
+                      enabled, an ATM OAM loopback cell will be transmitted
+                      every period as configured in tAtmSysOamLoopbackPeriod.
+                      If a response is not received and tAtmSysOamRetryDown
+                      consecutive retries also result in failure, the endpoint
+                      will transition to the eteAisLoc state.  Once in the
+                      eteAisLoc state, an ATM OAM loopback cell will be
+                      transmitted every period as configured in
+                      tAtmSysOamLoopbackPeriod. If a response is received for
+                      the periodic loopback and tAtmSysOamRetryUp consecutive
+                      retries also each receive a response, the endpoint will
+                      transition back to the up state.  This object is only
+                      configurable on IES or VPRN service endpoints."
+    DEFVAL           { down }
+    ::= { sapAtmInfoEntry 6 }
+
+
+-- ---------------------------------
+-- Base SAP Statistics Table
+-- ---------------------------------
+sapBaseStatsTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF SapBaseStatsEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "A table that contains basic SAP statistics.
+                     In the descriptions below 'Pchip' refers
+                     to the Alcatel 7x50 SR series Packet Processing
+                     chip, while 'Qchip' refers to the Alcatel 7x50
+                     SR series QoS Queueing Engine chip."
+    ::= { tmnxSapObjs 6 }
+
+sapBaseStatsEntry OBJECT-TYPE
+    SYNTAX          SapBaseStatsEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "Basic statistics about a specific SAP."
+    INDEX           { svcId, sapPortId, sapEncapValue }
+    ::= { sapBaseStatsTable 1 }
+
+SapBaseStatsEntry ::=
+    SEQUENCE {
+        sapBaseStatsIngressPchipDroppedPackets          Counter64,
+        sapBaseStatsIngressPchipDroppedOctets           Counter64,
+        sapBaseStatsIngressPchipOfferedHiPrioPackets    Counter64,
+        sapBaseStatsIngressPchipOfferedHiPrioOctets     Counter64,
+        sapBaseStatsIngressPchipOfferedLoPrioPackets    Counter64,
+        sapBaseStatsIngressPchipOfferedLoPrioOctets     Counter64,
+        sapBaseStatsIngressQchipDroppedHiPrioPackets    Counter64,
+        sapBaseStatsIngressQchipDroppedHiPrioOctets     Counter64,
+        sapBaseStatsIngressQchipDroppedLoPrioPackets    Counter64,
+        sapBaseStatsIngressQchipDroppedLoPrioOctets     Counter64,
+        sapBaseStatsIngressQchipForwardedInProfPackets  Counter64,
+        sapBaseStatsIngressQchipForwardedInProfOctets   Counter64,
+        sapBaseStatsIngressQchipForwardedOutProfPackets Counter64,
+        sapBaseStatsIngressQchipForwardedOutProfOctets  Counter64,
+        sapBaseStatsEgressQchipDroppedInProfPackets     Counter64,
+        sapBaseStatsEgressQchipDroppedInProfOctets      Counter64,
+        sapBaseStatsEgressQchipDroppedOutProfPackets    Counter64,
+        sapBaseStatsEgressQchipDroppedOutProfOctets     Counter64,
+        sapBaseStatsEgressQchipForwardedInProfPackets   Counter64,
+        sapBaseStatsEgressQchipForwardedInProfOctets    Counter64,
+        sapBaseStatsEgressQchipForwardedOutProfPackets  Counter64,
+        sapBaseStatsEgressQchipForwardedOutProfOctets   Counter64,
+        sapBaseStatsCustId                              TmnxCustId,
+        sapBaseStatsIngressPchipOfferedUncoloredPackets Counter64,
+        sapBaseStatsIngressPchipOfferedUncoloredOctets  Counter64,
+        sapBaseStatsAuthenticationPktsDiscarded         Counter32,
+        sapBaseStatsAuthenticationPktsSuccess           Counter32,
+        sapBaseStatsLastClearedTime                     TimeStamp
+    }
+
+sapBaseStatsIngressPchipDroppedPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of packets dropped by the
+                     ingress Pchip due to: SAP state,
+                     ingress MAC, IP or IPv6 filter, same segment
+                     discard, bad checksum, etc."
+    ::= { sapBaseStatsEntry 1 }
+
+sapBaseStatsIngressPchipDroppedOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of octets dropped by the
+                     ingress Pchip due to: SAP state,
+                     ingress MAC, IP or IPv6 filter, same segment
+                     discard, bad checksum, etc."
+    ::= { sapBaseStatsEntry 2 }
+
+sapBaseStatsIngressPchipOfferedHiPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of high priority packets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapBaseStatsEntry 3 }
+
+sapBaseStatsIngressPchipOfferedHiPrioOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of high priority octets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapBaseStatsEntry 4 }
+
+sapBaseStatsIngressPchipOfferedLoPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of low priority packets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapBaseStatsEntry 5 }
+
+sapBaseStatsIngressPchipOfferedLoPrioOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of low priority octets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapBaseStatsEntry 6 }
+
+sapBaseStatsIngressQchipDroppedHiPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of high priority packets,
+                     as determined by the SAP ingress QoS
+                     policy, dropped by the Qchip due to:
+                     MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 7 }
+
+sapBaseStatsIngressQchipDroppedHiPrioOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of high priority octets,
+                     as determined by the SAP ingress QoS
+                     policy, dropped by the Qchip due to:
+                     MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 8 }
+
+sapBaseStatsIngressQchipDroppedLoPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of low priority packets,
+                     as determined by the SAP ingress QoS
+                     policy, dropped by the Qchip due to:
+                     MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 9 }
+
+sapBaseStatsIngressQchipDroppedLoPrioOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of low priority octets,
+                     as determined by the SAP ingress QoS
+                     policy, dropped by the Qchip due to:
+                     MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 10 }
+
+sapBaseStatsIngressQchipForwardedInProfPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of in-profile packets
+                     (rate below CIR) forwarded by the
+                     ingress Qchip."
+    ::= { sapBaseStatsEntry 11 }
+
+sapBaseStatsIngressQchipForwardedInProfOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of in-profile octets
+                     (rate below CIR) forwarded by the
+                     ingress Qchip."
+    ::= { sapBaseStatsEntry 12 }
+
+sapBaseStatsIngressQchipForwardedOutProfPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of out-of-profile packets
+                     (rate above CIR) forwarded by the
+                     ingress Qchip."
+    ::= { sapBaseStatsEntry 13 }
+
+sapBaseStatsIngressQchipForwardedOutProfOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of out-of-profile octets
+                     (rate above CIR) forwarded by the
+                     ingress Qchip."
+    ::= { sapBaseStatsEntry 14 }
+
+sapBaseStatsEgressQchipDroppedInProfPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of in-profile packets
+                     discarded by the egress Qchip due
+                     to: MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 15 }
+
+sapBaseStatsEgressQchipDroppedInProfOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of in-profile octets
+                     discarded by the egress Qchip due
+                     to: MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 16 }
+
+sapBaseStatsEgressQchipDroppedOutProfPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of out-of-profile packets
+                     discarded by the egress Qchip due
+                     to: MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 17 }
+
+sapBaseStatsEgressQchipDroppedOutProfOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of out-of-profile packets
+                     discarded by the egress Qchip due
+                     to: MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapBaseStatsEntry 18 }
+
+sapBaseStatsEgressQchipForwardedInProfPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of in-profile packets
+                     (rate below CIR) forwarded by the
+                     egress Qchip."
+    ::= { sapBaseStatsEntry 19 }
+
+sapBaseStatsEgressQchipForwardedInProfOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of in-profile octets
+                     (rate below CIR) forwarded by the
+                     egress Qchip."
+    ::= { sapBaseStatsEntry 20 }
+
+sapBaseStatsEgressQchipForwardedOutProfPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of out-of-profile packets
+                     (rate above CIR) forwarded by the
+                     egress Qchip."
+    ::= { sapBaseStatsEntry 21 }
+
+sapBaseStatsEgressQchipForwardedOutProfOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of out-of-profile octets
+                     (rate above CIR) forwarded by the
+                     egress Qchip."
+    ::= { sapBaseStatsEntry 22 }
+
+sapBaseStatsCustId OBJECT-TYPE
+    SYNTAX          TmnxCustId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The Customer ID for the associated service."
+    ::= { sapBaseStatsEntry 23 }
+
+sapBaseStatsIngressPchipOfferedUncoloredPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of uncolored packets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapBaseStatsEntry 24 }
+
+sapBaseStatsIngressPchipOfferedUncoloredOctets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of uncolored octets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapBaseStatsEntry 25 }
+
+sapBaseStatsAuthenticationPktsDiscarded OBJECT-TYPE
+    SYNTAX          Counter32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of DHCP packets discarded
+                     as result of authentication."
+    ::= { sapBaseStatsEntry 26 }
+
+sapBaseStatsAuthenticationPktsSuccess OBJECT-TYPE
+    SYNTAX          Counter32
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of DHCP packets successfully authenticated."
+    ::= { sapBaseStatsEntry 27 }
+
+sapBaseStatsLastClearedTime OBJECT-TYPE
+    SYNTAX          TimeStamp
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The value of sapBaseStatsLastClearedTime indicates
+                     the sysUpTime when the counters in this table were
+                     last cleared."
+    ::= { sapBaseStatsEntry 28 }
+
+-- ----------------------------------------
+-- Ingress QoS Queue SAP Statistics Table
+-- ----------------------------------------
+sapIngQosQueueStatsTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF SapIngQosQueueStatsEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "A table that contains ingress QoS queue SAP
+                     statistics."
+    ::= { tmnxSapObjs 7 }
+
+sapIngQosQueueStatsEntry OBJECT-TYPE
+    SYNTAX          SapIngQosQueueStatsEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION     "Ingress statistics about a specific SAP's
+                     QoS queue."
+    INDEX           { svcId, sapPortId, sapEncapValue, sapIngQosQueueId }
+    ::= { sapIngQosQueueStatsTable 1 }
+
+SapIngQosQueueStatsEntry ::=
+    SEQUENCE {
+        sapIngQosQueueId                           TSapIngQueueId,
+        sapIngQosQueueStatsOfferedHiPrioPackets    Counter64,
+        sapIngQosQueueStatsDroppedHiPrioPackets    Counter64,
+        sapIngQosQueueStatsOfferedLoPrioPackets    Counter64,
+        sapIngQosQueueStatsDroppedLoPrioPackets    Counter64,
+        sapIngQosQueueStatsOfferedHiPrioOctets     Counter64,
+        sapIngQosQueueStatsDroppedHiPrioOctets     Counter64,
+        sapIngQosQueueStatsOfferedLoPrioOctets     Counter64,
+        sapIngQosQueueStatsDroppedLoPrioOctets     Counter64,
+        sapIngQosQueueStatsForwardedInProfPackets  Counter64,
+        sapIngQosQueueStatsForwardedOutProfPackets Counter64,
+        sapIngQosQueueStatsForwardedInProfOctets   Counter64,
+        sapIngQosQueueStatsForwardedOutProfOctets  Counter64,
+        sapIngQosCustId                            TmnxCustId,
+        sapIngQosQueueStatsUncoloredPacketsOffered Counter64,
+        sapIngQosQueueStatsUncoloredOctetsOffered  Counter64
+    }
+
+sapIngQosQueueId OBJECT-TYPE
+    SYNTAX          TSapIngQueueId
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The index of the ingress QoS queue of
+                     this SAP."
+    ::= { sapIngQosQueueStatsEntry 1 }
+
+sapIngQosQueueStatsOfferedHiPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of high priority packets,
+                     as determined by the SAP ingress QoS
+                     policy, offered by the Pchip to the
+                     Qchip."
+    ::= { sapIngQosQueueStatsEntry 2 }
+
+sapIngQosQueueStatsDroppedHiPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of high priority packets,
+                     as determined by the SAP ingress QoS
+                     policy, dropped by the Qchip due to:
+                     MBS exceeded, buffer pool limit
+                     exceeded, etc."
+    ::= { sapIngQosQueueStatsEntry 3 }
+
+sapIngQosQueueStatsOfferedLoPrioPackets OBJECT-TYPE
+    SYNTAX          Counter64
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION     "The number of low priority packets,
+                     as determined by the SAP ingress QoS
+           

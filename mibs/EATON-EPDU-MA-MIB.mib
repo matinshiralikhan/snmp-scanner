@@ -1,0 +1,798 @@
+EATON-EPDU-MA-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE     FROM SNMPv2-SMI
+    Integer32, IpAddress, Unsigned32			FROM SNMPv2-SMI
+    MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION, DisplayString, MacAddress       FROM SNMPv2-TC
+    pduAgent						FROM EATON-OIDS;
+
+eatonEpduMa MODULE-IDENTITY
+    LAST-UPDATED "200811120000Z"	
+    ORGANIZATION "Eaton Corporation"
+    CONTACT-INFO "
+                  Author:	Eaton Corporation
+                  postal:    	Eaton Corporation
+                                Coventry, 
+				West Midlands, CV6 6NY
+                                UK
+                  Technical Resource Center phone numbers 
+		  United States:  1.800.843.9433 or 919.870.3028
+		  Canada:  1.800.461.9166 ext. 260
+		  All other countries:  Call your local service representative."
+    DESCRIPTION  
+	"The MIB module for Eaton ePDUs (Enclosed Power Distribution Units)
+	 -Managed Model."
+
+    REVISION	 "200811120000Z"
+    DESCRIPTION  "Modified MIB to import pduAgent from EATON-OIDS.
+		  Imported Unsigned32 from SNMPv2-SMI.
+		  Renamed MIB name from PDU-MIB to EATON-EPDU-MA-MIB.
+		  Renamed MIB file name from Ma ePDU.mib to EATON-EPDU-MA-MIB. 
+		  Cleanup syntax."
+         
+    REVISION	 "200803140000Z"
+    DESCRIPTION  "Modified MIB in effort to better support HP Openview
+		  and other SNMP managers."
+
+    REVISION     "200702140000Z"
+    DESCRIPTION  "Updated version for remote access to pdu."
+
+    ::= { pduAgent 6 }
+
+-- eatonEpduMa { iso org(3) dod(6) internet(1) private(4)
+--       enterprises(1) eaton(534) products(6) pduAgent(6) (6) }
+
+
+
+traps		OBJECT IDENTIFIER ::= { eatonEpduMa 0 }
+board		OBJECT IDENTIFIER ::= { eatonEpduMa 1 }
+environmental   OBJECT IDENTIFIER ::= { eatonEpduMa 2 }
+conformance     OBJECT IDENTIFIER ::= { eatonEpduMa 9 }
+info            OBJECT IDENTIFIER ::= { board 1 }
+outlets         OBJECT IDENTIFIER ::= { board 2 }
+unit            OBJECT IDENTIFIER ::= { board 3 }
+
+unitReadings    OBJECT IDENTIFIER ::= { unit 1 }
+
+compliances     OBJECT IDENTIFIER ::= { conformance 1 }
+groups          OBJECT IDENTIFIER ::= { conformance 2 }
+
+
+-- Textual Conventions
+
+MilliAmps       ::= TEXTUAL-CONVENTION
+		DISPLAY-HINT "d milliamps"
+                STATUS        current
+                DESCRIPTION
+                    "Data type for reporting sensor readings and thresholds
+                    associated with current sensors. If the underlying hardware
+                    sensor indicates 1 amp, then the SNMP agent will report
+                    a value of 1000 milliamps.  The value is scaled in this
+                    manner as a way to deal with floating point types
+                    that SNMP does not currently support."
+                SYNTAX Unsigned32
+
+MilliVolts      ::= TEXTUAL-CONVENTION
+		DISPLAY-HINT "d millivolts"
+                STATUS      current
+                DESCRIPTION
+                    "Data type for reporting sensor readings and thresholds
+                    associated with voltage sensors. If the underlying hardware
+                    sensor indicates 1 volts, then the SNMP agent will report
+                    a value of 1000 millivolts.  The value is scaled in this
+                    manner as a way to deal with floating point types
+                    that SNMP does not currently support."
+                SYNTAX Unsigned32
+
+Watts           ::= TEXTUAL-CONVENTION
+		DISPLAY-HINT "d watt"
+                STATUS      current
+                DESCRIPTION
+                    "Data type for reporting sensor readings and thresholds
+                    associated with active power sensors. If the underlying hardware
+                    sensor indicates 1 watt, then the SNMP agent will report
+                    a value of 1 watt. No scaling is performed for this type."
+                SYNTAX Unsigned32
+
+VoltAmps        ::= TEXTUAL-CONVENTION
+		DISPLAY-HINT "d volt-amp"
+                STATUS      current
+                DESCRIPTION
+                    "Data type for reporting sensor readings and thresholds
+                    associated with apparent power sensors. If the underlying hardware
+                    sensor indicates 1 volt-amp, then the SNMP agent will report
+                    a value of 1 volt-amp. No scaling is performed for this type."
+                SYNTAX Unsigned32
+
+DegreesCelsius  ::= TEXTUAL-CONVENTION
+		DISPLAY-HINT "d degree Celsius"
+                STATUS      current
+                DESCRIPTION
+                    "Data type for reporting sensor readings and thresholds
+                    associated with temperature sensors. If the underlying hardware
+                    sensor indicates 1 degree Celsius, then the SNMP agent will report
+                    a value of 1 degree Celsius. No scaling is performed for this type."
+                SYNTAX Unsigned32
+
+RelativeHumidity   ::= TEXTUAL-CONVENTION
+		   DISPLAY-HINT "d %"
+                   STATUS      current
+                   DESCRIPTION
+                       "Data type for reporting sensor readings and thresholds
+                       associated with humidity sensors. Relative humidity is
+                       expressed as percentage and is defined as the ratio of the
+                       partial pressure of water vapor in a gaseous mixture of
+                       air and water vapor to the saturated vapor pressure of water
+                       at a given temperature."
+                   SYNTAX Unsigned32 (0..100)
+
+PowerFactorPercentage   ::= TEXTUAL-CONVENTION
+			DISPLAY-HINT "d"
+                   STATUS      current
+                   DESCRIPTION
+                       "Data type for reporting sensor readings and thresholds
+                       associated with power factor sensors. The power factor of
+                       an AC power system is defined as the ratio of the real
+                       or active power to the apparent power and is a number
+                       between 0 and 1.  A PowerFactorPercentage value is calculated
+                       by taking this ratio and multiplying by 100.  The power factor
+                       is used to indicate how efficiently a particular load is
+                       utilizing energy."
+                   SYNTAX Unsigned32 (0..100)
+
+
+-- the info group
+
+firmwareVersion OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The current firmware version"
+                ::= { info 1 }
+
+serialNumber    OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The serial number."
+                ::= { info 2 }
+
+ipAddress       OBJECT-TYPE
+                SYNTAX        IpAddress
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The current IP address. A value of 0.0.0.0 indicates an error
+                     or an unset option."
+                ::= { info 3 }
+
+netmask         OBJECT-TYPE
+                SYNTAX        IpAddress
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The current Netmask. A value of 0.0.0.0 indicates an error
+                     or an unset option."
+                ::= { info 4 }
+
+gateway         OBJECT-TYPE
+                SYNTAX        IpAddress
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The current Gateway. A value of 0.0.0.0 indicates an error
+                     or an unset option."
+                ::= { info 5 }
+
+mac             OBJECT-TYPE
+                SYNTAX        MacAddress
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The current MAC address."
+                ::= { info 6 }
+
+hardwareRev     OBJECT-TYPE
+                SYNTAX        Integer32(0..255)
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The hardware revision number."
+                ::= { info 7 }
+
+userName        OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The login of a user."
+                ::= { info 10 }
+
+objectName      OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The model type of the device"
+                ::= { info 12 }
+
+objectInstance  OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The device name"
+                ::= { info 13}
+
+targetUser      OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The user record being operated on"
+                ::= { info 14}
+
+groupName       OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The group record being operated on"
+                ::= { info 15 }
+
+imageVersion    OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The version of the Upgrade image"
+                ::= { info 18 }
+
+sensorDescr     OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "Sensor description indicating which sensor experienced a threshold exceeded 
+                      event.  When applicable the description will indicate the sensor number."
+                ::= { info 19 }
+
+thresholdDescr  OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "Threshold description indicating which configured threshold has been triggered (or cleared)."
+                ::= { info 20 }
+
+thresholdSeverity  OBJECT-TYPE
+		   SYNTAX        DisplayString
+		   MAX-ACCESS    accessible-for-notify
+		   STATUS        current
+		   DESCRIPTION
+			"String (Warning, Critical, etc...) indicating the severity of the threshold which has been triggered (or cleared)."
+                ::= { info 21 }
+
+thresholdEventType  OBJECT-TYPE
+		    SYNTAX        DisplayString
+		    MAX-ACCESS    accessible-for-notify
+		    STATUS        current
+		    DESCRIPTION
+			"String (triggered, cleared) indicating if the threshold event indicates that a configured threshold 
+                     has been triggered or cleared."
+                ::= { info 22 }
+
+status          OBJECT-TYPE
+                SYNTAX        DisplayString
+                MAX-ACCESS    accessible-for-notify
+                STATUS        current
+                DESCRIPTION
+                    "The success status of an operation"
+                ::= { info 23 }
+
+slaveIpAddress  OBJECT-TYPE
+                SYNTAX        IpAddress
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "In a shepherding configuration, this is the IP address of slave PDU. A value of 0.0.0.0 indicates an error
+                     or an unset option."
+                ::= { info 24}
+
+-- the outlets group
+
+-- Implementation for managing the outlets
+
+outletCount     OBJECT-TYPE
+                SYNTAX        Integer32
+                MAX-ACCESS    read-only
+                STATUS        current
+                DESCRIPTION
+                    "The number of outlets (regardless of
+                     their current state) present on this pdu."
+                ::= { outlets 1 }
+
+
+-- the outlets table
+
+-- The outlets table contains information on the pdu's outlets.
+-- It further provides functions for managing them.
+
+outletTable     OBJECT-TYPE
+                SYNTAX        SEQUENCE OF OutletEntryStruct
+                MAX-ACCESS    not-accessible
+                STATUS        current
+                DESCRIPTION
+                    "A list of outlet entries. The number of
+                     entries is given by the value of outletCount."
+                ::= { outlets 2 }
+
+outletEntry     OBJECT-TYPE
+                SYNTAX        OutletEntryStruct
+                MAX-ACCESS    not-accessible
+                STATUS        current
+                DESCRIPTION
+                    "An outlet entry containing objects at the
+                     for a particular outlet."
+                INDEX         { outletIndex }
+                ::= { outletTable 1 }
+
+OutletEntryStruct ::= SEQUENCE { outletIndex                        Integer32,
+                                 outletLabel                        DisplayString,
+                                 outletOperationalState             INTEGER,
+                                 outletCurrent                      MilliAmps,
+                                 outletMaxCurrent                   MilliAmps,
+                                 outletVoltage                      MilliVolts,
+                                 outletActivePower                  Watts,
+                                 outletApparentPower                VoltAmps,
+                                 outletPowerFactor                  PowerFactorPercentage,
+				 outletCurrentUpperWarning	    MilliAmps,
+				 outletCurrentUpperCritical	    MilliAmps }
+
+outletIndex                           OBJECT-TYPE
+                                      SYNTAX        Integer32(0..255)
+                                      MAX-ACCESS    not-accessible
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A unique value for each outlet. Its value
+                                           ranges between 1 and the value of outletCount."
+                                      ::= { outletEntry 1 }
+
+outletLabel                           OBJECT-TYPE
+                                      SYNTAX        DisplayString
+                                      MAX-ACCESS    read-write
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A textual string containing information
+                                           about the outlet."
+                                      ::= { outletEntry 2 }
+
+outletOperationalState                OBJECT-TYPE
+                                      SYNTAX        INTEGER { error(-1),
+                                                              off(0),
+                                                              on(1),
+                                                              cycling(2) }
+                                      MAX-ACCESS    read-write
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A value for each outlet which describes the
+                                           operational state of the outlet. It is also
+                                           used to set the operational state of the outlet"
+                                      ::= { outletEntry 3 }
+
+outletCurrent                         OBJECT-TYPE
+                                      SYNTAX        MilliAmps
+                                      MAX-ACCESS    read-only
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A unique value for the current sensor
+                                           attached to the outlet.  This value is
+                                           reported in milliamps (1/1000th of an amp)"
+                                      ::= { outletEntry 4 }
+
+outletMaxCurrent                      OBJECT-TYPE
+                                      SYNTAX        MilliAmps
+                                      MAX-ACCESS    read-only
+                                      STATUS        current
+                                      DESCRIPTION
+                                           "A unique value for the max. current sensor
+                                           attached to the outlet.  This value is
+                                           reported in milliamps (1/1000th of an amp)"
+                                      ::= { outletEntry 5 }
+
+outletVoltage                         OBJECT-TYPE
+                                      SYNTAX        MilliVolts
+                                      MAX-ACCESS    read-only
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A unique value for the voltage sensor
+                                           attached to the outlet.This value is
+                                           reported in millivolts (1/1000th of a volt)"
+                                      ::= { outletEntry 6 }
+
+outletActivePower                     OBJECT-TYPE
+                                      SYNTAX        Watts
+                                      MAX-ACCESS    read-only
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A unique value for the active power sensor
+                                           attached to the outlet.  This value is
+                                           reported in Watts."
+                                      ::= { outletEntry 7 }
+
+outletApparentPower                   OBJECT-TYPE
+                                      SYNTAX        VoltAmps
+                                      MAX-ACCESS    read-only
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A unique value for the apparent power sensor
+                                           attached to the outlet.  This value is
+                                           reported in Volt-Amps"
+                                      ::= { outletEntry 8 }
+
+outletPowerFactor                     OBJECT-TYPE
+                                      SYNTAX        PowerFactorPercentage
+                                      MAX-ACCESS    read-only
+                                      STATUS        current
+                                      DESCRIPTION
+                                          "A unique value for the power factor
+                                           of the outlet. The reading represents a
+                                           percentage in the range of 0% to 100%."
+                                      ::= { outletEntry 9 }
+
+outletCurrentUpperWarning             OBJECT-TYPE
+                                      SYNTAX        MilliAmps
+                                      MAX-ACCESS    read-write
+                                      STATUS        current
+                                      DESCRIPTION
+                                           "The value of the upper warning (non-critical)
+                                            current threshold for the outlet. This value is
+                                           reported in milliamps (1/1000th of an amp)"
+                                      ::= { outletEntry 21 }
+
+outletCurrentUpperCritical            OBJECT-TYPE
+                                      SYNTAX        MilliAmps
+                                      MAX-ACCESS    read-write
+                                      STATUS        current
+                                      DESCRIPTION
+                                           "The value of the upper critical current 
+                                            threshold for the outlet. This value is
+                                           reported in milliamps (1/1000th of an amp)"
+                                      ::= { outletEntry 23 }
+
+
+
+-- the unitReadings group
+
+-- The unitReadings group contains sensor reading values
+-- for the PDU unit as a whole
+
+unitCurrent               OBJECT-TYPE
+                          SYNTAX      MilliAmps
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's current sensor in millamps."
+                          ::= { unitReadings 1 }
+
+unitVoltage               OBJECT-TYPE
+                          SYNTAX      MilliVolts
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's voltage sensor in millivolts."
+                          ::= { unitReadings 2 }
+
+unitActivePower         OBJECT-TYPE
+                          SYNTAX      Watts
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's voltage sensor in volt-amps."
+                          ::= { unitReadings 3 }
+
+unitApparentPower         OBJECT-TYPE
+                          SYNTAX      Watts
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's voltage sensor in volt-amps."
+                          ::= { unitReadings 4 }
+
+unitCpuTemp               OBJECT-TYPE
+                          SYNTAX      DegreesCelsius
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's CPU temperature sensor in degrees Celsius."
+                          ::= { unitReadings 5 }
+
+
+unitCircuitBreak0State    OBJECT-TYPE
+                          SYNTAX      INTEGER { unavailable(-1),
+						ok(0),
+                                                tripped(1) }
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's circuit breaker state sensor 0."
+                          ::= { unitReadings 20 }
+
+unitCircuitBreak1State    OBJECT-TYPE
+                          SYNTAX      INTEGER { unavailable(-1),
+						ok(0),
+                                                tripped(1) }
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's circuit breaker state sensor 1."
+                          ::= { unitReadings 21 }
+
+unitCircuitBreak2State     OBJECT-TYPE
+                          SYNTAX      INTEGER { unavailable(-1),
+						ok(0),
+                                                tripped(1) }
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's circuit breaker state sensor 2."
+                          ::= { unitReadings 22 }
+
+unitCircuitBreak0Current  OBJECT-TYPE
+                          SYNTAX      MilliAmps
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's circuit breaker current sensor 0."
+                          ::= { unitReadings 40 }
+
+unitCircuitBreak1Current  OBJECT-TYPE
+                          SYNTAX      MilliAmps
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's circuit breaker current sensor 1."
+                          ::= { unitReadings 41 }
+
+unitCircuitBreak2Current  OBJECT-TYPE
+                          SYNTAX      MilliAmps
+                          MAX-ACCESS  read-only
+                          STATUS      current
+                          DESCRIPTION
+                              "The value for the unit's circuit breaker current sensor 2."
+                          ::= { unitReadings 42 }
+
+unitVoltageLowerWarning   OBJECT-TYPE
+                          SYNTAX        MilliVolts 
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the lower warning (non-critical) unit level voltage threshold."
+                          ::= { unitReadings 60 }
+
+unitVoltageLowerCritical  OBJECT-TYPE
+                          SYNTAX        MilliVolts 
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the lower critical unit level voltage threshold."
+                          ::= { unitReadings 61 }
+
+unitVoltageUpperWarning  OBJECT-TYPE
+                          SYNTAX        MilliVolts 
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the upper warning (non-critical) unit level voltage threshold."
+                          ::= { unitReadings 62 }
+
+unitVoltageUpperCritical  OBJECT-TYPE
+                          SYNTAX        MilliVolts 
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the upper critical unit level voltage threshold."
+                          ::= { unitReadings 63 }
+
+unitCurrentUpperWarning   OBJECT-TYPE
+                          SYNTAX        MilliAmps
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the upper warning (non-critical) unit level current threshold."
+                          ::= { unitReadings 70 }
+
+unitCurrentUpperCritical  OBJECT-TYPE
+                          SYNTAX        MilliAmps
+                          MAX-ACCESS    read-only
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the upper critical unit level current threshold.  NOTE:  This 
+                               particular threshold is NOT settable "
+                          ::= { unitReadings 71 }
+
+unitTempLowerWarning      OBJECT-TYPE
+                          SYNTAX        DegreesCelsius
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the lower warning (non-critical) unit level temperature threshold."
+                          ::= { unitReadings 80 }
+
+unitTempLowerCritical     OBJECT-TYPE
+                          SYNTAX		DegreesCelsius 
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the lower critical unit level temperature threshold."
+                          ::= { unitReadings 81 }
+
+unitTempUpperWarning      OBJECT-TYPE
+                          SYNTAX        DegreesCelsius 
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the upper warning (non-critical) unit level temperature threshold."
+                          ::= { unitReadings 82 }
+
+unitTempUpperCritical     OBJECT-TYPE
+                          SYNTAX        DegreesCelsius
+                          MAX-ACCESS    read-write
+                          STATUS        current
+                          DESCRIPTION
+                              "The value of the upper critical unit level temperature threshold."
+                          ::= { unitReadings 83 }
+
+
+-- the externalTemperature group
+
+-- Implementation for managing external temperature sensors
+
+tempSensorCount     OBJECT-TYPE
+                    SYNTAX        Integer32
+                    MAX-ACCESS    read-only
+                    STATUS        current
+                    DESCRIPTION
+                       "The number of external temperature sensors (regardless of
+                         their current state) present on this pdu."
+                    ::= { environmental 1 }
+
+
+-- the temperature sensors table
+
+-- The tempSensorTable table contains information on the pdu's external temperature sensors.
+
+tempSensorTable     OBJECT-TYPE
+                    SYNTAX        SEQUENCE OF TempSensorEntryStruct
+                    MAX-ACCESS    not-accessible
+                    STATUS        current
+                    DESCRIPTION
+                        "A list of temperature sensor entries. The number of
+                         entries is given by the value of tempSensorCount."
+                    ::= { environmental 2 }
+
+tempSensorEntry     OBJECT-TYPE
+                    SYNTAX        TempSensorEntryStruct
+                    MAX-ACCESS    not-accessible
+                    STATUS        current
+                    DESCRIPTION
+                        "An entry containing sensor reading and threshold
+                        settings for a particular temperature sensor."
+                    INDEX         { tempSensorIndex }
+                    ::= { tempSensorTable 1 }
+
+TempSensorEntryStruct ::= SEQUENCE { tempSensorIndex                Integer32,
+                                 tempSensorLabel                    DisplayString,
+                                 temperature                        DegreesCelsius,
+                                 tempLowerWarning                   DegreesCelsius,
+                                 tempUpperWarning                   DegreesCelsius,
+                                 tempLowerCritical                  DegreesCelsius,
+                                 tempUpperCritical                  DegreesCelsius,
+                                 tempLowerWarningReset              DegreesCelsius,
+                                 tempUpperWarningReset              DegreesCelsius,
+                                 tempLowerCriticalReset             DegreesCelsius,
+                                 tempUpperCriticalReset             DegreesCelsius }
+
+tempSensorIndex                    OBJECT-TYPE
+                                   SYNTAX        Integer32(0..255)
+                                   MAX-ACCESS    not-accessible
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "A unique value for each temperature sensor. Its value
+                                        ranges between 1 and tempSensorCount."
+                                   ::= { tempSensorEntry 1 }
+
+tempSensorLabel                   OBJECT-TYPE
+                                   SYNTAX        DisplayString
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "A settable human-readable label for the external temperature
+                                       sensor.  One possible use for this label is to convey sensor
+                                       location."
+                                   ::= { tempSensorEntry 2 }
+
+temperature                        OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-only
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the external temperature sensor reported
+                                       in degrees celsius."
+                                   ::= { tempSensorEntry 3 }
+
+tempLowerWarning       OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the lower warning (non-critical) threshold."
+                                   ::= { tempSensorEntry 4 }
+
+tempUpperWarning       OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the upper warning (non-critical) threshold."
+                                   ::= { tempSensorEntry 5 }
+
+tempLowerCritical         OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the lower critical threshold."
+                                   ::= { tempSensorEntry 6 }
+
+tempUpperCritical          OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the upper critical threshold."
+                                   ::= { tempSensorEntry 7 }
+
+tempLowerWarningReset      OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the lower warning (non-critical) reset/hysteresis value."
+                                   ::= { tempSensorEntry 8 }
+
+tempUpperWarningReset      OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the upper warning (non-critical) reset/hysteresis value."
+                                   ::= { tempSensorEntry 9 }
+
+tempLowerCriticalReset     OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the lower critical reset/hysteresis value."
+                                   ::= { tempSensorEntry 10 }
+
+tempUpperCriticalReset     OBJECT-TYPE
+                                   SYNTAX        DegreesCelsius
+                                   MAX-ACCESS    read-write
+                                   STATUS        current
+                                   DESCRIPTION
+                                       "The value of the upper critical reset/hysteresis value."
+                                   ::= { tempSensorEntry 11 }
+
+-- the externalHumidity group
+
+-- Implementation for managing external humidity sensors
+
+humiditySensorCount     OBJECT-TYPE
+                        SYNTAX        Integer32
+                        MAX-ACCESS    read-only
+                        STAT

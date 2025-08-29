@@ -1,0 +1,286 @@
+DVMRP-STD-MIB-UNI DEFINITIONS ::= BEGIN
+
+IMPORTS
+    usdDvmrpExperiment               FROM Unisphere-Data-Experiment -- Temporary
+    MODULE-IDENTITY, OBJECT-TYPE, -- mib-2,
+    Integer32, Counter32, Gauge32, NOTIFICATION-TYPE,
+    IpAddress, TimeTicks             FROM SNMPv2-SMI
+    DisplayString, RowStatus         FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP,
+    NOTIFICATION-GROUP               FROM SNMPv2-CONF
+    SnmpAdminString                  FROM SNMP-FRAMEWORK-MIB
+    InterfaceIndexOrZero,
+    InterfaceIndex                   FROM IF-MIB;
+
+dvmrpStdMIB MODULE-IDENTITY
+    LAST-UPDATED "9910191200Z" -- October 19, 1999
+    ORGANIZATION "IETF IDMR Working Group."
+    CONTACT-INFO
+            " Dave Thaler
+              Microsoft
+              One Microsoft Way
+              Redmond, WA 98052-6399
+              EMail: dthaler@microsoft.com"
+    DESCRIPTION
+            "The MIB module for management of DVMRP routers."
+    REVISION     "9910191200Z" -- October 19, 1999
+
+    DESCRIPTION
+            "Initial version, published as RFC xxxx (to be filled in by
+            RFC-Editor)."
+    -- ::= { mib-2 xx }
+    -- NOTE TO RFC EDITOR: When this document is published as an
+    -- RFC, replace xx with IANA assignment, and delete this comment.
+    ::= { usdDvmrpExperiment 1 }
+    -- Unisphere experimental MIB;
+    -- will be retired when a mib-2 value is assigned.
+
+dvmrpMIBObjects OBJECT IDENTIFIER ::= { dvmrpStdMIB 1 }
+
+dvmrp           OBJECT IDENTIFIER ::= { dvmrpMIBObjects 1 }
+
+dvmrpScalar     OBJECT IDENTIFIER ::= { dvmrp 1 }
+
+dvmrpVersionString OBJECT-TYPE
+    SYNTAX     DisplayString
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The router's DVMRP version information.  Similar to
+            sysDescr in MIB-II, this is a free-form field which can be
+            used to display vendor-specific information."
+    ::= { dvmrpScalar 1 }
+
+dvmrpGenerationId OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The generation identifier for the routing process.  This is
+            used by neighboring routers to detect whether the DVMRP
+            routing table should be resent."
+    ::= { dvmrpScalar 2 }
+
+dvmrpNumRoutes OBJECT-TYPE
+    SYNTAX     Gauge32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the routing table.  This can be
+            used to monitor the routing table size to detect illegal
+            advertisements of unicast routes."
+    ::= { dvmrpScalar 3 }
+
+dvmrpReachableRoutes OBJECT-TYPE
+    SYNTAX     Gauge32
+
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of entries in the routing table with non
+            infinite metrics.  This can be used to detect network
+            partitions by observing the ratio of reachable routes to
+            total routes."
+    ::= { dvmrpScalar 4 }
+
+-- The DVMRP Interface Table
+
+dvmrpInterfaceTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF DvmrpInterfaceEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The (conceptual) table listing the router's multicast-
+            capable interfaces."
+    ::= { dvmrp 2 }
+
+dvmrpInterfaceEntry OBJECT-TYPE
+    SYNTAX     DvmrpInterfaceEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "An entry (conceptual row) in the dvmrpInterfaceTable.  This
+            row augments ipMRouteInterfaceEntry in the IP Multicast MIB,
+            where the threshold object resides."
+    INDEX      { dvmrpInterfaceIfIndex }
+    ::= { dvmrpInterfaceTable 1 }
+
+DvmrpInterfaceEntry ::= SEQUENCE {
+    dvmrpInterfaceIfIndex               InterfaceIndex,
+    dvmrpInterfaceLocalAddress          IpAddress,
+    dvmrpInterfaceMetric                Integer32,
+    dvmrpInterfaceStatus                RowStatus,
+    dvmrpInterfaceRcvBadPkts            Counter32,
+    dvmrpInterfaceRcvBadRoutes          Counter32,
+    dvmrpInterfaceSentRoutes            Counter32,
+    dvmrpInterfaceInterfaceKey          SnmpAdminString,
+    dvmrpInterfaceInterfaceKeyVersion   Integer32
+}
+
+dvmrpInterfaceIfIndex OBJECT-TYPE
+
+
+    SYNTAX     InterfaceIndex
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The ifIndex value of the interface for which DVMRP is
+            enabled."
+    ::= { dvmrpInterfaceEntry 1 }
+
+dvmrpInterfaceLocalAddress OBJECT-TYPE
+    SYNTAX     IpAddress
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The IP address this system will use as a source address on
+            this interface.  On unnumbered interfaces, it must be the
+            same value as dvmrpInterfaceLocalAddress for some interface
+            on the system."
+    ::= { dvmrpInterfaceEntry 2 }
+
+dvmrpInterfaceMetric OBJECT-TYPE
+    SYNTAX     Integer32 (1..31)
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The distance metric for this interface which is used to
+            calculate distance vectors."
+    DEFVAL     { 1 }
+    ::= { dvmrpInterfaceEntry 3 }
+
+dvmrpInterfaceStatus OBJECT-TYPE
+    SYNTAX     RowStatus
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The status of this entry.  Creating the entry enables DVMRP
+            on the virtual interface; destroying the entry or setting it
+            to notInService disables DVMRP on the virtual interface."
+    ::= { dvmrpInterfaceEntry 4 }
+
+dvmrpInterfaceRcvBadPkts OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of DVMRP messages received on the interface by
+
+
+            the DVMRP process which were subsequently discarded as
+            invalid (e.g. invalid packet format, or a route report from
+            an unknown neighbor)."
+    ::= { dvmrpInterfaceEntry 5 }
+
+dvmrpInterfaceRcvBadRoutes OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of routes, in valid DVMRP packets, which were
+            ignored because the entry was invalid."
+    ::= { dvmrpInterfaceEntry 6 }
+
+dvmrpInterfaceSentRoutes OBJECT-TYPE
+    SYNTAX     Counter32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The number of routes, in DVMRP Report packets, which have
+            been sent on this interface.  Together with
+            dvmrpNeighborRcvRoutes at a peer, this object is useful for
+            detecting routes being lost."
+    ::= { dvmrpInterfaceEntry 7 }
+
+dvmrpInterfaceInterfaceKey OBJECT-TYPE
+    SYNTAX     SnmpAdminString
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The (shared) key for authenticating neighbors on this
+            interface.  This object is intended solely for the purpose
+            of setting the interface key, and MUST be accessible only
+            via requests using both authentication and privacy.  The
+            agent MAY report an empty string in response to get, get-
+            next, get-bulk requests."
+    ::= { dvmrpInterfaceEntry 8 }
+
+dvmrpInterfaceInterfaceKeyVersion OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The highest version number of all known interface keys for
+            this interface used for authenticating neighbors."
+
+
+    ::= { dvmrpInterfaceEntry 9 }
+
+-- The DVMRP Neighbor Table
+
+dvmrpNeighborTable OBJECT-TYPE
+    SYNTAX     SEQUENCE OF DvmrpNeighborEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The (conceptual) table listing the router's DVMRP
+            neighbors, as discovered by receiving DVMRP messages."
+    ::= { dvmrp 3 }
+
+dvmrpNeighborEntry OBJECT-TYPE
+    SYNTAX     DvmrpNeighborEntry
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "An entry (conceptual row) in the dvmrpNeighborTable."
+    INDEX      { dvmrpNeighborIfIndex, dvmrpNeighborAddress }
+    ::= { dvmrpNeighborTable 1 }
+
+DvmrpNeighborEntry ::= SEQUENCE {
+    dvmrpNeighborIfIndex         InterfaceIndex,
+    dvmrpNeighborAddress         IpAddress,
+    dvmrpNeighborUpTime          TimeTicks,
+    dvmrpNeighborExpiryTime      TimeTicks,
+    dvmrpNeighborGenerationId    Integer32,
+    dvmrpNeighborMajorVersion    Integer32,
+    dvmrpNeighborMinorVersion    Integer32,
+    dvmrpNeighborCapabilities    BITS,
+    dvmrpNeighborRcvRoutes       Counter32,
+    dvmrpNeighborRcvBadPkts      Counter32,
+    dvmrpNeighborRcvBadRoutes    Counter32,
+    dvmrpNeighborState           INTEGER
+}
+
+dvmrpNeighborIfIndex OBJECT-TYPE
+    SYNTAX     InterfaceIndex
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The value of ifIndex for the virtual interface used to
+            reach this DVMRP neighbor."
+    ::= { dvmrpNeighborEntry 1 }
+
+dvmrpNeighborAddress OBJECT-TYPE
+    SYNTAX     IpAddress
+    MAX-ACCESS not-accessible
+    STATUS     current
+    DESCRIPTION
+            "The IP address of the DVMRP neighbor for which this entry
+            contains information."
+    ::= { dvmrpNeighborEntry 2 }
+
+dvmrpNeighborUpTime OBJECT-TYPE
+    SYNTAX     TimeTicks
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The time since this DVMRP neighbor (last) became a neighbor
+            of the local router."
+    ::= { dvmrpNeighborEntry 3 }
+
+dvmrpNeighborExpiryTime OBJECT-TYPE
+    SYNTAX     TimeTicks
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The 

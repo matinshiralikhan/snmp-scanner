@@ -1,0 +1,1068 @@
+TIMETRA-CELLULAR-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    InetAddress, InetAddressType
+                                                         FROM INET-ADDRESS-MIB
+    MODULE-COMPLIANCE, NOTIFICATION-GROUP,
+    OBJECT-GROUP
+                                                         FROM SNMPv2-CONF
+    Integer32, MODULE-IDENTITY,
+    NOTIFICATION-TYPE, OBJECT-TYPE,
+    Unsigned32
+                                                         FROM SNMPv2-SMI
+    DateAndTime, DisplayString, RowStatus,
+    TEXTUAL-CONVENTION, TimeStamp,
+    TruthValue
+                                                         FROM SNMPv2-TC
+    tmnxCardSlotNum, tmnxMDASlotNum
+                                                         FROM TIMETRA-CHASSIS-MIB
+    timetraSRMIBModules, tmnxSRConfs,
+    tmnxSRNotifyPrefix, tmnxSRObjs
+                                                         FROM TIMETRA-GLOBAL-MIB
+    tmnxPortNotifyPortId, tmnxPortPortID
+                                                         FROM TIMETRA-PORT-MIB
+    TItemDescription, TNamedItemOrEmpty,
+    TmnxAuthPassword, TmnxEnabledDisabled,
+    TmnxEnabledDisabledAdminState
+                                                         FROM TIMETRA-TC-MIB
+    ;
+
+timetraCellularMIBModule         MODULE-IDENTITY
+    LAST-UPDATED "201607180000Z"
+    ORGANIZATION "Nokia"
+    CONTACT-INFO
+        "Nokia SROS Support
+         Web: http://www.nokia.com"
+    DESCRIPTION
+        "This document is the SNMP MIB module for the Nokia SROS implementation
+         of cellular ports.
+
+         Copyright 2016-2018 Nokia. All rights reserved. Reproduction of this
+         document is authorized on the condition that the foregoing copyright
+         notice is included.
+
+         This SNMP MIB module (Specification) embodies Nokia's
+         proprietary intellectual property.  Nokia retains all
+         title and ownership in the Specification, including any
+         revisions.
+
+         Nokia grants all interested parties a non-exclusive license to use and
+         distribute an unmodified copy of this Specification in connection with
+         management of Nokia products, and without fee, provided this copyright
+         notice and license appear on all copies.
+
+         This Specification is supplied `as is', and Nokia makes no warranty,
+         either express or implied, as to the use, operation, condition, or
+         performance of the Specification."
+
+    REVISION    "201607180000Z"
+    DESCRIPTION
+        "Rev 1.0               18 Jul 2016 00:00
+         Initial version of the TIMETRA-PORT-CELLULAR-MIB."
+
+    ::= { timetraSRMIBModules 109 }
+
+TmnxCellularPdnProfileId         ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "TmnxCellularPdnProfileId identifies a specific Packet Data Network
+         profile in the system."
+    SYNTAX      Unsigned32 (0..15)
+
+TmnxCellularAccessPointName      ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The data type TmnxCellularAccessPointName represents a cellular Access
+         Point Name (APN)."
+    REFERENCE
+        "3GPP TS 23.003 version 14.0.0 Release 14, '3rd Generation
+         Partnership Project; Technical Specification Group Core Network
+         and Terminals; Numbering, addressing and identification',
+         3GPP, June 2016, Section 9, 'Definition of Access Point Name'"
+    SYNTAX      DisplayString (SIZE (0..100))
+
+TmnxCellularImei                 ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "2a-6a-6a-2a"
+    STATUS      current
+    DESCRIPTION
+        "The data type TmnxCellularImei represents an International Mobile
+         Station Equipment Identity (IMEI) number."
+    REFERENCE
+        "3GPP TS 23.003 version 14.0.0 Release 14, '3rd Generation
+         Partnership Project; Technical Specification Group Core Network
+         and Terminals; Numbering, addressing and identification',
+         3GPP, June 2016, Section 6, 'International Mobile Station
+         Equipment Identity and Software Version Number'"
+    SYNTAX      DisplayString (SIZE (0|15..16))
+
+TmnxCellularSimCardNumber        ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "TmnxCellularSimCardNumber identifies a specific cellular Subscriber
+         Identity Module (SIM) card in a system."
+    SYNTAX      Unsigned32 (1..2)
+
+TmnxCellularSimCardIccid         ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The data type TmnxCellularSimCardIccid represents an Integrated
+         Circuit Card Identifier (ICCID).  Each SIM card has a unique
+         ICCID."
+    REFERENCE
+        "ITU-T E.118, 'The international telecommunication charge card',
+         ITU-T, May 2006, Section 4, 'Numbering system'"
+    SYNTAX      DisplayString (SIZE (0..20))
+
+TmnxCellularImsi                 ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The data type TmnxCellularImsi represents an International
+         Mobile Subscriber Identity.  An IMSI uniquely identifies a
+         mobile subscriber."
+    REFERENCE
+        "3GPP TS 23.003 version 14.0.0 Release 14, '3rd Generation
+         Partnership Project; Technical Specification Group Core Network
+         and Terminals; Numbering, addressing and identification',
+         3GPP, June 2016, Section 2, 'Identification of mobile subscribers'"
+    SYNTAX      DisplayString (SIZE (0..15))
+
+TmnxCellularPdnId                ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "TmnxCellularPdnId identifies a specific Packet Data Network (PDN) on a
+         cellular port."
+    SYNTAX      Unsigned32 (1)
+
+TmnxCellularChannelNumber        ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "TmnxCellularChannelNumber identifies an channel number.  For LTE,
+         this is an E-UTRA Absolute Radio Frequency Channel Number (EARFCN),
+         as described in 3GPP TS 36.101."
+    REFERENCE
+        "3GPP TS 36.101 version 14.1.0 Release 14, '3rd Generation
+         Partnership Project; Technical Specification Group Radio Access
+         Network; Evolved Universal Terrestrial Radio Access (E-UTRA);
+         User Equipment (UE) radio transmission and reception (Release 14),
+         3GPP, September 2016, Table 5.7.3-1, 'E-UTRA channel numbers"
+    SYNTAX      Unsigned32 (0..262143)
+
+TmnxCellularBearerRate           ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "TmnxCellularBearerRate identifies a bit rate of a bearer on a cellular
+         interface, in kbit/s."
+    SYNTAX      Unsigned32 (0..100000)
+
+tmnxCellularObjs                 OBJECT IDENTIFIER ::= { tmnxSRObjs 109 }
+
+tmnxCellularConfigObjs           OBJECT IDENTIFIER ::= { tmnxCellularObjs 2 }
+
+tmnxCellularConfigTimestamps     OBJECT IDENTIFIER ::= { tmnxCellularConfigObjs 1 }
+
+tmnxCellPdnProfileTblLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfileTblLastChanged indicates the sysUpTime
+         at the time of the most recent management-initiated change to the
+         table tmnxCellularPdnProfileTable."
+    ::= { tmnxCellularConfigTimestamps 1 }
+
+tmnxCellSimCardTableLastChanged  OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardTableLastChanged indicates the sysUpTime
+         at the time of the most recent management-initiated change to the
+         table tmnxCellularSimCardTable."
+    ::= { tmnxCellularConfigTimestamps 2 }
+
+tmnxCellPdnTblLastChanged        OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnTblLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to the table
+         tmnxCellularPdnTable."
+    ::= { tmnxCellularConfigTimestamps 3 }
+
+tmnxCellPortTblLastChanged       OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortTblLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to the table
+         tmnxCellularPortTable."
+    ::= { tmnxCellularConfigTimestamps 4 }
+
+tmnxCellPortCbsdAuthCfgTblLstChg OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthCfgTblLstChg indicates the sysUpTime
+         at the time of the most recent management-initiated change to the
+         table tmnxCellPortCbsdAuthCfgTable."
+    ::= { tmnxCellularConfigTimestamps 5 }
+
+tmnxCellularSystemConfigObjs     OBJECT IDENTIFIER ::= { tmnxCellularConfigObjs 2 }
+
+tmnxCellularPdnProfileTable      OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellPdnProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellularPdnProfileTable has a series of configurations,
+         applicable to cellular Packet Data Networks, which are indexed by a
+         PDN profile number."
+    ::= { tmnxCellularSystemConfigObjs 1 }
+
+tmnxCellPdnProfileEntry          OBJECT-TYPE
+    SYNTAX      TmnxCellPdnProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a specific PDN profile.
+
+         The system automatically creates one entry, at index 0, to represent
+         the default PDN profile.  The user cannot modify the configuration
+         of this default profile.
+
+         Other entries can be created and deleted via SNMP SET operations, and
+         the user can modify the configuration of those entries."
+    INDEX       { tmnxCellPdnProfileId }
+    ::= { tmnxCellularPdnProfileTable 1 }
+
+TmnxCellPdnProfileEntry          ::= SEQUENCE
+{
+    tmnxCellPdnProfileId             TmnxCellularPdnProfileId,
+    tmnxCellPdnProfRowStatus         RowStatus,
+    tmnxCellPdnProfLastChanged       TimeStamp,
+    tmnxCellPdnProfDescription       TItemDescription,
+    tmnxCellPdnProfApn               TmnxCellularAccessPointName,
+    tmnxCellPdnProfAuthType          INTEGER,
+    tmnxCellPdnProfUsername          DisplayString,
+    tmnxCellPdnProfPassword          TmnxAuthPassword,
+    tmnxCellPdnProfProtocol          INTEGER
+}
+
+tmnxCellPdnProfileId             OBJECT-TYPE
+    SYNTAX      TmnxCellularPdnProfileId
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfileId specifies the number of a specific
+         PDN profile configured in the system.
+
+         The value 0 is reserved for a default profile, which is automatically
+         created by the system, and cannot be modified or deleted by the user."
+    ::= { tmnxCellPdnProfileEntry 1 }
+
+tmnxCellPdnProfRowStatus         OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfRowStatus specifies the row status of the
+         PDN profile entry.  It is used to control the creation and deletion of
+         PDN profiles.
+
+         The user cannot delete the PDN profile whose tmnxCellPdnProfileId has
+         a value of 0."
+    ::= { tmnxCellPdnProfileEntry 2 }
+
+tmnxCellPdnProfLastChanged       OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to this table row.
+
+         For the default PDN profile, tmnxCellPdnProfLastChanged has a value of
+         0"
+    ::= { tmnxCellPdnProfileEntry 3 }
+
+tmnxCellPdnProfDescription       OBJECT-TYPE
+    SYNTAX      TItemDescription
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfDescription specifies a user provided
+         description for this PDN profile.
+
+         For the default PDN profile, tmnxCellPdnProfDescription has a value of
+         'default profile'"
+    DEFVAL      { ''H }
+    ::= { tmnxCellPdnProfileEntry 4 }
+
+tmnxCellPdnProfApn               OBJECT-TYPE
+    SYNTAX      TmnxCellularAccessPointName
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfApn specifies the APN for this PDN.
+
+         The cellular service provider may require the user to program the APN
+         value in order to use the service.
+
+         For the default PDN profile, tmnxCellPdnProfApn has a value of the
+         empty string"
+    DEFVAL      { ''H }
+    ::= { tmnxCellPdnProfileEntry 5 }
+
+tmnxCellPdnProfAuthType          OBJECT-TYPE
+    SYNTAX      INTEGER {
+        none (0),
+        pap  (1),
+        chap (2)
+    }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfAuthType specifies the method of
+         authentication used on the PDN.
+
+         For the default PDN profile, tmnxCellPdnProfAuthType has a value of
+         'none (0)'."
+    DEFVAL      { none }
+    ::= { tmnxCellPdnProfileEntry 6 }
+
+tmnxCellPdnProfUsername          OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..255))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfUsername specifies the username when
+         authenticating the PDN.
+
+         For the default PDN profile, tmnxCellPdnProfUsername has a value of
+         the empty string."
+    DEFVAL      { ''H }
+    ::= { tmnxCellPdnProfileEntry 7 }
+
+tmnxCellPdnProfPassword          OBJECT-TYPE
+    SYNTAX      TmnxAuthPassword
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfPassword specifies the password when
+         authenticating the PDN.
+
+         A get request on this object always returns an empty string.
+
+         For the default PDN profile, tmnxCellPdnProfPassword has a value of
+         the empty string."
+    DEFVAL      { ''H }
+    ::= { tmnxCellPdnProfileEntry 8 }
+
+tmnxCellPdnProfProtocol          OBJECT-TYPE
+    SYNTAX      INTEGER {
+        ipv4 (1),
+        ipv6 (2)
+    }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfProtocol specifies whether the PDN shall
+         use IPv4 or IPv6 addresses.
+
+         For the default PDN profile, tmnxCellPdnProfProtocol has a value of
+         ipv4."
+    DEFVAL      { ipv4 }
+    ::= { tmnxCellPdnProfileEntry 9 }
+
+tmnxCellularPortConfigObjs       OBJECT IDENTIFIER ::= { tmnxCellularConfigObjs 3 }
+
+tmnxCellularSimCardTable         OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellularSimCardEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellularSimCardTable has an entry for each SIM card in the
+         system."
+    ::= { tmnxCellularPortConfigObjs 1 }
+
+tmnxCellularSimCardEntry         OBJECT-TYPE
+    SYNTAX      TmnxCellularSimCardEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a SIM card for a cellular port in the
+         system. Entries are automatically created by the system, and cannot be
+         created or deleted via SNMP SET operations.
+
+         The system creates an entry for each possible SIM card that can
+         be installed into the system.  Each SIM card is associated with a
+         specific cellular port in the system."
+    INDEX       {
+        tmnxPortPortID,
+        tmnxCellSimCardId
+    }
+    ::= { tmnxCellularSimCardTable 1 }
+
+TmnxCellularSimCardEntry         ::= SEQUENCE
+{
+    tmnxCellSimCardId                TmnxCellularSimCardNumber,
+    tmnxCellSimCardLastChanged       TimeStamp,
+    tmnxCellSimCardDescription       TItemDescription,
+    tmnxCellSimCardPin               OCTET STRING,
+    tmnxCellSimCardFailureDuration   Unsigned32,
+    tmnxCellSimCardPortStateSwitch   TruthValue,
+    tmnxCellSimCardBgpStateSwitch    TruthValue
+}
+
+tmnxCellSimCardId                OBJECT-TYPE
+    SYNTAX      TmnxCellularSimCardNumber
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardId specifies a SIM card on a cellular
+         port."
+    ::= { tmnxCellularSimCardEntry 1 }
+
+tmnxCellSimCardLastChanged       OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to this table row."
+    ::= { tmnxCellularSimCardEntry 2 }
+
+tmnxCellSimCardDescription       OBJECT-TYPE
+    SYNTAX      TItemDescription
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardDescription specifies a user provided
+         description for this SIM card."
+    DEFVAL      { ''H }
+    ::= { tmnxCellularSimCardEntry 3 }
+
+tmnxCellSimCardPin               OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE (0|4..8))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardPin specifies the Personal
+         Identification Number of the SIM card.  This is required
+         in order to access a locked SIM card.
+
+         A get request on this object always returns an empty string."
+    DEFVAL      { ''H }
+    ::= { tmnxCellularSimCardEntry 4 }
+
+tmnxCellSimCardFailureDuration   OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..60)
+    UNITS       "minutes"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardFailureDuration specifies the amount or
+         time that the system will wait before switching SIM cards.
+
+         The system will only automatically switch SIM cards if
+         tmnxCellMdaAdminActiveSim is set to 'automatic', and
+         if the failover criteria is met.  The value of
+         tmnxCellSimCardPortStateSwitch and tmnxCellSimCardBgpStateSwitch
+         control the failover criteria."
+    DEFVAL      { 5 }
+    ::= { tmnxCellularSimCardEntry 5 }
+
+tmnxCellSimCardPortStateSwitch   OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardPortStateSwitch specifies whether or not
+         the system will automatically switch to the other SIM card if the port
+         corresponding to this SIM card remains operationally down for the
+         duration specified by tmnxCellSimCardFailureDuration.
+
+         The system will only automatically switch SIM cards if
+         tmnxCellMdaAdminActiveSim is set to 'automatic'.
+
+         At least one of the SIM switch criteria tmnxCellSimCardPortStateSwitch
+         or tmnxCellSimCardBgpStateSwitch must be enabled for a given SIM card."
+    DEFVAL      { true }
+    ::= { tmnxCellularSimCardEntry 6 }
+
+tmnxCellSimCardBgpStateSwitch    OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellSimCardBgpStateSwitch specifies whether or not
+         the system will automatically switch to the other SIM card if all BGP
+         sessions corresponding to this SIM card are not established for the
+         duration specified by tmnxCellSimCardFailureDuration.
+
+         The system will only automatically switch SIM cards if
+         tmnxCellMdaAdminActiveSim is set to 'automatic'.
+
+         At least one of the SIM switch criteria tmnxCellSimCardPortStateSwitch
+         or tmnxCellSimCardBgpStateSwitch must be enabled for a given SIM card."
+    DEFVAL      { false }
+    ::= { tmnxCellularSimCardEntry 7 }
+
+tmnxCellularPdnTable             OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellularPdnEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellularPdnTable has a series of configurations for Packet
+         Data Networks (PDNs), which are configured against a cellular port and
+         associated with a specific SIM card."
+    ::= { tmnxCellularPortConfigObjs 2 }
+
+tmnxCellularPdnEntry             OBJECT-TYPE
+    SYNTAX      TmnxCellularPdnEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a specific Packet Data Network.
+
+         A Packet Data Network is associated with a specific cellular port and
+         SIM card.
+
+         Entries can be created and deleted via SNMP SET operations."
+    INDEX       {
+        tmnxPortPortID,
+        tmnxCellPdnId
+    }
+    ::= { tmnxCellularPdnTable 1 }
+
+TmnxCellularPdnEntry             ::= SEQUENCE
+{
+    tmnxCellPdnId                    TmnxCellularPdnId,
+    tmnxCellPdnRowStatus             RowStatus,
+    tmnxCellPdnLastChanged           TimeStamp,
+    tmnxCellPdnProfile               TmnxCellularPdnProfileId
+}
+
+tmnxCellPdnId                    OBJECT-TYPE
+    SYNTAX      TmnxCellularPdnId
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnId specifies a Packet Data Network on a
+         cellular port."
+    ::= { tmnxCellularPdnEntry 1 }
+
+tmnxCellPdnRowStatus             OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnRowStatus specifies the row status of the PDN
+         entry.  It is used to control the creation and deletion of Packet Data
+         Networks on a cellular port."
+    ::= { tmnxCellularPdnEntry 2 }
+
+tmnxCellPdnLastChanged           OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to this table row."
+    ::= { tmnxCellularPdnEntry 3 }
+
+tmnxCellPdnProfile               OBJECT-TYPE
+    SYNTAX      TmnxCellularPdnProfileId
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPdnProfile specifies the PDN profile that
+         is associated with this Packet Data Network.  The configuration of a
+         PDN is contained corresponding table row of
+         tmnxCellularPdnProfileTable."
+    DEFVAL      { 0 }
+    ::= { tmnxCellularPdnEntry 4 }
+
+tmnxCellularPortTable            OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellularPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellularPortTable has an entry for each cellular port in the
+         system."
+    ::= { tmnxCellularPortConfigObjs 3 }
+
+tmnxCellularPortEntry            OBJECT-TYPE
+    SYNTAX      TmnxCellularPortEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a cellular port in the system. Entries are
+         automatically created by the system, and cannot be created or deleted
+         via SNMP SET operations."
+    INDEX       { tmnxPortPortID }
+    ::= { tmnxCellularPortTable 1 }
+
+TmnxCellularPortEntry            ::= SEQUENCE
+{
+    tmnxCellPortLastChanged          TimeStamp,
+    tmnxCellPortBand125MaxPowerLevel Unsigned32,
+    tmnxCellPortSyncSysTime          TruthValue
+}
+
+tmnxCellPortLastChanged          OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to this table row."
+    ::= { tmnxCellularPortEntry 1 }
+
+tmnxCellPortBand125MaxPowerLevel OBJECT-TYPE
+    SYNTAX      Unsigned32 (1..20)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortBand125MaxPowerLevel specifies the maximum
+         power level that may be transmitted by the band 125 LTE radio on some
+         variants of the SAR-Hm.
+
+         A value of 1 specifies that the radio may transmit at its maximum
+         power level.  Higher values reduce the maximum transmitted power
+         level of the band 125 radio, with a value of 20 specifying the lowest
+         maximum power level."
+    REFERENCE
+        "7705 SAR-Hm, Release 15.0.R4, 'SAR-Hm Chassis Installation Guide',
+         Nokia, October 2017, Section 4.9 'Site Preparation and Engineering
+         Guidelines for 7705 SAR-Hm B125 Antennas'"
+    DEFVAL      { 1 }
+    ::= { tmnxCellularPortEntry 2 }
+
+tmnxCellPortSyncSysTime          OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortSyncSysTime specifies whether the system time
+         is synchronized on the cellular port."
+    DEFVAL      { false }
+    ::= { tmnxCellularPortEntry 3 }
+
+tmnxCellularMdaTable             OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellularMdaEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellularMdaTable has an entry for each cellular MDA in the
+         system."
+    ::= { tmnxCellularPortConfigObjs 4 }
+
+tmnxCellularMdaEntry             OBJECT-TYPE
+    SYNTAX      TmnxCellularMdaEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a cellular MDA in the system. Entries are
+         automatically created by the system, and cannot be created or deleted
+         via SNMP SET operations."
+    INDEX       {
+        tmnxCardSlotNum,
+        tmnxMDASlotNum
+    }
+    ::= { tmnxCellularMdaTable 1 }
+
+TmnxCellularMdaEntry             ::= SEQUENCE
+{
+    tmnxCellMdaLastChanged           TimeStamp,
+    tmnxCellMdaAdminActiveSim        INTEGER,
+    tmnxCellMdaDownResetInterval     Unsigned32,
+    tmnxCellMdaDownResetCriteria     BITS,
+    tmnxCellMdaDownResetPending      TruthValue,
+    tmnxCellMdaDownResetTime         Unsigned32,
+    tmnxCellMdaPreferredSim          TmnxCellularSimCardNumber,
+    tmnxCellMdaOperActiveSim         TmnxCellularSimCardNumber,
+    tmnxCellMdaSimCardSwitchPending  TruthValue,
+    tmnxCellMdaSimCardSwitchTime     Unsigned32,
+    tmnxCellMdaSimCardLastSwitchTime TimeStamp,
+    tmnxCellMdaSimLastSwitchReason   INTEGER,
+    tmnxCellMdaSpecFirmwareVersion   DisplayString,
+    tmnxCellMdaMaxTxPower            Integer32
+}
+
+tmnxCellMdaLastChanged           OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaLastChanged indicates the sysUpTime at the
+         time of the most recent management-initiated change to this table row."
+    ::= { tmnxCellularMdaEntry 1 }
+
+tmnxCellMdaAdminActiveSim        OBJECT-TYPE
+    SYNTAX      INTEGER {
+        sim-1     (1),
+        sim-2     (2),
+        automatic (3)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaAdminActiveSim specifies which SIM card shall
+         be active on the MDA.
+
+         A value of 'sim-1' or 'sim-2' specifies that the system will use the SIM card
+         in that slot as the active SIM card.   If there is no SIM card in that
+         slot, or if the system cannot establish service using that SIM card, the
+         system will continue to use that SIM card, regardless of the contents of
+         the other SIM card slot.
+
+         A value of 'automatic' specifies that the system will automatically
+         switch between SIM cards if it cannot establish service."
+    DEFVAL      { sim-1 }
+    ::= { tmnxCellularMdaEntry 2 }
+
+tmnxCellMdaDownResetInterval     OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..240)
+    UNITS       "minutes"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaDownResetInterval specifies the interval, in
+         minutes, after which the system will reset if it cannot establish
+         service over the cellular interface.
+
+         A value of 0 specifies that the system will not reset if it cannot
+         establish service over the cellular interface."
+    DEFVAL      { 0 }
+    ::= { tmnxCellularMdaEntry 3 }
+
+tmnxCellMdaDownResetCriteria     OBJECT-TYPE
+    SYNTAX      BITS {
+        port (0),
+        bgp  (1)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaDownResetCriteria specifies the criteria to
+         decide whether or not service is operational over the cellular
+         interface.
+
+         If the 'port' bit is set, cellular service is deemed inoperational if
+         no cellular port is operationally up.
+
+         If the 'bgp' bit is set, cellular service is deemed inoperational if
+         there is no BGP peer established with a configured local address
+         corresponding to a cellular interface.
+
+         Multiple bits may be set simultaneously.  If so, the system evaluates
+         each criterion independently."
+    DEFVAL      { { port } }
+    ::= { tmnxCellularMdaEntry 4 }
+
+tmnxCellMdaDownResetPending      OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaDownResetPending indicates if the current
+         state of the system will cause the system to reset, due to the
+         criteria configured by tmnxCellMdaDownResetCriteria.
+
+         If the system remains in this state for the duration indicated by
+         tmnxCellMdaDownResetInterval, it will automatically reset.
+
+         This value will only be true if tmnxCellMdaDownResetInterval is
+         configured to a non-zero value."
+    ::= { tmnxCellularMdaEntry 5 }
+
+tmnxCellMdaDownResetTime         OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..14400)
+    UNITS       "seconds"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaDownResetTime indicates the amount of time
+         remaining before the system will reset, due to the criteria specified
+         by tmnxCellMdaDownResetCriteria.
+
+         If tmnxCellMdaDownResetPending is false, tmnxCellMdaDownResetTime will
+         have a value of 0."
+    ::= { tmnxCellularMdaEntry 6 }
+
+tmnxCellMdaPreferredSim          OBJECT-TYPE
+    SYNTAX      TmnxCellularSimCardNumber
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaPreferredSim specifies which SIM card shall be
+         used as the active SIM upon system initialization when
+         tmnxCellMdaAdminActiveSim is set to 'automatic'."
+    DEFVAL      { 1 }
+    ::= { tmnxCellularMdaEntry 7 }
+
+tmnxCellMdaOperActiveSim         OBJECT-TYPE
+    SYNTAX      TmnxCellularSimCardNumber
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaOperActiveSim indicates which SIM card is
+         active on the MDA."
+    ::= { tmnxCellularMdaEntry 8 }
+
+tmnxCellMdaSimCardSwitchPending  OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaSimCardSwitchPending indicates if the current
+         state of the system will cause a SIM switch.
+
+         If the system remains in this state for the duration indicated by
+         tmnxCellMdaSimCardSwitchTime, it will automatically switch the MDA to
+         use the other SIM card.
+
+         This value will only be true if tmnxCellMdaAdminActiveSim is set to
+         'automatic'."
+    ::= { tmnxCellularMdaEntry 9 }
+
+tmnxCellMdaSimCardSwitchTime     OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..3600)
+    UNITS       "seconds"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaSimCardSwitchTime indicates the amount of time
+         remaining before the system will automatically switch SIM cards if the
+         system remains in its current state.
+
+         If tmnxCellMdaSimCardSwitchPending is false,
+         tmnxCellMdaSimCardSwitchTime will have a value of 0."
+    ::= { tmnxCellularMdaEntry 10 }
+
+tmnxCellMdaSimCardLastSwitchTime OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaSimCardLastSwitchTime indicates the value of
+         sysUpTime the last time that the system switched the operationally
+         active SIM card on the cellular MDA.
+
+         If the system has not switched the active SIM card,
+         tmnxCellMdaSimCardLastSwitchTime will have a value of 0."
+    ::= { tmnxCellularMdaEntry 11 }
+
+tmnxCellMdaSimLastSwitchReason   OBJECT-TYPE
+    SYNTAX      INTEGER {
+        none                 (0),
+        manual-configuration (1),
+        forced-switch        (2),
+        cellular-port-down   (3),
+        no-bgp-neighbor      (4)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaSimLastSwitchReason indicates the reason why
+         the system last switched the operationally active SIM card on the
+         cellular MDA.
+
+         If the system has not switched the active SIM card,
+         tmnxCellMdaSimLastSwitchReason will have a value of 'none'."
+    ::= { tmnxCellularMdaEntry 12 }
+
+tmnxCellMdaSpecFirmwareVersion   OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaSpecFirmwareVersion indicates the firmware
+         version that the system is configured to use on the cellular modem.
+
+         An empty string indicates that the user has not specified that the
+         system should use different modem firmware than the version that is
+         bundled within SROS."
+    ::= { tmnxCellularMdaEntry 13 }
+
+tmnxCellMdaMaxTxPower            OBJECT-TYPE
+    SYNTAX      Integer32 (1..23)
+    UNITS       "decibel-milliwatts"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellMdaMaxTxPower specifies the maximum transmit
+         power of the cellular interface on the MDA.  This object only applies
+         to platforms with cellular interfaces that support Citizen's Broadband
+         Radio Service (CBRS) frequency bands.  On those platforms, this value
+         specifies the maximum transmit power regardless of the frequency band.
+         On platforms that do not support CBRS frequency bands, the value of
+         tmnxCellMdaMaxTxPower has no effect."
+    DEFVAL      { 23 }
+    ::= { tmnxCellularMdaEntry 14 }
+
+tmnxCellPortCbsdAuthCfgTable     OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellPortCbsdAuthCfgEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellPortCbsdAuthCfgTable has an entry for each cellular port
+         in the system pertaining to CBSD authorization configuration."
+    ::= { tmnxCellularPortConfigObjs 5 }
+
+tmnxCellPortCbsdAuthCfgEntry     OBJECT-TYPE
+    SYNTAX      TmnxCellPortCbsdAuthCfgEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents the CBSD authorization configuration for a
+         cellular port in the system. Entries are automatically created by the
+         system, and cannot be created or deleted via SNMP SET operations."
+    AUGMENTS    { tmnxCellularPortEntry }
+    ::= { tmnxCellPortCbsdAuthCfgTable 1 }
+
+TmnxCellPortCbsdAuthCfgEntry     ::= SEQUENCE
+{
+    tmnxCellPortCbsdAuthCfgLstChange TimeStamp,
+    tmnxCellPortCbsdAuthAdminState   TmnxEnabledDisabledAdminState,
+    tmnxCellPortCbsdAuthUserId       DisplayString,
+    tmnxCellPortCbsdAuthAntennaGain  Unsigned32,
+    tmnxCellPortCbsdAuthClntTlsProf  TNamedItemOrEmpty,
+    tmnxCellPortCbsdAuthPriSasSvrUrl DisplayString,
+    tmnxCellPortCbsdAuthSecSasSvrUrl DisplayString,
+    tmnxCellPortCbsdAuthCategory     INTEGER
+}
+
+tmnxCellPortCbsdAuthCfgLstChange OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthCfgLstChange indicates the sysUpTime
+         at the time of the most recent management-initiated change to this
+         table row."
+    ::= { tmnxCellPortCbsdAuthCfgEntry 1 }
+
+tmnxCellPortCbsdAuthAdminState   OBJECT-TYPE
+    SYNTAX      TmnxEnabledDisabledAdminState
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthAdminState specifies the
+         administrative state of the CBSD authorization for the cellular port."
+    DEFVAL      { disabled }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 2 }
+
+tmnxCellPortCbsdAuthUserId       OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE (0..253))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthUserId specifies the CBSD
+         authorization user ID for the cellular port."
+    DEFVAL      { "" }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 3 }
+
+tmnxCellPortCbsdAuthAntennaGain  OBJECT-TYPE
+    SYNTAX      Unsigned32 (0..14)
+    UNITS       "decibel-milliwatts"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthAntennaGain specifies the CBSD
+         authorization antenna gain for the cellular port."
+    DEFVAL      { 0 }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 4 }
+
+tmnxCellPortCbsdAuthClntTlsProf  OBJECT-TYPE
+    SYNTAX      TNamedItemOrEmpty
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthClntTlsProf specifies the CBSD
+         authorization client TLS profile name for the cellular port."
+    DEFVAL      { "" }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 5 }
+
+tmnxCellPortCbsdAuthPriSasSvrUrl OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthPriSasSvrUrl specifies the CBSD
+         authorization primary SAS server for the cellular port."
+    DEFVAL      { "" }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 6 }
+
+tmnxCellPortCbsdAuthSecSasSvrUrl OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthSecSasSvrUrl specifies the CBSD
+         authorization secondary SAS server for the cellular port."
+    DEFVAL      { "" }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 7 }
+
+tmnxCellPortCbsdAuthCategory     OBJECT-TYPE
+    SYNTAX      INTEGER {
+        a (1),
+        b (2)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The value of tmnxCellPortCbsdAuthCategory specifies the CBSD
+         authorization category."
+    DEFVAL      { a }
+    ::= { tmnxCellPortCbsdAuthCfgEntry 8 }
+
+tmnxCellularStatusObjs           OBJECT IDENTIFIER ::= { tmnxCellularObjs 3 }
+
+tmnxCellularPortStatusObjs       OBJECT IDENTIFIER ::= { tmnxCellularStatusObjs 1 }
+
+tmnxCellularPortStatusTable      OBJECT-TYPE
+    SYNTAX      SEQUENCE OF TmnxCellularPortStatusEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The tmnxCellularPortStatusTable has an entry for each cellular port in
+         the system."
+    ::= { tmnxCellularPortStatusObjs 1 }
+
+tmnxCellularPortStatusEntry      OBJECT-TYPE
+    SYNTAX      TmnxCellularPortStatusEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each row entry represents a cellular port in the system.  Entries
+         are automatically created by the system, and cannot be created or
+         deleted via SNMP SET operations.
+
+         The tmnxCellularPortStatusEntry contains attributes that are unique to
+         the Cellular TmnxPortType."
+    INDEX       { tmnxPortPortID }
+    ::= { tmnxCellularPortStatusTable 1 }
+
+TmnxCellularPortStatusEntry      ::= SEQUENCE
+{
+    tmnxCellPortImei                 TmnxCellularImei,
+    tmnxCellPortRegistrationStatus   INTEGER,
+    tmnxCellPortWirelessTechnology   INTEGER,
+    tmnxCellPortFrequencyBand        Unsigned32,
+    tmnxCellPortChannelNumber        TmnxCellularChannelNumber,
+    tmnxCellPortAreaCode             DisplayString,
+    tmnxCellPortCellIdentity         DisplayString,
+    tmnxCellPortRssi                 Integer32,
+    tmnxCellPortRsrp                 Integer32,
+    tmnxCellPortRscp                 Integer32,
+    tmnxCellPortRsrq                 Integer32,
+    tmnxCellPortSinr                 Integer32
+}
+
+tmnxCellPortImei                 OBJECT-TYPE
+    SYNTAX    

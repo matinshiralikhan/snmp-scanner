@@ -1,0 +1,373 @@
+-- extracted from draft-ietf-ipsp-ipsec-conf-mib-06.txt
+-- at Sun Mar  9 06:12:36 2003
+
+IPSEC-POLICY-MIB DEFINITIONS ::= BEGIN
+
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, NOTIFICATION-TYPE, Integer32,
+    Unsigned32, mib-2, experimental                   FROM SNMPv2-SMI
+
+    TEXTUAL-CONVENTION, RowStatus, TruthValue,
+    TimeStamp, StorageType, VariablePointer, DateAndTime
+                                        FROM SNMPv2-TC
+
+    MODULE-COMPLIANCE, OBJECT-GROUP, NOTIFICATION-GROUP
+                                        FROM SNMPv2-CONF
+
+    SnmpAdminString                     FROM SNMP-FRAMEWORK-MIB
+    InetAddressType, InetAddress, InetPortNumber
+                                        FROM INET-ADDRESS-MIB
+
+    IkeHashAlgorithm,
+    IpsecDoiEncapsulationMode,
+    IpsecDoiIpcompTransform,
+    IpsecDoiAuthAlgorithm,
+    IpsecDoiEspTransform,
+    IpsecDoiSecProtocolId,
+    IkeGroupDescription, IpsecDoiIdentType,
+    IkeEncryptionAlgorithm, IkeAuthMethod
+                                        FROM IPSEC-ISAKMP-IKE-DOI-TC;
+
+--
+-- module identity
+--
+
+ipspMIB MODULE-IDENTITY
+    LAST-UPDATED "200212100000Z"            -- 12 December 2002
+    ORGANIZATION "IETF IP Security Policy Working Group"
+    CONTACT-INFO "Michael Baer
+                  Network Associates, Inc.
+                  3965 Freedom Circle, Suite 500
+                  Santa Clara, CA  95054
+                  Phone: +1 530 902 3131
+                  Email: mike_baer@nai.com
+
+                  Ricky Charlet
+                  Email: rcharlet@alumni.calpoly.edu
+
+                  Wes Hardaker
+                  Network Associates, Inc.
+                  3965 Freedom Circle, Suite 500
+                  Santa Clara, CA  95054
+                  Phone: +1 530 400 2774
+                  Email: wes_hardaker@nai.com
+
+                  Robert Story
+                  Revelstone Software
+                  PO Box 1474
+                  Duluth, GA 30096
+                  Phone: +1 770 617 3722
+                  Email: ipsp-mib@revelstone.com
+
+                  Cliff Wang
+                  SmartPipes Inc.
+                  Suite 300, 565 Metro Place South
+                  Dublin, OH 43017
+                  Phone: +1 614 923 6241
+                  E-Mail: CWang@smartpipes.com"
+    DESCRIPTION
+     "The MIB module for defining IPsec Policy filters and actions.
+
+      Copyright (C) The Internet Society (2003). This version of this
+      MIB module is part of RFC XXXX, see the RFC itself for full
+      legal notices."
+
+-- Revision History
+
+    REVISION     "200301070000Z"            -- 7 January 2003
+    DESCRIPTION  "Initial version, published as RFC xxxx."
+    -- RFC-editor assigns xxxx
+
+-- XXX: To be assigned by IANA
+    ::= { mib-2 XXX }
+
+--
+-- groups of related objects
+--
+
+ipspConfigObjects         OBJECT IDENTIFIER
+     ::= { ipspMIB 1 }
+ipspNotificationObjects   OBJECT IDENTIFIER
+     ::= { ipspMIB 2 }
+ipspConformanceObjects    OBJECT IDENTIFIER
+     ::= { ipspMIB 3 }
+
+--
+-- Textual Conventions
+--
+
+IpspBooleanOperator ::= TEXTUAL-CONVENTION
+    STATUS   current
+    DESCRIPTION
+        "The IpspBooleanOperator operator is used to specify whether
+         sub-components in a decision making process are ANDed or ORed
+         together to decide if the resulting expression is true or
+         false."
+    SYNTAX      INTEGER { or(1), and(2) }
+
+IpspAdminStatus ::= TEXTUAL-CONVENTION
+    STATUS   current
+    DESCRIPTION
+        "The IpspAdminStatus is used to specify the administrative
+         status of an object. Objects which are disabled must not
+         be used by the packet processing engine."
+
+    SYNTAX      INTEGER { enabled(1), disabled(2) }
+
+IpspSADirection ::= TEXTUAL-CONVENTION
+    STATUS   current
+    DESCRIPTION
+        "The IpspSADirection operator is used to specify whether
+         or not a row should apply to outgoing or incoming SAs."
+    SYNTAX      INTEGER { outgoing(1), incoming(2) }
+
+IpspIPPacketLogging ::= TEXTUAL-CONVENTION
+    STATUS   current
+    DESCRIPTION
+        "IpspIPPacketLogging specifies whether or not an audit
+         message should be logged when a packet is passed through an
+         SA.  A value of '-1' indicates no logging.  A value of '0' or
+         greater indicates that logging should be done and how many
+         bytes of the beginning of the packet to place in the log.
+         Values greater than the size of the packet being processed
+         indicate that the entire packet should be sent.
+
+         Examples:
+         '-1' no logging
+         '0'  log but do not include any of the packet in the log
+         '20' log and include the first 20 bytes of the packet in the
+              log."
+    SYNTAX      Integer32 (-1..65536)
+
+IpspIdentityFilter ::=  TEXTUAL-CONVENTION
+    STATUS   current
+    DESCRIPTION
+        "IpspIdentityFilter contains a string encoded Identity Type
+         value to be used in comparisons against an IKE Identity
+         payload.  Wherever this TC is used, there should be an
+         accompanying column which uses the IpsecDoiIdentType TC to
+         specify the type of data in this object.
+
+         See the IpsecDoiIdentType TC for the supported identity types
+         available.  Note that the IpsecDoiIdentType TC sepcifies how
+         to encode binary values, while this object will contain human
+         readable string versions."
+    SYNTAX      OCTET STRING (SIZE(1..256))
+
+IpspCredentialType ::= TEXTUAL-CONVENTION
+    STATUS   current
+    DESCRIPTION
+        "IpspCredentialType identifies the type of credential
+         contained in a corresponding IpspIdentityFilter object."
+    SYNTAX      INTEGER { reserved(0),
+                           unknown(1),
+                          sharedSecret(2),
+                          x509(3),
+                          kerberos(4) }
+
+
+--
+-- Policy group definitions
+--
+
+ipspLocalConfigObjects OBJECT IDENTIFIER
+     ::= { ipspConfigObjects 1 }
+
+ipspSystemPolicyGroupName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(0..32))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the policy group containing the global
+         system policy that is to be applied when a given endpoint
+         does not contain a policy definition.  Its value can be used
+         as an index into the ipspGroupContentsTable to retrieve a
+         list of policies.  A zero length string indicates no system
+         wide policy exists and the default policy of 'accept' should
+         be executed until one is imposed by either this object or by
+         the endpoint processing a given packet."
+    ::= { ipspLocalConfigObjects 1 }
+
+ipspEndpointToGroupTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IpspEndpointToGroupEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table is used to map policy (groupings) onto an endpoint
+         where traffic is to pass by.  Any policy group assigned to an
+         endpoint is then used to control access to the traffic
+         passing by it.
+
+         If an endpoint has been configured with a policy group and no
+         contained rule matches the incoming packet, the default
+         action in this case shall be to drop the packet.
+
+         If no policy group has been assigned to an endpoint, then the
+         policy group specified by ipspSystemPolicyGroupName should be
+         used for the endpoint."
+    ::= { ipspConfigObjects 2 }
+
+ipspEndpointToGroupEntry OBJECT-TYPE
+    SYNTAX      IpspEndpointToGroupEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A mapping assigning a policy group to an endpoint."
+    INDEX       { ipspEndGroupIdentType, ipspEndGroupAddress }
+    ::= { ipspEndpointToGroupTable 1 }
+
+IpspEndpointToGroupEntry ::= SEQUENCE {
+    ipspEndGroupIdentType                      InetAddressType,
+    ipspEndGroupAddress                        InetAddress,
+    ipspEndGroupName                           SnmpAdminString,
+    ipspEndGroupLastChanged                    TimeStamp,
+    ipspEndGroupStorageType                    StorageType,
+    ipspEndGroupRowStatus                      RowStatus
+}
+
+ipspEndGroupIdentType OBJECT-TYPE
+    SYNTAX      InetAddressType
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The Internet Protocol version of the address associated with
+         a given endpoint.  All addresses are represented as an array
+         of octets in network byte order.  When combined with the
+         ipspEndGroupAddress these objects can be used to uniquely
+         identify an endpoint that a set of policy groups should be
+         applied to.  Devices supporting IPv4 MUST support the ipv4
+         value, and devices supporting IPv6 MUST support the ipv6
+         value.
+
+         Values of unknown, ipv4z, ipv6z and dns are not legal values
+         for this object."
+    ::= { ipspEndpointToGroupEntry 1 }
+
+ipspEndGroupAddress OBJECT-TYPE
+    SYNTAX      InetAddress (SIZE (4|16))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The address of a given endpoint, the format of which is
+         specified by the ipspEndGroupIdentType object."
+    ::= { ipspEndpointToGroupEntry 2 }
+
+
+ipspEndGroupName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(1..32))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The policy group name to apply to this endpoint.  The
+         value of the ipspEndGroupName object should then be used as
+         an index into the ipspGroupContentsTable to come up with a
+         list of rules that MUST be applied to this endpoint."
+    ::= { ipspEndpointToGroupEntry 3 }
+
+ipspEndGroupLastChanged OBJECT-TYPE
+    SYNTAX      TimeStamp
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The value of sysUpTime when this row was last modified or
+         created either through SNMP SETs or by some other external
+         means."
+    ::= { ipspEndpointToGroupEntry 4 }
+
+ipspEndGroupStorageType OBJECT-TYPE
+    SYNTAX      StorageType
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The storage type for this row.  Rows in this table which were
+         created through an external process may have a storage type
+         of readOnly or permanent."
+    DEFVAL { nonVolatile }
+    ::= { ipspEndpointToGroupEntry 5 }
+
+ipspEndGroupRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "This object indicates the conceptual status of this row.
+
+         The value of this object has no effect on whether other
+         objects in this conceptual row can be modified.
+
+         This object may not be set to active until one or more active
+         rows exist within the ipspGroupContentsTable for the group
+         referenced by the ipspEndGroupName object."
+    ::= { ipspEndpointToGroupEntry 6 }
+
+--
+-- policy group definition table
+--
+ipspGroupContentsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF IpspGroupContentsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains a list of rules and/or subgroups
+         contained within a given policy group.  The entries are
+         sorted by the ipspGroupContPriority object and MUST be
+         executed in order according to this value, starting with the
+         lowest value.  Once a group item has been processed, the
+         processor MUST stop processing this packet if an action was
+         executed as a result of the processing of a given group.
+         Iterating into the next policy group item by finding the next
+         largest ipspGroupContPriority object shall only be done if no
+         actions were run when processing the last item for a given
+         packet."
+    ::= { ipspConfigObjects 3 }
+
+ipspGroupContentsEntry OBJECT-TYPE
+    SYNTAX      IpspGroupContentsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Defines a given sub-item within a policy group."
+    INDEX   { ipspGroupContName, ipspGroupContPriority }
+    ::= { ipspGroupContentsTable 1 }
+
+IpspGroupContentsEntry ::= SEQUENCE {
+    ipspGroupContName                        SnmpAdminString,
+    ipspGroupContPriority                    Integer32,
+    ipspGroupContFilter                      VariablePointer,
+    ipspGroupContComponentType               INTEGER,
+    ipspGroupContComponentName               SnmpAdminString,
+    ipspGroupContLastChanged                 TimeStamp,
+    ipspGroupContStorageType                 StorageType,
+    ipspGroupContRowStatus                   RowStatus
+}
+
+ipspGroupContName OBJECT-TYPE
+    SYNTAX      SnmpAdminString (SIZE(1..32))
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The administrative name of this group."
+    ::= { ipspGroupContentsEntry 1 }
+
+ipspGroupContPriority OBJECT-TYPE
+    SYNTAX      Integer32 (0..65536)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The priority (sequence number) of the sub-component in this
+         group."
+    ::= { ipspGroupContentsEntry 2 }
+
+ipspGroupContFilter OBJECT-TYPE
+    SYNTAX      VariablePointer
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "ipspGroupContFilter points to a filter which is evaluated
+         to determine whether the sub-component within this group
+         should be exercised.  Managers can use this object to
+         classify groups of rules or subgroups together in order to
+         achieve a greater degree of control and optimization over the
+         execution order of the items within the group.  If the filter
+         evaluates

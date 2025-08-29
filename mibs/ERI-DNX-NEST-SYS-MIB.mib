@@ -1,0 +1,794 @@
+-- *************************************************************************
+--
+--  MIB:     ERI-DNX-NEST-SYS-MIB
+--
+--  Purpose: This is the Eastern Research System level MIB for the DNX-88 
+--           and DNX-11 products. The objects in this MIB were previously
+--           found in the ERI-DNX-SMC-MIB.
+--
+--  Contact: Eastern Research Inc. 1-800-337-4374  Email: support@erinc.com
+--
+-- *************************************************************************
+
+ERI-DNX-NEST-SYS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	MODULE-IDENTITY, OBJECT-IDENTITY, OBJECT-TYPE, 
+	Integer32, Counter32, IpAddress, Unsigned32, NOTIFICATION-TYPE
+		FROM SNMPv2-SMI
+    DisplayString, TEXTUAL-CONVENTION
+        FROM SNMPv2-TC
+    eriMibs
+        FROM ERI-ROOT-SMI
+    dnx, sysMgr, devices, database, dnxTrapEnterprise, 
+    trapSequence, DecisionType, NestSlotAddress, UnsignedInt
+        FROM ERI-DNX-SMC-MIB;
+
+-- *************************************************************************
+-- The DNX enterprise OID will be { iso(1) org(3) dod(6) internet(1) private(4)
+--                                  enterprises(1) eriEnterpriseRoot(644) 
+--                                  eriProducts(2) dnx(4) 
+--                                }
+-- *************************************************************************
+
+eriDNXNestSysMIB MODULE-IDENTITY 
+      LAST-UPDATED    "200307170000Z"
+      ORGANIZATION    "Eastern Research, Inc."
+      CONTACT-INFO
+                      "Customer Service
+                Postal: Eastern Research, Inc.
+                        225 Executive Drive
+                        Moorestown, NJ 08057
+                Phone:  +1-800-337-4374
+                Email:  support@erinc.com"
+      DESCRIPTION
+              "The ERI Enterprise MIB Module for the DNX Nest System Admistration."
+
+      REVISION        "200307170000Z"
+      DESCRIPTION
+              "Nevio Poljak - eri_DnxNest MIB Rev 01.4 (SW Rel. 16.0)
+               Added new Configuration Error Device States for display in the slot
+               tables to support bug #6447."
+
+      REVISION        "200205130000Z"
+      DESCRIPTION
+              "Nevio Poljak - eri_DnxNest MIB Rev 01.0
+               Initial Release of this MIB."
+  	::= { eriMibs 14 }
+
+	
+-- *************************************************************************
+-- The following two textual conventions are used in this MIB
+-- *************************************************************************
+
+-- This is a subest of the Resources that can be used as valid devices
+DnxSlotDeviceType  ::= TEXTUAL-CONVENTION
+		STATUS  current
+        DESCRIPTION
+                "Determines the Device Card type in the slot."
+	    SYNTAX INTEGER {
+                slot(0),            -- default value for no device
+                octal-t1e1(1),
+                quadHighSpeed(2),
+                octalHighSpeed(3),
+                quadOcu(4),
+                smc(5),
+                quad-t1(6),
+                ds3(7),
+                testAccess(8),
+                octalVoice(9),
+                powerSupply(14),
+                psx(15),
+                router(16),
+                sts1(17),
+                hds3(18),
+                gr303(19),
+                xcc(20),
+                xlc(21),
+                xnm(22),
+                ds0dp(25),
+                stm1(26),
+                oc3(27),
+                e3(28),
+                xlc-ot1e1(29),
+                stm1X(30),
+                oc3X(31)
+                }
+
+DnxSlotDeviceState  ::= TEXTUAL-CONVENTION
+		STATUS  current
+        DESCRIPTION
+                "Determines state of the Device Card in the configured slot."
+        SYNTAX INTEGER {
+       		not-present (0),
+       		online (1),
+       		offline (2),
+       		disabled (3),
+       		standby (4),
+       		defective (5),
+       		busError (6),
+       		outOfService (7),
+       		configError (8),
+       		online-online(11),
+       		online-offline(12),
+       		online-standby(13),
+       		online-defective(14),
+       		online-busError(15),
+       		online-oos(16),
+       		standby-online(17),
+       		standby-offline(18),
+       		standby-standby(19),
+       		standby-defective(20),
+       		standby-busError(21),
+       		standby-oos(22),
+       		online-cfgError(23),
+       		standby-cfgError(24)       		
+       		}     		
+
+-- *************************************************************************
+-- Slot Configuration Table
+-- *************************************************************************
+-- The following table contains the general information about each slot.
+-- This is the information that appears in the terminal console under the
+-- Node Summary menu and also from the Slot configuration menu.
+
+slotConfigTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF SlotConfigEntry
+        MAX-ACCESS not-accessible
+        STATUS current
+        DESCRIPTION
+           "A list of the device cards in this node with the static 
+           and dynamic type information. The maximum number of entries
+           depends on the number of slots in the system plus 3 default
+           entries for the system manager cards and the Protection Switch."
+        ::= { sysMgr 3 }
+
+slotConfigEntry OBJECT-TYPE
+        SYNTAX SlotConfigEntry
+        MAX-ACCESS not-accessible
+        STATUS  current
+        DESCRIPTION
+           "The conceptual row of the Slot Configuration table.  A row in this 
+           table can not be created or deleted.  A row in this table can be 
+           modified by providing valid values for either the Slot Name, 
+           Configured Device Type, Device Redundancy, or  Slot Command Status.  
+           Deleting the Slot Configuration using the Slot Command Status 
+           value of 'delete-slot-config' will result in the removal of all 
+           configured connections associated with that slot number.  The 
+           slotConfigCmdStatus field must be included as a variable in a 
+           SET PDU for the action to take effect. If the slotConfigCmdStatus is 
+           missing from the SET PDU, the GET RESPONSE will contain the SNMP error 
+           status of 'genErr' for and an error index equal to the last variable."
+        INDEX { slotNbr }
+        ::= { slotConfigTable 1 }
+
+SlotConfigEntry ::=
+        SEQUENCE {
+                slotNbr               INTEGER,
+                slotConfigDeviceType  DnxSlotDeviceType,  -- RW
+                slotActualDeviceType  DnxSlotDeviceType,
+                slotDeviceState	      DnxSlotDeviceState,
+                slotAlarmLevel        INTEGER,
+                slotDeviceName        DisplayString, -- RW
+                slotDeviceVersion     DisplayString,
+                slotDeviceRedundancy  INTEGER,       -- RW
+                slotMiscState	      INTEGER,
+                slotConfigCmdStatus   INTEGER        -- RW
+                }
+
+slotNbr OBJECT-TYPE
+        SYNTAX INTEGER (1..99)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                " The slot number in the node."
+        ::= { slotConfigEntry 1 }
+
+slotConfigDeviceType OBJECT-TYPE
+        SYNTAX DnxSlotDeviceType
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                " This is the slot type configured by the user.  The
+                value,  slot(0) is the default type for an unconfigured
+                device.  If slot(0) is used in a Set Request, the agent
+                will return an error status of 'badValue'.  The slot 
+                entries representing the System Manager Cards and the
+                Protection Switch device cannot be used in a Set Request
+                since their device type is static."
+        ::= { slotConfigEntry 2 }
+
+slotActualDeviceType OBJECT-TYPE
+        SYNTAX DnxSlotDeviceType
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                " This is the actual slot type sent back by the card. "
+        ::= { slotConfigEntry 3 }
+
+slotDeviceState OBJECT-TYPE
+        SYNTAX DnxSlotDeviceState
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+        	" The current machine state of the device. 
+            not-present	(0) Indicates no hardware detected in the slot. 
+            online      (1) Device is present and is considered primary operational.
+            offline     (2) Device is present but currently not operational.
+            disabled    (3) Applies to the Protection Switch box if system
+                            cannot support redundancy.	
+            standby     (4) Device is present but considered as secondary.
+            defective   (5) Device is present but could not be activated.
+            bus-error   (6) Device is present and reporting a bus connection error.
+            out-of-serv (7) Operator has placed device in Out of Service mode."
+           
+        ::= { slotConfigEntry 4 }
+
+slotAlarmLevel OBJECT-TYPE
+        SYNTAX INTEGER {
+        	no-alarm (0),
+        	minor-level (1),
+        	major-level (2),
+        	major-minor (3),
+        	critical-level (4),
+        	critical-minor (5),
+        	critical-major (6),
+        	critical-major-minor (7),
+        	unknown (99)
+        	}
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                " The current slot device alarm condition level that 
+                indicates it's severity. "
+        ::= { slotConfigEntry 5 }
+
+slotDeviceName OBJECT-TYPE
+        SYNTAX DisplayString (SIZE(0..11))
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+                "The user defined name for this slot/device."
+        ::= { slotConfigEntry 6 }
+
+slotDeviceVersion OBJECT-TYPE
+        SYNTAX DisplayString (SIZE(0..12))
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+                "The software version release identification number for 
+                this device. "
+        ::= { slotConfigEntry 7 }
+
+slotDeviceRedundancy OBJECT-TYPE
+        SYNTAX INTEGER {
+       	    disable (0),
+       	    enable (1),
+       	    notApplicable (2)
+       	    }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "The configured N+1 Redundancy state of the device. The slot 
+             entries representing the System Manager Cards and the
+             Protection Switch device cannot be used in a Set Request
+             since N+1 Redundancy does not apply to them.  
+
+             disable  (0) Device is not configured as part of the Redundancy
+                          Group. 
+             enable   (1) Device is configured as part of the Redundancy 
+                          Group.
+             n/a      (2) Device does not support Redundancy."
+
+        ::= { slotConfigEntry 8 }
+
+slotMiscState OBJECT-TYPE
+        SYNTAX INTEGER {
+        	none (0),
+        	errors (1),
+        	test (2),
+        	errors-test (3),
+        	clockSrc (4),
+        	errors-clockSrc (5),
+        	test-clockSrc (6),
+        	errors-test-clockSrc (7)
+        	}
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+        	"The current slot/device miscellaneous state conditions. 
+            none                 (0) no misc condition
+       	    errors               (1) errors reported on device
+       	    test                 (2) device is in test mode
+       	    errors-test          (3) errors reported on device
+                                     while in test mode
+       	    clockSrc             (4) device is the source for the 
+                                     system clock
+            errors-clockSrc      (5) device is the source for the 
+                                     system clock and errors found
+       	    test-clockSrc        (6) device is the source for the 
+                                     system clock and is in test mode
+       	    errors-test-clockSrc (7) device is the source for the 
+                                     system clock and is in test mode
+                                     and errors were found"
+        ::= { slotConfigEntry 9 }
+
+slotConfigCmdStatus OBJECT-TYPE
+        SYNTAX INTEGER {
+    -- Initial default status for a row
+            ready-for-command (0),
+    -- Slot Device Commands used in SET Command (1..99)
+            update-slot-config (1),
+            delete-slot-config (2),
+            ndr-switchover (10),
+            ndr-restore (11),
+                		
+    -- Response States used in GET RESPONSE Command (100..199)
+            update-successful (101),
+            delete-successful (102),
+            switch-successful (110),
+            restore-successful (111),
+                		
+    -- Slot Config Error Codes used in GET RESPONSE Command (200..799)
+            err-general-slot-config-error (200),
+            err-invalid-slot-type (201),
+            err-invalid-slot-command (202),
+            err-invalid-slot-name (203),
+            err-redundancy-disabled (204),
+            err-cannot-chg-sys-device (205),
+            err-invalid-redundancy-state (207),
+            err-cannot-delete-online-device (208),
+            err-data-locked-by-another-user (450),
+            err-snmp-parse-failed (500),
+            err-invalid-snmp-type (501),
+            err-invalid-snmp-var-size (502)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+           "The command status for this slot configuration row/record.
+           The value used in a SET will be replaced by a response
+           value in the GET RESPONSE indicating success or failure.
+           		
+            Default Response State used in GET RESPONSE Command
+                ready-for-command (0)
+                    initial default status for a row           
+                    
+            Slot Device Commands used in SET Command (1..99)            
+                update-slot-config (1)
+                    change an aspect of current slot configuration
+                delete-slot-config (2)
+                    remove existing Slot Configuration.  Deleting the Slot 
+                    Configuration using the Slot Command Status will result 
+                    in the removal of all configured connections associated 
+                    with that slot number.
+                ndr-switchover (10)
+                    force a switchover to the Standby device
+                ndr-restore (11)
+                    force a restore back to the original device
+                		
+            Response States used in GET RESPONSE Command (100..199)
+                update-successful (101)
+                    slot data has been successfully changed
+                delete-successful (102)
+                    slot data has been successfully removed
+                switch-successful (110)
+                    Slot N+1 Redundancy device has been successfully
+                    switched over to Standby device
+                restore-successful (111)
+                    Slot N+1 Redundancy device has been successfully
+                    restored back to Primary device
+                		
+            Slot Config Error Codes used in GET RESPONSE Command (200..799)
+                err-general-slot-config-error (200)
+                    Unknown slot configuration error occurred.
+                err-invalid-slot-type (201)
+                    Configured slot type not in valid range
+                err-invalid-slot-command (202)         
+                    Unrecognized slot command-action
+                err-invalid-slot-name (203)
+                    Configured slot name too long
+                err-redundancy-disabled (204)
+                    Redundancy disabled on this system or does not apply to 
+                    device type
+                err-cannot-chg-sys-device (205)
+                    System Device type does not support configuration change                    
+                err-invalid-redundancy-state (207)
+                    Redundancy state does not apply or invalid
+                err-cannot-delete-online-device (208)
+                    Device cannot be present when deleting configuration
+                err-data-locked-by-another-user (450)
+                    Another administrative user is making changes to this
+                    part of the system via a terminal session. Check Event
+                    Log for user name
+                err-snmp-parse-failed (500)
+                    Agent could not parse variable
+                err-invalid-snmp-type (501)
+                    Variable ASN type does not match Agent defined type 
+                err-invalid-snmp-var-size (502)
+                    Variable size is too big" 
+                		
+        ::= { slotConfigEntry 10 }
+
+
+-- *************************************************************************
+--      The following objects are no longer supported by the agent.  There
+--      are new variables in the sysProfile branch that replace their 
+--      functionality.  These objects remain to support older versions of the
+--      agent.
+-- *************************************************************************
+
+numberSlots OBJECT-TYPE 	-- Replaced by sysProfile-UnitType
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS obsolete
+        DESCRIPTION
+                " This is the number of slots in the node."
+        ::= { sysMgr 4}
+
+softwareRelease OBJECT-TYPE	-- Replaced by sysProfile-systemRelease
+        SYNTAX DisplayString
+        MAX-ACCESS read-only
+        STATUS obsolete
+        DESCRIPTION
+                "In the form Release x.xx where x.xx is the release number."
+        ::= { sysMgr 5}
+
+-- *************************************************************************
+--  This section is for the System N+1 Device Redundancy (NDR) objects 
+
+--	These objects can be used to view/set the system redundancy features.
+-- *************************************************************************
+redundancy      OBJECT IDENTIFIER 	::= { sysMgr 9 }
+
+ndrEnabled OBJECT-TYPE
+        SYNTAX DecisionType
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "Indicates the system's capability of supporting the N+1 Device 
+            Redundancy functionality. The user should configure this variable
+            based on the existence of the Protection Switch Box (PSX) Device.
+            The ndrState will reflect the actual status of N+1 Redundancy.
+        	
+            no   (0) No PSX attached, N+1 Redundancy disabled.
+            yes  (1) PSX attached, N+1 Redundancy enabled."
+        ::= { redundancy 1 }
+
+ndrState OBJECT-TYPE
+        SYNTAX INTEGER {
+                disabled (1),
+                frozen (2),
+                delayed (3),
+                enabled (4)
+                }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is the current N+1 Device Redundancy state.
+            
+            disabled  (1)  N+1 Redundancy disabled by the user.
+            frozen    (2)  N+1 Redundancy is not active due to missing
+                           hardware components.
+            delayed   (3)  N+1 Redundancy is delayed due to switchover.
+            enabled   (4)  N+1 Redundancy enabled and ready."
+        ::= { redundancy 2 }
+        
+ndrAutoSwitchover OBJECT-TYPE
+        SYNTAX INTEGER {
+                manual (0),
+                automatic (1),
+                narrowband-auto (2),
+                broadband-1-auto (3),
+                broadband-2-auto (4)               
+                }
+        MAX-ACCESS read-write   
+        STATUS current
+        DESCRIPTION
+            "Indicates the user's desired N+1 Device Redundancy automatic
+            Switchover setting when a primary card fails.
+        	
+            manual          (0) Failed cards will not be switched automatically
+                                by the system. User is required to go to Node
+                                Summary Console screen and force a manual 
+                                switchover of the failed card to the Redundant.
+            automatic       (1) The system will automatically switch out failed cards
+                                for either NDR Group with the Redundant card.
+            narrowband-auto (2) The system will automatically switch out a failed card
+                                for the NDR Narrowband Group with the Redundant.
+            broadband-1-auto(3) The system will automatically switch out a failed card
+                                for the NDR Broadband Group 1 with the Redundant.
+            broadband-2-auto(4) The system will automatically switch out a failed card
+                                for the NDR Broadband Group 2 with the Redundant."
+        ::= { redundancy 3 }
+
+ndrAutoRestore OBJECT-TYPE
+        SYNTAX INTEGER {
+                manual (0),
+                automatic (1),
+                narrowband-auto (2),
+                broadband-1-auto (3),
+                broadband-2-auto (4)               
+                }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "Indicates the system's N+1 Device Redundancy automatic
+            Restore setting when a protected card becomes operational.
+        	
+            manual          (0) Protected cards that become operational will not 
+                                be restored automatically by the system. User is 
+                                required to go to Node Summary Console screen and 
+                                force a manual switchover of the Redundant card 
+                                back to the Primary card.
+            automatic       (1) The system will automatically restore protected cards
+                                that become operational for either NDR Group.
+            narrowband-auto (2) The system will automatically restore protected cards
+                                that become operational for the NDR Narrowband Group.
+            broadband-1-auto(3) The system will automatically restore protected cards
+                                that become operational for the NDR Broadband Group 1.
+            broadband-2-auto(4) The system will automatically restore protected cards
+                                that become operational for the NDR Broadband Group 2."
+        ::= { redundancy 4 }
+
+ndrBroadbandGroup1 OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is a 2 byte bit field reflecting the slots that
+            are part of the current active NDR Broadband Group 1. The 
+            first 11 bits represent each of the slot numbers. If any of
+            the bits are set, those slots are currently part of the Group 1
+            N+1 Redundancy Group."
+        ::= { redundancy 5 }    
+
+ndrNarrowbandGroup OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is a 2 byte bit field reflecting the slots that
+            are part of the current active NDR Narrowband Group. 
+            The first 11 bits represent each of the slot numbers. 
+            If any of the bits are set, those slots are currently part 
+            of the Narrowband N+1 Redundancy Group."
+        ::= { redundancy 6 }    
+
+ndrBroadbandGroup1Protected OBJECT-TYPE
+        SYNTAX Integer32 (0 | 8..10)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is a slot number that indicates which device card from 
+            the active NDR Broadband Group 1 has been currently switched over.
+            Valid Protected slots for NDR Broadband Group1 are 8 through 10.
+            If a zero value is returned, no device card is currently protected."
+        ::= { redundancy 7 }    
+
+ndrNarrowbandProtected OBJECT-TYPE
+        SYNTAX Integer32 (0 | 2..11)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is a slot number that indicates which device card from 
+            the active NDR Narrowband Group has been currently switched 
+            over. Valid Protected slots for NDR Narrowband Group are 2 through
+            11.  If a zero value is returned, no device card is currently 
+            protected."
+        ::= { redundancy 8 }
+
+ndrBroadbandGroup1Type OBJECT-TYPE
+        SYNTAX INTEGER {
+            ds3 (8),
+            sts1 (18),
+            hds3 (21),
+            e3 (31)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "This indicates which type of device is currently
+            occupying the status of active NDR Broadband Group 1. 
+            Only one type of broadband device can be supported
+            by N+1 Redundancy at one time. Whichever type is 
+            selected as the active Broadband Group 1 type should 
+            match the device type of the card in Slot 11, which is 
+            the designated Broadband Group 1 NDR Redundant slot."
+        ::= { redundancy 9 }    
+
+ndrNarrowbandType OBJECT-TYPE
+        SYNTAX INTEGER {
+            octalT1E1 (13),
+            gr303 (22)
+            }
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This indicates which type of device is currently
+            occupying the status of active NDR Narrowband Group. 
+            Only one type of Narrowband device can be supported
+            by N+1 Redundancy at one time. Whichever type is 
+            selected as the active Narrowband type should match the 
+            device type of the card in Slot 1, which is the 
+            designated Narrowband NDR Redundant slot."
+        ::= { redundancy 10 }    
+
+ndrDualBroadbandEnabled OBJECT-TYPE
+        SYNTAX DecisionType
+        MAX-ACCESS read-write   -- RW in future release
+        STATUS current
+        DESCRIPTION
+            "Indicates the system's capability of supporting the N+1 Device 
+            Redundancy Dual Broadband Group functionality. The user should 
+            configure this variable based on the existence of the Upgraded 
+            PSX Hardware.
+           	   no   (0) PSX Dual Broadband Groups disabled or not supported.
+               yes  (1) PSX Dual Broadband Groups enabled."
+        ::= { redundancy 11 }
+
+ndrBroadbandGroup2 OBJECT-TYPE
+        SYNTAX Integer32
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is a 2 byte bit field reflecting the slots that
+            are part of the current active NDR Broadband Group 2. The 
+            first 11 bits represent each of the slot numbers. If any of
+            the bits are set, those slots are currently part of the Group 2 
+            N+1 Redundancy Group."
+        ::= { redundancy 12 }    
+
+ndrBroadbandGroup2Protected OBJECT-TYPE
+        SYNTAX Integer32 (0..6)
+        MAX-ACCESS read-only
+        STATUS current
+        DESCRIPTION
+            "This is a slot number that indicates which device card from 
+            the active NDR Broadband Group 2 has been currently switched over.
+            Valid Protected slots for NDR Broadband Group2 are 1 through 6.
+            If a zero value is returned, no device card is currently protected."
+        ::= { redundancy 13 }    
+
+ndrBroadbandGroup2Type OBJECT-TYPE
+        SYNTAX INTEGER {
+            ds3 (8),
+            sts1 (18),
+            hds3 (21),
+            e3 (31)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "This indicates which type of device is currently
+            occupying the status of active NDR Broadband Group 2. 
+            Only one type of broadband device can be supported
+            by N+1 Redundancy at one time. Whichever type is 
+            selected as the active Broadband Group 2 type should 
+            match the device type of the card in Slot 7, which is 
+            the designated Broadband Group 2 NDR Redundant slot."
+        ::= { redundancy 14 }    
+
+ndrPsxChassisType OBJECT-TYPE
+        SYNTAX INTEGER {
+            psx5200 (0),
+            psx5300 (1)
+            }
+        MAX-ACCESS read-write
+        STATUS current
+        DESCRIPTION
+            "This indicates which type of Protection Switch Chassis
+            Hardware has been detected.  In order to run with Dual
+            Broadband Group configuration, this value should be set
+            to psx5300."
+        ::= { redundancy 15 }    
+
+
+-- *************************************************************************
+--  This section is for the upgrade of software via SNMP
+
+--	These objects can be used trigger/cancel TFTP downloads
+-- *************************************************************************
+upgradeSw      OBJECT IDENTIFIER 	::= { sysMgr 10 }
+
+devDownloadTable OBJECT-TYPE 	
+	SYNTAX SEQUENCE OF DevDownloadEntry
+	MAX-ACCESS not-accessible
+	STATUS current
+	DESCRIPTION
+		"A Table listing the files one could download from smc to a device card
+		using TFTP"
+		::={ upgradeSw 1 }
+		
+devDownloadEntry OBJECT-TYPE	
+	SYNTAX DevDownloadEntry
+	MAX-ACCESS not-accessible
+	STATUS current
+	DESCRIPTION
+		"An entry in the Device Download Table"
+	INDEX { programFileIndex }
+		::={ devDownloadTable 1 }
+		
+DevDownloadEntry ::=
+        SEQUENCE {
+                programFileIndex        Integer32,
+                programFileName         DisplayString,
+                programFileSize  	    Integer32,
+                programLoadStatus	    INTEGER,
+                programLoadInitiator  	DisplayString,
+                programBytesSent   		Integer32,
+                programSlotNumber       Integer32,    -- RW
+                programFileCommand      INTEGER,      -- RW
+                programNestNumber       INTEGER       -- RW
+                }
+
+programFileIndex OBJECT-TYPE
+	SYNTAX Integer32 (1..99)
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The index of the program file available for download"
+    ::={ devDownloadEntry 1}
+  
+programFileName OBJECT-TYPE
+	SYNTAX DisplayString
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The name of the program file available for download"
+    ::={ devDownloadEntry 2}
+    
+programFileSize OBJECT-TYPE
+	SYNTAX Integer32
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The size in bytes of the program file available for download"
+    ::={ devDownloadEntry 3}
+    
+programLoadStatus OBJECT-TYPE
+	SYNTAX INTEGER {
+	    loadingProgramFile(1),
+	    readyForProgramLoad(2),
+	    swDownloadNotReady(3)    
+	    }
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The load status of the program file"
+    ::={ devDownloadEntry 4}
+                           
+programLoadInitiator OBJECT-TYPE
+	SYNTAX DisplayString
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+	    "The name of the user who initiated the program file download"
+	::={ devDownloadEntry 5}                           
+                           
+programBytesSent OBJECT-TYPE
+	SYNTAX Integer32
+	MAX-ACCESS read-only
+	STATUS current
+	DESCRIPTION
+		"The number of bytes sent in the current program file download"
+    ::={ devDownloadEntry 6}
+
+programSlotNumber OBJECT-TYPE
+	SYNTAX Integer32
+	MAX-ACCESS read-write
+	STATUS current
+	DESCRIPTION
+		"The slot number to which a program file is to be downloaded"
+    ::={ devDownloadEntry 7}
+ 
+programFileCommand OBJECT-TYPE
+	SYNTAX INTEGER {
+	    loadProgramFile(1),
+	    loadProgramToAll(2),
+	   -- cancelDownload(3),
+	    deleteProgramFile(4),
+	    readyForCommand(5),
+	    err-invalid-slot-nbr(6),
+	    noProgramFile(7),
+	    programFile

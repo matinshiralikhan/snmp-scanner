@@ -1,0 +1,668 @@
+-- *****************************************************************
+-- DASAN-NOTIFICATION.mib:  Dasan Enterprise Notifications
+--
+-- Copyright (c) 2001 by Dasan Co., Ltd.
+-- All rights reserved.
+-- 
+-- *****************************************************************
+--
+
+DASAN-NOTIFICATION-V1 DEFINITIONS ::= BEGIN
+
+IMPORTS
+	MODULE-IDENTITY,
+	OBJECT-IDENTITY,
+	enterprises
+		FROM SNMPv2-SMI
+	dasanEvents
+		FROM DASAN-SMI
+	dsPortInstallStatus, dsPowerIndex, dsPowerstatus, dsFanIndex, dsFanstatus, dsSubnetConfName,
+	dsTemperatureStatus, dsSwitchAtMacAddress, dsSwitchAtNetAddress, dsSwitchAtVID,
+	dsUserMacAddress1, dsUserMacAddress2, dsUserMacAddress3, dsUserMacAddress4,
+	dsFreeMem, dsSystemUpgradePath, dsSystemUpgradeStorage, dsPortModuleIndex, dsPortPortIndex
+		FROM DASAN-SWITCH-MIB
+	dsUserLoginName, dsUserLoginIpAddress
+		FROM DASAN-USER-MANAGEMENT-MIB
+	dsPonOltIndex, dsPonOnuIndex, dsPonOnuMacAddress, dsPonTaggedLabel, dsPonQueueIndex, dsPonPortIndex,
+	dsPonDirection, dsPonState, dsPonCount, dsPonOltIndex, dsPonPortIndex
+		FROM DASAN-GEPON-MIB
+	ifIndex	FROM IF-MIB
+	sysDescr, sysUpTime FROM SNMPv2-MIB;
+	
+--
+--  Dasan Enterprise-Specific TRAP define 
+--  updated by dhlee@da-san.com 2003/03/07    
+--  moved from DASAN-SWITCH-MIB.my  
+--  updated by dhl@da-san.com   2004/06/10
+
+
+-- V1 TRAP-TYPE  
+--
+
+portInstalledTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex , dsPortInstallStatus }
+    DESCRIPTION
+             "portInstalled trap send when portInstallStatus is enabled."
+    ::= 1
+
+portRemovedTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex , dsPortInstallStatus }
+    DESCRIPTION
+             "portInstalled trap send when portInstallStatus is disabled."
+    ::= 2                                         
+         
+powerOkTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsPowerIndex , dsPowerstatus }
+    DESCRIPTION
+             "Power status OK trap when powerStatus change from disable to enable."
+    ::= 3                                         
+    
+powerFailTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsPowerIndex , dsPowerstatus }
+    DESCRIPTION
+             "Power status fail trap when powerStatus change from enable to disable."
+    ::= 4
+
+fanOkTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsFanIndex , dsFanstatus }
+    DESCRIPTION
+             "Fan status OK trap when fanStatus change from disable to enable."
+    ::= 5
+         
+fanFailTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsFanIndex , dsFanstatus }
+    DESCRIPTION
+             "Fan status fail trap when fanStatus change from enable to disable."
+    ::= 6                
+
+powerInstalledTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsPowerIndex }
+    DESCRIPTION
+             "Power Installed trap when power was installed."
+    ::= 7                
+
+powerRemovedTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsPowerIndex }
+    DESCRIPTION
+             "Power removed trap when power was removed."
+    ::= 8                
+
+fanInstalledTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsFanIndex }
+    DESCRIPTION
+             "Fan Installed trap when fan was installed."
+    ::= 9                
+
+fanRemovedTrap TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { dsFanIndex }
+    DESCRIPTION
+             "Fan removed trap when fan was removed."
+    ::= 10
+   
+bcastOverTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { sysDescr }
+    DESCRIPTION
+             "Broadcast packet over trap when Rx broadcast packet is over the given limit."
+    ::= 11
+    
+cpuLoadOverThresholdTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { sysDescr }
+    DESCRIPTION
+             "The cpuLoadoverThreshold trap is sentwhen cpuLoad is over the given limit."
+    ::= 12
+    
+cpuLoadFallThresholdTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { sysDescr }
+    DESCRIPTION
+             "The cpuLoadfallThreshold trap is sent when cpuLoad fall under the given limit."
+    ::= 13                       
+
+dhcpLeaseShortageTrap	TRAP-TYPE
+	ENTERPRISE	dasanEvents
+	VARIABLES	{ sysDescr, dsSubnetConfName }
+	DESCRIPTION	
+			"DHCP User IP pool shortage when User's DHCPDISCOVER message arrive."
+	::= 14 
+	
+portOverThresholdTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "Port traffic over HighThreshold trap when port traffic is over the given limit."
+    ::= 15
+    
+portFallThresholdTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "Port traffic fall under HighThreshold trap when port traffic fall under the given limit."
+    ::= 16                                     
+
+temperatureOverThresholdTrap TRAP-TYPE
+	ENTERPRISE dasanEvents
+	VARIABLES  { dsTemperatureStatus }
+	DESCRIPTION
+			"TemperatureOverThreshold Trap is sent when temperature is over the certain threshold."
+	::= 17
+
+systemRestartTrap TRAP-TYPE
+	ENTERPRISE dasanEvents
+	VARIABLES  { sysDescr }
+	DESCRIPTION
+			"SystemRestart Trap is sent when system is restarted by user."
+	::= 18                                
+	
+mfgdBlockedTrap TRAP-TYPE
+	ENTERPRISE dasanEvents
+	VARIABLES { dsSwitchAtMacAddress, dsSwitchAtNetAddress, dsSwitchAtVID }
+	DESCRIPTION
+			"mfgdblocked Trap is sent when a certain mac address is denied by mac-flood-guard mechanism." 
+    ::= 19
+
+mfgdReleasedTrap TRAP-TYPE
+	ENTERPRISE dasanEvents
+	VARIABLES { dsSwitchAtMacAddress, dsSwitchAtNetAddress, dsSwitchAtVID }
+	DESCRIPTION
+			"mfgdblocked Trap is sent when a certain mac address is permitted again by mac-flood-guard mechanism." 
+    ::= 20
+    
+ipConflictTrap TRAP-TYPE
+	ENTERPRISE dasanEvents
+	VARIABLES {dsSwitchAtNetAddress, dsSwitchAtMacAddress}
+	DESCRIPTION
+			"ipConflict Trap is sent when a certain IP address is shared among different users." 
+    ::= 21  
+
+dhcpIllegalEntryTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { sysDescr }
+    DESCRIPTION
+             "dhcpIllegalEntry trap is sent when illegal dhcp user is found."
+    ::= 22     
+    
+optionModuleInstalledTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "optionModuleInstalled Trap is sent when option Module was installed."
+    ::= 23
+ 
+optionModuleRemovedTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "optionModuleRemoved Trap is sent when option Module was removed."
+    ::= 24
+ 
+memoryOverThresholdTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { sysDescr }
+    DESCRIPTION
+             "Memory over HighThreshold trap when used memory size is over the given limit."
+    ::= 25
+    
+memoryFallThresholdTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { sysDescr }
+    DESCRIPTION
+             "Memory fall under HighThreshold trap when used memory size fall under the given limit."
+    ::= 26                       
+
+slotInstalledTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "slotInstalledTrap Trap is sent when Board was installed."
+    ::= 27
+ 
+slotRemovedTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "slotRemovedTrap Trap is sent when Board was removed."
+    ::= 28
+ 
+slotStateChangeTrap   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "slotStateChangeTrap Trap is sent when Board State change."
+    ::= 29
+
+portCRCOverThreshold   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "CRC Load over HighThreshold trap when crcLoad is over the given limit."
+    ::= 30
+
+portCRCFallThreshold   TRAP-TYPE
+    ENTERPRISE  dasanEvents
+    VARIABLES   { ifIndex }
+    DESCRIPTION
+             "CRC Load fall under HighThreshold trap when crcLoad fall under the given limit."
+    ::= 31                                        
+
+temperatureHighOverThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { dsTemperatureStatus }
+	DESCRIPTION
+			"The temperatureHighOverThreshold Trap is sent when temperature is over the high-threshold."
+	::= 32
+
+temperatureHighFallThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { dsTemperatureStatus }
+	DESCRIPTION
+			"The temperatureHighFallThreshold Trap is sent when temperature fall the high-threshold."
+	::= 33
+    
+temperatureLowOverThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { dsTemperatureStatus }
+	DESCRIPTION
+			"The temperatureLowOverThreshold Trap is sent when 1st temperature is over the low-threshold."
+	::= 34
+
+temperatureLowFallThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { dsTemperatureStatus }
+	DESCRIPTION
+			"The temperatureLowFallThreshold Trap is sent when temperature fall under the low-threshold."
+	::= 35
+    
+userLogIn TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { dsUserLoginName, dsUserLoginIpAddress }
+	DESCRIPTION
+			"The user-login trap is sent when user login."
+	::= 36
+	
+userLogOut TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { dsUserLoginName, dsUserLoginIpAddress }
+	DESCRIPTION
+			"The user-logout trap is sent when user logout."
+	::= 37    
+
+restoreFactory TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { sysDescr }
+	DESCRIPTION
+			"The restoreFactory trap is sent when user initialize as factory defaults."
+	::= 38
+	
+cpuLoadHighOverThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { sysDescr }
+	DESCRIPTION
+			"The cpuloadHighOverThreshold Trap is sent when cpuload is over the high-threshold."
+	::= 39
+
+cpuLoadHighFallThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { sysDescr }
+	DESCRIPTION
+			"The cpuloadHighFallThreshold Trap is sent when cpuload fall the high-threshold."
+	::= 40
+    
+cpuLoadLowOverThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { sysDescr }
+	DESCRIPTION
+			"The cpuloadLowOverThreshold Trap is sent when 1st cpuload is over the low-threshold."
+	::= 41
+
+cpuLoadLowFallThreshold TRAP-TYPE
+	ENTERPRISE  dasanEvents
+	VARIABLES   { sysDescr }
+	DESCRIPTION
+			"The cpuloadLowFallThreshold Trap is sent when cpuload fall under the low-threshold."
+	::= 42            
+		
+igmpSnoopingChanged TRAP-TYPE
+	ENTERPRISE dasanEvents
+	VARIABLES { dsIgmpSnoopingChanged }
+	DESCRIPTION 
+		    " "
+	::= 43
+
+ 
+dsSystemUpgradeChanged TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysDescr }
+	DESCRIPTION
+			"System NOS Upgrade status"
+	::= 44
+
+
+ 
+adslAtucPerfLofsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of Framing threshold reached(ATUC)"
+	::= 51
+	
+adslAtucPerfLossThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of signal threshold reached(ATUC)"
+	::= 52
+             
+adslAtucPerfLprsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of power threshold reached (ATUC)"
+	::= 53
+
+adslAtucPerfESsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Errored Seconds threshold reached (ATUC)"
+	::= 54
+
+adslAtucRateChangeTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Changed atuc rate"
+	::= 55
+
+adslAtucPerfLolsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of Link threshold reached (ATUC)"
+	::= 56
+
+
+adslAturPerfLofsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of Framing threshold reached(ATUR) "
+	::= 61
+
+adslAturPerfLossThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of signal threshold reached(ATUR)"
+	::= 62
+
+adslAturPerfLprsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Loss of power threshold reached (ATUR)"
+	::= 63
+
+adslAturPerfESsThreshTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysUpTime }
+	DESCRIPTION
+			"Errored Seconds threshold reached (ATUR)"
+	::= 64
+
+
+vdslCPEChangeInfoTrap TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES   { sysDescr, ipAdEntAddr, dsVdslPortIndex, vdslPhysInvSerialNumber, dsUserMacAddress1, dsUserMacAddress2, dsUserMacAddress3, dsUserMacAddress4}
+	DESCRIPTION
+			"Trap is sent with CPE Serial No., Mac Address of CPE, after CPE serial change.  "
+	::= 65
+
+--
+-- Flood-guard
+--  
+cfgdBlocked TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"Cfgdblocked Trap is sent when a certain port is blocked by cpu-flood-guard mechanism." 
+        ::= 71
+
+cfgdReleased TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"CfgdReleased Trap is sent when a certain port is non-blocked by cpu-flood-guard mechanism." 
+        ::= 72
+	
+cfgdOverThreshold TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"CfgdOverThreshold Trap is sent when a certain port is over the threshold by cpu-flood-guard mechanism." 
+        ::= 73
+
+cfgdUnderThreshold TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"CfgdUnderThreshold Trap is sent when a certain port fall under the threshold by cpu-flood-guard mechanism" 
+        ::= 74
+
+sfgdBlocked TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"Sfgdblocked Trap is sent when a certain port is blocked by system-flood-guard mechanism." 
+        ::= 75
+
+sfgdReleased TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"SfgdReleased Trap is sent when a certain port is non-blocked by system-flood-guard mechanism." 
+        ::= 76
+
+	
+sfgdOverThreshold TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"SfgdOverThreshold Trap is sent when a certain port is over the threshold by system-flood-guard mechanism." 
+        ::= 77
+
+sfgdUnderThreshold TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"SfgdUnderThreshold Trap is sent when a certain port fall under the threshold by system-flood-guard mechanism" 
+        ::= 78
+
+ppsControlBlocked TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"ppsControlBlocked Trap is sent when a certain port is blocked by PPS-Control mechanism." 
+        ::= 79
+
+ppsControlReleased TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"ppsControlReleased Trap is sent when a certain port is non-blocked by PPS-Control mechanism." 
+        ::= 80
+
+	
+ppsControlOverThreshold TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"ppsControlOverThreshold Trap is sent when a certain port is over the threshold by PPS-Control mechanism." 
+        ::= 81
+
+ppsontrolUnderThreshold TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+	VARIABLES { ifIndex }
+	DESCRIPTION
+			"ppsControlUnderThreshold Trap is sent when a certain port fall under the threshold by PPS-Control mechanism" 
+        ::= 82
+ 
+
+nosRemoteUpgradeRequest TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage }
+	DESCRIPTION
+	"This trap indicates that the system received nos-remote-upgrade command."
+	::= 83
+
+nosRemoteUpgradeSuccess TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage }
+	DESCRIPTION
+ 	"This trap indicates that the NOS succeeded to upgrade NOS."
+	::= 84
+
+nosRemoteUpgradeFailAbort TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage }
+	DESCRIPTION
+	"This trap indicates that the system failed to download NOS by user interrup."
+	::= 85
+
+nosRemoteUpgradeFailHeaderError TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage }
+	DESCRIPTION
+	"This trap indicates that the system failed to download NOS, for NOS header-error."
+	::= 86
+
+nosRemoteUpgradeFailDownloadError TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage }
+	DESCRIPTION
+	"This trap indicates that the system failed to download NOS, for NOS checksum-error."
+	::= 87
+
+nosRemoteUpgradeFailFlashError TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage }
+	DESCRIPTION
+	"This trap indicates that the system failed to download NOS, for flash operation."
+	::= 88
+
+nosRemoteUpgradeStart TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr, dsSystemUpgradePath, dsSystemUpgradeStorage  }
+	DESCRIPTION
+	"This trap indicates that the upgrade NOS process was started."
+	::= 89
+
+-- Dying gasp for power fault 
+systemDyingGasp TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sysDescr }
+	DESCRIPTION
+	"This trap indicates that Dying-gasp for power fault."
+	::= 90
+
+-- Attack-Guard 
+attackGuardBlock TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { dsPortModuleIndex, dsPortPortIndex }
+	DESCRIPTION
+	"This trap indicates that some port is blocked by attack-guard." 
+	::= 91
+
+attackGuardUnBlock TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { dsPortModuleIndex, dsPortPortIndex }
+	DESCRIPTION
+	"This trap indicates that some port is unblocked by attack-guard." 
+	::= 92
+
+fanPeriodicFault  TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { dsFanIndex, dsFanstatus }
+	DESCRIPTION
+	"This trap indicates the fan status is fault in some period."
+	::=  93 
+
+remoteOamDyingGasp  TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { ifindex }
+	DESCRIPTION
+	"This trap indicates the remote oam entity is in dying-gasp."
+	::=  94
+
+remoteOamDyingGaspRestoration  TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { ifindex }
+	DESCRIPTION
+	"This trap indicates the remote oam entity is restored."
+	::=  95
+
+arpInspectInvalid  TRAP-TYPE
+	ENTERPRISE 	dasanEvents
+        VARIABLES { sleArpInspectInvalidLogReason, sleArpInspectInvalidLogSamePktCnt, sleArpInspectInvalidLogOpcode, sleArpInspectInvalidLogPortNumber, sleArpInspectInvalidLogVlanId, sleArpInspectInvalidLogSrcMacAddr, sleArpInspectInvalidLogSrcIpAddr, sleArpInspectInvalidLogDstMacAddr, sleArpInspectInvalidLogDstIpAddr, sleArpInspectInvalidLogLastRecvTime }
+	DESCRIPTION
+	"This trap indicates the ARP inspection is invalided."
+	::=  96
+
+systemSwitchover  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { sysDescr }
+        DESCRIPTION
+        "This trap indicates the system is switchover."
+        ::=  97
+
+boardChangeState  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { sleRedActiveBoard, sleRedActivePrevState, sleRedActiveCurrState }
+        DESCRIPTION
+        "This trap indicates the board state is changed."
+        ::=  98
+
+clockModuleInstalled  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { sleClockModuleIndex, sleClockModuleBoardId, sleClockModuleInstallStatus }
+        DESCRIPTION
+        "clockModuleInstalled trap send when sleClockModuleInstallStatus is installed."
+        ::=  105
+
+clockModuleRemoved  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { sleClockModuleIndex, sleClockModuleBoardId, sleClockModuleInstallStatus }
+        DESCRIPTION
+        "clockModuleRemoved trap send when sleClockModuleInstallStatus is removed."
+        ::=  106
+
+clockModuleInitOk  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { sleClockModuleIndex, sleClockModuleBoardId, sleClockModuleInitStatus }
+        DESCRIPTION
+        "clockModuleInitOk trap send when sleClockModuleInitStatus is ok."
+        ::=  107
+
+clockModuleInitFail  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { sleClockModuleIndex, sleClockModuleBoardId, sleClockModuleInitStatus }
+        DESCRIPTION
+        "clockModuleInitFail trap send when sleClockModuleInitStatus is failure."
+        ::=  108
+
+interfaceAdminUp  TRAP-TYPE
+        ENTERPRISE      dasanEvents
+        VARIABLES { ifIndex, ifDescr, ifAdminStatus }
+        DESCRIPTION
+	"

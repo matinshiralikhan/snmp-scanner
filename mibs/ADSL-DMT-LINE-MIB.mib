@@ -1,0 +1,251 @@
+-- *****************************************************************
+-- Descriptions of managed objects for ADSL DMT line interfaces.
+--
+-- March 1999, Patrick Gili
+--
+-- Copyright (c) 1999 by cisco Systems, Inc.
+-- All rights reserved.
+-- *****************************************************************
+--
+-- This mib was extracted from RFC xxxx
+
+
+ADSL-DMT-LINE-MIB DEFINITIONS ::= BEGIN
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE    FROM SNMPv2-SMI
+    MODULE-COMPLIANCE, OBJECT-GROUP FROM SNMPv2-CONF
+    ifIndex                         FROM IF-MIB
+    adslLCSMib,
+    adslLineConfProfileName         FROM ADSL-LINE-MIB;
+
+adslLineDmtMIB MODULE-IDENTITY
+    LAST-UPDATED   "9809251000Z"
+    ORGANIZATION   "ADSL Forum"
+    CONTACT-INFO   "Kevin Godfrey
+                    Motorola Inc.
+                    Colvilles Road, East Kilbride,
+                    Glasgow, United Kingdom.
+                    Tel: +44 1355 565597
+                    Fax: +44 1355 261790
+                    E-mail: ttz864@email.sps.mot.com"
+
+    DESCRIPTION
+        "Naming Conventions:
+        Atuc -- (ATUC) modem at near (Central) end of line
+        Atur -- (ATUR) modem at Remote end of line
+        ES  -- Errored Second.
+        LCS -- Line Code Specific
+        Lof -- Loss of Frame
+        Lol -- Loss of Link
+        Los -- Loss of Signal
+        Lpr -- Loss of Power"
+    ::= { adslLCSMib 2 }
+
+adslLineDmtMIBObjects OBJECT IDENTIFIER ::= { adslLineDmtMIB 1 }
+
+-- ADSL DMT Line Table
+
+adslLineDmtTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AdslLineDmtEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table extends the adslLineTable and contains common attributes
+        describing both ends of ADSL lines supported by the system."
+    ::= { adslLineDmtMIBObjects 1 }
+
+adslLineDmtEntry OBJECT-TYPE
+    SYNTAX      AdslLineDmtEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A set of common attributes describing both ends of an ADSL line
+        supported by the system.  There exist an entry for each ifEntry with
+        an ifType of adsl(94)."
+    INDEX       { ifIndex }
+    ::= { adslLineDmtTable 1 }
+
+AdslLineDmtEntry ::= SEQUENCE {
+    adslLineDmtTrellis INTEGER,
+    adslLineDmtEOC     INTEGER
+    }
+
+adslLineDmtTrellis OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    trellisOn(1),
+                    trellisOff(2)
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Reports whether the Trellis coding is used on the DMT
+        line. Use of trellis coding is determined at line
+        initialization with C-MSGS1 and R-MSGS1 exchanges
+        and will not change until the line is re-initialized."
+    ::= { adslLineDmtEntry 1 }
+
+adslLineDmtEOC OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    unknown(1),         -- eoc mode is unknown yet
+                    transaction(2),     -- eoc only operates in original
+                                        -- transaction mode
+                    streaming(3)        -- eoc supports autonomous data
+                                        -- streaming mode and original
+                                        -- transaction mode
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Reports whether the eoc can support autonomous data streaming
+        mode or only transaction mode. After initialization, unknown
+        is reported until sufficient autonomous eoc messages have been
+        transmitted to determine the true capability of both ATUs."
+    ::= { adslLineDmtEntry 2 }
+
+-- ADSL ATU-C DMT Physical-Layer Parameters Table
+
+adslAtucDmtPhysTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AdslAtucDmtPhysEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table extends the adslAtucPhysTable and contains specific
+        physical layer parameters for the ATU-C class devices supported
+        by the system."
+    ::= { adslLineDmtMIBObjects 2 }
+
+adslAtucDmtPhysEntry OBJECT-TYPE
+    SYNTAX      AdslAtucDmtPhysEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A set of physical-layer parameters for an ATU-C class device
+        supported by the system.  There exists an entry for each ifEntry
+        with an ifType of adsl(94)."
+    INDEX       { ifIndex }
+    ::= { adslAtucDmtPhysTable 1 }
+
+AdslAtucDmtPhysEntry ::= SEQUENCE {
+    adslAtucDmtIssue          INTEGER,
+    adslAtucDmtState          INTEGER,
+    adslAtucDmtInterleavePath INTEGER,
+    adslAtucDmtFastPath       INTEGER
+    }
+
+adslAtucDmtIssue OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    other(1),           -- unknown or other
+                    t1413Issue1(2),   	-- ANSI T1.413 Issue 1
+                    t1413Issue2(3),   	-- ANSI T1.413 Issue 2
+                    t1413Issue3(4),   	-- ANSI T1.413 Issue 3
+                    gdmtIssue1(5),     	-- ITU G.dmt Issue 1
+                    etsiIssue1(6)     	-- ETSI DMT Issue 1
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Reports the issue number of the relevant standard that the
+        DMT ADSL transceiver at the ATU-C is currently operating to.
+        The issue number will be fixed by the hardware and is
+        transmitted by the ATU-C in C-MSGS1 during initialization."
+    ::= { adslAtucDmtPhysEntry 1 }
+
+adslAtucDmtState  OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    other(1),           -- Unknown or other state
+                    powerUp(2),         -- DMT transceiver not yet
+                                        -- configured
+                    configure(3),       -- DMT transceiver being configured
+                    idle(4),            -- transceiver is initialized but
+                                        -- idle
+                    quiet(5),           -- awaiting activation request from
+                                        -- ATU-R
+                    tone(6),            -- requesting ATU-R to be silent
+                    activating(7),      -- activation in progress
+                    training(8),        -- transceiver training in progress
+                    analyzing(9),       -- channel analysis in progress
+                    exchange(10),       -- exchanging final operating
+                                        -- parameters
+                    steadyState(11),    -- normal operating mode
+                    notResponding(12)   -- DMT transceiver not responding
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Reports current state of the ATU-C DMT transceiver.  The
+        current state can change dynamically.  The SNMP agent
+        reports the state after querying the ATU-C state machine."
+    ::= { adslAtucDmtPhysEntry 2 }
+
+-- Report downstream path for each DMT bearer channel used by
+-- ADSL Forum ATM and packet mode specifications. Data rates are
+-- reported in the ADSL Line MIB. DMT bearer channel paths are
+-- known to the ATU-C by observing the C-RATES1, C-RATES-RA, 
+-- R-RATES1, R-RATES-RA, R-RATES2 and C-RATES2 exchanges.
+
+adslAtucDmtInterleavePath OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    none(1),            -- Downstream interleave path is unused
+                    as0(2),             -- AS0 channel uses the interleaved path
+                    as1(3)              -- AS1 channel uses the interleaved path
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Reports bearer channel of downstream interleaved path."
+    ::= { adslAtucDmtPhysEntry 3 }
+
+adslAtucDmtFastPath OBJECT-TYPE
+    SYNTAX      INTEGER {
+                   none(1),             -- Downstream fast path is unused
+                   as0(2),              -- AS0 channel uses the fast path
+                   as1(3)               -- AS1 channel uses the fast path
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Reports bearer channel of downstream fast path."
+    ::= { adslAtucDmtPhysEntry 4 }
+
+-- ADSL ATU-R DMT Physical-Layer Parameters Table
+
+adslAturDmtPhysTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AdslAturDmtPhysEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table extends the adslAturPhysTable and contains physical
+        layer parameters for the ATU-R class devices supported by the
+        system."
+    ::= { adslLineDmtMIBObjects 3 }
+
+adslAturDmtPhysEntry OBJECT-TYPE
+    SYNTAX      AdslAturDmtPhysEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A set of physical-layer parameters for an ATU-R class device
+        supported by the system.  There exists an entry for each ifEntry
+        with an ifType of adsl(94)."
+    INDEX       { ifIndex }
+    ::= { adslAturDmtPhysTable 1 }
+
+AdslAturDmtPhysEntry ::= SEQUENCE {
+    adslAturDmtIssue          INTEGER,
+    adslAturDmtState          INTEGER,
+    adslAturDmtInterleavePath INTEGER,
+    adslAturDmtFastPath       INTEGER
+    }
+
+adslAturDmtIssue OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    other(1),           -- unknown or other
+                    t1413Issue1(2),   	-- ANSI T1.413 Issue 1
+                    t1413Issue2(3),   	-- ANSI T1.413 Issue 2
+                    t1413Issue3(4),   	-- ANSI T1.413 Issue 3
+                    gdmtIssue1(5),     	-- ITU G.dmt Issue 1
+                    etsiIssue1(6)      	-- ETSI DMT Issue 1
+                }
+    MAX-ACCESS  read-only
+    STATUS      current
+    D

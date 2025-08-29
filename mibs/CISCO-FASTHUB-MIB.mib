@@ -1,0 +1,555 @@
+
+
+CISCO-FASTHUB-MIB
+
+
+DEFINITIONS ::= BEGIN
+
+IMPORTS
+        Counter, TimeTicks, IpAddress
+                FROM RFC1155-SMI
+        TRAP-TYPE
+                FROM RFC-1215
+        OBJECT-TYPE
+                FROM RFC-1212
+        local
+                FROM CISCO-SMI
+       sysName, DisplayString
+                FROM RFC1213-MIB;
+
+
+ciscoFastHubMIB      OBJECT IDENTIFIER
+
+        -- LAST-UPDATED        "9609050000Z"
+        -- ORGANIZATION        "Cisco Systems, Inc."
+        -- CONTACT-INFO
+        --         "       Cisco Systems
+	--                 Customer Service
+        --
+        --         Postal: 170 W Tasman Drive
+        --                 San Jose, CA  95134
+        --                 USA
+        --
+        --            Tel: +1 800 553-NETS
+        --
+        --         E-mail: tuyenq@cisco.com"
+        -- DESCRIPTION
+        --         "MIB for the FastHub 116T+/116C,
+        --                      FastHub 216T,
+        --                      FastHub 316T/316C."
+
+        ::= { local 11 }
+
+
+ciscoFastHubMIBObjects OBJECT IDENTIFIER ::= { ciscoFastHubMIB 1 }
+
+
+-- textual conventions
+
+VisualLEDMap ::= OCTET STRING
+
+              -- A bit array where the presence of a particular bit
+              -- indicates a lit visual LED for a port.
+
+              -- Each octet within the value of this object specifies a set
+              -- of eight visual LEDs, with the first octet specifying LEDs
+              -- for ports 1 through 8, the second octet specifying LEDs 9
+              -- through 16, etc.   Within each octet, the most significant
+              -- bit represents the lowest numbered LED, and the least
+              -- significant bit represents the highest numbered LED. Thus,
+              -- each LED is represented by a single bit within the value of
+              -- this object. If that bit has a value of '1' then that LED
+              -- is currently lit; the LED is not lit if its bit has a
+              -- value of '0'.
+
+
+-- The FastHub Repeater product line supports the full MIB-II which
+-- applies to the protocol layers supporting the Repeater's SNMP agent.
+-- In addition, the RFC-1516 standard Repeater MIB plus substantial private
+-- MIB extentions are required in order to support full management of the
+-- repeater's functionality.  This file lists the private extentions.
+
+-- These MIB extentions are written in accordance with RFC 1221,
+-- "Concise MIB Definitions," an Internet memo defining a format
+-- for producing MIB definition modules.
+
+-- The FastHub 316 is a stackable repeater system supporting hot-insertable
+-- repeater enclosures called units. Each unit can house multiple modules where
+-- a module may also be hot insertable. A module is equivalent to an RFC-1516
+-- groups of ports. The entire FastHub stack is managed as one entity using
+-- a single SNMP Agent called the Supervisor. The Supervisor itself resides
+-- in a hot-insertable module. Management redundancy is supported by allowing
+-- multiple such modules to coexist in the same stack, with one module
+-- providing the primary supervisory contact while the others operate in a
+-- standby role.
+
+
+mrStack              OBJECT IDENTIFIER ::= { ciscoFastHubMIBObjects 1 }
+
+mrSupervisorLog      OBJECT IDENTIFIER ::= { ciscoFastHubMIBObjects 2 }
+
+mrStackUnit          OBJECT IDENTIFIER ::= { ciscoFastHubMIBObjects 3 }
+
+mrNetMgmt            OBJECT IDENTIFIER ::= { ciscoFastHubMIBObjects 4 }
+
+mrUpgrade            OBJECT IDENTIFIER ::= { ciscoFastHubMIBObjects 5 }
+
+
+-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--                                                                        |
+--                       Stack Information                                |
+--                                                                        |
+-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--
+-- The mrStack group manages the stackable functionalities of FastHub.
+--
+
+
+mrStackUnitCapacity OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object returns the maximum number of repeater units
+                 that can be stacked in the system and managed as one
+                 repeater."
+
+        ::= { mrStack 1 }
+
+
+mrStackNumberOfUnitsPresent OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object returns the current number of repeater units
+                 in the stack."
+
+        ::= { mrStack 2 }
+
+
+mrStackSelectPrimarySupervisorUnit OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "In a multi-unit FastHub stack with more than one Supervisor
+                 management module installed, this object selects which
+                 unit and hence, which Supervisor module, should have the
+                 primary management role. The value specified is a unit
+                 number that corresponds to an integer index into the
+                 mrStackUnitTable.
+
+                 Once a primary management unit has been chosen, the
+                 remaining management modules, if any, will automatically
+                 assume the standby role."
+
+        ::= { mrStack 3 }
+
+
+mrStackPOSTSelect OBJECT-TYPE
+        SYNTAX  INTEGER { normal(1), abbreviated(2) }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "normal(1),     -- standard length test
+                 abbreviated(2) -- shortened test
+
+                 This object configures the type of Supervisor Power On
+                 Self Test FastHub will run upon power up. The normal(1)
+                 setting runs the lengthy and complete version of the
+                 self test. The abbreviated(2) setting shortens some of
+                  the RAM tests to reduce the start up time."
+
+        ::= { mrStack 4 }
+
+
+mrStackReset OBJECT-TYPE
+        SYNTAX  INTEGER { reset(1), noReset(2) }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "reset(1)       -- reset
+                 noReset(2),    -- do nothing
+
+                 A write to this object with reset(1) causes a complete
+                 reset of the repeater hardware and the Supervisor but
+                 does not run the POST. All FastHub configuration
+                 parameters are retained and all network related statistics
+                 in the system are cleared. Setting this object to
+                 noReset(2) has no effect. FastHub will always return
+                 noReset(2) when this object is read."
+
+        ::= { mrStack 5 }
+
+
+mrStackDefaultReset OBJECT-TYPE
+        SYNTAX  INTEGER { reset(1), noReset(2) }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "reset(1)       -- reset
+                 noReset(2),    -- do nothing
+
+                 A write to this object with reset(1) causes a complete
+                 reset of the repeater hardware and the Supervisor but does
+                 not run the POST. All FastHub configuration parameters
+                 revert to their default factory settings, and all network
+                 related statistics in the system are cleared. Setting this
+                 object to noReset(2) has no effect. FastHub will always
+                 return noReset(2) when this object is read."
+
+        ::= { mrStack 6 }
+
+
+mrStackClearStatistics OBJECT-TYPE
+        SYNTAX  INTEGER { clear(1), noClear(2) }
+        ACCESS  read-write
+        STATUS  obsolete
+        DESCRIPTION
+                "clear(1)       -- clear interface statistics
+                 noClear(2),    -- do nothing
+
+                 A write to this object with noClear(2) results in no
+                 action. A write of clear(1) will cause FastHub to reset
+                 all repeater statistics to zero. FastHub will also update
+                 the object rptrGroupLastOperStatusChange for all applicable
+                 repeater groups.
+
+                 This object always returns noClear(2) when read."
+
+        ::= { mrStack 7 }
+
+
+mrStackShortJabberLoopCorrections OBJECT-TYPE
+        SYNTAX  Counter
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object contains a count of the number of times a short
+                 event loop or jabber loop condition--caused by loopback
+                 cables--was detected and corrected."
+
+        ::= { mrStack 8 }
+
+
+
+-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--                                                                        |
+--                       Supervisor Log                                   |
+--                                                                        |
+-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--
+-- FastHub implements a system log containing entries for system state
+-- changes, user console access, and unusual events detected by the
+-- Supervisor.
+--
+
+mrSupervisorLogTableClear OBJECT-TYPE
+        SYNTAX  INTEGER { clear(1), noClear(2) }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "clear(1)       -- clear current mrSupervisorLogTable
+                 noClear(2),    -- do nothing
+
+                 A write to this object with noClear(2) results in no
+                 action. A write of clear(1) will clear all current
+                 entries in the mrSupervisorLogTable. A new entry will
+                 then be added to log this clear action.
+
+                 This object always return noClear(2) when read."
+
+        ::= { mrSupervisorLog 1 }
+
+
+mrSupervisorLogTable OBJECT-TYPE
+        SYNTAX  SEQUENCE OF MrSupervisorLogEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        DESCRIPTION
+                "The mrSupervisorLogTable provides read access to the
+                 Supervisor log. Each table entry, identified by a unique
+                 index, holds one DisplayString object containing the logged
+                 information. The entire table can be retrieved one entry
+                 at a time using the get-next operation. The table can be
+                 cleared using the object sysConfigClearLogTable."
+
+        ::= { mrSupervisorLog 2 }
+
+
+mrSupervisorLogEntry     OBJECT-TYPE
+        SYNTAX  MrSupervisorLogEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        DESCRIPTION
+                "Supervisor Log entry."
+
+        INDEX   { mrSupervisorLogIndex }
+
+        ::= { mrSupervisorLogTable 1 }
+
+
+MrSupervisorLogEntry ::=
+        SEQUENCE {
+                mrSupervisorLogIndex
+                        INTEGER,
+                mrSupervisorLogTime
+                        DisplayString,
+                mrSupervisorLogInfo
+                        DisplayString,
+                mrSupervisorLogRelativeTime
+                        TimeTicks
+        }
+
+
+mrSupervisorLogIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "A value identifying a unique entry in the
+                 mrSupervisorLogTable."
+
+        ::= { mrSupervisorLogEntry 1 }
+
+
+mrSupervisorLogTime OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-only
+        STATUS  obsolete
+        DESCRIPTION
+                "Text string containing the date and time this log entry
+                 was created."
+
+        ::= { mrSupervisorLogEntry 2 }
+
+
+mrSupervisorLogInfo OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "A free formatted display string containing some descriptive
+                 text about a certain system state change."
+
+        ::= { mrSupervisorLogEntry 3 }
+
+
+mrSupervisorLogRelativeTime OBJECT-TYPE
+        SYNTAX  TimeTicks
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                  "The value of sysUpTime when this log entry was
+                  created. A value of 0 indicates that the entry was 
+		  logged before the last reset."
+
+        ::= { mrSupervisorLogEntry 4 }
+
+
+
+-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--                                                                        |
+--                      Stack Unit Table                                  |
+--                                                                        |
+-- ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--
+-- The FastHub stackable repeater system consists of one or more hot-
+-- insertable enclosures called units. Each unit houses one or more group
+-- of repeater ports as described by RFC-1516. The mrStackUnitTable
+-- describes the units and identifies their associated RFC-1516 groups.
+--
+
+
+mrStackUnitTable OBJECT-TYPE
+        SYNTAX  SEQUENCE OF MrStackUnitEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        DESCRIPTION
+                "The mrStackUnitTable provides configuration information
+                 about hot-insertable enclosures. Each table entry,
+                 identified by a unique index, describes one such enclosure
+                 (called unit)."
+
+        ::= { mrStackUnit 1 }
+
+
+mrStackUnitEntry OBJECT-TYPE
+        SYNTAX  MrStackUnitEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        DESCRIPTION
+                "Stack unit table entry."
+
+        INDEX   { mrStackUnitIndex }
+
+        ::= { mrStackUnitTable 1 }
+
+
+MrStackUnitEntry ::=
+        SEQUENCE {
+                mrStackUnitIndex
+                        INTEGER,
+                mrStackUnitPresent
+                        INTEGER,
+                mrStackUnitFirstGroupIndex
+                        INTEGER,
+                mrStackUnitLastGroupIndex
+                        INTEGER,
+                mrStackUnitSupervisorPresent
+                        INTEGER,
+                mrStackUnitSupervisorMajorVersion
+                        INTEGER,
+                mrStackUnitSupervisorMinorVersion
+                        INTEGER,
+                mrStackUnitSupervisorBootstrapMajorVersion
+                        INTEGER,
+                mrStackUnitSupervisorBootstrapMinorVersion
+                        INTEGER,
+                mrStackUnitPOSTResult
+                        OCTET STRING,
+                mrStackUnitSupervisorIsPrimary
+                        INTEGER,
+                mrStackUnitExpansionModulePresent
+                        INTEGER,
+                mrStackUnitPortVisualIndicatorSelect
+                        INTEGER,
+                mrStackUnitBasePortVisualIndicatorGreenMap
+                        VisualLEDMap,
+                mrStackUnitBasePortVisualIndicatorAmberMap
+                        VisualLEDMap,
+                mrStackUnitExpansionPortVisualIndicatorGreenMap
+                        VisualLEDMap,
+                mrStackUnitExpansionPortVisualIndicatorAmberMap
+                        VisualLEDMap,
+                mrStackUnitActivityVisualIndicator
+                        INTEGER,
+                mrStackUnitCollisionVisualIndicator
+                        INTEGER,
+                mrStackUnitRPSStatus
+                        INTEGER,
+                mrStackUnitRPSVisualIndicator
+                        INTEGER,
+                mrStackUnitSerialNumber
+                        DisplayString
+        }
+
+
+mrStackUnitIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "A number identifying a unique FastHub unit. This number
+                 corresponds to the physical box unit number in the stack."
+
+        ::= { mrStackUnitEntry 1 }
+
+
+mrStackUnitPresent OBJECT-TYPE
+        SYNTAX  INTEGER { true(1), false(2) }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object contains true(1) if the unit identified by
+                 mrStackUnitIndex is present in the stack.
+                 The object contains false(2) otherwise.
+
+                 Default value: false(2)."
+
+        ::= { mrStackUnitEntry 2 }
+
+
+mrStackUnitFirstGroupIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object contains a value which corresponds to an
+                 RFC-1516 group index. It identifies the first of the one
+                 or more repeater groups present in this unit. All groups
+                 belonging to a same FastHub unit are indexed using
+                 consecutive integer values."
+
+        ::= { mrStackUnitEntry 3 }
+
+
+mrStackUnitLastGroupIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object contains a value which corresponds to an
+                 RFC-1516 group index. It identifies the last of the one
+                 or more repeater groups present in this unit. All groups
+                 belonging to a same FastHub unit are indexed using
+                 consecutive integer values."
+
+        ::= { mrStackUnitEntry 4 }
+
+
+mrStackUnitSupervisorPresent OBJECT-TYPE
+        SYNTAX  INTEGER { true(1), false(2) }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object contains true(1) if a Supervisor module is
+                 installed in the unit. The object contains false(2)
+                 otherwise.
+
+                 Default value: false(2)."
+
+        ::= { mrStackUnitEntry 5 }
+
+
+mrStackUnitSupervisorMajorVersion OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "If a Supervisor module is installed in the unit, this
+                 object returns its major firmware version number. This
+                 object contains 0 if the unit does not have a Supervisor
+                 module installed.
+
+                 Default value: 0."
+
+        ::= { mrStackUnitEntry 6 }
+
+
+mrStackUnitSupervisorMinorVersion OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "If a Supervisor module is installed in the unit, this
+                 object returns its minor firmware version number. This
+                 object contains 0 if the unit does not have a Supervisor
+                 module installed.
+
+                 Default value: 0."
+
+        ::= { mrStackUnitEntry 7 }
+
+
+mrStackUnitSupervisorBootstrapMajorVersion OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "If a Supervisor module is installed in the unit, this
+                 object returns its major bootstrap version number. This
+                 object contains 0 if the unit does not have a Supervisor
+                 module installed.
+
+                 Default value: 0."
+
+        ::= { mrStackUnitEntry 8 }
+
+
+mrStackUnitSupervisorBootstrapMinorVersion OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DES

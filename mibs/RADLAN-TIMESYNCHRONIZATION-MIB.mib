@@ -1,0 +1,540 @@
+RADLAN-TIMESYNCHRONIZATION-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    rnd                                         FROM RADLAN-MIB
+    Unsigned32, Integer32, IpAddress,
+    MODULE-IDENTITY, OBJECT-TYPE                FROM SNMPv2-SMI
+    InetAddressType, InetAddress                FROM INET-ADDRESS-MIB
+    DisplayString, TEXTUAL-CONVENTION   ,
+    RowStatus, TruthValue                       FROM SNMPv2-TC
+    InterfaceIndex                              FROM IF-MIB;
+
+rlTimeSynchronization MODULE-IDENTITY
+      LAST-UPDATED "200408030024Z"
+      ORGANIZATION "Radlan Computer Communication Ltd."
+      CONTACT-INFO
+              "radlan.com"
+      DESCRIPTION
+              "The MIB module describes the private MIB for SNTP & TIME definitions."
+      REVISION     "200906180024Z"
+      DESCRIPTION
+              "Added support in DHCP timezone option."
+      REVISION     "200709060024Z"
+      DESCRIPTION
+              "Added rlClockStatus"
+      REVISION     "200311230024Z"
+      DESCRIPTION
+              "Initial revision"
+      ::= { rnd 92 }
+
+rlTimeSyncMethodMode OBJECT IDENTIFIER ::= { rlTimeSynchronization 1 }
+rlSntpNtpClient  OBJECT IDENTIFIER ::= { rlTimeSynchronization 2 }
+
+rlSntpNtpConfig  OBJECT IDENTIFIER ::= { rlSntpNtpClient 1 }
+rlSntpConfig  OBJECT IDENTIFIER ::= { rlSntpNtpClient 2 }
+rlNtpConfig  OBJECT IDENTIFIER ::= { rlSntpNtpClient 3 }
+
+--
+-- Textual Conventions
+--
+
+NTPTimeStamp ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "4d.4d"
+        STATUS       current
+        DESCRIPTION  "NTP timestamps are represented as a 64-bit
+                      unsigned fixed-point number, in seconds relative to
+                      00:00 on 1 January 1900.  The integer part is in the
+                      first 32 bits and the fraction part is in the last
+                      32 bits."
+        REFERENCE    "D.L. Mills, 'Network Time Protocol (Version 3)',
+                      RFC-1305, March 1992, Section 3.1"
+        SYNTAX       OCTET STRING (SIZE (8))
+
+NTPSignedTimeValue ::= TEXTUAL-CONVENTION
+        DISPLAY-HINT "2d.2d"
+        STATUS       current
+        DESCRIPTION  "The time in seconds that could represent signed
+                      quantities like time delay with respect to some
+                      source.  This textual-convention is specific to RADLAN
+                      implementation of NTP where 32-bit integers are used
+                      for such quantities.  The signed integer part is in
+                      the first 16 bits and the fraction part is in the
+                      last 16 bits."
+        SYNTAX       OCTET STRING (SIZE (4))
+
+NTPStratum ::= TEXTUAL-CONVENTION
+        STATUS       current
+        DESCRIPTION  "Indicates the stratum of the clock.  The stratum
+                      defines the accuracy of a time server.  Higher the
+                      stratum, lower the accuracy.
+                      0, unspecified
+                      1, primary reference (e.g., calibrated atomic clock,
+                         radio clock)
+                      2-255, secondary reference (via NTP)"
+        REFERENCE    "D.L. Mills, 'Network Time Protocol (Version 3)',
+                      RFC-1305, March 1992, Section 2.2"
+        SYNTAX       Integer32 (0..255)
+
+-- ----------------------------------------------------------------------
+-- Global TimeSyncMethod
+-- ----------------------------------------------------------------------
+
+RlTimeSyncMethod  ::= TEXTUAL-CONVENTION
+   STATUS current
+   DESCRIPTION    "Method to be used for time synchronization in the device."
+   SYNTAX INTEGER { none(1),
+                    sntp(2),
+                    ntp(3)
+                  }
+
+RlDaylightSavingTimeMode  ::= TEXTUAL-CONVENTION
+   STATUS current
+   DESCRIPTION    "Daylight Saving Time - Recurring/Date/None."
+   SYNTAX INTEGER {
+                    recurring(1),
+                    date(2),
+                    none(3)
+                  }
+
+rlTimeSyncMibVersion OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "TimeSync Mib Version."
+        ::= { rlTimeSyncMethodMode 1 }
+
+rndTimeSyncManagedTime  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "The time will be sent in the format hhmmss"
+        ::= { rlTimeSyncMethodMode 2 }
+
+rndTimeSyncManagedDate  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "The date will be sent in the format ddmmyy"
+         ::= { rlTimeSyncMethodMode 3 }
+
+rndTimeSyncManagedDateTime  OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(12))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "The date and time will be sent in the format ddmmyyhhmmss"
+        ::= { rlTimeSyncMethodMode 4 }
+
+rlTimeSyncMethod OBJECT-TYPE
+        SYNTAX      RlTimeSyncMethod
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Method to be used for time synchronization in the device."
+        DEFVAL      { none }
+        ::= { rlTimeSyncMethodMode 5 }
+
+rlTimeZone OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(1..6))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Offset from Greenwich time (format [+/-]hh:mm)."
+        ::=  {rlTimeSyncMethodMode 6 }
+
+rlTimeZoneCode OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(0..16))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Code definition for current TimeZone."
+        ::=  {rlTimeSyncMethodMode 7 }
+
+rlDaylightSavingTimeMode OBJECT-TYPE
+        SYNTAX      RlDaylightSavingTimeMode
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Daylight Saving Time - Recurring/Date/None."
+        DEFVAL      { none }
+        ::= { rlTimeSyncMethodMode 8 }
+
+rlDaylightSavingTimeStart OBJECT-TYPE
+        SYNTAX      OCTET STRING (SIZE(14))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Daylight Saving Time start date.
+                 In recurring mode (format 1): week wday month hh:mm
+                 In recurring mode (format 2): RJul n hh:mm
+                 In date mode:      month day year hh:mm
+                 week:  0-6  (0=First, 6=Last)
+                 wday:  1-7  (Sunday-Saturday)
+                 month: 1-12 (January-December)
+                 day:   1-31
+                 year:  0-99 (2000-2099)
+                 hh:    0-23 (hours)
+                 mm:    0-59 (minutes)
+                 n:     0-365 (zero-based Julian day of the year. Leap days shall be
+                               counted, and it is possible to refer to February 29).
+                 Format 2 for recurring mode is used only in the dynamic entry and
+                 should not be used in the static entry (with index 1)."
+        ::= { rlTimeSyncMethodMode 9 }
+
+rlDaylightSavingTimeEnd OBJECT-TYPE
+        SYNTAX      OCTET STRING (SIZE(14))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Daylight Saving Time start date.
+                 In recurring mode (format 1): week wday month hh:mm
+                 In recurring mode (format 2): RJul n hh:mm
+                 In date mode:      month day year hh:mm
+                 week:  0-6  (0=First, 6=Last)
+                 wday:  1-7  (Sunday-Saturday)
+                 month: 1-12 (January-December)
+                 day:   1-31
+                 year:  0-99 (2000-2099)
+                 hh:    0-23 (hours)
+                 mm:    0-59 (minutes)
+                 n:     0-365 (zero-based Julian day of the year. Leap days shall be
+                               counted, and it is possible to refer to February 29).
+                 Format 2 for recurring mode is used only in the dynamic entry and
+                 should not be used in the static entry (with index 1)."
+        ::= { rlTimeSyncMethodMode 10 }
+
+rlDaylightSavingTimeOffset OBJECT-TYPE
+        SYNTAX      Integer32
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Daylight Saving Time - The number of minutes to add to
+                     the clock during summer time."
+        DEFVAL      { 60 }
+        ::= { rlTimeSyncMethodMode 11 }
+
+rlDaylightSavingTimeCode OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(0..16))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Code definition for current Daylight Saving Time."
+        ::=  {rlTimeSyncMethodMode 12 }
+
+rlTZDSTOffset OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Local Time Zone and Daylight Saving Time offset
+                     in seconds."
+        ::= { rlTimeSyncMethodMode 13 }
+
+rlTimeZoneName OBJECT-TYPE
+        SYNTAX      DisplayString (SIZE(0..16))
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Human readable string describing Local Time Zone and Daylight Saving Time."
+        ::=  {rlTimeSyncMethodMode 14 }
+
+
+
+--
+-- TimeZone table
+--
+
+-- TimeZone table aimed to replace next mibs:
+--    rlTimeSyncMethod
+--    rlTimeZone
+--    rlTimeZoneCode
+--    rlDaylightSavingTimeMode
+--    rlDaylightSavingTimeStart
+--    rlDaylightSavingTimeEnd
+--    rlDaylightSavingTimeOffset
+--    rlDaylightSavingTimeCode
+--    rlTZDSTOffset
+--    rlTimeZoneName
+-- Table consist of one entry (with index = 1) and each field corresponding
+-- to one of this MIB scalars, holding Timezone and Summertime static information.
+-- In case DHCP timezone option is supported, the table will contain another row,
+-- with index = 2, that will contain dynamic values for Timezone and Summertime
+-- received through DHCP.
+
+rlTimeZoneTable  OBJECT-TYPE
+  SYNTAX  SEQUENCE OF RlTimeZoneEntry
+  MAX-ACCESS    not-accessible
+  STATUS        current
+  DESCRIPTION   "TimeZone information."
+  ::= { rlTimeSyncMethodMode 15 }
+
+rlTimeZoneEntry OBJECT-TYPE
+   SYNTAX      RlTimeZoneEntry
+   MAX-ACCESS  not-accessible
+   STATUS      current
+   DESCRIPTION        "The row definition for this table."
+   INDEX { rlTimeZoneIndex }
+::= { rlTimeZoneTable 1 }
+
+RlTimeZoneEntry ::= SEQUENCE {
+    rlTimeZoneIndex                     INTEGER,
+    rlTimeZoneTimeSyncMethod            RlTimeSyncMethod,
+    rlTimeZoneTimeZoneOffset            DisplayString (SIZE(1..6)),
+    rlTimeZoneTimeZoneCode              DisplayString (SIZE(0..16)),
+    rlTimeZoneDaylightSavingTimeMode    RlDaylightSavingTimeMode,
+    rlTimeZoneDaylightSavingTimeStart   OCTET STRING (SIZE(14)),
+    rlTimeZoneDaylightSavingTimeEnd     OCTET STRING (SIZE(14)),
+    rlTimeZoneDaylightSavingTimeOffset  Integer32,
+    rlTimeZoneDaylightSavingTimeCode    DisplayString (SIZE(0..16)),
+    rlTimeZoneTZDSTOffset               INTEGER,
+    rlTimeZoneTimeZoneName              DisplayString (SIZE(0..16)),
+    rlTimeZoneDataType                  INTEGER,
+    rlTimeZoneDataSourceIfIndex         INTEGER,
+    rlTimeZoneDataDynamicConfSource     INTEGER
+}
+
+rlTimeZoneIndex OBJECT-TYPE
+    SYNTAX      INTEGER (1..2)
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION "Entry index. A row with index 2 will be existing in case the DHCP
+                 timezone is supported, and will contain Timezone and Summertime dynamic
+                 values.
+                 Using index 2 in SET operations is allowed only for SNMP
+                 inner clients (SNMPServ users), on condition that DHCP timezone option
+                 is supported."
+    ::= { rlTimeZoneEntry 1 }
+
+rlTimeZoneTimeSyncMethod OBJECT-TYPE
+    SYNTAX      RlTimeSyncMethod
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Method to be used for time synchronization in the device."
+    DEFVAL      { none }
+    ::= { rlTimeZoneEntry 2 }
+
+rlTimeZoneTimeZoneOffset OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(1..6))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Offset from Greenwich time (format [+/-]hh:mm)."
+    ::= { rlTimeZoneEntry 3 }
+
+rlTimeZoneTimeZoneCode OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Code definition for current TimeZone."
+   ::= { rlTimeZoneEntry 4 }
+
+rlTimeZoneDaylightSavingTimeMode OBJECT-TYPE
+    SYNTAX      RlDaylightSavingTimeMode
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Daylight Saving Time - Recurring/Date/None."
+    DEFVAL      { none }
+   ::= { rlTimeZoneEntry 5 }
+
+rlTimeZoneDaylightSavingTimeStart OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE(14))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Daylight Saving Time start date.
+                 In recurring mode (format 1): week wday month hh:mm
+                 In recurring mode (format 2): RJul n hh:mm
+                 In date mode:      month day year hh:mm
+                 week:  0-6  (0=First, 6=Last)
+                 wday:  1-7  (Sunday-Saturday)
+                 month: 1-12 (January-December)
+                 day:   1-31
+                 year:  0-99 (2000-2099)
+                 hh:    0-23 (hours)
+                 mm:    0-59 (minutes)
+                 n:     0-365 (zero-based Julian day of the year. Leap days shall be
+                               counted, and it is possible to refer to February 29).
+                 Format 2 for recurring mode is used only in the dynamic entry and
+                 should not be used in the static entry (with index 1)."
+   ::= { rlTimeZoneEntry 6 }
+
+rlTimeZoneDaylightSavingTimeEnd OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE(14))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Daylight Saving Time start date.
+                 In recurring mode (format 1): week wday month hh:mm
+                 In recurring mode (format 2): RJul n hh:mm
+                 In date mode:      month day year hh:mm
+                 week:  0-6  (0=First, 6=Last)
+                 wday:  1-7  (Sunday-Saturday)
+                 month: 1-12 (January-December)
+                 day:   1-31
+                 year:  0-99 (2000-2099)
+                 hh:    0-23 (hours)
+                 mm:    0-59 (minutes)
+                 n:     0-365 (zero-based Julian day of the year. Leap days shall be
+                               counted, and it is possible to refer to February 29).
+                 Format 2 for recurring mode is used only in the dynamic entry and
+                 should not be used in the static entry (with index 1)."
+   ::= { rlTimeZoneEntry 7 }
+
+rlTimeZoneDaylightSavingTimeOffset OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Daylight Saving Time - The number of minutes to add to
+                 the clock during summer time."
+    DEFVAL      { 60 }
+    ::= { rlTimeZoneEntry 8 }
+
+rlTimeZoneDaylightSavingTimeCode OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Code definition for current Daylight Saving Time."
+   ::= { rlTimeZoneEntry 9 }
+
+rlTimeZoneTZDSTOffset OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "Local Time Zone and Daylight Saving Time offset in seconds."
+   ::= { rlTimeZoneEntry 10 }
+
+rlTimeZoneTimeZoneName OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..16))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "Human readable string describing Local Time Zone and Daylight Saving Time."
+    ::= { rlTimeZoneEntry 11 }
+
+rlTimeZoneDataType OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    static(1),
+                    dynamic(2)
+                    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION "The type of data in this entry: static or dynamic."
+    DEFVAL      { static }
+        ::= { rlTimeZoneEntry 12 }
+
+rlTimeZoneDataSourceIfIndex OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "IfIndex of the interface through which the dynamic data of this row has been learned.
+                     The value of this field will be 0 if rlTimeZoneTimeDataType is static (since it is
+                     relevant only for dynamic entry), and this is the only value allowed for SET in this case."
+        DEFVAL      { 0 }
+        ::= { rlTimeZoneEntry 13 }
+
+rlTimeZoneDataDynamicConfSource OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    none(1),
+                    dhcpv4(2),
+                    dhcpv6(3)
+                    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION "The source of dynamic data in this entry, for example: dhcpv4.
+                 Values other than 'none' are relevant only for dynamic entry."
+    DEFVAL      { none }
+        ::= { rlTimeZoneEntry 14 }
+
+
+rlClockStatus OBJECT-TYPE
+        SYNTAX      INTEGER {
+                       invalid(1),
+                       manuallySet(2),
+                       synchronizedBySntp(3)
+                    }
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Current status of the clock. The value 'invalid' means time is meaninglesss,
+                     since it has neither been manually configured nor achieved as a result
+                     of SNTP synchronization."
+        ::=  {rlTimeSyncMethodMode 16 }
+
+rlDhcpTimezoneOptionEnabled OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Specifies whether the DHCP Timezone option (DHCPv4 option 100) is supported in the system.
+                     Setting this value to FALSE, will clear Timezone and Summertime dynamic configuration,
+                     so that:
+                     1) rlTimeZoneTimeZoneCode and rlTimeZoneDaylightSavingTimeCode length will
+                        be 0 for rlTimeZoneEntry whose index = 2 (dynamic entry).
+                     2) the operative values of Timezone and Summertime will be those
+                        statically configured. Thus, GET operations on the following
+                        MIB scalars will result is static values:
+                        rlTimeZone, rlTimeZoneCode, rlDaylightSavingTimeMode,
+                        rlDaylightSavingTimeStart, rlDaylightSavingTimeEnd, rlDaylightSavingTimeOffset,
+                        rlDaylightSavingTimeCode, rlTZDSTOffset."
+        ::=  {rlTimeSyncMethodMode 17 }
+
+rlAutomaticClockSetFromPCEnabled OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-write
+        STATUS      current
+        DESCRIPTION "Specifies whether automatic set of time and date is permitted from
+                     connected host PC.
+                     The feature is meant to be used in order to initialize the clock
+                     after reboot (if SNTP is not in use), since the device does not have
+                     a realtime clock."
+        DEFVAL      { false }
+        ::=  {rlTimeSyncMethodMode 18 }
+
+rlTimeAndDateHaveBeenSet OBJECT-TYPE
+        SYNTAX      TruthValue
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Indicates whether the time and date have been set in the
+                     device, manually or through SNTP synchronization.
+                     If only time has been set, the value of this MIB will
+                     be FALSE. If only date has been set, the value of this MIB
+                     will be FALSE."
+        ::=  {rlTimeSyncMethodMode 19 }
+
+
+
+-- ----------------------------------------------------------------------
+-- SNTP/NTP client configuration parameters
+-- ----------------------------------------------------------------------
+
+RlSntpNtpSyncType   ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION     "Method to be used for time synchronization in the device."
+    SYNTAX          INTEGER {
+                        none(1),
+                        unicast(2),
+                        anycast(3),
+                        broadcast(4)
+                    }
+
+RlSntpNtpSyncEntryType  ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION     "Entry in rlSntpNtpConfigSrvTable."
+    SYNTAX          INTEGER {
+                        primaryPollSrv(1),
+                        syncSrv(2)
+                    }
+
+rlSntpNtpMibVersion OBJECT-TYPE
+        SYNTAX      INTEGER
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "SntpNtp Mib Version."
+        ::= { rlSntpNtpConfig 1 }
+
+rlSntpNtpConfigMode OBJECT-TYPE
+        SYNTAX      INTEGER {
+                       none(1),
+                       unicast(2),
+                       anycast(3),
+                       multicast(4),
+                       unicastAnycast(5),
+                       unicastMulticast(6),
+                       anycastMulticast(7),
+                       unicastAnycastMulticast(8)
+                    }
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "Current configuration operational mode of SNTP/NTP client."
+        DEFVAL      { none }
+        ::= { rlSntpNtpConfig 2 }
+
+rlSntpNtpConfigSysStratum OBJECT-TYPE
+        SYNTAX      NTPStratum
+        MAX-ACCESS  read-only
+        STATUS      current
+        DESCRIPTION "The stratum of the local clock. If the value is set
+                     to 1, i

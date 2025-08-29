@@ -1,0 +1,2839 @@
+
+--
+--                           RAC-MIB
+--
+--                      Gandalf Division of 
+--                      Mitel Corproration.
+--
+--                      3026 Solandt Rd.
+--                      Kanata, Ontario,
+--                      Canada, K2K 1X3
+--                      (613) 592-3636
+--
+--                      Questions?
+--                         1-800-GANDALF (N.A. only)
+--
+--                      Jan 15, 1999
+--
+--                      Version 4.4.0
+--
+--
+--
+--                         Introduction
+--
+-- The RAC SNMP agent supports three separate management
+-- information base (MIB) definitions.
+--
+-- An SNMP MIB has been defined for the XpressWay RLAN and the XpressStack;
+-- the "RAC MIB". In addition to this MIB, the RAC SNMP agent also 
+-- supports most of the groups from MIB-II (reference rfc 1158 and 1213) and
+-- the ganEventLogTable from the Gandalf Generic MIB.
+--
+-- The "RAC MIB" consists of many attributes which are divided
+-- into groups that can be read or configured by an SNMP Manager.
+-- The "RAC MIB" is largely a proprietary implementation.
+--
+-- The RAC SNMP agent supports GETs, GET_NEXTs and SETs commands
+-- for most attributes contained in the MIBs the agent supports.
+--
+-- The following document describes, in ASN.1, the RAC MIB.
+--
+--
+--
+--                      MIB Description
+--
+--        MIB-II groups supported by the RAC SNMP agent
+--
+-- Gandalf's implementation of MIB-II  follows  recommendations
+-- from  RFC  1158.  This  has subsequently been updated to RFC
+-- 1213.  RFC 1213 identifies ten groups that can optionally be
+-- supported.   Gandalf chose to support the following 8 groups
+-- for the RAC SNMP agent:
+--
+--
+-- 1.   The System Group:
+--        This group provides  contact,  administrative,
+--        location,  and  service information regarding the 
+--        managed device.
+--
+--
+-- 2.   The Interface Group:
+--        This group provides information  about  the  device's
+--        interfaces.  Currently, only 1 interface is defined
+--        for MIB II's Interface Group. It is :
+--
+--        a)   The Local LAN port.
+--
+--
+-- 3.   The Address Translation Group:
+--        This group contains a table  which  permits  mappings
+--        from network addresses (e.g., IP addresses) to physi-
+--        cal addresses (e.g., MAC addresses).  This  table  is
+--        maintained by the system's Protocol Stack.
+--
+--
+-- 4.   The IP Group:
+--        This table provides information about the  system's
+--        Protocol  Stack  IP layer.  Note that the ipRoutingT-
+--        able is not supported by the system's SNMP agent.
+--
+--
+-- 5.   The ICMP Group:
+--        This table provides information  about  ICMP  traffic
+--        addressed  to the system's Protocol Stack.  An exam-
+--        ple would be PING packets.
+--
+--
+-- 6.   The TCP Group:
+--        This group provides information about the system's
+--        Protocol  Stack TCP layer.  The TCP table can be use-
+--        ful to monitor the amount  of  traffic  generated  by
+--        operators  remotely  connecting  to the console.  The
+--        tcpConn table can be useful to see who  is  currently
+--        remotely connected to the console.
+--
+--
+-- 7.   The UDP Group:
+--        This group provides information about the system's
+--        Protocol  Stack  UDP  layer.  The udpConn table shows
+--        what protocols sitting on top of  UDP  are  listening
+--        for packets (for example SNMP (port 161) or RIP (port
+--        57)).
+--
+--
+-- 8.   The SNMP Group:
+--        This group provides information about the  system's
+--        Protocol Stack SNMP layer.  It will give indications,
+--        for example, on how much traffic or  how  many  TRAPs
+--        the device's SNMP agent generates.
+--
+--      The RAC SNMP agent supports the following from the 
+--      Gandalf Generic Group:
+--      The  Event Log Group:
+--        This group provides information about the system's
+--        Event Log Messages. Along with the description, it also
+--        provides information such as the time, date and severity of the
+--        event.
+-- 
+--
+--      RAC MIB groups supported by the RAC SNMP agent
+--
+-- 1.   The System Group.
+--        This group is a complement to MIB II's System group.
+--        It  contains  detailed information at the Box level e.g.,
+--        diagnostics, eeprom rev, etc...
+--
+--
+-- 2.   The Card Group.
+--        This group is responsible for giving detailed  infor-
+--        mation  for  each  of the possible I/O cards in the
+--        system. This group defines a table,  indexed
+--        by card numbers relative to the P2 backplane.
+--
+--        The RAC SNMP agent will let the Manager create and
+--        delete cards through SNMP SETS. If a SET request is received with 
+--        a valid rCardType and the rCardRowStatus attribute set to 
+--        'createAndGo', the agent will CREATE a new card object.
+--
+--        If a SET request is received with the attribute rCardRowStatus
+--        having the value of 'destroy', the card will be deleted from 
+--        the system's database, only if no calls are currently
+--        active on the card.If calls are active, a BAD_VALUE_ERROR will 
+--        be returned to the Manager.
+--
+--        If the Manager SETs the rCardStatus attribute  to  the
+--        OFFLINE  value, then all active calls will be dropped
+--        and the card will be put into an OFFLINE state.
+--
+--
+-- 3.   The D Channels group.
+--        This group contains attributes used to configure D Channels 
+--        and to monitor their statistics. The  group  defines two 
+--        tables, both indexed by card number relative to P2 backplane and
+--        by the 'S'interface on the I/O card.
+--
+--
+-- 4.   The Channel group.
+--        This group contains tables used to configure data-bearing 
+--        channels and to monitor their statistics. These tables are indexed 
+--        by card number relative  to  the  P2 backplane, 'S' interface on 
+--        the I/O card  and one of the possible B Channels on the S Interface 
+--        (except for the rlanChannelGroupTable).
+--
+--        It will not be possible to create or delete data-bearing Channels
+--        through SNMP  SETs.
+--
+--        The read-only attributes will contain cumulative statistics 
+--        of the particular data-bearing Channel since the last system reset.
+--
+--        In order to find out the CURRENT  statistics  of  a  particular  
+--        data-bearing Channel,  you have  to  use the rSyncChanWanIndex
+--        attribute,  which  indicates  the  logical WAN index this Channel is 
+--        currently using to index into the WAN Statistic group. 
+--
+--        The rlanChannelGroupTable contains a list of channel groups available
+--        to assign to the various channels. This table is indexed numerically.
+--        The first index, being 1, corresponds to the default channel group 
+--        which cannot be modified or deleted. If a SET request is received with
+--        a valid rChannelGroupName and the rChannelGroupStatus attribute  set
+--        to 'createAndGo', the agent will CREATE a new channel group object.
+--
+--        If a SET request is received with the attribute rChannelGroupStatus
+--        having the value of 'destroy', the channel group will be deleted 
+--        from the system's database, only if this group is not currently
+--        assigned to a port or a Remote Lan. If so, BAD_VALUE_ERROR will 
+--        be returned to the Manager.
+--
+--
+-- 5.   The WAN Statistics group
+--        This group will be indexed by an integer from 1..128. This value
+--        will be used to index any particular WAN link. The statistics 
+--        associated with  each  WAN  link are zeroed every time the WAN is 
+--        disconnected.
+--
+--        It will also be possible to find out which data-bearing Channel
+--        is  currently  using  this  WAN link  by accessing these 3
+--        attributes given with each individual WAN link:
+--        rWANStatsCardID, rWANStatsPortID, rWANStatsChanID.
+--
+--        With the help of rWANStatsRemLANID and rWANStatsRemLANName,
+--        it is possible to find out which Remote LAN is actually
+--        using this WAN link.
+--
+--
+-- 6.   The WAN Summation Group
+--        This group defines a set of  scalars  reflecting  the
+--        statistics  summation of all the WAN link statistics on
+--        the system since the system last reset.
+--
+--
+-- 7.   The Remote LAN group
+--        This group is indexed by an integer between 0 and 1000 which
+--        corresponds to the Remote LAN ID, where 0 is the Default Remote
+--        LAN configuration.
+--
+--        A Remote LAN can be created if the Manager sends  out
+--        a  SET request with rRemLANStatus set to 'createAndGo',
+--        and the rRemLANSerialNumber(if using SL/ML).
+--
+--        A Remote LAN will be deleted from the system's data-
+--        base  if  the  rRemLANStatus attribute  is  SET  to
+--        'destroy' and if the Remote LAN  is  currently  inac-
+--        tive.  If  the Remote LAN is active a BAD_VALUE_ERROR
+--        will be returned to the Manager.
+--
+--        The default Remote LAN can only be modified.
+--
+--        A total of 1000 Remote LANs can be configured or moni-
+--        tored through SNMP SETs and GETs.
+--
+--        The rlanDestAddrTable contains the phone numbers, CLIDS,
+--        channel groups and dial prefixes associated with the Remote LAN.
+-- 
+--        The rlanAddressPrefixConfigTable contains the dial prefixes 
+--        available to be assigned to the Remote LAN. A dial prefix can be
+--        created if the Manager sends out a SET request with rAddrPrefixStatus
+--        set to 'createAndGo' and a valid rAddrPrefixName.
+-- 
+--        Also given in this group are all the  filtering statistics
+--        associated with the Remote LANs.
+--
+--
+-- 8.   The Local LAN group.
+--        This group defines the  configuration  parameters  of the  Local LAN 
+--        such as the type of connector used by the Local LAN ( AUI or P2 
+--        backplane) and its Administrative State. You have to be careful
+--        when configuring the Local LAN through SNMP. If the LAN is disabled 
+--        by a community on the Local LAN, then the community will no longer be
+--        able to talk to the system until the Local LAN is  re-enabled by the
+--        console or another community defined on the system.  LAN Protocol
+--        Filtering/Forwarding is defined here.  This enables the system to filter
+--        or forward specific LAN protocols to and from the Local LAN.
+--
+--        It also defines all the statistics given by the LAN contoller chip.
+--
+--
+-- 9.   The Local LAN Filter group.
+--        This group gives  filtering  statistical  information
+--        for the LAN port.
+--
+--
+-- 10.  The Filter Configuration group.
+--        This group defines the configeration parameters of the filters such as 
+--        the aging time of Local and  Remote MAC addresses and if the system 
+--        should age out MAC addresses or not.
+--
+--
+-- 11.  The MAC Filter group
+--        This group is roughly based on the dot1dStatic  group defined  in
+--        RFC1286. It defines a table that could possibly go up to 4000 entries
+--        deep and it is indexed by a MAC address. It contains information on
+--        the MAC address type (static, dynamic  or  blocked)  and  its
+--        Home Port.
+--
+--        It is possible to create a MAC address in the table by adding a row
+--        to the table.
+--
+--        NOTE:  Because Dynamic addresses are subject to  age out and the table
+--               can be quite big, it is recommended that if the Manager wants
+--               to  traverse the table  with GET_NEXTs, that he does it with 
+--               GET-NEXTs on all the attributes in this group.
+--
+-- 12.  The TCP/IP group
+--        This group lets the communities configure the subnet mask, 
+--        the network accessibility, the default gateway and the IP address 
+--        for the system.
+--
+--        The Telnet group allows you to set security measures by configuring
+--        the telnet access, IP address and Subnet Mask.
+--
+--        It is possible to lose contact with the system if the above mentioned 
+--        groups are misconfigured. Be careful when setting these attributes.
+
+--       The FTP group allows you to configure and initiate file transfers 
+--       involving code, database or audit records.
+--
+-- 13.  The Blacklist group
+--        This group contains a table that can be 64 entries deep. 
+--        The table is indexed by an integer and contains the CLIDs (calling 
+--        line IDs) that were black-listed by the system. Blacklisted CLIDs
+--        can be created by sending a rBlacklistCLID and the rBlacklistStatus 
+--        to 'createAndGo'. 
+-- 
+--        To delete a Blacklist entry, set the rBlacklistStatus to 'destroy'.
+--
+--
+-- 14.  The Protocol group
+--        This group contains a table indexed by a Network Address 
+--        (IPAddress). All the entries define a triggering mechanism to make 
+--        outgoing calls to Remote LANs based on Ip addresses. An entry can be
+--        created by sending a rProtocolMask, a valid rProtocolRemLANID and the 
+--        rProtocolStatus set to 'createAndGo'. 
+--
+--        To delete an entry, set the rProtocolStatus to 'destroy'. 
+--
+--        The table can go up to 510 entries deep.
+--
+--
+-- 15.  The Pri Port group
+--        This group will allow configuration and give statistical information
+--        for the defined  ports on a PRI card. The switch type for the
+--        PRI cards is configured in this group.
+--
+--        The  group  defines  a table, indexed by card number relative to the 
+--        P2  backplane  and the port interface on the card.
+--
+--        The port cannot be created or deleted. It can modified, but only if
+--        the card type is of type PRI. 
+--
+--
+-- 16.  The IPX group
+--        This group allows you to configure the Watchdog spoofing
+--        and the timer on a system-wide basis. SAP learning can be
+--        controlled by this group although the system has to  be disabled
+--        (no bridging and no active calls) to enable SAP learning.
+--        Learning can be enable with two options:
+--          saving the static SAPs already learnt or deleting them.
+--
+-- 17.  The SAP Group
+--        The rlanSAPTable contains the IPX Service Advertising Protocol table
+--        entries and all the information that is included in the SAP frames.
+--
+--        During SAP learning, the user can delete or modify SAP entries in
+--        the SAP table. This includes deleting entries or changing them from
+--        static to dynamic. 
+--
+--        Creating entries is possible if the network that this SAP resides on
+--        is already in the RIP table. All read-write attributes and the
+--        rSAPStatus set to 'createAndGo' must be sent in a create. 
+--
+--        To delete an entry, set the rSAPStatus to 'destroy'.
+--
+--        These entries are indexed by SAPServiceType and SAPServerName.
+--
+--        The rlanSAPGroupTable contains a list of sap groups available to 
+--        assign to the various saps. This table is indexed numerically. 
+--        The first index, being 1 corresponds to the ALL sap group which cannot
+--        be modified or deleted. The second index corresponds to the default  
+--        sap group which also cannot be modified or deleted.
+--
+--        To create a sap group, send a SET request with a valid rSAPGroupName 
+--        and the rSAPGroupStatus attribute set to 'createAndGo'.
+--
+--        If a SET request is received with the attribute rSAPGroupStatus
+--        having the value of 'destroy', the sap group will be deleted 
+--        from the sytem's database, only if this group is not currently
+--        assigned to a Remote Lan. If so, BAD_VALUE_ERROR will be returned to 
+--        the Manager.
+--
+--
+-- 18.  The RIP Group
+--        This table contains read-only information from the IPX Routing
+--        Information Protocol frames received from the Local Lan.
+--
+--
+-- 19. The SnmpGroup 
+--       This group contain tables to allow configuration of communities, trap 
+--       communities, trap profiles and mib views.
+--
+--       The rlanSnmpSetStatus attribute gives more information as to why 
+--       the last set attempt failed.
+--
+--       The rlanSnmpCommunityTable allows configuration of Snmp Communites 
+--       and to set the corresponding view.
+--
+--       To create an Snmp Community, send a SET request with a valid 
+--       rSnmpCommunityName and rSnmpCommunityRowStatus set to 'createAndGo'.
+--       The view will be defaulted to the default view unless specified.
+--  
+--       To delete an Snmp Community, set the rSnmpCommunityRowStatus to 
+--       'destroy'.
+--
+--       The rlanSnmpTrapCommunityTable allows configuration of Snmp Trap 
+--       Communities.
+--
+--       To create an Snmp Trap Community, send a SET request with a valid 
+--       rSnmpTrapCommunityName, a valid rSnmpTrapIP and rSnmpTrapStatus set 
+--       to 'createAndGo'.
+--  
+--       To delete an Snmp Trap Community, set the rSnmpTrapStatus to 'destroy'.
+--       
+--       The rlanSnmpViewTable allows configuration of Snmp Mib Views entries.
+--       Two available preconfigured views are the ALL and Default views.
+--       These two views are not modifiable and cannot be deleted.
+--       This table is indexed by integers.
+--
+--       To create an Snmp Mib View, send a SET request with a valid 
+--       rSnmpViewName, and rSnmpViewNameStatus set to 'createAndGo'.
+--       The new View's subtrees are the default subtrees upon creation.
+--  
+--       To delete an Snmp Mib View Community, set the rSnmpViewNameStatus to
+--       'destroy'. A bad value error will be returned if the view is assigned
+--       to a valid Snmp Community. 
+--
+--       The rlanSnmpViewTable allows configuration of Snmp Mib Views subtree 
+--       entries. The preconfigured subtrees for the views, ALL and Default,
+--       are not modifiable and cannot be deleted. This table is indexed by
+--       the corresponding rSnmpViewNameIndex, and the subtree's object 
+--       identifier.
+--
+--       To create an Snmp View Subtree, send a SET request indexed with a
+--       valid rSnmpViewNameIndex and the attribute rSnmpViewStatus set to 
+--       'createAndGo'.
+--  
+--       To delete an Snmp View Subtree, set the rSnmpViewStatus to 'destroy'.
+--
+--
+-- 20. The Audit Group
+--       This group contains configurable information on the maintenance and
+--       ways of triggering audit record transfers.
+--     
+--     
+-- 21. The Flash Group 
+--       This group lists the files stored in Flash memory and gives additional 
+--       information on each listing.
+--
+--
+-- 22. The LAN Protocol ID Group
+--        The rlanLANProtocolIDTable contains a list of protocol IDs available to 
+--        select for filtering/forwarding. This table is indexed numerically. 
+--        The following index are predefined entries:
+--           122 Novell IPX/SPX  8137
+--           123 AppleTalk ARP   80F3
+--           124 AppleTalk       809B
+--           125 Reverse ARP     8035
+--           126 ARP             0806
+--           127 TCP/IP          0800
+--
+--        Indexes 1-121 are reserved for future predefined entry expansion.
+--        Predefined entries cannot be modified or deleted.
+--
+--        Indexes 128-149 are for user defined LAN protocol ID entries.  To create
+--        a LAN protocol ID entry, send a SET request with a valid
+--        rLANProtocolIDName and rLANProtocolID, and the rLANProtocolIDStatus
+--        attribute set to 'createAndGo'.
+--
+--        If a SET request is received with the attribute rSAPGroupStatus
+--        having the value of 'destroy', the sap group will be deleted 
+--        from the sytem's database, only if this group is not currently
+--        assigned to a Remote Lan. If so, BAD_VALUE_ERROR will be returned to 
+--        the Manager.
+
+
+XPRESS-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    enterprises, Counter, Gauge, NetworkAddress, IpAddress, TimeTicks
+ FROM RFC1155-SMI
+    OBJECT-TYPE
+ FROM RFC-1212
+    PhysAddress, DisplayString
+ FROM RFC1213-MIB
+    TRAP-TYPE
+ FROM RFC-1215;
+ 
+
+--
+--    Textual Conventions
+--
+
+-- To manage the creation and deletion of conceptual rows the textual
+-- convention'RowStatus' from RFC 1443 is used and is defined as
+-- follows:
+
+   RowStatus ::= INTEGER
+		 {
+		 active(1),
+		 notInService(2),
+		 notReady(3),
+		 createAndGo(4),
+		 createAndWait(5),
+		 destroy(6)
+		 }
+		 
+-- unless otherwise stated only the states active(1), createAndGo(4) and
+-- destroy(6) are currently supported by the RAC SNMP agent
+-- implementation.                 
+
+
+gandalf                            OBJECT IDENTIFIER ::=  { enterprises 64 }
+gandalf-rlanisdn                   OBJECT IDENTIFIER ::=  { gandalf 9 }
+
+-- groups for XpressWay RLAN and XpressStack products
+
+rlanSystemGroup                    OBJECT IDENTIFIER ::= { gandalf-rlanisdn 1 }
+rlanCardGroup                      OBJECT IDENTIFIER ::= { gandalf-rlanisdn 2 }
+rlanDChanGroup                     OBJECT IDENTIFIER ::= { gandalf-rlanisdn 3 }
+rlanChannelGroup                   OBJECT IDENTIFIER ::= { gandalf-rlanisdn 4 }
+rlanWANStatsGroup                  OBJECT IDENTIFIER ::= { gandalf-rlanisdn 5 }
+rlanWANSummationGroup              OBJECT IDENTIFIER ::= { gandalf-rlanisdn 6 }
+rlanRemLANGroup                    OBJECT IDENTIFIER ::= { gandalf-rlanisdn 7 }
+rlanLocLANGroup                    OBJECT IDENTIFIER ::= { gandalf-rlanisdn 8 }
+rlanLocLANFilterGroup              OBJECT IDENTIFIER ::= { gandalf-rlanisdn 9 }
+rlanFilterCfgGroup                 OBJECT IDENTIFIER ::= { gandalf-rlanisdn 10 }
+rlanMACFilterGroup                 OBJECT IDENTIFIER ::= { gandalf-rlanisdn 11 }
+rlanTCPIPGroup                     OBJECT IDENTIFIER ::= { gandalf-rlanisdn 12 }
+rlanBlacklistGroup                 OBJECT IDENTIFIER ::= { gandalf-rlanisdn 13 }
+rlanProtocolGroup                  OBJECT IDENTIFIER ::= { gandalf-rlanisdn 14 }
+rlanPriPortGroup                   OBJECT IDENTIFIER ::= { gandalf-rlanisdn 15 }
+rlanIPXGroup                       OBJECT IDENTIFIER ::= { gandalf-rlanisdn 16 }
+rlanSAPGroup                       OBJECT IDENTIFIER ::= { gandalf-rlanisdn 17 }
+rlanRIPGroup                       OBJECT IDENTIFIER ::= { gandalf-rlanisdn 18 }
+rlanSnmpGroup                      OBJECT IDENTIFIER ::= { gandalf-rlanisdn 19 }
+rlanAuditGroup                     OBJECT IDENTIFIER ::= { gandalf-rlanisdn 20 }
+rlanFlashGroup                     OBJECT IDENTIFIER ::= { gandalf-rlanisdn 21 }
+rlanLANProtocolIDGroup             OBJECT IDENTIFIER ::= { gandalf-rlanisdn 22 }
+rlanModemGroup                     OBJECT IDENTIFIER ::= { gandalf-rlanisdn 23 }
+rlanPppGroup                       OBJECT IDENTIFIER ::= { gandalf-rlanisdn 24 }
+rlanRemExtGroup                    OBJECT IDENTIFIER ::= { gandalf-rlanisdn 25 }
+rlanTimeOfDayGroup                 OBJECT IDENTIFIER ::= { gandalf-rlanisdn 26 }
+rlanDpnssBchGroup                  OBJECT IDENTIFIER ::= { gandalf-rlanisdn 27 }
+rlanCallRoutingGroup               OBJECT IDENTIFIER ::= { gandalf-rlanisdn 28 }
+rlanSecurityGroup                  OBJECT IDENTIFIER ::= { gandalf-rlanisdn 29 }
+rlanIpRoutingGroup                 OBJECT IDENTIFIER ::= { gandalf-rlanisdn 30 }
+
+--
+-- Definition of the rlanSystemGroup
+--
+
+
+rSysName OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(1..16))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the name allocated to this system."
+     ::= { rlanSystemGroup 1 }
+
+
+rSysAdminState OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 disabled(1),
+		 enabled(2)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Select this option when you want the system to process
+	     new calls. If you disable this option, the system
+	     will not accept or generate new calls, but existing calls will 
+	     remain connected. NOTE: Disable during SAP learning mode.
+	     Disabling or enabling call processing will not affect the LAN."
+     ::= { rlanSystemGroup 2 }
+
+
+--   { rlanSystemGroup 3 } obsoleted
+
+
+rSysTransDelay OBJECT-TYPE
+     SYNTAX  INTEGER (1..400)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the maximum frame age (in tenths of a second)."
+     ::= { rlanSystemGroup 4 }
+
+
+--   { rlanSystemGroup 5 } obsoleted
+
+
+rSysCallTeardown OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 noTeardown(1),
+		 teardown(2)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Select this option when you want the system
+	     to tear down all currently active calls."
+     ::= { rlanSystemGroup 6 }
+
+
+rSysNVRAMDiag OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 failed(1),
+		 passed(2)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you whether the system has passed the NVRAM diagnostics. 
+	     If it failed, the read/write test passed, but at least one of the 
+	     NVRAM objects failed the startup checksum. If
+	     it passed, all the NVRAM objects passed the startup checksum."
+     ::= { rlanSystemGroup 7 }
+
+
+rSysRTCDiag OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 failed(1),
+		 passed(2)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you whether the system's real-time clock
+	     is reliable. If the real-time clock has failed the diagnostics, the 
+	     system is using inaccurate time and date information."
+     ::= { rlanSystemGroup 8 }
+
+
+rSysLANDiag OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 failed(1),
+		 passed(2)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you whether the 82596 LAN controller chip
+	     passed or failed the LAN diagnostics."
+     ::= { rlanSystemGroup 9 }
+
+
+rSysPromRev OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(1..16))
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the revision number of
+	     the boot PROM."
+     ::= { rlanSystemGroup 10 }
+
+
+rSysOpState OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 disabled(1),
+		 enabled(2),
+		 faulty(3)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you whether the system is operational (enabled),
+	     not operational (disabled) or faulty."
+::= { rlanSystemGroup 11 }
+
+
+rSysUpTime OBJECT-TYPE
+     SYNTAX  TimeTicks
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you how long (in hundredths of a
+	     second) the system has been
+	     running since the last reset."
+     ::= { rlanSystemGroup 12 }
+
+
+rSysTotalRAM OBJECT-TYPE
+    SYNTAX   INTEGER
+    ACCESS   read-only
+    STATUS   mandatory
+    DESCRIPTION
+	    "Tells you how much RAM has been allocated to 
+	   the System Controller."
+     ::= { rlanSystemGroup 13 }
+
+
+rSysRSCSlot OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the slot position of the RSC 9000 card
+	    (System Controller) with respect to the P2 backplane."
+     ::= { rlanSystemGroup 14 }
+
+
+rSysCompressionAdminState OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to use data compression."
+     ::= { rlanSystemGroup 15 }
+
+
+rSysCompressionOpState OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2),
+		faulty(3)
+	    }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you whether data compression for the system
+	    is disabled, enabled, or faulty."
+     ::= { rlanSystemGroup 16 }
+
+
+rSysCLIDSecurity OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to use
+	    CLID security."
+     ::= { rlanSystemGroup 17 }
+
+
+rSysCLIDEnforced OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to
+	    accept only incoming calls with a CLID."
+     ::= { rlanSystemGroup 18 }
+
+
+rSysIncomingMinBearer OBJECT-TYPE
+    SYNTAX  INTEGER {
+		kbps64Unrestrict(1),
+		kbps56Dig(2),
+		audio3100Hz(3),
+		speech(4)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select the minimum bearer capability allowed during an
+	    incoming call: 64 Kbps Unrestricted, 56 Kbps Digital, 3100 Hz Audio, or Speech."
+    ::= { rlanSystemGroup 19 }
+
+
+rSysRLANLearningAdminState OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to learn
+	    remote LANs that use the Gandalf proprietary link protocol
+	    and configure them in the database. The system will not learn
+	    remote LANs that use PPP as their WAN protocol. Any LANs
+	    calling in while this attribute is enabled will be learned
+	    and named with Learnt_lanx, where x is the index into the
+	    remote LAN list. Most of the information will be taken
+	    from a default remote LAN set up in the database.
+	    NOTE: Security is at a minimum when this option is enabled."
+    ::= { rlanSystemGroup 20 }
+
+
+rSysDateAndTime OBJECT-TYPE
+    SYNTAX  OCTET STRING (SIZE(11))
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Enter the current date and time, using the format specified in RFC 1443."
+    ::= { rlanSystemGroup 21 }
+
+
+rSysReset OBJECT-TYPE
+    SYNTAX  INTEGER {
+		noReset(1),
+		hardReset(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select hardReset when you want the System Controller to reset."
+::= { rlanSystemGroup 22 }
+
+
+rSysPassword OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..8))
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Enter the system password for the system's embedded console."
+    ::= { rlanSystemGroup 23 }
+ 
+rSysHubType OBJECT-TYPE
+    SYNTAX  INTEGER {
+		xpressstack(24),
+		hub48(48),
+		hub132(132)
+	    }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the hub type for this system installation."
+    ::= { rlanSystemGroup 24 }
+  
+ 
+rSysRscSoftwareRev OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the software revision for the
+	    System Controller."
+    ::= { rlanSystemGroup 25 }
+  
+ 
+rSysRscHardwareRev OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the hardware revision for the
+	    System Controller."
+    ::= { rlanSystemGroup 26 }
+  
+ 
+rSysCompressionSoftwareRev OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the software revision for the
+	    System-Controller compression card."
+    ::= { rlanSystemGroup 27 }
+  
+ 
+rSysCompressionHardwareRev OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the hardware revision for the
+	    System-Controller compression card."
+    ::= { rlanSystemGroup 28 }
+ 
+ 
+rSysCompressionPromRev OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(1..16))
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the revision number of the boot PROM for
+	     the System-Controller compression card."
+     ::= { rlanSystemGroup 29 }
+ 
+ 
+rSysLongCallThreshold OBJECT-TYPE
+     SYNTAX  INTEGER (120..86340)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the threshold an active call must exceed (120 - 86340 seconds) 
+	     before the system generates a potential trap and event alarm.
+	     The range is from 2 mins to 23hrs 59 mins. The setting is in seconds 
+	     so they are in increments of 60."
+     DEFVAL { 1800 }
+     ::= { rlanSystemGroup 30 }
+ 
+ 
+rSysLongCallEvents OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to generate alarms to the event log
+	    when a call to a remote LAN exceeds the call threshold 
+	    you've set (rSysLongCallThreshold)."
+    ::= { rlanSystemGroup 31 }
+
+rSysP1BckPlSize OBJECT-TYPE
+    SYNTAX  INTEGER (2..5)
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+            "Tells you the size of the P1 backplane that the system is
+            attached to."
+    ::= { rlanSystemGroup 32 }
+
+rSysRipForwarding OBJECT-TYPE
+    SYNTAX  INTEGER {
+                disabled(1),
+                enabled(2)
+            }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "Select this option when you want the system to forward the rips
+            learned from its active remote LANs that are doing PPP IPCP.
+            These rips will be forwarded onto the local LAN when enabled."
+    ::= { rlanSystemGroup 33 }
+
+rSysOverDOSBS OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 disabled(1),
+		 enabled(2)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Select this option when you want the system to override the DOSBS
+	     (Data Over Speech Bearer Services), enabled at IO card ports."
+     ::= { rlanSystemGroup 34 }
+
+
+rSysARPProxy OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to answer
+	    ARP request on behalf of a remote address configuered on 
+	    the protocol list table."
+     ::= { rlanSystemGroup 35 }
+
+
+rSysIdByCLID OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to identify
+       a caller from its Calling Line ID (CLID) before the call
+       is answered.  This is useful when the remote is to be
+       called back, so the system will reject the call without
+       the caller being charged for the call."
+     ::= { rlanSystemGroup 36 }
+
+
+rSysDialBackHoldoff OBJECT-TYPE
+    SYNTAX  INTEGER (0..30)
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+       "Time delay the system will observe between the time it determines
+       a dialback call is to be placed and the actual outgoing call
+       request.  This allows the remote to turn around and be prepared
+       to receive the call back."
+     ::= { rlanSystemGroup 37 }
+
+
+rSysFailedCallRetryHoldoff OBJECT-TYPE
+    SYNTAX  INTEGER (0..120)
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+       "Period of time after a failed outgoing call attempt the system will 
+       ignore request to place a call to the same remote.  In Japan, 
+       this is used to meet regulatory approvals where no more than 2 
+       failed calls can be placed in a 3 minute time span.  Can also 
+       be used with dialback to guarantee that the system will not retry 
+       an outgoing call if the remote is due to call back.  If a switch 
+       type is changed to Japanese, then this value will be changed to 
+       61 seconds if it set to a lower value.  When a Japanese switch is
+       defined, the minimum acceptable value is 61 seconds."
+     ::= { rlanSystemGroup 38 }
+
+
+rSysCLIDBlacklistAfterAttempts OBJECT-TYPE
+    SYNTAX  INTEGER (0..9)
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+       "The number of times that a CLID will be allowed to
+        fail until it is blacklisted. The default is one,
+	that is, the first time that a CLID fails, it will
+        be blacklisted. If set to 0, this feature is disabled."
+     ::= { rlanSystemGroup 39 }
+
+--
+-- Definition of the rlanCardGroup
+--
+
+rlanCardTable OBJECT-TYPE
+    SYNTAX  SEQUENCE OF RlanCardEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    DESCRIPTION
+	    "Lets you view and manage how the
+	    system configures individual cards."
+    ::= { rlanCardGroup 1 }
+
+rlanCardEntry OBJECT-TYPE
+    SYNTAX  RlanCardEntry
+    ACCESS  not-accessible
+    STATUS  mandatory
+    INDEX   { rCardID }
+    ::= { rlanCardTable 1 }
+
+RlanCardEntry ::=
+    SEQUENCE {
+	rCardID          INTEGER,
+	rCardType        INTEGER,
+	rCardAdmst       INTEGER,
+	rCardStatus      INTEGER,
+	rCardDiag        INTEGER,
+	rCardOpState     INTEGER,
+	rCardSWRev       DisplayString,
+	rCardHWRev       DisplayString,
+	rCardTotalRAM    INTEGER,
+	rCardBRISwitch   INTEGER,
+	rCardBootProm    DisplayString,
+	rCardReset       INTEGER,
+	rCardTearDown    INTEGER,
+	rCardRowStatus   RowStatus,
+	rCardPriActivate INTEGER
+    }
+
+
+rCardID OBJECT-TYPE
+    SYNTAX  INTEGER (1..10)
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the position of a card (1-10) within the hub with respect to
+	    the P2 backplane."
+    ::= { rlanCardEntry 1 }
+
+
+rCardType OBJECT-TYPE
+    SYNTAX  INTEGER {
+                mrm9430 (36),
+		vrm9630 (40),
+		bri9308 (148),
+		xsm9516RS232V11 (152),
+		xsm9516RS232V35 (156),
+		pri9360DB15 (180),
+		pri9346DB15 (184),
+	 	pri9346eDB15(188),
+		pri9330BNC (192),
+		pri9330DB15 (196),
+		pri9323DB15 (200),
+	 	pri9360eDB15(204),
+		briU9308 (208)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select the card type for this particular card: mrm9430, bri9308,
+	    xsm9516RS232V11, xsm9516RS232V35, pri9360DB15, pri9346DB15, 
+	    pri9330BNC, pri9330DB15, pri9323DB15, briU9308."
+    ::= { rlanCardEntry 2 }
+
+
+
+rCardAdmst OBJECT-TYPE
+    SYNTAX  INTEGER {
+		disabled(1),
+		enabled(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to accept and
+             generate new calls on a card. If you disable this option, 
+             existing calls on the card will remain connected, but the system
+	     will not accept or generate new calls on the card.
+	    DEFAULT = selected"
+    DEFVAL { enabled }        
+    ::= { rlanCardEntry 3 }
+
+
+rCardStatus OBJECT-TYPE
+    SYNTAX  INTEGER {
+		offline(1),
+		online(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Specify whether a card is online or offline.
+	    NOTE: If a card is ONLINE and you set it to OFFLINE, all
+	    calls on the card will be torn down.
+	    DEFAULT = online"
+  DEFVAL { online }
+    ::= { rlanCardEntry 4 }
+
+
+rCardDiag OBJECT-TYPE
+    SYNTAX  INTEGER {
+		failed(1),
+		passed(2)
+	    }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you whether this card has passed or failed diagnostics."
+    ::= { rlanCardEntry 5 }
+
+
+rCardOpState OBJECT-TYPE
+    SYNTAX  INTEGER {
+		cardOffline(1),
+		cardOnline(2),
+		cardGone(3),
+		cardFaulty(4),
+		cardDetected(5),
+		cardWaitDownReq(6),
+		cardDownloading(7),
+		cardWaitDownAck(8),
+		cardWaitOpCode(9),
+		cardMismatch(10),
+		cardEmpty(11),
+		cardRejected(12)
+	    }
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the operational state of a card, which can be one of:
+
+	      OFFLINE -  you've pressed the OFFLINE button on the card
+			 or you've set the status of the card (rCardStatus)
+			 to OFFLINE.
+	      ONLINE  -  the card is functioning.
+	      GONE    -  the card is not in its slot, but the slot is still
+                         configured.
+	      FAULTY  -  the link to the card has been lost, or the card is defective.
+	      DETECTED - the card has been detected, but its link to
+		         the System Controller has not yet been established.
+	      WAITDOWNREQ - the System Controller is waiting for a Download Request to 
+                            come from the card.
+	      DOWNLOADING - the System Controller is downloading the op code to the card.
+	      WAITDOWNACK - the download has been completed, and the System Controller is
+                            now waiting for an acknowledgement from the card.
+	      WAITOPCODE  - the card is currently starting up.
+	      MISMATCH    - the card does not match the definition for it that is stored
+                            in the database.
+	     CARDEMPTY    - the card has been removed from the slot, which is no longer
+                            configured.
+	     CARDREJECTED - the card has been rejected because it caused the number of 
+                            channels to exceed the maximum allowed."
+    ::= { rlanCardEntry 6 }
+
+
+rCardSWRev OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the software revision for the card."
+    ::= { rlanCardEntry 7 }
+
+
+rCardHWRev OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    " Tells you the hardware revision for the card."
+    ::= { rlanCardEntry 8 }
+
+
+rCardTotalRAM OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how much RAM (in bytes) has been allocated to the card."
+    ::= { rlanCardEntry 9 }
+
+
+rCardBRISwitch OBJECT-TYPE
+    SYNTAX  INTEGER  {
+		ni1(1),
+		nt(2),
+		attPointToPoint(3),
+		attMultiPoint(4),
+		net3(5),
+		ins64(6),
+		other(7)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "If this is a BRI9308 card, select the BRI switch type you want it to use:
+	    ni1, nt, attPointToPoint, attMultiPoint, net3, or other.
+	    If you try to select a BRI switch type for card types other than BRI,
+            you'll see the following error message: noSuchName.
+	    DEFAULT = ni 1"
+    DEFVAL  { ni1 }
+    ::= { rlanCardEntry 10 }
+ 
+ 
+rCardBootProm OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(1..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the software revision id of the boot PROM for this card."
+    ::= { rlanCardEntry 11 }
+
+
+rCardReset OBJECT-TYPE
+    SYNTAX  INTEGER  {
+		noReset(1),
+		hardReset(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select hardReset to reset the card.
+	    NOTE: The card must be offline to be reset.
+	     DEFAULT = noReset"
+    DEFVAL  { noReset }
+    ::= { rlanCardEntry 12 }
+
+
+rCardTearDown OBJECT-TYPE
+    SYNTAX  INTEGER  {
+		noTearDown(1),
+		tearDown(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Select this option when you want the system to disconnect
+	    all active calls on the card.
+	     DEFAULT = noTear Down"
+    DEFVAL  { noTearDown }
+    ::= { rlanCardEntry 13 }
+
+
+rCardRowStatus OBJECT-TYPE
+    SYNTAX  RowStatus
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "The current status of this entry. If the row status is
+	    set to destroy(6), the card will be removed from the 
+	    database only if the card is offline (see the rCardStatus 
+	    attribute).  If the card is not OFFLINE, a BAD_VALUE_ERROR 
+	    will be returned to the Manager."
+    ::= { rlanCardEntry 14 }
+
+rCardPriActivate OBJECT-TYPE
+    SYNTAX  INTEGER  {
+	       noChangesPending(0),
+               activate(1),
+	       changesPending(2)
+	    }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+	    "Setting this object to 1 will activate the
+	     changes of a PRI card. A read from this object
+	     will return a 0 for no action needed, or a 2 for
+	     changes pending. 0 and 2 cannot be set."
+    ::= { rlanCardEntry 15 }
+
+
+-- End Of rlanCardGroup
+--
+--
+-- Definition of rlanDChanGroup
+--
+
+rlanDChanStatsTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanDChanStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     statistics specific to individual D Channels. The
+	     port ID is the D-channel ID. "
+     ::= { rlanDChanGroup 1 }
+
+rlanDChanStatsEntry OBJECT-TYPE
+     SYNTAX  RlanDChanStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rDChanCardID, rDChanPortID }
+     ::= { rlanDChanStatsTable 1 }
+
+RlanDChanStatsEntry   ::=
+     SEQUENCE {
+	 rDChanCardID              INTEGER,
+	 rDChanPortID              INTEGER,
+	 rDChanState               INTEGER,
+	 rDChanRxFrames            Counter,
+	 rDChanRxCRCErrs           Counter,
+	 rDChanRxOverErrs          Counter,
+	 rDChanRxOverflows         Counter,
+	 rDChanRxAborts            Counter,
+	 rDChanRxCalls             Counter,
+	 rDChanTxFrames            Counter,
+	 rDChanTxUnderErrs         Counter,
+	 rDChanTxCalls             Counter,
+	 rDChanLostDSLs            Counter,
+	 rDChanColls               Counter,
+	 rDChanFrameSlips          Counter,
+	 rDChanLinkFaults          Counter
+     }
+
+
+rDChanCardID OBJECT-TYPE
+     SYNTAX  INTEGER (1..10)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the position of this card (from 1 to 10)
+	     within the hub with respect to the P2 backplane."
+     ::= { rlanDChanStatsEntry 1 }
+
+
+rDChanPortID OBJECT-TYPE
+     SYNTAX  INTEGER (1..8)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the Port ID of this D Channel."
+::= { rlanDChanStatsEntry 2 }
+
+
+rDChanState OBJECT-TYPE
+    SYNTAX   INTEGER {
+		 linkDown(1),
+		 linkUp(2),
+		 linkFaulty(3),
+		 outOfService1(4),
+		 outOfService2(5),
+		 outOfService3(6),
+		 outOfService4(7),
+		 outOfService5(8),
+		 modemNotInstalled(9)
+	     }
+    ACCESS   read-only
+    STATUS   mandatory
+    DESCRIPTION
+	    "Tells you  the administrative status of the Channel 
+	    or Modem on this I/O card."
+    ::= { rlanDChanStatsEntry 3 }
+
+
+rDChanRxFrames OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you  how many LAPD frames have been received on
+	    this D Channel."
+    ::= { rlanDChanStatsEntry 4 }
+
+
+rDChanRxCRCErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many LAPD frames with CRC errors have been
+             received on this D Channel."
+    ::= { rlanDChanStatsEntry 5 }
+
+
+rDChanRxOverErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many frames have been received on this
+	     D Channel but discarded because there was not enough memory
+             to store them."
+    ::= { rlanDChanStatsEntry 6 }
+
+
+rDChanRxOverflows OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the how many LAPD frames with
+	    overflow errors have been received on this D Channel."
+    ::= { rlanDChanStatsEntry 7 }
+
+
+rDChanRxAborts OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many  LAPD frames have been received on
+	    this D Channel."
+    ::= { rlanDChanStatsEntry 8 }
+
+
+rDChanRxCalls OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you  how many calls have been received on this
+	     D Channel."
+    ::= { rlanDChanStatsEntry 9 }
+
+
+rDChanTxFrames OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the how many LAPD frames have been transmitted on
+	    this D Channel."
+    ::= { rlanDChanStatsEntry 10 }
+
+rDChanTxUnderErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many LAPD frames with underrun errors have been
+             transmitted on this D Channel."
+    ::= { rlanDChanStatsEntry 11 }
+
+
+rDChanTxCalls OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the how many calls have been transmitted on this
+	    D Channel."
+    ::= { rlanDChanStatsEntry 12 }
+
+
+rDChanLostDSLs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many DSL (digital subscriber loop link) losses
+	    have occurred on this D Channel (i.e., how many ISDN
+	    connections have been dropped)."
+    ::= { rlanDChanStatsEntry 13 }
+
+
+rDChanColls OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many LAPD frames have collided on this D Channel."
+    ::= { rlanDChanStatsEntry 14 }
+
+
+rDChanFrameSlips OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many LAPD frames have slipped on
+	    this D Channel."
+    ::= { rlanDChanStatsEntry 15 }
+
+
+rDChanLinkFaults OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many link faults (timeouts) have occurred on
+             this D Channel."
+    ::= { rlanDChanStatsEntry 16 }
+
+
+--     Basic Rate ISDN D-channel Configuration Table
+
+rlanDChanConfigTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanDChanConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+             "This table provides a management view of the system
+             configuration specific to individual D-channels. The
+             port ID is nothing else than the D-channel ID. "
+     ::= { rlanDChanGroup 2 }
+ 
+rlanDChanConfigEntry OBJECT-TYPE
+     SYNTAX  RlanDChanConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rDChanCardID, rDChanPortID }
+     ::= { rlanDChanConfigTable 1 }
+ 
+RlanDChanConfigEntry   ::=
+     SEQUENCE {
+         rDChanStatus          INTEGER,
+         rDChanFaultThreshold  INTEGER,
+	 rDChanDOSBS	       INTEGER,
+	 rDChanBriNetSync      INTEGER
+     }
+
+rDChanStatus OBJECT-TYPE
+    SYNTAX  INTEGER {
+                offline(1),
+                online(2)
+            }
+    ACCESS  read-write
+    STATUS  mandatory
+    DESCRIPTION
+            "Specify whether a port should be put OFFLINE
+            or ONLINE. Reading this object always returns online(2)
+            regardless of the card's current operational state.
+ 
+            If the port is ONLINE and the attribute is set OFFLINE,
+            all calls on this port will be torn down and the port will
+            be put in the OFFLINE state.
+ 
+            To set a port  back to ONLINE, select ONLINE from the list of options.
+            DEFAULT = online"
+    DEFVAL { online }
+    ::= { rlanDChanConfigEntry 1 }
+ 
+ 
+rDChanFaultThreshold OBJECT-TYPE
+     SYNTAX  INTEGER (0..10000)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "Enter the threshold (1-10000 seconds) that the number of port 
+             faults must exceed before the port is taken offline and a potential 
+             trap and event alarm is generated.  A value of zero disables this function.
+             DEFAULT = 0"
+     DEFVAL { 0 }
+     ::= { rlanDChanConfigEntry 2 }
+
+rDChanDOSBS OBJECT-TYPE
+     SYNTAX  INTEGER {
+               disabled(1),
+               enabled(2)
+             }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "Select this option to enable digital over speech bearer for BRI D-channels."
+      DEFVAL  { disabled }
+     ::= { rlanDChanConfigEntry 3 }
+  
+
+rDChanBriNetSync OBJECT-TYPE
+     SYNTAX  INTEGER {
+               primary(1),
+               secondary(2),
+	       none(3)
+             }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "Select whether to source the system clock 
+	      from this network connection."
+      DEFVAL  { primary }
+     ::= { rlanDChanConfigEntry 4 }
+
+
+-- End of rDChanGroup
+--
+
+
+--
+-- Definitions of rlanChannelGroup
+--
+
+--
+--   { rlanChannelGroup 1 } obsoleted
+--
+
+--
+--     Generic Channel Management Configuration Table
+--     
+
+rlanChannelConfigTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanChannelConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     system configuration generic parameters specific
+	     to individual data-bearing channels (i.e., ISDN B Channels and XSM sync
+	     channels, but NOT ISDN D Channels)."
+     ::= { rlanChannelGroup 2 }
+
+
+rlanChannelConfigEntry OBJECT-TYPE
+     SYNTAX  RlanChannelConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanChannelConfigTable 1 }
+
+
+RlanChannelConfigEntry ::=
+     SEQUENCE {
+	 rChanCardID          INTEGER,
+	 rChanPortID          INTEGER,
+	 rChanID              INTEGER,
+	 rChanOpMode          INTEGER,
+	 rChanChannelGroup    INTEGER,
+	 rChanHuntGroup       INTEGER,
+	 rChanOtherChan       INTEGER
+     }
+
+
+rChanCardID OBJECT-TYPE
+     SYNTAX  INTEGER (1..10)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the  position of this card within the hub with respect
+	     to the P2 backplane."
+     ::= { rlanChannelConfigEntry 1 }
+
+
+rChanPortID OBJECT-TYPE
+     SYNTAX  INTEGER (1..16)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you which port this channel
+	     belongs to on this specific card."
+     ::= { rlanChannelConfigEntry 2 }
+
+
+rChanID OBJECT-TYPE
+     SYNTAX  INTEGER (1..31)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the channel ID within the port."
+     ::= { rlanChannelConfigEntry 3 }
+
+
+rChanOpMode OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 disabled(1),
+		 answerCallsOnly(2),
+		 answerAndOrignateCalls(3),
+		 originateCallsOnly(4),
+		 leased(5),
+                 dropAndInsert(6),
+                 dropAndInsertRobbedBit(7)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Select the mode of operation for this channel,
+	      which can be one of: Disabled, AnswerCallsOnly;
+	      AnswerAndOriginateCalls; OriginateCallsOnly,
+	      Leased (PRI port only).
+
+	     If this channel belongs to a BRI port (but not a PRI port),
+	     it will set the other B Channel on the BRI port as well,
+	     even if this attribute is set for a unique B Channel.
+
+	     A B Channel that belongs to a BRI port supports
+	     only the first four values. A badValue error will
+	     be returned if a SET request with a value of 'leased' is
+	     received on a B Channel that belongs to a BRI port.
+
+	     A B Channel that belongs to a PRI port supports all values
+	     from 1 to 5.
+             A B Channel that belongs to a card of type pri9360DB15 or
+	     pri9346DB15 supports all values. 
+	     NOTE: A leased PRI will support only a disabled or
+	     leased mode.
+
+	     All values from 1 to 5 are supported on XSM channels.
+
+DEFAULT = AnswerAndOriginateCalls"
+     DEFVAL {answerAndOrignateCalls }           
+     ::= { rlanChannelConfigEntry 4 }
+
+
+rChanChannelGroup OBJECT-TYPE
+     SYNTAX  INTEGER (1..65)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the index for the Channel group
+	     this channel belongs to. Setting this value on any
+	     channel updates all channels that belong to the
+	     same port.
+	     DEFAULT = 1"
+     DEFVAL { 1 }
+     ::= { rlanChannelConfigEntry 5 }
+
+rChanHuntGroup OBJECT-TYPE
+     SYNTAX  INTEGER (1..16)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "Enter the index for the Hunt group this channel
+             belongs to. Setting this value on any channel
+             updates all channels that belong to the same
+             port.
+             DEFAULT = 1"
+     DEFVAL { 1 }
+     ::= { rlanChannelConfigEntry 6 }
+
+rChanOtherChan OBJECT-TYPE
+     SYNTAX  INTEGER (0..256)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+             "Tells you the corresponding channel that is used if a 
+              resource module connection is up. If this is indexed 
+	      by a Resource Module it will return the ISDN channel 
+	      used or the Resource Module used if this is a BRI or 
+	      PRI/DUAL Pri.
+              Note: A return of 0 means that any active call does not 
+                    include a resource module. Also, there is the 
+		    possiblility of 64 channels on a card, therefore 
+		    to find the corresponding channel on numbers 
+		    returned that are greater than 64, use the 
+		    following logic:
+                    channel is on card X / 64 and is channel X mod 64."
+     ::= { rlanChannelConfigEntry 7 }
+ 
+
+--
+--
+--     Basic Rate ISDN B-Channel Configuration Table
+--
+
+rlanBriChanConfigTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanBriChanConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     system configuration generic parameters specific
+	     to Basic Rate ISDN B Channels."
+     ::= { rlanChannelGroup 3 }
+
+
+rlanBriChanConfigEntry OBJECT-TYPE
+     SYNTAX  RlanBriChanConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanBriChanConfigTable 1 }
+
+
+RlanBriChanConfigEntry   ::=
+     SEQUENCE {
+	 rBChanPhoneNum        DisplayString,
+	 rBChanSPID            DisplayString
+     }
+
+
+rBChanPhoneNum OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(0..16))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the telephone number that this B Channel responds to."
+     ::= { rlanBriChanConfigEntry 1 }
+
+
+rBChanSPID OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(0..20))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the service-profile ID that the Central Office
+	     is providing for the B Channel."
+     ::= { rlanBriChanConfigEntry 2 }
+     
+--
+
+
+--
+--      Serial Channel Configuration Table
+--
+
+rlanSerialChanConfigTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanSerialChanConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     system configuration parameters specific
+	     to serial channels."
+     ::= { rlanChannelGroup 4 }
+
+
+rlanSerialChanConfigEntry OBJECT-TYPE
+     SYNTAX  RlanSerialChanConfigEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanSerialChanConfigTable 1 }
+
+
+RlanSerialChanConfigEntry   ::=
+     SEQUENCE {
+	 rChanCallCtrl        INTEGER,
+	 rChanHoldOff         INTEGER,
+	 rChanCallSetupTO     INTEGER
+     }
+
+
+rChanCallCtrl OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 controlSignal(1),
+		 v25bis(2)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Select the call-setup/teardown signalling to be used with
+              the attached device, which can be one of:
+	       controlSignal or v25bis.
+              If rChanOpMode is set to 'leased', this option is forced to
+	      controlSignal (setting it to any other value will generate 
+              a bad value error).
+	     DEFAULT =  v25bis" 
+     DEFVAL { v25bis }        
+     ::= { rlanSerialChanConfigEntry 1 }
+
+
+rChanHoldOff OBJECT-TYPE
+     SYNTAX  INTEGER (0..30)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the time (in seconds) between a disconnect and the 
+              channel's availability to support an outbound call.
+	     DEFAULT = 10"
+     DEFVAL { 10 }        
+     ::= { rlanSerialChanConfigEntry 2 }
+
+
+rChanCallSetupTO OBJECT-TYPE
+     SYNTAX  INTEGER (2..120)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Enter the time (in seconds) for completing call setup that the 
+              system allows before timing out.
+	     DEFAULT = 30."
+     DEFVAL { 30 }        
+     ::= { rlanSerialChanConfigEntry 3 }
+     
+--
+
+
+--
+--         Channel Statistics Table
+--
+
+
+rlanSyncChanStatsTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanSyncChanStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     generic statistics for individual, synchronous, data bearing 
+	     channels (e.g., PRI, BRI and XSM channels)."
+     ::= { rlanChannelGroup 5 }
+
+
+rlanSyncChanStatsEntry OBJECT-TYPE
+     SYNTAX  RlanSyncChanStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanSyncChanStatsTable 1 }
+
+
+RlanSyncChanStatsEntry ::=
+     SEQUENCE {
+	 rSyncChanWANStatsIndex   INTEGER,
+	 rSyncChanLinkState       INTEGER,
+	 rSyncChanRxFrames        Counter,
+	 rSyncChanRxOctets        Counter,
+	 rSyncChanRxFrameErrs     Counter,
+	 rSyncChanRxCRCErrs       Counter,
+	 rSyncChanRxOverErrs      Counter,
+	 rSyncChanRxAborts        Counter,
+	 rSyncChanRxShortFrames   Counter,
+	 rSyncChanRxLongFrames    Counter,
+	 rSyncChanTxFrames        Counter,
+	 rSyncChanTxOctets        Counter,
+	 rSyncChanTxFrameErrs     Counter,
+	 rSyncChanTxUnderErrs     Counter,
+	 rSyncChanTxAborts        Counter,
+	 rSyncChanLinkFaults      Counter,
+	 rSyncChanResourceShorts  Counter,
+	 rSyncChanLastResultCode  INTEGER,
+	 rSyncChanConnectedPhnum  DisplayString,
+	 rSyncChanConnectedName	  DisplayString
+     }
+
+
+rSyncChanWANStatsIndex OBJECT-TYPE
+     SYNTAX  INTEGER  (1..128)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you  the WAN link that's associated with
+	     this channel. If this channel is not currently connected,
+	      you'll see a value of -1."
+     ::= { rlanSyncChanStatsEntry 1 }
+
+
+rSyncChanLinkState OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 linkDown(1),
+		 linkUp(2),
+		 linkFaulty(3),
+		 linkMdm(9),
+		 linkLoading(10),
+ 		 linkLost(11),
+	 	 linkRemoved(12),
+		 linkVoice(13),
+		 linkPbxPassthru(14)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the status of the channel's
+	      connection, which can be one of: linkDown,
+	      LinkUp, or linkFaulty."
+     ::= { rlanSyncChanStatsEntry 2 }
+
+
+rSyncChanRxFrames OBJECT-TYPE
+    SYNTAX   Counter
+    ACCESS   read-only
+    STATUS   mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel has received since
+             the last system reset."
+    ::= { rlanSyncChanStatsEntry 3 }
+
+
+rSyncChanRxOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many octets this channel has received since the 
+             last system reset."
+    ::= { rlanSyncChanStatsEntry 4 }
+
+
+rSyncChanRxFrameErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel has detected but not
+             successfully received for one of the following reasons:
+		1) Rxed with Bad CRC
+		2) Rxed with Overrun errors
+		3) Rxed aborted frames "
+    ::= { rlanSyncChanStatsEntry 5 }
+
+
+rSyncChanRxCRCErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel has
+	    received but discarded because of a CRC mismatch."
+    ::= { rlanSyncChanStatsEntry 6 }
+
+
+rSyncChanRxOverErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel has
+	    received but discarded because there was not enough memory in
+	    the system to store them."
+    ::= { rlanSyncChanStatsEntry 7 }
+
+
+rSyncChanRxAborts OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel has
+	    received but discarded because the frame had been aborted."
+    ::= { rlanSyncChanStatsEntry 8 }
+
+
+rSyncChanRxShortFrames OBJECT-TYPE
+     SYNTAX  Counter
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you how many HDLC frames this channel has 
+	     received that were shorter than 4 bytes in length."
+     ::= { rlanSyncChanStatsEntry 9 }              
+
+
+rSyncChanRxLongFrames OBJECT-TYPE
+     SYNTAX  Counter
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you how many HDLC frames this channel has
+	     received that were longer than 4096 bytes in length."
+     ::= { rlanSyncChanStatsEntry 10 }              
+
+
+rSyncChanTxFrames OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames have been
+	    transmitted on this channel since the last system reset."
+    ::= { rlanSyncChanStatsEntry 11 }
+
+
+rSyncChanTxOctets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you  how many octets have been
+	    transmitted on this channel since the last
+	    system reset."
+    ::= { rlanSyncChanStatsEntry 12 }
+
+
+rSyncChanTxFrameErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel tried to 
+            transmit unsuccessfully since the last system reset for
+            one of the following reasons:
+		1) TXed underrun
+		2) TXed aborted frames "
+::= { rlanSyncChanStatsEntry 13 }
+
+
+rSyncChanTxUnderErrs OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many HDLC frames this channel
+	    tried to transmit unsuccessfully since the last system reset
+	    because there was not enough data in memory to transmit."
+::= { rlanSyncChanStatsEntry 14 }
+
+
+rSyncChanTxAborts OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many  HDLC frames this channel
+	    tried to transmit unsuccessfully since the last system reset
+	    because the frame had been aborted."
+    ::= { rlanSyncChanStatsEntry 15 }
+
+
+rSyncChanLinkFaults OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many times the WAN protocol has failed since the 
+             last system reset."
+    ::= { rlanSyncChanStatsEntry 16 }
+ 
+ 
+rSyncChanResourceShorts OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many resource shortages this channel has experienced 
+            since the last system reset. 
+	    A resource shortage is a condition that occurs when the
+	    channel driver runs out of receive buffers."
+    ::= { rlanSyncChanStatsEntry 17 }
+
+
+rSyncChanLastResultCode OBJECT-TYPE
+    SYNTAX  INTEGER
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the result code from the last call on 
+	    this channel."
+    ::= { rlanSyncChanStatsEntry 18 }
+
+
+rSyncChanConnectedPhnum OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+    	     "This is the phone number (or extension number) of the 
+             connected party, i.e. at the far end of this B-channel."
+    ::= { rlanSyncChanStatsEntry 19 }
+
+
+rSyncChanConnectedName OBJECT-TYPE
+    SYNTAX  DisplayString (SIZE(0..16))
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+    	     "This is the name of the connected party, i.e. at the 
+	     far end of this B-channel. This information is sometimes 
+	     passed over the signalling channel of the network when
+	     a call is generated or received, and on these occasions
+	     the information is captured and stored here."
+    ::= { rlanSyncChanStatsEntry 20 }
+
+
+--
+--   { rlanChannelGroup 6 } obsoleted
+--
+--   ISDN B-channel 
+--
+
+rlanIsdnBChanTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanIsdnBChanEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the ISDN 
+             statistics and configeration for individual B Channels."
+     ::= { rlanChannelGroup 6 }
+
+
+rlanIsdnBChanEntry OBJECT-TYPE
+     SYNTAX  RlanIsdnBChanEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanIsdnBChanTable 1 }
+
+
+RlanIsdnBChanEntry ::=
+     SEQUENCE {
+	 rIsdnBChanBearer          INTEGER,
+	 rIsdnBChanLlSpeed         INTEGER
+     }
+
+
+rIsdnBChanBearer OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 kbps64Unrestrict(1),
+		 kbps56Dig(2),
+		 audio3100Hz(3),
+		 speech(4),
+		 idle(5)
+}
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you what bearer capability is used
+	     for this B Channel."
+     ::= { rlanIsdnBChanEntry 1 }
+--
+rIsdnBChanLlSpeed OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 kbps64Unrestrict(1),
+		 kbps56Dig(2)
+}
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Allows configeration of the leased line speed
+	     for this B Channel (only valid on leased lines)."
+     ::= { rlanIsdnBChanEntry 2 }
+--
+--
+
+--
+--   Serial channel statistics
+--
+
+rlanSerialChanStatsTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanSerialChanStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     statistics for individual serial channels."
+     ::= { rlanChannelGroup 7 }
+
+
+rlanSerialChanStatsEntry OBJECT-TYPE
+     SYNTAX  RlanSerialChanStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanSerialChanStatsTable 1 }
+
+
+RlanSerialChanStatsEntry ::=
+     SEQUENCE {
+	 rSerialChanIfType          INTEGER,
+	 rSerialChanRole            INTEGER,
+	 rSerialChanCtlSignals      INTEGER,
+	 rSerialChanLoopBack        INTEGER,
+	 rSerialChanInConnects      Counter,
+	 rSerialChanOutConnects     Counter,
+	 rSerialChanOutConnectFails Counter
+     }
+
+rSerialChanIfType OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 invalidHW(1),
+		 rs232(2),
+		 v35(3),
+		 v11(4)
+     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the type of physical interface
+	     signalling that is used for the attached device, which can be one of:
+	      invalidHW, rs232, v35,or v11."
+     ::= { rlanSerialChanStatsEntry 1 }
+
+
+rSerialChanRole OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 unknown(1),
+		 dce(2),
+		 dte(3)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you what role the device that's using this
+	     channel is performing:
+		dte - the device is acting as data terminal equipment
+		dce - the device is acting as data circuit-terminating equipment."
+     ::= { rlanSerialChanStatsEntry 2 }
+
+
+rSerialChanCtlSignals OBJECT-TYPE
+     SYNTAX  INTEGER
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the control signal state at the interface, which is bit-
+	     mapped as follows:
+		     Bit    RS232    V.35    V.11
+		     ---    -----    ----    ----
+		      0      RTS     RTS     CTRL
+		      1      CTS     CTS     IND
+		      2      DSR     DSR     n/a
+		      3      DCD     DCD     n/a
+		      4      DTR     DTR     n/a
+		      5      RI      n/a     n/a
+		      6      TM      n/a     n/a
+		      7      LL      n/a     n/a
+		      8      RL      n/a     n/a
+		      9      n/a     n/a     n/a
+		      10     n/a     n/a     n/a
+	     NOTE:  Bit zero (0) is the least significant bit."
+     ::= { rlanSerialChanStatsEntry 3 }
+
+
+rSerialChanLoopBack OBJECT-TYPE
+     SYNTAX  INTEGER {
+		 noLoopBack(1),
+		 localDigLoopBack(2),
+		 localAnalogueLoopBack(3),
+		 remoteDigitalLoopBack(4)
+	      }
+     ACCESS  read-only
+     STATUS  deprecated
+     DESCRIPTION
+	     "Tells you the type of loopback test the system is running.
+	      NOTE: Applies only to rs232 channels."
+     ::= { rlanSerialChanStatsEntry 4 }
+
+
+rSerialChanInConnects OBJECT-TYPE
+     SYNTAX  Counter
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you how many attempted inbound connects the 
+	     signalling protocol in effect for this
+	     channel has detected since the last system reset."
+     ::= { rlanSerialChanStatsEntry 5 }
+
+
+rSerialChanOutConnects OBJECT-TYPE
+     SYNTAX  Counter
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you how many outbound connects have been attempted on this
+	     channel since the last system reset."
+::= { rlanSerialChanStatsEntry 6 }              
+
+
+rSerialChanOutConnectFails OBJECT-TYPE
+     SYNTAX  Counter
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you how many outbound connects attempted on this
+	     channel were not successfully established since the last system reset."
+::= { rlanSerialChanStatsEntry 7 }              
+		   
+--
+
+
+--
+--   Channel Group definition table
+--
+
+rChannelGroupIdUnused OBJECT-TYPE
+     SYNTAX  INTEGER (0..65)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "This object is used to identify a potentially unused index
+	     that can be used as the rChannelGroupId instance when 
+	     creating new entries in the rlanChannelGroupTable. A returned
+	     value of zero indicates that the table is full."
+     ::= { rlanChannelGroup 8 }
+ 
+ 
+rlanChannelGroupTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanChannelGroupEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     system channel groups."
+     ::= { rlanChannelGroup 9 }
+
+
+rlanChannelGroupEntry OBJECT-TYPE
+     SYNTAX  RlanChannelGroupEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "The first entry (rChannelGroupId value of one) corresponds 
+	     to the default entry. This entry cannot be modified or 
+	     deleted."
+     INDEX   { rChannelGroupId }
+     ::= { rlanChannelGroupTable 1 }
+
+
+RlanChannelGroupEntry ::=
+     SEQUENCE {
+	 rChannelGroupId        INTEGER,
+	 rChannelGroupName      DisplayString,
+	 rChannelGroupStatus    RowStatus
+     }
+
+
+rChannelGroupId OBJECT-TYPE
+     SYNTAX  INTEGER (1..65)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the unique identifier for this row."
+     ::= { rlanChannelGroupEntry 1 }
+
+
+rChannelGroupName OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(1..16))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the name of this channel group. Channel group
+	     names must be unique and are not case sensitive.
+	     You cannot modify the default entry Default."
+     ::= { rlanChannelGroupEntry 2 }
+
+
+rChannelGroupStatus OBJECT-TYPE
+     SYNTAX  RowStatus
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you the current status of this entry. You cannot destroy
+	     currently assigned channel groups or the
+	     default entry."
+     ::= { rlanChannelGroupEntry 3 }
+
+--
+--
+--  The channel diagnostic group
+--
+
+rlanChannelDiagnosticTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanChannelDiagnosticEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table is used to force connect or disconnect
+	     a channel."
+     ::= { rlanChannelGroup 10 }
+ 
+ 
+rlanChannelDiagnosticEntry OBJECT-TYPE
+     SYNTAX  RlanChannelDiagnosticEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanChannelDiagnosticTable 1 }
+ 
+ 
+RlanChannelDiagnosticEntry ::=
+     SEQUENCE {
+	 rChanDiagRemLANID     INTEGER,
+	 rChanDiagForce        INTEGER
+     }
+ 
+ 
+rChanDiagRemLANID OBJECT-TYPE
+     SYNTAX  INTEGER (0..1000)
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "Tells you which remote LAN this channel is to connect to.
+              The remote LAN values are from 1 to 1000 but reading this 
+              value will always return 0."
+::= { rlanChannelDiagnosticEntry 1 }
+ 
+ 
+rChanDiagForce OBJECT-TYPE
+     SYNTAX  INTEGER {
+		  connect(1),
+		  disconnect(2),
+		  statusQuo(3)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+	     "To tell the system to disconnect this channel,
+	     select disconnect from the available settings.
+	     When you select connect, the system will try to
+	     connect this channel to the remote LAN indicated by
+	     rChanDiagRemLANID.
+	     NOTE: The configuration for the remote LAN 
+	     must be a member of this channel's channel group.
+	     DEFAULT = statusQuo"
+DEFVAL { statusQuo }
+     ::= { rlanChannelDiagnosticEntry 2 }
+
+rlanHuntGroupTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanHuntGroupEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+             "This table provides a management view of
+             Hunt Groups."
+     ::= { rlanChannelGroup 11 }
+ 
+rlanHuntGroupEntry OBJECT-TYPE
+     SYNTAX  RlanHuntGroupEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rHuntGroupIndex }
+     ::= { rlanHuntGroupTable 1 }
+ 
+RlanHuntGroupEntry ::=
+     SEQUENCE {
+	 rHuntGroupIndex         INTEGER,
+	 rHuntGroupName          DisplayString,
+	 rHuntGroupPhoneNum      DisplayString,
+	 rHuntGroupRowStatus     RowStatus
+     }
+
+rHuntGroupIndex OBJECT-TYPE
+     SYNTAX  INTEGER (1..16)
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+             "Tells you which hunt group you are configuring.
+              The hunt group values are from 1 to 16."
+::= { rlanHuntGroupEntry 1 }
+
+rHuntGroupName OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(1..16))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The name of this Hunt Group."
+::= { rlanHuntGroupEntry 2 }
+
+rHuntGroupPhoneNum OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(0..16))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The Phone number of this hunt group.  Only printable
+	      characters are accepted."
+::= { rlanHuntGroupEntry 3 }
+
+rHuntGroupRowStatus OBJECT-TYPE
+     SYNTAX  RowStatus
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "Tells you the current status of this entry.  The only 
+	      states valid for this object are createAndGo(4) and Destroy(6)."
+::= { rlanHuntGroupEntry 4 }
+
+
+--
+-- PBX Channel table
+--
+
+rlanPBXChanGroupTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanPBXChanGroupEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+             "This table provides a management view of
+             PBX Channels."
+     ::= { rlanChannelGroup 12 }
+ 
+rlanPBXChanGroupEntry OBJECT-TYPE
+     SYNTAX  RlanPBXChanGroupEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanPBXChanGroupTable 1 }
+ 
+RlanPBXChanGroupEntry ::=
+     SEQUENCE {
+	 rPBXChanExtensionNumber  DisplayString,
+	 rPBXChanModuleType       INTEGER,
+	 rPBXChanPhoneType        INTEGER,
+	 rPBXChanEncoding         INTEGER
+     }
+
+rPBXChanExtensionNumber OBJECT-TYPE
+     SYNTAX  DisplayString (SIZE(1..8))
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The extension number of this PBX channel"
+::= { rlanPBXChanGroupEntry 1 }
+
+rPBXChanModuleType OBJECT-TYPE
+     SYNTAX  INTEGER {
+		none(1),
+		ntSwitchEnd(2),
+		ntPhoneEnd(3),
+		gandalfAnalogPhoneEnd(4),
+		gandalfAnalogSwitchEnd(5),
+		mitelVpm(6)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The module type of this PBX channel.
+	     Cannot be set to none(1),gandalfAnalogPhoneEnd(4)'
+	     or gandalfAnalogSwitchEnd(5) ."
+::= { rlanPBXChanGroupEntry 2 }
+
+
+rPBXChanPhoneType OBJECT-TYPE
+     SYNTAX  INTEGER {
+		meridian(2),
+		norstar(3)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The phone type connected to this PBX channel"
+::= { rlanPBXChanGroupEntry 3 }
+
+rPBXChanEncoding OBJECT-TYPE
+     SYNTAX  INTEGER {
+		uLaw(1),
+		aLaw(2)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The type of PCM encoding for this PBX channel"
+::= { rlanPBXChanGroupEntry 4 }
+
+rPBXChanVpmMode OBJECT-TYPE
+     SYNTAX  INTEGER {
+		unknown(1),
+		mitelSwitchEnd(2),
+		mitelPhoneEnd(3)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The mode of the Voice Processing Module.
+	      The value of 1 is for information only and
+	      cannot be set."
+::= { rlanPBXChanGroupEntry 5 }
+
+--
+--     Resource Module Management and Configuration Table
+--     
+
+rlanResourceModuleTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanResourceModuleEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+	     "This table provides a management view of the
+	     parameters specific to Modem and PBX card channels 
+	     (i.e., Modems and PBX Ports)."
+     ::= { rlanChannelGroup 13 }
+
+
+rlanResourceModuleEntry OBJECT-TYPE
+     SYNTAX  RlanResourceModuleEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanResourceModuleTable 1 }
+
+RlanResourceModuleEntry ::=
+     SEQUENCE {
+	 rResourceModuleOffline    INTEGER,
+	 rResourceModuleLinkstate  INTEGER
+     }
+
+rResourceModuleOffline OBJECT-TYPE
+     SYNTAX  INTEGER {
+		offline(1),
+		online(2)
+	     }
+     ACCESS  read-write
+     STATUS  mandatory
+     DESCRIPTION
+             "The online state of a module. Setting offline will not
+	      allow the module to go online. Setting online will enable
+	      the module to send and receive calls.
+	      Reading this object always returns online(2)
+	      regardless of the modules's current operational state."
+::= { rlanResourceModuleEntry 1 }
+
+rResourceModuleLinkstate OBJECT-TYPE
+     SYNTAX  INTEGER {
+		offline(1),
+		online(2),
+		downloading(10),
+		linklost(11),
+	        notinstalled(12)
+	     }
+     ACCESS  read-only
+     STATUS  mandatory
+     DESCRIPTION
+             "The current operational state of the resource module."
+::= { rlanResourceModuleEntry 2 }
+
+
+
+--
+--     PBX channel statistics Table
+--     
+
+rlanPBXChanNTStatsTable OBJECT-TYPE
+     SYNTAX  SEQUENCE OF RlanPBXChanNTStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     DESCRIPTION
+             "This table provides a statistical view of
+             Norther Telecom type of PBX Channels."
+     ::= { rlanChannelGroup 14 }
+ 
+rlanPBXChanNTStatsEntry OBJECT-TYPE
+     SYNTAX  RlanPBXChanNTStatsEntry
+     ACCESS  not-accessible
+     STATUS  mandatory
+     INDEX   { rChanCardID, rChanPortID, rChanID }
+     ::= { rlanPBXChanNTStatsTable 1 }
+ 
+RlanPBXChanNTStatsEntry ::=
+     SEQUENCE {
+	rPBXChanNTVoiceTimingPackets Counter,
+	rPBXChanNTSignalCrcErr       Counter,	
+	rPBXChanNTInvalidAddress     Counter,
+	rPBXChanNTSignalRejects      Counter,
+	rPBXChanNTMaxRetryErr        Counter,
+	rPBXChanNTLostSyncErr        Counter,
+	rPBXChanNTNoDataSignal       Counter,
+	rPBXChanNTAckTimeout         Counter,
+	rPBXChanNTTransLockup        Counter,
+	rPBXChanNTReinitTries        Counter,
+	rPBXChanNTDiscFails          Counter,
+	rPBXChanNTRetrans            Counter,
+	rPBXChanNTInternalDisc       Counter,
+	rPBXChanNTFatalPanics        Counter,
+	rPBXChanNTLinkIntegrity      Counter,
+	rPBXChanNTRxFails	     Counter,
+	rPBXChanNTTxFails	     Counter,
+	rPBXChanNTCallsRx	     Counter,
+	rPBXChanNTCallsTx	     Counter
+     }
+
+rPBXChanNTVoiceTimingPackets OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many Voice Timing Packets this 
+	    link has processed."
+    ::= { rlanPBXChanNTStatsEntry 1 }
+
+rPBXChanNTSignalCrcErr OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many Signal Packets with 
+	     CRC errors this link has processed."
+    ::= { rlanPBXChanNTStatsEntry 2 }
+
+rPBXChanNTInvalidAddress OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many packets that have V.42
+	     address errors this link has processed."
+    ::= { rlanPBXChanNTStatsEntry 3 }
+
+rPBXChanNTSignalRejects OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many times a voice packet
+	     is received before an initialization packet 
+	     is received."
+    ::= { rlanPBXChanNTStatsEntry 4 }
+
+rPBXChanNTMaxRetryErr OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many times this link has 
+	     reached maximum retries."
+    ::= { rlanPBXChanNTStatsEntry 5 }
+
+rPBXChanNTLostSyncErr OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many times this link has 
+	     received a voice packet when it shouldn't,
+	     or sent a packet of one type and received
+	     an unexpected type of response packet."
+    ::= { rlanPBXChanNTStatsEntry 6 }
+
+rPBXChanNTNoDataSignal OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many No Data Signal 
+	     errors this link has processed."
+    ::= { rlanPBXChanNTStatsEntry 7 }
+
+rPBXChanNTAckTimeout OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you how many times a packet is 
+	     sent without receiveing an acknowledgement
+	     packet."
+    ::= { rlanPBXChanNTStatsEntry 8 }
+
+rPBXChanNTTransLockup OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "This counter is incremented for every packet
+	     that fails to be removed from the transmit
+	     buffer. 
+	     eg. SDS signal not received by the PBX 
+ 	     extender."
+    ::= { rlanPBXChanNTStatsEntry 9 }
+
+rPBXChanNTReinitTries OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the number of reinitialization 
+	     attempts on this link."
+    ::= { rlanPBXChanNTStatsEntry 10 }
+
+rPBXChanNTDiscFails OBJECT-TYPE
+    SYNTAX  Counter
+    ACCESS  read-only
+    STATUS  mandatory
+    DESCRIPTION
+	    "Tells you the n

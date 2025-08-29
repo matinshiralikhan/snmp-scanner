@@ -1,0 +1,1355 @@
+SIEMENS-HP4KHIM-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	enterprises,
+	MODULE-IDENTITY,
+	OBJECT-TYPE,
+	NOTIFICATION-TYPE,
+	Counter32,
+	Integer32,
+	IpAddress,
+	Unsigned32
+		FROM SNMPv2-SMI
+	MacAddress,
+	DisplayString,
+	TEXTUAL-CONVENTION
+		FROM SNMPv2-TC
+	OBJECT-GROUP,
+	NOTIFICATION-GROUP
+		FROM SNMPv2-CONF;
+
+siemens OBJECT IDENTIFIER 	::= { enterprises 4329 }
+
+iandcAdmin OBJECT IDENTIFIER 	::= { siemens 2 }
+
+hp4khim MODULE-IDENTITY
+	LAST-UPDATED "200611100000Z"
+	ORGANIZATION "Siemens"
+	CONTACT-INFO
+		"David Nemeskey"
+	DESCRIPTION
+		""
+	REVISION "200606070747Z"
+	DESCRIPTION
+		"Initial version."
+	::= { iandcAdmin 51 }
+
+
+HimPEN ::= TEXTUAL-CONVENTION
+	STATUS  current
+	DESCRIPTION
+		"Octet String for storing PEN numbers. The format is
+		The PEN is displayed in the following format: [LTG]-[LTU]-[EBT].
+		                LTG: Line/Trunk Group: always 1
+		                LTU: Line/Trunk Unit: a number between 1 and 99
+		                EBT: a three-digit number."
+	SYNTAX OCTET STRING (SIZE (0..9))
+
+
+HimPabxId ::= TEXTUAL-CONVENTION
+	STATUS  current
+	DESCRIPTION
+		"Textual convention for the Pabx Id."
+	SYNTAX Integer32 (1..2147483647)
+
+
+HimSwitchNumber ::= TEXTUAL-CONVENTION
+	STATUS  current
+	DESCRIPTION
+		"Data type of the switch number."
+	SYNTAX OCTET STRING (SIZE (0..17))
+
+
+HimYesNo ::= TEXTUAL-CONVENTION
+	STATUS  current
+	DESCRIPTION
+		"Boolean data type:
+		1. no
+		2. yes
+		The order is set like this to comply with the definition of data leaves in the hicom MIB that use this convention implicitly."
+	SYNTAX INTEGER {
+			yes(1),
+			no(2),
+			other(0) }
+
+
+DiscoveryStates ::= INTEGER {
+			done(1),
+			error(2),
+			busy(3),
+			finok(4),
+			finerr(5),
+			kill(6) }
+
+
+DiscoveryModes ::= INTEGER {
+			man(1),
+			auto(2),
+			undef(9) }
+
+
+HimPhoneNumber ::= TEXTUAL-CONVENTION
+	STATUS  current
+	DESCRIPTION
+		"Convention that represents phone numbers in a HiPath system."
+	SYNTAX OCTET STRING (SIZE (0..22))
+
+
+HimShelfNWType ::= TEXTUAL-CONVENTION
+	STATUS  current
+	DESCRIPTION
+		"Network type of the shelf."
+	SYNTAX INTEGER {
+			flex(1),
+			local(2),
+			apnw(3),
+			apdl(4),
+			other(0) }
+
+
+-- Corresponds to the HIM Welcome Page
+
+himWelcomePage OBJECT IDENTIFIER 	::= { hp4khim 1 }
+
+himWelPgTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimWelPgEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	::= { himWelcomePage 1 }
+
+
+himWelPgEntry OBJECT-TYPE
+	SYNTAX  HimWelPgEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himWelPgPabxId }
+	::= { himWelPgTable 1 }
+
+
+HimWelPgEntry ::= SEQUENCE {
+
+	himWelPgPabxId        HimPabxId,
+	himWelPgSysNo         HimSwitchNumber,
+	himHP4KVersion        OCTET STRING,
+	himSystemRelease      OCTET STRING,
+	himRevisionLevel      OCTET STRING,
+	himHWArchitecture     OCTET STRING,
+	himHWArchitectureType OCTET STRING,
+	himOperationMode      OCTET STRING,
+	himSWUProc1           OCTET STRING,
+	himSWUMemory1         OCTET STRING,
+	himSWUProc2           OCTET STRING,
+	himSWUMemory2         OCTET STRING }
+
+
+himWelPgPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himWelPgEntry 1 }
+
+
+himWelPgSysNo OBJECT-TYPE
+	SYNTAX  HimSwitchNumber
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the system number (max. 17 characters)."
+	::= { himWelPgEntry 2 }
+
+
+himHP4KVersion OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..5))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the Hicom/HiPath version number of the system (max. 4 characters)."
+	::= { himWelPgEntry 3 }
+
+
+himSystemRelease OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..2))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the system release number of the system (max. 2 characters)."
+	::= { himWelPgEntry 4 }
+
+
+himRevisionLevel OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..2))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the revision number of the system software (max. 2 characters)."
+	::= { himWelPgEntry 5 }
+
+
+himHWArchitecture OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..25))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the information on hardware architecture in the format [hw-architecture][system-variant][hw-design]
+
+		[hw-architecture]
+		Abbreviation describing hardware architecture. F.i '4300', '350E', etc.
+
+		[system-variant]
+		H40: SYSTEM VARIANT 40
+		H80: SYSTEM VARIANT 80
+		H600: SYSTEM VARIANT 600
+
+		[hw-design]
+		ECX: HARDWARE DESIGN EXTENDED COMPACT EXTENDED
+		ECDSC: HARDWARE DESIGN EXTENDED COMPACT DSC
+		CXE: HARDWARE DESIGN EXTENDED COMPACT CXE"
+	::= { himWelPgEntry 6 }
+
+
+himHWArchitectureType OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..3))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains abbreviation describing hardware architecture type (max. 3 characters)."
+	::= { himWelPgEntry 7 }
+
+
+himOperationMode OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..7))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the operating mode of the system.
+
+		Possible Values:
+		SIMPLEX: OPERATING MODE SIMPLEX
+		DUPLEX: OPERATING MODE DUPLEX REDUNDANCY"
+	::= { himWelPgEntry 8 }
+
+
+himSWUProc1 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"These fields contains the name of the SWU processor board (max. 8 characters).
+		SWU = Switching Unit
+		Possible values:
+		        -  CC-A
+		        -  CC-B"
+	::= { himWelPgEntry 9 }
+
+
+himSWUMemory1 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..6))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"These fields contain the size of the SWU memory for each processor card.
+		SWU = Switching Unit"
+	::= { himWelPgEntry 10 }
+
+
+himSWUProc2 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"These fields contains the name of the SWU processor board (max. 8 characters).
+		SWU = Switching Unit
+		Possible values:
+		        -  CC-A
+		        -  CC-B"
+	::= { himWelPgEntry 11 }
+
+
+himSWUMemory2 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..6))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"These fields contain the size of the SWU memory for each processor card.
+		SWU = Switching Unit"
+	::= { himWelPgEntry 12 }
+
+
+himSwitchData OBJECT IDENTIFIER 	::= { hp4khim 2 }
+
+himTechInfoTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimTechInfoEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	::= { himSwitchData 1 }
+
+
+himTechInfoEntry OBJECT-TYPE
+	SYNTAX  HimTechInfoEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himTechInfoPabxId,
+		himTechInfoInfoNo }
+	::= { himTechInfoTable 1 }
+
+
+HimTechInfoEntry ::= SEQUENCE {
+
+	himTechInfoPabxId        HimPabxId,
+	himTechInfoInfoNo        OCTET STRING,
+	himTechInfoDate          OCTET STRING,
+	himTechInfoTechnicalData OCTET STRING,
+	himTechInfoNumber        OCTET STRING,
+	himTechInfoExtraText     OCTET STRING }
+
+
+himTechInfoPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himTechInfoEntry 1 }
+
+
+himTechInfoInfoNo OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..7))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of the subsystem. This number can be assigned as required when configuring the subsystem."
+	::= { himTechInfoEntry 2 }
+
+
+himTechInfoDate OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the date on which the subsystem was configured."
+	::= { himTechInfoEntry 3 }
+
+
+himTechInfoTechnicalData OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..40))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the technical data of the subsystem."
+	::= { himTechInfoEntry 4 }
+
+
+himTechInfoNumber OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..5))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of each subsystem configured."
+	::= { himTechInfoEntry 5 }
+
+
+himTechInfoExtraText OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains additional text."
+	::= { himTechInfoEntry 6 }
+
+
+himNotepadDataTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimNotepadDataEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This node contains the system data entered in a notepad. The table for notepad entries holds a maximum of 30 data records."
+	::= { himSwitchData 2 }
+
+
+himNotepadDataEntry OBJECT-TYPE
+	SYNTAX  HimNotepadDataEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himNotepadDataPabxId,
+		himNotepadDataInfoNo }
+	::= { himNotepadDataTable 1 }
+
+
+HimNotepadDataEntry ::= SEQUENCE {
+
+	himNotepadDataPabxId HimPabxId,
+	himNotepadDataInfoNo Unsigned32,
+	himNotepadDataDate   OCTET STRING,
+	himNotepadDataText   OCTET STRING }
+
+
+himNotepadDataPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himNotepadDataEntry 1 }
+
+
+himNotepadDataInfoNo OBJECT-TYPE
+	SYNTAX  Unsigned32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of the subsystem. This number is assigned permanently when configuring the subsystem."
+	::= { himNotepadDataEntry 2 }
+
+
+himNotepadDataDate OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the date on which the subsystem was configured."
+	::= { himNotepadDataEntry 3 }
+
+
+himNotepadDataText OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..77))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the technical data of the subsystem."
+	::= { himNotepadDataEntry 4 }
+
+
+himProjPlanInfoTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimProjPlanInfoEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This screen makes it possible to generate a file with project planning data."
+	::= { himSwitchData 3 }
+
+
+himProjPlanInfoEntry OBJECT-TYPE
+	SYNTAX  HimProjPlanInfoEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himProjPlanPabxId }
+	::= { himProjPlanInfoTable 1 }
+
+
+HimProjPlanInfoEntry ::= SEQUENCE {
+
+	himProjPlanPabxId           HimPabxId,
+	himProjPlanInfoFile         OCTET STRING,
+	himProjPlanInfoCreationDate OCTET STRING,
+	himProjPlanInfoCreationTime OCTET STRING }
+
+
+himProjPlanPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himProjPlanInfoEntry 1 }
+
+
+himProjPlanInfoFile OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..12))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the project planning file."
+	DEFVAL { "ProjPlan.txt" }
+	::= { himProjPlanInfoEntry 2 }
+
+
+himProjPlanInfoCreationDate OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the date on which the project planning file was generated."
+	::= { himProjPlanInfoEntry 3 }
+
+
+himProjPlanInfoCreationTime OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the time at which the project planning file was generated."
+	::= { himProjPlanInfoEntry 4 }
+
+
+himSpecSwitchData OBJECT IDENTIFIER 	::= { hp4khim 3 }
+
+himSpecShelfDataTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimSpecShelfDataEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"All subscriber and trunk-related lines are grouped within LTU (Line/Trunk Unit) frames. Each frame has several slots for modules. The frame is connected to the system via the LTUC control board.
+		This table contains the frame configuration."
+	::= { himSpecSwitchData 1 }
+
+
+himSpecShelfDataEntry OBJECT-TYPE
+	SYNTAX  HimSpecShelfDataEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himSpecShelfDataPabxId,
+		himSpecShelfDataAddress }
+	::= { himSpecShelfDataTable 1 }
+
+
+HimSpecShelfDataEntry ::= SEQUENCE {
+
+	himSpecShelfDataPabxId         HimPabxId,
+	himSpecShelfDataAddress        OCTET STRING,
+	himSpecShelfDataFrameType      OCTET STRING,
+	himSpecShelfDataLTU            INTEGER,
+	himSpecShelfDataNetworkType    HimShelfNWType,
+	himSpecShelfDataNetworkAddress IpAddress,
+	himSpecShelfDataRemote         OCTET STRING,
+	himSpecShelfDataLocation       OCTET STRING,
+	himSpecShelfDataLTUC           OCTET STRING }
+
+
+himSpecShelfDataPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himSpecShelfDataEntry 1 }
+
+
+himSpecShelfDataAddress OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..9))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the address of the shelf in format LTG.LTU.
+		LTG:Line/Trunk Group
+		LTU: Line/Trunk Unit"
+	::= { himSpecShelfDataEntry 2 }
+
+
+himSpecShelfDataFrameType OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the part number of the frame."
+	::= { himSpecShelfDataEntry 3 }
+
+
+himSpecShelfDataLTU OBJECT-TYPE
+	SYNTAX  INTEGER {
+			preatl(1),
+			cc40f(2),
+			cc80w(3),
+			cc80f(4),
+			l80xf(5),
+			l80xw(6),
+			ltuw(7),
+			inch19(8),
+			ap37009(9),
+			ap370013(10),
+			ext-comp-x(11),
+			other(0) }
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains type of LTU (Line/Trunk Unit) frame.
+		Possible values for LTU frame type:
+		        -  PREATL - frametype for Preatlantic Hicom Types
+		        -  CC40F - basisframe for 40CMX
+		        -  CC80W - basisframe for 80CMX
+		        -  CC80F - basisframe for 80CMX/DSC and CXE
+		        -  L80XF - for 80CMX/DSC, CXE, 600ECS and AP shelves
+		        -  L80XW - extension frame for 80CMX/DSC
+		        -  LTUW - frame for 600ECX and AP shelves
+		Possible values for AP shelf type:
+		        -  L80XF - for 80CMX/DSC, CXE, 600ECS and AP shelves
+		        -  LTUW - frame for 600ECX and AP shelves
+		        -  INCH19 - 19 inch frame for AP shelves"
+	::= { himSpecShelfDataEntry 4 }
+
+
+himSpecShelfDataNetworkType OBJECT-TYPE
+	SYNTAX  HimShelfNWType
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains connection type of LTU frame / AP shelf."
+	::= { himSpecShelfDataEntry 5 }
+
+
+himSpecShelfDataNetworkAddress OBJECT-TYPE
+	SYNTAX  IpAddress
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains network IP address."
+	::= { himSpecShelfDataEntry 6 }
+
+
+himSpecShelfDataRemote OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..3))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field shows if frame is remote.
+		Possible values:
+		        -  yes - frame is remote
+		        -  no - frame is not remote"
+	::= { himSpecShelfDataEntry 7 }
+
+
+himSpecShelfDataLocation OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..48))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains postal address (city, street, building, ..) , where a FLEX LTU or an AP shelf is located."
+	::= { himSpecShelfDataEntry 8 }
+
+
+himSpecShelfDataLTUC OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..14))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains part number adding LTUC module.
+		LTUC: Line/Trunk Unit Control."
+	::= { himSpecShelfDataEntry 9 }
+
+
+himSWUBoardTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimSWUBoardEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This table contains the configuration of the peripheral boards.
+
+		Periphery Assemblies
+		Peripheral and ring generator assemblies as well as SIU are configured in the LTU. The board is entered in the SWU database.
+		   LTU = Line/Trunk Unit
+		   SIU = Signaling Interface Unit
+		   SWU = Switching Unit"
+	::= { himSpecSwitchData 2 }
+
+
+himSWUBoardEntry OBJECT-TYPE
+	SYNTAX  HimSWUBoardEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himSWUBoardPabxId,
+		himSWUBoardPEN }
+	::= { himSWUBoardTable 1 }
+
+
+HimSWUBoardEntry ::= SEQUENCE {
+
+	himSWUBoardPabxId     HimPabxId,
+	himSWUBoardPEN        HimPEN,
+	himSWUBoardOverlayLTU OCTET STRING,
+	himSWUBoardType       OCTET STRING,
+	himSWUBoardNominal    OCTET STRING,
+	himSWUBoardActual     OCTET STRING,
+	hhimSWUBoardFirmware  OCTET STRING,
+	himSWUBoardRev        OCTET STRING,
+	himSWUBoardFunctId    OCTET STRING,
+	himSWUBoardMode       OCTET STRING,
+	himSWUBoardLWNo       OCTET STRING,
+	himSWUBoardLWInterVer OCTET STRING,
+	himSWUBoardLWName     OCTET STRING,
+	himSWUBoardLWDate     OCTET STRING }
+
+
+himSWUBoardPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himSWUBoardEntry 1 }
+
+
+himSWUBoardPEN OBJECT-TYPE
+	SYNTAX  HimPEN
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the board PEN.
+		PEN: Port Equipment Number
+		The PEN is displayed in the following format: [LTG]-[LTU]-[EBT].
+		LTG: Line/Trunk Group
+		LTU: Line/Trunk Unit
+		EBT: Slot"
+	::= { himSWUBoardEntry 2 }
+
+
+himSWUBoardOverlayLTU OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..2))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the overlay LTU (Line/Trunk Unit)."
+	::= { himSWUBoardEntry 3 }
+
+
+himSWUBoardType OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the configured board."
+	::= { himSWUBoardEntry 4 }
+
+
+himSWUBoardNominal OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the nominal board."
+	::= { himSWUBoardEntry 5 }
+
+
+himSWUBoardActual OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains part number of the board that is plugged in."
+	::= { himSWUBoardEntry 6 }
+
+
+hhimSWUBoardFirmware OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..6))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the firmware."
+	::= { himSWUBoardEntry 7 }
+
+
+himSWUBoardRev OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..2))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the revision of the board."
+	::= { himSWUBoardEntry 8 }
+
+
+himSWUBoardFunctId OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..3))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"Function identification number for boards with more than one functions (e.g. SIUX, STMA, SLMO24)."
+	::= { himSWUBoardEntry 9 }
+
+
+himSWUBoardMode OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the mode of the board. The mode is only displayed for the RG/ACGEN board."
+	::= { himSWUBoardEntry 10 }
+
+
+himSWUBoardLWNo OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..1))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of the loadware."
+	::= { himSWUBoardEntry 11 }
+
+
+himSWUBoardLWInterVer OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..2))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the interface version of the board."
+	::= { himSWUBoardEntry 12 }
+
+
+himSWUBoardLWName OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..32))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the file name of the loadware file or of the initialization file."
+	::= { himSWUBoardEntry 13 }
+
+
+himSWUBoardLWDate OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..20))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the date on which the loadware or the initialization file was generated."
+	::= { himSWUBoardEntry 14 }
+
+
+himSWUPeriphery OBJECT IDENTIFIER 	::= { hp4khim 4 }
+
+himPSIOAssTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimPSIOAssEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This table contains the PSIO assemblies data."
+	::= { himSWUPeriphery 1 }
+
+
+himPSIOAssEntry OBJECT-TYPE
+	SYNTAX  HimPSIOAssEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himPSIOAssPabxId,
+		himPSIOAssPEN }
+	::= { himPSIOAssTable 1 }
+
+
+HimPSIOAssEntry ::= SEQUENCE {
+
+	himPSIOAssPabxId   HimPabxId,
+	himPSIOAssPEN      HimPEN,
+	himPSIOAssAssembly OCTET STRING,
+	himPSIOAssActual   OCTET STRING,
+	himPSIOAssFirmware OCTET STRING }
+
+
+himPSIOAssPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himPSIOAssEntry 1 }
+
+
+himPSIOAssAssembly OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the PSIO board.
+		PSIO: Peripheral Serial Input Output"
+	::= { himPSIOAssEntry 3 }
+
+
+himPSIOAssPEN OBJECT-TYPE
+	SYNTAX  HimPEN
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the board PEN.
+		PEN: Port Equipment Number
+		The PEN is displayed in the following format: [LTG]-[LTU]-[EBT].
+		LTG: Line/Trunk Group
+		LTU: Line/Trunk Unit
+		EBT: Slot"
+	::= { himPSIOAssEntry 2 }
+
+
+himPSIOAssActual OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..10))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the part number of the PSIO board."
+	::= { himPSIOAssEntry 4 }
+
+
+himPSIOAssFirmware OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..6))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the firmware name of the PSIO board."
+	::= { himPSIOAssEntry 5 }
+
+
+himSerialLineTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimSerialLineEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This table contains the serial interfaces data."
+	::= { himSWUPeriphery 2 }
+
+
+himSerialLineEntry OBJECT-TYPE
+	SYNTAX  HimSerialLineEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himSerialLinePabxId,
+		himSerialLineNumber }
+	::= { himSerialLineTable 1 }
+
+
+HimSerialLineEntry ::= SEQUENCE {
+
+	himSerialLinePabxId     HimPabxId,
+	himSerialLineNumber     Unsigned32,
+	himSerialLineBoardType  OCTET STRING,
+	himSerialLineSpeed      Unsigned32,
+	himSerialLineLogDevName OCTET STRING,
+	himSerialLineDevType    OCTET STRING,
+	himSerialLineType       INTEGER }
+
+
+himSerialLinePabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himSerialLineEntry 1 }
+
+
+himSerialLineBoardType OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains abbreviation name of the board type."
+	::= { himSerialLineEntry 3 }
+
+
+himSerialLineNumber OBJECT-TYPE
+	SYNTAX  Unsigned32 (8..63)
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the physical line number of the interface.
+		Possible Values: numeric, 8-63"
+	::= { himSerialLineEntry 2 }
+
+
+himSerialLineSpeed OBJECT-TYPE
+	SYNTAX  Unsigned32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains standardized transmission speed (baud rate).
+		Possible Values: 50, 100, 200, 300, 600, 1200, 2400, 4800, 9600, 19200."
+	::= { himSerialLineEntry 4 }
+
+
+himSerialLineLogDevName OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the logical device name of the line.
+		Possible Values:
+
+		Value - Description
+		CON1  - LOGICAL DEVICE CONNECTION,TERMINAL 1
+		CON2  - LOGICAL DEVICE CONNECTION,TERMINAL 2
+		CON3  - LOGICAL DEVICE CONNECTION,TERMINAL 3
+		CON4  - LOGICAL DEVICE CONNECTION,TERMINAL 4
+		CON5  - LOGICAL DEVICE CONNECTION 5
+		CON6  - LOGICAL DEVICE CONNECTION 6
+		PR1   - LOGICAL DEVICE:LINE PRINTER 1
+		PR2   - LOGICAL DEVICE:LINE PRINTER 2
+		PR3   - LOGICAL DEVICE:LINE PRINTER 3
+		PR4   - LOGICAL DEVICE:LINE PRINTER 4"
+	::= { himSerialLineEntry 5 }
+
+
+himSerialLineDevType OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..18))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the device type of the line.
+		Possible Values:
+
+		Value   - Description
+		PT88    - DEVICE TYPE
+		QUOSC   - QUME-ONLY-SCREEN
+		QUOPT   - QUME-ONLY-PT88
+		QUSCAPT - QUME-SCREEN-AND-PT88
+		PCOSC   - PC-D-ONLY-SCREEN
+		PCOPT   - PC-D-ONLY-PT88
+		PCSCAPT - PC-D-SCREEN-AND-PT88
+		ASC     - ASCII-CODE
+		EBC     - EBCDIC CODE
+		RSV1    - RESERVED DEVICE TYPE 1
+		RSV2    - RESERVED DEVICE TYPE 2
+		RSV3    - RESERVED DEVICE TYPE 3"
+	::= { himSerialLineEntry 6 }
+
+
+himSerialLineType OBJECT-TYPE
+	SYNTAX  INTEGER {
+			asy(1),
+			v24(2),
+			other(0) }
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the line type (operation of synchronous lines (terminals) connected via V24 modems).
+		Possible values:
+		 -  ASY: asynchronous line type
+		 -  V24: ccitt rec v24"
+	::= { himSerialLineEntry 7 }
+
+
+himSCSIDevTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimSCSIDevEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This table contains the data for the SCSI devices connected."
+	::= { himSWUPeriphery 3 }
+
+
+himSCSIDevEntry OBJECT-TYPE
+	SYNTAX  HimSCSIDevEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himSCSIDevPabxId,
+		himSCSIDevId }
+	::= { himSCSIDevTable 1 }
+
+
+HimSCSIDevEntry ::= SEQUENCE {
+
+	himSCSIDevPabxId    HimPabxId,
+	himSCSIDevId        Unsigned32,
+	himSCSIDevType      OCTET STRING,
+	himSCSIDevName      OCTET STRING,
+	himSCSIDevFirmware  OCTET STRING,
+	himSCSIDevLoadDrive OCTET STRING }
+
+
+himSCSIDevPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himSCSIDevEntry 1 }
+
+
+himSCSIDevId OBJECT-TYPE
+	SYNTAX  Unsigned32 (0..7)
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the type of SCSI device."
+	::= { himSCSIDevEntry 2 }
+
+
+himSCSIDevType OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..13))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the SCSI ID of the device."
+	::= { himSCSIDevEntry 3 }
+
+
+himSCSIDevName OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..25))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the SCSI device in format: [vendor] [product number]."
+	::= { himSCSIDevEntry 4 }
+
+
+himSCSIDevFirmware OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..4))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the firmware name of the SCSI device."
+	::= { himSCSIDevEntry 5 }
+
+
+himSCSIDevLoadDrive OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..3))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field displays (if activity is in progress) the device from which the operating system and the database are started."
+	::= { himSCSIDevEntry 6 }
+
+
+himCentralSwitchData OBJECT IDENTIFIER 	::= { hp4khim 5 }
+
+himCabinetTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimCabinetEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This table contains the data for configuring the cabinets and frames in a system. They reflect the physical structure of the system."
+	::= { himCentralSwitchData 1 }
+
+
+himCabinetEntry OBJECT-TYPE
+	SYNTAX  HimCabinetEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himCabPabxId,
+		himCabAddr }
+	::= { himCabinetTable 1 }
+
+
+HimCabinetEntry ::= SEQUENCE {
+
+	himCabPabxId   HimPabxId,
+	himCabAddr     OCTET STRING,
+	himCabPhysAddr OCTET STRING,
+	himCabCabinet  OCTET STRING,
+	himCabPartNo   OCTET STRING,
+	himCabShelfNo  Unsigned32,
+	himCabFrame    OCTET STRING,
+	himCabPid1     OCTET STRING,
+	himCabPid2     OCTET STRING,
+	himCabPid3     OCTET STRING,
+	himCabLTUNo    OCTET STRING }
+
+
+himCabPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himCabinetEntry 1 }
+
+
+himCabAddr OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..4))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the cabinet address.
+		Structure of cabinet address:
+		P 1 01
+		| |  |__Number of cabinet in cabinet row
+		| |_____Units, position of cabinet row
+		|_______Tens (P=0, Q=1), position of the cabinet"
+	::= { himCabinetEntry 2 }
+
+
+himCabPhysAddr OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..6))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himCabinetEntry 3 }
+
+
+himCabCabinet OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the cabinet."
+	::= { himCabinetEntry 4 }
+
+
+himCabPartNo OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..14))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the part number of the cabinet."
+	::= { himCabinetEntry 5 }
+
+
+himCabShelfNo OBJECT-TYPE
+	SYNTAX  Unsigned32 (1..14)
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of the shelf."
+	::= { himCabinetEntry 6 }
+
+
+himCabFrame OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..8))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the name of the frame."
+	::= { himCabinetEntry 7 }
+
+
+himCabPid1 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..5))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the processor ID 1."
+	::= { himCabinetEntry 8 }
+
+
+himCabPid2 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..5))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the processor ID 2."
+	::= { himCabinetEntry 9 }
+
+
+himCabPid3 OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..5))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the processor ID 2."
+	::= { himCabinetEntry 10 }
+
+
+himCabLTUNo OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..2))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of the LTU (Line/Trunk Unit).
+		The LTU range is divided in two parts: HHS (HICOM Host System) and AP (Access Point). The available values of the ranges are: HHS 1-15 and AP 17-99. The LTU 16 is forbidden. There are existing shelfes which are allowed only in HHS and others which are allowed only in the AP range."
+	::= { himCabinetEntry 11 }
+
+
+himMemScalingTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimMemScalingEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION
+		"This screen contains the memory parameters for each of the devices or features specified.
+		The values are only displayed in Configuration Management. See also DIMSU parameter list."
+	::= { himCentralSwitchData 2 }
+
+
+himMemScalingEntry OBJECT-TYPE
+	SYNTAX  HimMemScalingEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	INDEX {
+		himMemScalingPabxId,
+		himMemScalingUnit }
+	::= { himMemScalingTable 1 }
+
+
+HimMemScalingEntry ::= SEQUENCE {
+
+	himMemScalingPabxId    HimPabxId,
+	himMemScalingUnit      OCTET STRING,
+	himMemScalingUsed      Integer32,
+	himMemScalingMaxUsed   Integer32,
+	himMemScalingAllocated Integer32,
+	himMemScalingStandard  Integer32,
+	himMemScalingSysMax    Integer32 }
+
+
+himMemScalingPabxId OBJECT-TYPE
+	SYNTAX  HimPabxId
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION ""
+	::= { himMemScalingEntry 1 }
+
+
+himMemScalingUnit OBJECT-TYPE
+	SYNTAX  OCTET STRING (SIZE (0..3))
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the parameter name (AMO DIMSU)."
+	::= { himMemScalingEntry 2 }
+
+
+himMemScalingUsed OBJECT-TYPE
+	SYNTAX  Integer32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This value specifies the number of memory elements already used up. The comparison with the value in the Maximum field indicates how much of the allocated memory is still available for configuring devices or features."
+	::= { himMemScalingEntry 3 }
+
+
+himMemScalingMaxUsed OBJECT-TYPE
+	SYNTAX  Integer32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the number of memory elements allocated."
+	::= { himMemScalingEntry 4 }
+
+
+himMemScalingAllocated OBJECT-TYPE
+	SYNTAX  Integer32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field displays the maximum number of memory elements that once have been used up during the lifetime of the switch ('high water mark'). It gives an indication how much memory was necessary at one time, so it is advised to not reduce the Maximum value below this value."
+	::= { himMemScalingEntry 5 }
+
+
+himMemScalingStandard OBJECT-TYPE
+	SYNTAX  Integer32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"Standard is the advised value to be set in the Maximum field, if you don't have special needs to set it to a specific value. If you set all devices and features to the standard values it is guaranteed that you don't run out of DIMSU memory."
+	::= { himMemScalingEntry 6 }
+
+
+himMemScalingSysMax OBJECT-TYPE
+	SYNTAX  Integer32
+	MAX-ACCESS read-only
+	STATUS  current
+	DESCRIPTION
+		"This field contains the maximum number of possible memory elements."
+	::= { himMemScalingEntry 7 }
+
+
+himGeneralSwitchData OBJECT IDENTIFIER 	::= { hp4khim 6 }
+
+himDBConfSys OBJECT IDENTIFIER 	::= { himGeneralSwitchData 1 }
+
+himDBConfSysTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF HimDBConfSysEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DESCRIPTION ""
+	::= { himDBConfSys 1 }
+
+
+himDBConfSysEntry OBJECT-TYPE
+	SYNTAX  HimDBConfSysEntry
+	MAX-ACCESS not-accessible
+	STATUS  current
+	DE

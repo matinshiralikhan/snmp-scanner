@@ -1,0 +1,415 @@
+RAPID-CITY DEFINITIONS ::= BEGIN
+
+	-- ISSUES
+--
+-- None outstanding
+
+IMPORTS
+
+    MODULE-IDENTITY, OBJECT-TYPE  FROM SNMPv2-SMI
+    TEXTUAL-CONVENTION FROM 		SNMPv2-TC
+    enterprises, IpAddress, TimeTicks   FROM RFC1155-SMI 
+    Counter                 FROM RFC1155-SMI
+    DisplayString           FROM RFC1213-MIB
+    RowStatus, TruthValue, MacAddress   FROM SNMPv2-TC
+    DateAndTime, TimeStamp, RowPointer , TimeInterval      FROM SNMPv2-TC
+    Gauge32, Integer32, NOTIFICATION-TYPE   FROM SNMPv2-SMI 
+    Unsigned32, Counter32, Counter64    FROM SNMPv2-SMI
+    TimeInterval                            FROM SNMPv2-TC   
+    StorageType                             FROM SNMPv2-TC
+    MODULE-COMPLIANCE, OBJECT-GROUP         FROM SNMPv2-CONF
+    AtmAddr                         FROM ATM-TC-MIB
+    PhysAddress,ifIndex             FROM RFC1213-MIB
+    InetAddressType, InetAddress            FROM INET-ADDRESS-MIB
+    InetAddressPrefixLength                 FROM INET-ADDRESS-MIB
+    InetPortNumber                          FROM INET-ADDRESS-MIB
+    InetAutonomousSystemNumber              FROM INET-ADDRESS-MIB
+    Ipv6IfIndex, Ipv6Address                FROM IPV6-TC
+    Ipv6AddressPrefix                       FROM IPV6-TC
+    Ipv6AddressIfIdentifier                 FROM IPV6-TC
+    Ipv6IfIndexOrZero                       FROM IPV6-TC
+    ifAdminStatus, ifOperStatus             FROM RFC1213-MIB
+    igmpInterfaceIfIndex, igmpInterfaceQuerier	 	FROM IGMP-STD-MIB
+    dvmrpInterfaceIfIndex, dvmrpNeighborIfIndex,
+    dvmrpNeighborAddress, dvmrpInterfaceOperState 	FROM DVMRP-MIB
+    ifAdminStatus, ifOperStatus 				FROM RFC1213-MIB
+    igmpCacheAddress, igmpCacheIfIndex		 	FROM IGMP-STD-MIB 
+    ipNetToMediaNetAddress, ipNetToMediaPhysAddress       FROM RFC1213-MIB
+    VrId                                          FROM VRRP-MIB
+    SnmpAdminString,SnmpSecurityLevel,SnmpSecurityModel FROM SNMP-FRAMEWORK-MIB
+    IndexInteger                                        FROM DIFFSERV-MIB
+    MplsTunnelIndex, MplsLabel, MplsExtendedTunnelId,
+    MplsTunnelInstanceIndex, MplsLdpIdentifier, MplsLSPID FROM MPLS-TC-STD-MIB
+    bgpPeerRemoteAddr, bgpPeerLastError, bgpPeerState FROM BGP4-MIB
+    msdpPeerFsmEstablishedTransitions, msdpPeerState, msdpPeerEntry, msdpSACacheEntry    FROM MSDP-MIB; 
+
+    
+rapidCity MODULE-IDENTITY
+       LAST-UPDATED 	"9701010000Z"
+       ORGANIZATION 	"Bay Networks, Rapid-City Group"
+       CONTACT-INFO 	"		
+					Edwin Tsang
+                	 Postal: 	Bay Networks, Inc. 
+                       			4401 Great America Parkway 
+                       			Santa Clara, CA 95052-8185 
+
+                   	 Tel: 		408-495-6159
+                   	 Fax: 		408-495-5215 
+                	 E-mail:	edwin_tsang@@baynetworks.com 
+			"
+       DESCRIPTION 	"Enterprise MIB for the Accelar product family."
+       ::= { enterprises 2272 }
+
+-- 
+-- Local defines to avoid having to pull-in other RFC's.
+--
+BridgeId	      ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "An identifier that identifies the Bridge Id"
+   SYNTAX       OCTET STRING (SIZE (8))
+
+Timeout	   	::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "An identifier that identifies the timeout value."
+   SYNTAX       Integer32
+
+
+EnableValue		::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "Enable/Disable value."
+   SYNTAX       INTEGER { enable(1), disable(2) }
+
+
+RcLongDisplayString ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "The semantics are identical to the standard DisplayString 
+                in RFC1213 and RFC2579, except for the longer length that
+                is allowed with this TC. "
+   SYNTAX       OCTET STRING (SIZE(0..65535))
+
+--
+-- This variable type is used through out the Rapid-City enterprise
+-- MIB to denote the standard ifIndex in mib-2. 
+--
+InterfaceIndex	::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "Port IfIndex."
+   SYNTAX       Integer32 
+
+InterfaceIndexOrZero ::= TEXTUAL-CONVENTION
+    DISPLAY-HINT "d"
+    STATUS       current
+    DESCRIPTION
+            "This textual convention is an extension of the
+            InterfaceIndex convention.  The latter defines a greater
+            than zero value used to identify an interface or interface
+            sub-layer in the managed system.  This extension permits the
+            additional value of zero.  the value zero is object-specific
+            and must therefore be defined as part of the description of
+            any object which uses this syntax.  Examples of the usage of
+            zero might include situations where interface was unknown,
+            or when none or all interfaces need to be referenced."
+    SYNTAX       Integer32 (0..2147483647)
+
+
+--
+-- The string is 88 octets long, for a total of 704 bits. Each bit
+-- corresponds to a port, as represented by its ifIndex value . When a
+-- bit has the value one(1), the corresponding port is a member of the
+-- set. When a bit has the value zero(0), the corresponding port is not
+-- a member of the set. The encoding is such that the most significant
+-- bit of octet #1 corresponds to ifIndex 0, while the least significant
+-- bit of octet #88 corresponds to ifIndex 703."
+--
+
+PortSet         ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+        "The string is 88 octets long, for a total of 704 bits. Each bit
+         corresponds to a port, as represented by its ifIndex value . When a
+         bit has the value one(1), the corresponding port is a member of the
+         set. When a bit has the value zero(0), the corresponding port is not
+         a member of the set. The encoding is such that the most significant
+         bit of octet #1 corresponds to ifIndex 0, while the least significant
+         bit of octet #88 corresponds to ifIndex 703. In order to accommodate
+         future uses of this the string has a max size of 255 bytes."
+    SYNTAX      OCTET STRING (SIZE (0..255))
+
+
+IdList 		::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "An identifier for a list of Ids."
+   SYNTAX       OCTET STRING 
+
+VrfIdentifier ::= TEXTUAL-CONVENTION
+    STATUS current
+    DESCRIPTION
+            "Virtual Router Identifier.
+             VRFID 0 is reserved for the Administrative VRF
+             and cannot be used to create VRF's.
+            "
+    SYNTAX Unsigned32 (0..4294967295)
+
+Ipv6NextHdr ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "The ipv6 next header to look for."
+   SYNTAX       INTEGER { 
+                  hop-by-hop(0),   -- hop-by-hop
+                  icmpv4(1),       -- icmpv4
+                  igmpv4(2),       -- igmpv4
+                  ipInIp(4),       -- ip in ip encapsulation 
+                  tcp(6),          -- tcp
+                  egp(8),          -- egp
+                  udp(17),         -- udp
+                  ipv6(41),        -- ipv6
+                  routing(43),     -- routing extension hdr
+                  frag(44),        -- fragmentation extension hdr
+                  rsvp(46),        -- rsvp
+                  ipsecESP(50),    -- ipsecESP
+                  ipsecAh(51),     -- ipsecAh
+                  icmpv6(58),      -- icmpv6
+                  noNxtHdr(59),    -- not next hdr
+                  destOptions(60), -- destination options extension hdr  
+                  undefined(255)   -- not provisioned
+                 }
+
+KhiStatusValue ::= TEXTUAL-CONVENTION
+   STATUS       current
+   DESCRIPTION  "Key Health Indication status defintion
+		 green(1): normal status.
+		 yellow(2): Alert.
+		 red(3): critical state.
+		 adminDisable(4): administately disable.
+		 notApplicable(5): either not config or not applicable"
+   SYNTAX       INTEGER { 
+		   green(1),
+		   yellow(2),
+                   red(3),
+		   adminDisable(4),
+		   notApplicable(5)
+                 }
+--
+-- Additions to resolve some SNMP V2 dependencies so we don't
+-- have to pull-in a lot of mib modules.
+--                  
+internet  	OBJECT IDENTIFIER ::= { iso org(3) dod(6) 1 }
+snmpV2 		OBJECT IDENTIFIER ::= { internet 6 }
+snmpModules 	OBJECT IDENTIFIER ::= { snmpV2 3 }
+snmpMIB 	OBJECT IDENTIFIER ::= { snmpModules 1 }
+snmpMIBObjects 	OBJECT IDENTIFIER ::= { snmpMIB 1 }
+snmpTraps 	OBJECT IDENTIFIER ::= { snmpMIBObjects 5 }
+
+--
+-- Enterprise specific MIB groups
+--
+rcMgmt 			OBJECT IDENTIFIER ::= { rapidCity 1 }
+rcA1100			OBJECT IDENTIFIER ::= { rapidCity 2 }
+rcA1250    		OBJECT IDENTIFIER ::= { rapidCity 6 }
+rcA1150    		OBJECT IDENTIFIER ::= { rapidCity 7 }
+rcA1200    		OBJECT IDENTIFIER ::= { rapidCity 8 }
+rcA1050    		OBJECT IDENTIFIER ::= { rapidCity 9 }
+rcA740                  OBJECT IDENTIFIER ::= { rapidCity 20 }
+rcA750                  OBJECT IDENTIFIER ::= { rapidCity 21 }
+rcA790                  OBJECT IDENTIFIER ::= { rapidCity 22 }
+rcA750S                 OBJECT IDENTIFIER ::= { rapidCity 23 }
+rcA8003    		OBJECT IDENTIFIER ::= { rapidCity 280887555 }
+rcA8006    		OBJECT IDENTIFIER ::= { rapidCity 280887558 }
+rcA8010    		OBJECT IDENTIFIER ::= { rapidCity 280887562 }
+rcA8010co               OBJECT IDENTIFIER ::= { rapidCity 1623064842 }
+rcA8610    		OBJECT IDENTIFIER ::= { rapidCity 30 }
+rcA8606    		OBJECT IDENTIFIER ::= { rapidCity 31 }
+rcA8110    		OBJECT IDENTIFIER ::= { rapidCity 32 }
+rcA8106    		OBJECT IDENTIFIER ::= { rapidCity 33 }
+rcA8603    		OBJECT IDENTIFIER ::= { rapidCity 34 }
+rcA8103    		OBJECT IDENTIFIER ::= { rapidCity 35 }
+rcA8110co               OBJECT IDENTIFIER ::= { rapidCity 36 }
+rcA8610co               OBJECT IDENTIFIER ::= { rapidCity 37 }
+rcBayStack              OBJECT IDENTIFIER ::= { rapidCity 40 }
+rcA1424                 OBJECT IDENTIFIER ::= { rapidCity 42 }
+rcA1648                 OBJECT IDENTIFIER ::= { rapidCity 43 }
+rcA1612                 OBJECT IDENTIFIER ::= { rapidCity 44 }
+rcA1624                 OBJECT IDENTIFIER ::= { rapidCity 45 }
+rcRBS2402               OBJECT IDENTIFIER ::= { rapidCity 46 }
+rcAtr8310               OBJECT IDENTIFIER ::= { rapidCity 47 }
+rcAtr8306               OBJECT IDENTIFIER ::= { rapidCity 48 }
+rcAtr8010               OBJECT IDENTIFIER ::= { rapidCity 49 }
+rcAtr8006               OBJECT IDENTIFIER ::= { rapidCity 50 }
+rcA8603r                OBJECT IDENTIFIER ::= { rapidCity 55 }
+-- rcA8603r is for MERS
+rcERS8603r              OBJECT IDENTIFIER ::= { rapidCity 56 }
+rcA8803r                OBJECT IDENTIFIER ::= { rapidCity 57 }
+rcA8806                 OBJECT IDENTIFIER ::= { rapidCity 58 }
+rcA8810                 OBJECT IDENTIFIER ::= { rapidCity 59 }
+rcA8810co               OBJECT IDENTIFIER ::= { rapidCity 60 }
+-- From rapidCity 100 to rapidCity 200 is reserved for OM chassises
+rcVSP9012               OBJECT IDENTIFIER ::= { rapidCity 201 }
+
+rcSystem  		OBJECT IDENTIFIER ::= { rcMgmt 1 }
+rcTftp 	  		OBJECT IDENTIFIER ::= { rcMgmt 2 }
+rcVlan 	  		OBJECT IDENTIFIER ::= { rcMgmt 3 }
+rcChassis 		OBJECT IDENTIFIER ::= { rcMgmt 4 }
+rcMirror		OBJECT IDENTIFIER ::= { rcMgmt 5 }
+rcDipSwitch		OBJECT IDENTIFIER ::= { rcMgmt 6 }
+rcTblSize		OBJECT IDENTIFIER ::= { rcMgmt 7 }
+rcIp			OBJECT IDENTIFIER ::= { rcMgmt 8 }
+rcArp			OBJECT IDENTIFIER ::= { rcMgmt 9 }
+rcRip			OBJECT IDENTIFIER ::= { rcMgmt 10 }
+rcTest			OBJECT IDENTIFIER ::= { rcMgmt 11 }
+rcStat			OBJECT IDENTIFIER ::= { rcMgmt 12 }
+rcStg			OBJECT IDENTIFIER ::= { rcMgmt 13 }
+rcBridge		OBJECT IDENTIFIER ::= { rcMgmt 14 }
+rcBoot			OBJECT IDENTIFIER ::= { rcMgmt 15 }
+rcDevice		OBJECT IDENTIFIER ::= { rcMgmt 16 }
+rcMlt			OBJECT IDENTIFIER ::= { rcMgmt 17 }
+rcWeb			OBJECT IDENTIFIER ::= { rcMgmt 18 }
+rcCli			OBJECT IDENTIFIER ::= { rcMgmt 19 }
+rcError			OBJECT IDENTIFIER ::= { rcMgmt 20 }
+rcTraps			OBJECT IDENTIFIER ::= { rcMgmt 21 }
+rcSyslog		OBJECT IDENTIFIER ::= { rcMgmt 22 }
+rcDiag          	OBJECT IDENTIFIER ::= { rcMgmt 23 }
+rcIpx 			OBJECT IDENTIFIER ::= { rcMgmt 24 }
+rcPos                   OBJECT IDENTIFIER ::= { rcMgmt 26 }
+rcLinkFlapDetect        OBJECT IDENTIFIER ::= { rcMgmt 27 }
+rcV1Traps               OBJECT IDENTIFIER ::= { rcMgmt 28 }
+rcRadius                OBJECT IDENTIFIER ::= { rcMgmt 29 }
+rcIgmp                  OBJECT IDENTIFIER ::= { rcMgmt 30 }
+rcUserSetTime           OBJECT IDENTIFIER ::= { rcMgmt 31 }
+rcL2Redundancy          OBJECT IDENTIFIER ::= { rcMgmt 32 }
+rcNtp        		OBJECT IDENTIFIER ::= { rcMgmt 33 }
+rcSsh        		OBJECT IDENTIFIER ::= { rcMgmt 34 }
+rcSvlan        		OBJECT IDENTIFIER ::= { rcMgmt 35 }
+-- This is a place holder reminder reserved for OM 2.0
+-- rcOpm    rcMgmt 36
+-- rcVpn    rcMgmt 37
+-- rcOeAdm  rcMgmt 38
+-- rcTlsVpn rcMgmt 39
+-- rcTls    rcMgmt 40
+rcTengEnet      	OBJECT IDENTIFIER ::= { rcMgmt 50 }
+rcRec                   OBJECT IDENTIFIER ::= { rcMgmt 51 }
+-- rcTdc    rcMgmt 52
+rcLacp                  OBJECT IDENTIFIER ::= { rcMgmt 53 }
+-- rcQos    rcMgmt 54
+-- rcFilter rcMgmt 55
+rcLicense               OBJECT IDENTIFIER ::= { rcMgmt 56 }
+rcEap                   OBJECT IDENTIFIER ::= { rcMgmt 57 }
+rcFdb                   OBJECT IDENTIFIER ::= { rcMgmt 60 }
+rcIpv6                  OBJECT IDENTIFIER ::= { rcMgmt 62 }
+rcSlpp                  OBJECT IDENTIFIER ::= { rcMgmt 64 }
+
+--TACACS+
+rcTacacs                OBJECT IDENTIFIER ::= { rcMgmt 65 }
+
+rcIpfix                 OBJECT IDENTIFIER ::= { rcMgmt 66 }
+rcOspfv3		OBJECT IDENTIFIER ::= { rcMgmt 67 }
+rcCfm                   OBJECT IDENTIFIER ::= { rcMgmt 69 }
+rcPlugOptMod            OBJECT IDENTIFIER ::= { rcMgmt 71 }
+rcVrrp                  OBJECT IDENTIFIER ::= { rcMgmt 73 }
+rcMpls  		OBJECT IDENTIFIER ::= { rcMgmt 74 }
+rcIpMRoute              OBJECT IDENTIFIER ::= { rcMgmt 76 }
+rcMsdp                  OBJECT IDENTIFIER ::= { rcMgmt 80 }
+rcBfd			OBJECT IDENTIFIER ::= { rcMgmt 81 }
+rcKhi                   OBJECT IDENTIFIER ::= { rcMgmt 85 }
+rc2k			OBJECT IDENTIFIER ::= { rcMgmt 100 }
+rcPowerRanger           OBJECT IDENTIFIER ::= { rcMgmt 202 }
+rcVrf                   OBJECT IDENTIFIER ::= { rcMgmt 203 }
+rcVrrpv3                OBJECT IDENTIFIER ::= { rcMgmt 206 }
+
+-- Need to check, can we use 86 for rcPlsb (mcn) ??
+
+rcPlsb                  OBJECT IDENTIFIER ::= { rcMgmt 78 }
+
+
+
+
+
+-- LOGICAL (System) Elements
+
+rcSysIpAddr OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This entity's IP address."
+        ::= { rcSystem 1 }
+
+rcSysNetMask OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This entity's subnet mask."
+        ::= { rcSystem 2 }
+
+rcSysBroadcast OBJECT-TYPE
+        SYNTAX        IpAddress
+        MAX-ACCESS    read-only
+        STATUS        current
+        DESCRIPTION   "This entity's broadcast address."
+        ::= { rcSystem 3 }
+
+-- Community Strings
+
+rcSysCommReadWriteAll OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..20))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "When an SNMP message is received by this entity, the
+                      community string in the message is compared with this
+                      string first.  If it matches, read-write access is
+                      granted to all items in the MIB.  If it doesn't
+                      match, the rcSysCommReadWrite string is compared next."
+        ::= { rcSystem 4 }
+
+rcSysCommReadWrite OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..20))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "When an SNMP message is received by this entity, the
+                      community string in the message is compared with this
+                      string second.  If it matches, read-write access is
+                      granted to all items in the MIB except community
+                      strings.  (Community strings appear empty when read
+                      and return a no such name error when an attempt is
+                      made to write them.)  If it doesn't match, the
+                      rcSysCommReadWriteLayer3 string is compared next."
+        ::= { rcSystem 5 }
+
+rcSysCommReadOnly OBJECT-TYPE
+        SYNTAX        DisplayString (SIZE (0..20))
+        MAX-ACCESS    read-write
+        STATUS        current
+        DESCRIPTION   "When an SNMP message is received by this entity, the
+                      community string in the message is compared with this
+                      string third.  If it matches, read-only access is
+                      granted to all items in the MIB except community
+                      strings.  (Community strings appear empty when read.)
+                      If it doesn't match, no access is granted, no
+                      response is sent back to the SNMP requester, and
+                      SNMP traps are sent to the SNMP trap receiver(s) if
+                      configured."
+        ::= { rcSystem 6 }
+
+-- Other
+
+rcSysVersion OBJECT-TYPE
+	SYNTAX 		DisplayString (SIZE (0..80))
+	MAX-ACCESS 		read-only
+	STATUS 		current
+	DESCRIPTION	"Software version running on device"
+	::= { rcSystem 7 }
+
+rcSysAction OBJECT-TYPE
+        SYNTAX       INTEGER {
+                         none(1),               -- none of the following
+                         hardReset(2),          -- power on tests
+                         softReset(3),          -- reset w/o power on tests
+                         saveToNVRAM(4),        -- save current config to NVRAM
+                         resetCounters(5),      -- reset all statistic counters
+                         saveToStandbyNVRAM(6), -- save config to slave NVRAM
+                         cpuSwitchOver(7),      -- CPU board switch-over
+		         checkSwInFlash(8),       
+		         checkSwInPcmcia(9),
+			 resetConsole(10),
+			 resetModem(11),
+			 flushIpRouteTbl(12),
+			 saveRuntimeConfig(13),		-- 8k only
+			 saveRuntimeConfigToSlave(14),	-- 8k only
+			 saveBootConfig(1

@@ -1,0 +1,596 @@
+-- =================================================================
+-- Copyright (C) 2015 by  HUAWEI TECHNOLOGIES. All rights reserved
+-- 
+-- Description: This mib file is used for management of huawei Class Based
+--              QoS information.
+-- Reference:
+-- Version:     V2.17
+-- History:
+--              V1.0 tianli,2004.4.10,publish
+--              V1.1 lizhiyong, 2004-9-14
+--                  modify the hyphens which is not allowed used in SMIv2
+--              v1.2
+--                  changed by yangjianjun  change description of hwCBQoSMatchRuleIntValue1 and hwCBQoSMatchRuleIntValue2
+--                  changed by wanghao      add an object hwCBQoSQueueCbsRatio
+--                  changed by peigangqiang for LR, NestPolicy, IPV6 QoS
+--              v1.3
+--                  modified by chengang
+--                  modified by zhangwenwu
+--                  modified by hezhifeng
+--                  modified by wanglili
+--              v1.4
+--                  modified by zhangwenwu 2005-11-17
+--              v1.5
+--                  modified by dongling 2008-07-12
+--              v2.13
+--                  modified by zhoucongya 2014-02-19
+--              v2.14
+--                  modified by zhangliang 2014-05-27
+--              v2.15
+--                  modified by caoyanping 2015-04-21
+--              v2.16
+--                  modified by yanruiqing 2015-09-01
+--              v2.17
+--                  modified by liuxiaoyan 2015-09-17
+-- ==========================================================================
+
+    HUAWEI-CBQOS-MIB DEFINITIONS ::= BEGIN
+ 
+        IMPORTS
+            hwDatacomm            
+                FROM HUAWEI-MIB
+            EnabledStatus            
+                FROM P-BRIDGE-MIB                        
+            ifIndex            
+                FROM RFC1213-MIB            
+            OBJECT-GROUP, MODULE-COMPLIANCE, NOTIFICATION-GROUP         
+                FROM SNMPv2-CONF            
+            IpAddress, Integer32, Unsigned32, Counter64, OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE            
+                FROM SNMPv2-SMI
+            InterfaceIndex    
+                FROM IF-MIB            
+            RowStatus, TEXTUAL-CONVENTION            
+                FROM SNMPv2-TC;
+    
+    
+        hwCBQoSMIB MODULE-IDENTITY 
+            LAST-UPDATED "201509011737Z"
+            ORGANIZATION 
+                "Huawei Technologies Co.,Ltd."
+            CONTACT-INFO 
+"Huawei Industrial Base
+  Bantian, Longgang
+   Shenzhen 518129
+   People's Republic of China
+   Website: http://www.huawei.com
+   Email: support@huawei.com
+ "
+            DESCRIPTION 
+                "The HUAWEI-CBQOS-MIB contains objects to
+                Manage configuration and Monitor running state
+                for Class Based QoS feature.                    
+        
+        "
+            REVISION "201509011737Z"
+               DESCRIPTION
+                 "MOD hwCBQoSClassifierCfgInfoEntry hwCBQoSBehaviorCfgInfoEntry hwCBQoSCarCfgInfoEntry NODE"
+
+            REVISION "201402191737Z"
+               DESCRIPTION
+                  "ADD hwCBQoSPolicyStatSubPolicyClassifierRunInfoTable "
+
+            REVISION "201307201600Z"
+               DESCRIPTION
+                  "ADD hwCBQoSIfApplyMultiPolicyTable  hwCBQoSVlanApplyMultiPolicyTable  hwCBQoSMultiPolicyStatisticsTable  hwCBQoSMultiPolicyStatisticsClassifierTable"
+   
+            REVISION "201306041600Z"
+               DESCRIPTION
+                  "MOD hwCBQoSPolicyClassifierIndex NODE"
+     
+            REVISION "201402191737Z"
+               DESCRIPTION
+                 "MOD hwCBQoSClassifierName hwCBQoSClassifierName hwCBQoSBehaviorName hwCBQoSPolicyName hwCBQoSPolicyClassClassifierName hwCBQoSPolicyClassBehaviorName hwCBQoSIfApplyPolicyName hwCBQoSAtmPvcApplyPolicyName   hwCBQoSIfVlanApplyPolicyName hwCBQoSVlanApplyPolicyName hwCBQoSTrapPolicyName hwCBQoSQueryPolicyName hwCBQoSQueryClassifierName NODE"  
+          
+            REVISION "201503281808Z"
+               DESCRIPTION
+                  "MOD HwCBQoSMatchRuleCfgInfoEntry NODE" 
+                  
+            REVISION "201509171808Z"
+               DESCRIPTION
+                  "MOD hwCBQoSIfApplyPolicyLinkLayer mpls-layer"
+				  				  
+               ::= { hwQoS 1 }
+
+        
+    
+--
+-- Textual conventions
+--
+    
+--  1.3.6.1.4.1.2011.5.25.32.1
+-- April 10, 2004 at 00:00 GMT
+-- 
+-- type definitions
+-- 
+-- MatchRuleType
+        MatchRuleType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Type of Match Rule. "
+            SYNTAX INTEGER
+                {
+                any(1),
+                ipv4Acl(2),
+                rtpPort(3),
+                protocol(4),
+                ipPrec(5),
+                dscp(6),
+                vlan8021p(7),
+                mplsExp(8),
+                sourceMac(9),
+                destinationMac(10),
+                classifier(11),
+                inboundInterface(12),
+                macGroup(13),
+                ipv6Acl(14),
+                qosLocalId(15),
+                frDe(16),
+                atmClp(17),
+                ipv6Dscp(18),
+                ipv6NextHeader(19),
+                ipv6Any(20),
+                ipv6DstIp(21),
+                ipv6SrcIp(22),
+                ruleString(23),
+                vlanId(24),
+                outboundInterface(25),
+                l2Protocol(26),
+                l2Acl(27),
+                tcpFlag(28),
+                cvlanId(29),
+                doubleTag(30),
+                sourceQosLocalId(31),
+                cvlan8021p(32),
+                discard(33),
+                dlci(34),
+                app-protocol(35),
+                protocol-group(36),
+                vlanid-cvlanid(37),
+		tagged-vxlan(38),
+		untagged-vxlan(39)
+                }
+
+-- CarAction
+        CarAction ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "The actions taken when packets conforming or exceeding the configured
+                CIR:
+                    pass (1),
+                    discard (2),
+                    remark IP Precedence (3),
+                    remark DSCP(4),
+                    remark Mpls Exp(5),
+                    remark (6),
+                    remark 8021p(7)
+                "
+            SYNTAX INTEGER
+                {
+                pass(1),
+                discard(2),
+                remarkIpPrec(3),
+                remarkDscp(4),
+                remarkMplsExp(5),
+                remark(6),
+                remark8021p(7)
+                }
+
+-- RemarkType
+        RemarkType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "IP-Prec(1)
+                DSCP(2)
+                MPLS-EXP(3)
+                VLAN-8021p(4)
+                ATM-CLP(5)
+                FR-DE(6)
+                QoS-Local-ID(7)
+                IPV6-DSCP(8)
+                Local-Prec(9)
+                destination-mac(10)
+                VLAN-ID(11)     
+                Vlan-Protocol(12)
+                "
+            SYNTAX INTEGER
+                {
+                ipPrec(1),
+                dscp(2),
+                mplsExp(3),
+                vlan8021p(4),
+                atmClp(5),
+                frDe(6),
+                qosLocalId(7),
+                ipv6Dscp(8),
+                localPrec(9),
+                destinationMac(10),
+                vlanId(11),
+                vlanProtocol(12)
+                }
+
+-- QueueType
+        CBQueueType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Queueing Type:
+                EF: (1)
+                AF: (2)
+                WFQ: (3)
+                LLQ: (4)
+                "
+            SYNTAX INTEGER
+                {
+                ef(1),
+                af(2),
+                wfq(3),
+                llq(4)
+                }
+
+-- QueueBandwidthUnit
+        QueueBandwidthUnit ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Bandwidth Unit:
+                Absolute, Unit Kbps (1)
+                Percent, Unit % (2)
+                "
+            SYNTAX INTEGER
+                {
+                unavailable(-1),
+                absoluteUnitKbps(1),
+                percentUnit(2)
+                }
+
+-- WredType
+        WredType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "IP-Prec Based (1)
+                DSCP Based (2)
+                "
+            SYNTAX INTEGER
+                {
+                ipPrecbased(1),
+                dscpbased(2)
+                }
+
+-- SamplingType
+        SamplingType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Fix-packets(1)
+                Fix-time(2)
+                Random-packets(3)
+                Random-time(4)
+                "
+            SYNTAX INTEGER
+                {
+                fixPackets(1),
+                fixTime(2),
+                randomPackets(3),
+                randomTime(4)
+                }
+
+-- LrCirUnit
+        LrCirUnit ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "CIR Unit:
+                Absolute, Unit bps (1)
+                Percent, Unit % (2)
+                "
+            SYNTAX INTEGER
+                {
+                absoluteUnitBps(1),
+                percentUnit(2)
+                }
+
+-- RedirectType
+        RedirectType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Cp(1)
+                Ip-nexthop(2)
+                Lsp-label(3)
+                Ipv6-cp(4)
+                Ipv6-nexthop(5)
+                Lsp-path(6)
+                "
+            SYNTAX INTEGER
+                {
+                cp(1),
+                ipNexthop(2),
+                lspLabel(3),
+                ipv6Cp(4),
+                ipv6Nexthop(5),
+                lspPath(6)
+                }
+
+-- RedirectCtrlType
+        RedirectCtrlType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Strict(1)
+                Loose(2)"
+            SYNTAX INTEGER
+                {
+                strict(1),
+                loose(2)
+                }
+
+-- UrpfCtrlType
+        UrpfCtrlType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "Strict(1)
+                Loose(2)"
+            SYNTAX INTEGER
+                {
+                strict(1),
+                loose(2)
+                }
+
+-- Direction
+        DirectionType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "The Direction Policy apply on."
+            SYNTAX INTEGER
+                {
+                inbound(1),
+                outbound(2)
+                }
+
+-- COS Type
+        CosType ::= TEXTUAL-CONVENTION
+            STATUS current
+            DESCRIPTION 
+                "CS7(8)
+                CS6(7)
+                EF(6)
+                AF4(5)
+                AF3(4)
+                AF2(3)
+                AF1(2)
+                BE(1)"
+            SYNTAX INTEGER
+                {
+                be(1),
+                af1(2),
+                af2(3),
+                af3(4),
+                af4(5),
+                ef(6),
+                cs6(7),
+                cs7(8)
+                }
+
+  
+--
+-- Node definitions
+--
+    
+-- end of type definitions
+-- 
+-- 
+-- Node definitions
+-- 
+-- 1.3.6.1.4.1.2011.5.25.32
+        hwQoS OBJECT IDENTIFIER ::= { hwDatacomm 32 }
+
+        
+--  1.3.6.1.4.1.2011.5.25.32.1.1
+        hwCBQoSObjects OBJECT IDENTIFIER ::= { hwCBQoSMIB 1 }
+
+        
+-- hwCBQoSClassifierObjects
+        hwCBQoSClassifierObjects OBJECT IDENTIFIER ::= { hwCBQoSObjects 1 }
+
+        
+--  Traffic Classifier Next Index
+        hwCBQoSClassifierIndexNext OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The value of this object identifies the index of the next available traffic classifier.
+                The index defined when the user creates a traffic class must be the same as the value of hwCBQoSClassifierIndexNext; otherwise, the traffic class cannot be created."
+            ::= { hwCBQoSClassifierObjects 1 }
+
+        
+--  Traffic Classifier
+        hwCBQoSClassifierCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF HwCBQoSClassifierCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Traffic Classifier configuration information."
+            ::= { hwCBQoSClassifierObjects 2 }
+
+        
+        hwCBQoSClassifierCfgInfoEntry OBJECT-TYPE
+            SYNTAX HwCBQoSClassifierCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Traffic Classifier Configuration Information Entry."
+            INDEX { hwCBQoSClassifierIndex }
+            ::= { hwCBQoSClassifierCfgInfoTable 1 }
+
+        
+        HwCBQoSClassifierCfgInfoEntry ::=
+            SEQUENCE { 
+                hwCBQoSClassifierIndex
+                    Integer32,
+                hwCBQoSClassifierName
+                    OCTET STRING,
+                hwCBQoSClassifierRuleCount
+                    Integer32,
+                hwCBQoSClassifierOperator
+                    INTEGER,
+                hwCBQoSClassifierLayer
+                    INTEGER,
+                hwCBQoSClassifierRowStatus
+                    RowStatus
+             }
+
+        hwCBQoSClassifierIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The value of this object identifies the index of the traffic classifier.
+                 The value ranges from 0 to 65535.
+                 This object has no default value."
+            ::= { hwCBQoSClassifierCfgInfoEntry 1 }
+
+        
+        hwCBQoSClassifierName OBJECT-TYPE
+            SYNTAX OCTET STRING (SIZE (1..64))
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the name of the traffic classifier.
+The value of this object is a string of 1 to 64 visible ASCII characters.
+This object has no default value.
+No space can exist between characters in the string. The initial space and end space are ignored."
+            ::= { hwCBQoSClassifierCfgInfoEntry 2 }
+
+        
+        hwCBQoSClassifierRuleCount OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The value of this object identifies the number of the matching rules for the traffic classifier.
+The value ranges from 0 to 16.
+This object has no default value."
+            ::= { hwCBQoSClassifierCfgInfoEntry 3 }
+
+        
+        hwCBQoSClassifierOperator OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                and(1),
+                or(2)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "The value of this object identifies the relationship between matching rules.
+The value of this object can be AND(1) or OR(2).
+The default value is OR(2)."
+            ::= { hwCBQoSClassifierCfgInfoEntry 4 }
+
+        
+        hwCBQoSClassifierLayer OBJECT-TYPE
+            SYNTAX INTEGER
+                {
+                unavailable(-1),
+                l2(1),
+                l3(2),
+                both(3)
+                }
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "Configuration layer of traffic classifier.
+                Only hardware QoS support it.
+                -1(unavailable) is returned only when getting value from software QoS.
+                -1(unavailable) can't be set."
+            DEFVAL { l3 }
+            ::= { hwCBQoSClassifierCfgInfoEntry 5 }
+
+        
+        hwCBQoSClassifierRowStatus OBJECT-TYPE
+            SYNTAX RowStatus
+            MAX-ACCESS read-create
+            STATUS current
+            DESCRIPTION
+                "This object indicates the row status.
+The value of this object can be Active(1), CreateAndGo(4), or Destroy(6).
+This object has no default value."
+            ::= { hwCBQoSClassifierCfgInfoEntry 6 }
+
+        
+--  Match rule
+        hwCBQoSMatchRuleCfgInfoTable OBJECT-TYPE
+            SYNTAX SEQUENCE OF HwCBQoSMatchRuleCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "A table of Match Rule configuration information."
+            ::= { hwCBQoSClassifierObjects 3 }
+
+        
+        hwCBQoSMatchRuleCfgInfoEntry OBJECT-TYPE
+            SYNTAX HwCBQoSMatchRuleCfgInfoEntry
+            MAX-ACCESS not-accessible
+            STATUS current
+            DESCRIPTION
+                "Match Rule Configuration Information Entry."
+            INDEX { hwCBQoSClassifierIndex, hwCBQoSMatchRuleIndex, hwCBQoSMatchVlanBeginId }
+            ::= { hwCBQoSMatchRuleCfgInfoTable 1 }
+
+        
+        HwCBQoSMatchRuleCfgInfoEntry ::=
+            SEQUENCE { 
+                hwCBQoSMatchRuleIndex
+                    Integer32,
+                hwCBQoSMatchRuleIfNot
+                    INTEGER,
+                hwCBQoSMatchRuleType
+                    MatchRuleType,
+                hwCBQoSMatchRuleStringValue
+                    OCTET STRING,
+                hwCBQoSMatchRuleIntValue1
+                    Unsigned32,
+                hwCBQoSMatchRuleIntValue2
+                    Unsigned32,
+                hwCBQoSMatchRuleRowStatus
+                    RowStatus,
+                hwCBQoSMatchMacMask
+                    OCTET STRING,
+                hwCBQoSMatchVlanBeginId
+                    Unsigned32,
+                hwCBQoSMatchVlanEndId
+                    Unsigned32,
+				hwCBQoSMatchInnerSrcIp
+					IpAddress,
+				hwCBQoSMatchInnerSrcIpMask
+					Unsigned32,
+				hwCBQoSMatchInnerDstIp
+					IpAddress,
+				hwCBQoSMatchInnerDstIpMask
+					Unsigned32,
+				hwCBQoSMatchInnerSrcPort
+					Unsigned32,
+				hwCBQoSMatchInnerDstPort
+					Unsigned32,
+				hwCBQoSMatchInnerProtocol
+					Unsigned32
+             }
+
+        hwCBQoSMatchRuleIndex OBJECT-TYPE
+            SYNTAX Integer32
+            MAX-ACCESS read-only
+            STATUS current
+            DESCRIPTION
+                "The value of this object identifies the rule index.
+The value ranges from 0 to 15.
+This object has no default value."
+            ::= { hwCBQoSMatchRuleCfgInfoEntry 1 }
+
+        
+        hwCBQoSMatchRuleIfNot OBJECT-TYPE
+       

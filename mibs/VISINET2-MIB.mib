@@ -1,0 +1,620 @@
+VISINET2-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    Counter            FROM RFC1155-SMI
+    TimeTicks          FROM RFC1155-SMI
+    DisplayString      FROM RFC1213-MIB
+	enterprises        FROM RFC1155-SMI
+	OBJECT-TYPE FROM SNMPv2-SMI
+	TRAP-TYPE FROM RFC-1215;
+
+-- EXPORTS	unisys, unisysOpen;
+
+	unisys      OBJECT IDENTIFIER ::= { enterprises 223 }
+	unisysOpen  OBJECT IDENTIFIER ::= { unisys 10 }
+
+
+-- __________________  ENVIRONMENTAL MONITOR MIB  __________________
+
+
+-- ****************************************************************************
+--
+--                Unisys Server Hardware Environmental Monitoring
+--                Management Information Base for SNMP Network Management
+-- 
+--      Copyright 1998 - UNISYS Corporation.
+--      All Rights Reserved.
+--
+--      The information in this document is subject to change without notice.
+--     
+--      UNISYS CORPORATION SHALL NOT BE LIABLE FOR TECHNICAL OR
+--      EDITORIAL ERRORS OR OMISSIONS CONTAINED IN THIS DOCUMENT, NOR FOR
+--      INCIDENTAL OR CONSEQUENTIAL DAMAGES RESULTING FROM THE FURNISHING,
+--      PERFORMANCE, OR USE OF THIS MATERIAL.
+--
+-- ****************************************************************************
+--
+-- ****************************************************************************
+--
+-- Version 1.0a (Mar 29 1996) of the Server Hardware Environmental Monitoring MIB for Unisys Corp.
+-- 
+-- The Environmental Monitoring MIB defines three tables, 
+--    uemEnvMonitorTable, uemSensorTable and uemSwitchTable.
+-- The uemSensorTable uses a generalized approach to report the state of fans, 
+-- temperatures and voltages. The uemSwitchTable reports on/off states for things like 
+-- open doors and removed covers.  The EnvMonitor table is the parent of the Sensor and 
+-- Switch tables. Each row in the Sensor and Switch tables is linked to its parent 
+-- row in the EnvMonitor table. The number of rows in each table is dependent on 
+-- the number of monitoring devices installed in that specific system. The number 
+-- of rows in each table is determined at system startup time and is not expected 
+-- to vary during system operation.
+
+-- This MIB is based on the immediate need for monitoring the environmental
+-- status of network servers.  The input for this MIB was supplied by the
+-- PCD group in San Jose, the Malvern Systems Management group and the 
+-- documentation for the first generation Server Hardware Monitor(SHM)
+-- devices built by the manufacturer.
+-- By utilizing the API provided by the SHM or any comparable interface
+-- supplying environmental data on an SNMP host an Object Manager will
+-- be able to report this type of hardware environment information
+-- defined in this MIB.  As changes occur in the type and quantity of 
+-- environmental information supplied by such API specifications this
+-- MIB will be updated to reflect those changes.
+--
+-- ****************************************************************************
+
+    unisysEnvMonitor       OBJECT IDENTIFIER ::= { unisysOpen 6 }
+    
+
+
+-- ****************************************************************************
+--
+-- This section includes all the simple variables.  This means there can
+-- only be one instance of these data objects within the system being
+-- monitored.  Tables are defined in later sections and represent objects
+-- that may have multiple instances(rows) and that consist of multiple
+-- simple attributes(columns).  The TRAP section will also contain some
+-- simple variables.
+-- ****************************************************************************
+
+
+    uemAgentRevMajor OBJECT-TYPE
+        SYNTAX  INTEGER (1..255)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "Major version of the Unisys Environmental Monitoring Agent."
+        ::= { unisysEnvMonitor 2 }
+
+    uemAgentRevMinor OBJECT-TYPE
+        SYNTAX  INTEGER (0..255)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "Minor version of the Unisys Environmental Monitoring Agent."
+        ::= { unisysEnvMonitor 3 }
+
+    uemMibRevMajor OBJECT-TYPE
+        SYNTAX  INTEGER (1..255)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "The Major Revision level of this MIB.
+             A change in the major revision level represents a possible
+             compatibility problem with older versions of the MIB."
+        ::= { unisysEnvMonitor 4 }
+
+    uemMibRevMinor OBJECT-TYPE
+        SYNTAX  INTEGER (0..255)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+            "The minor revision level of this MIB.   A change in the
+             minor revision level may represent some minor additional 
+             support, changes to documentation or fixes to errors in a
+             previous revision.  Backward compatibility should be  
+             maintained as long as the major revision level is the same."
+        ::= { unisysEnvMonitor 5 }
+
+    uemSystemDescription OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Text describing this system such as manufacturer and model number."
+        ::= { unisysEnvMonitor 7 }
+
+    uemTrapsEnabled OBJECT-TYPE
+        SYNTAX  INTEGER -- Boolean
+                {
+                 true   (1),
+                 false  (2)
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "All Environmental Monitoring traps can be globally disabled 
+              by setting this FALSE."
+        ::= { unisysEnvMonitor 8 }
+
+    uemTrapSeverity OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Additional information delivered with sensor and switch trap messages.
+              Advanced management applications can make use of this information to
+              better evaluate the severity of the situation. This variable is
+              only intended for use with traps; no meaning should be assumed by a 
+              Manager to the value retrieved through a Get operation on this object."
+        ::= { unisysEnvMonitor 9 }
+
+-- ****************************************************************************
+
+    uemEnvMonitorTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF UemEnvMonitorTableEntry
+        ACCESS not-accessible
+        STATUS mandatory
+        DESCRIPTION
+            "An entry for each Monitor device on this host that is 
+             actively reporting environmental data via the SNMP Agent.
+             There may ofen only be one row in this table, but there
+             must be at least one row."
+        ::= { unisysEnvMonitor 16 }
+
+    uemEnvMonitorTableEntry OBJECT-TYPE
+        SYNTAX  UemEnvMonitorTableEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        INDEX { uemEnvMonIndex }
+        ::= { uemEnvMonitorTable 1 }
+
+    UemEnvMonitorTableEntry  ::= SEQUENCE
+        { 
+          uemEnvMonIndex               INTEGER,
+          uemEnvMonLocation            DisplayString,
+          uemEnvMonType                INTEGER,
+          uemEnvMonFwRevMajor          INTEGER,
+          uemEnvMonFwRevMinor          INTEGER,
+          uemEnvMonFwRelDate           DisplayString,
+          uemEnvMonUpTime              TimeTicks
+        }
+
+    uemEnvMonIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A unique value for each hardware monitoring device."
+        ::= { uemEnvMonitorTableEntry 1 }
+
+    uemEnvMonLocation OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..32))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The physical location of the Environmental Monitor device in the host hardware.
+              e.g. disk drawer 1, DAT drawer... "
+        ::= { uemEnvMonitorTableEntry 2 }
+
+    uemEnvMonType OBJECT-TYPE       
+        SYNTAX  INTEGER
+                {
+                 unknown       (1),
+                 alrSHM        (2)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Identifies a specific environmental monitoring device."
+        ::= { uemEnvMonitorTableEntry 3 }
+
+    uemEnvMonFwRevMajor OBJECT-TYPE
+        SYNTAX  INTEGER (0..255)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The Environmental Monitor device firmware major version number."
+        ::= { uemEnvMonitorTableEntry 5 }
+
+    uemEnvMonFwRevMinor OBJECT-TYPE
+        SYNTAX  INTEGER (0..255)
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The Environmental Monitor device firmware minor version number."
+        ::= { uemEnvMonitorTableEntry 6 }
+
+    uemEnvMonFwRelDate OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(10))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The release date of the firmware for this device reported as YYYY-MM-DD."
+        ::= { uemEnvMonitorTableEntry 7 }
+
+    uemEnvMonUpTime OBJECT-TYPE
+        SYNTAX  TimeTicks
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Length of time since last system power-up or last time the
+              SysReset command was issued (which ever is most recent).
+              This uptime is relative only to the monitoring device itself."
+        ::= { uemEnvMonitorTableEntry 8 }
+        
+-- ****************************************************************************
+
+    uemSensorTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF UemSensorTableEntry
+        ACCESS not-accessible
+        STATUS mandatory
+        DESCRIPTION
+          "All fan, temperature and voltage sensors are collected in this table.
+           All these devices are similar in that they monitor 5 value ranges: 
+               low critical, low warning, normal, high warning, high critical. 
+           Notifications (trap messages) are sent whenever the monitored value moves 
+           from one value range to another. The guard points defining the 5 monitored 
+           regions (or range of values) are read-write allowing remote configuration 
+           by an SNMP management console.
+
+           There may be zero or more rows in this table. Each row in the table contains 
+           information about a single sensor. One column, uemSensorType, identifies 
+           the type of sensor as fan, temp or voltage. Another column, uemSensorStatus, 
+           identifies where in the 5 possible ranges the monitored device is currently 
+           operating within. Each row is linked to a parent EnvMonitor row to further 
+	   identify its location within the server."
+        ::= { unisysEnvMonitor 17 }
+
+    uemSensorTableEntry OBJECT-TYPE
+        SYNTAX  UemSensorTableEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        INDEX { uemSensorIndex }
+        ::= { uemSensorTable 1 }
+
+    UemSensorTableEntry  ::= SEQUENCE
+        { 
+          uemSensorIndex               INTEGER,
+          uemSensorEnvMonIndex         INTEGER,
+          uemSensorType                INTEGER,
+          uemSensorDescription         DisplayString,
+          uemSensorStatus              INTEGER,
+          uemSensorValue               INTEGER,
+          uemSensorNominalValue        INTEGER,
+          uemSensorHighCriticalValue   INTEGER,
+          uemSensorHighCriticalLabel   DisplayString,
+          uemSensorHighWarningValue    INTEGER,
+          uemSensorHighWarningLabel    DisplayString,
+          uemSensorLowWarningValue     INTEGER,
+          uemSensorLowWarningLabel     DisplayString,
+          uemSensorLowCriticalValue    INTEGER,
+          uemSensorLowCriticalLabel    DisplayString,
+          uemSensorEnabled             INTEGER
+        }
+
+    uemSensorIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A unique value for each sensor in the monitored system. 
+              Note: if there are multiple environmental monitoring cards in a 
+              system, all sensors associated with such cards are collected
+              in a single uemSensorTable and field uemSensorIndex is guaranteed
+              to be unique across all sensors."
+        ::= { uemSensorTableEntry 1 }
+
+    uemSensorEnvMonIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A link into the EnvMonitor device table. This identifies which environmental
+              device is managing this sensor."
+        ::= { uemSensorTableEntry 2 }
+
+    uemSensorType OBJECT-TYPE
+        SYNTAX  INTEGER
+                {
+                 unknown       (1),
+                 fan           (2),
+                 voltage       (3),
+                 temperature   (4)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The general classification of this sensor."
+        ::= { uemSensorTableEntry 3 }
+
+    uemSensorDescription OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Text describing this sensor."
+        ::= { uemSensorTableEntry 4 }
+
+    uemSensorStatus OBJECT-TYPE
+        SYNTAX  INTEGER
+                {
+                 unknown       (1),
+                 normal        (2),
+                 warning       (3),
+                 critical      (4)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The current state of the sensor."
+        ::= { uemSensorTableEntry 5 }
+
+    uemSensorValue OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The current numeric value of the sensor. The interpretation of this 
+              value is related to the type of sensor.
+              Fan sensor values are reported in rpms (revolutions per minute).
+              Voltage sensor values are reported in millivolts. 
+              A value of 3300 means 3.3 volts.
+              Temperature sensor values are reported as hundreths of Celsius degrees.
+              A value of 2500 means 25.0 degrees."
+        ::= { uemSensorTableEntry 6 }
+
+    uemSensorNominalValue OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "This is the normal value expected to be reported by this sensor in
+              a properly operating system."
+        ::= { uemSensorTableEntry 7 }
+
+    uemSensorHighCriticalValue OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "When the sensor exceeds this value, a critical trap is sent.
+              When appropriate, this test point can be disabled by setting 
+			  it to the maximum integer value."
+        ::= { uemSensorTableEntry 8 }
+
+    uemSensorHighCriticalLabel OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Text describing this test point."
+        ::= { uemSensorTableEntry 9 }
+
+    uemSensorHighWarningValue OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "When the sensor value exceeds this value, a warning trap is sent.
+              This test point is disabled by setting it to the same value as
+              the high critical value."
+        ::= { uemSensorTableEntry 10 }
+
+    uemSensorHighWarningLabel OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Text describing this test point."
+        ::= { uemSensorTableEntry 11 }
+
+    uemSensorLowWarningValue OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "When the sensor value goes below this value, a warning trap is sent.
+              This test point can be disabled by setting it to the same value as
+              the low critical point."
+        ::= { uemSensorTableEntry 12 }
+
+    uemSensorLowWarningLabel OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Text describing this test point."
+        ::= { uemSensorTableEntry 13 }
+
+    uemSensorLowCriticalValue OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+             "When the sensor goes below this value, a critical trap is sent.
+              This test point can be disabled by setting it to zero."
+        ::= { uemSensorTableEntry 14 }
+
+    uemSensorLowCriticalLabel OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "Text describing this test point."
+        ::= { uemSensorTableEntry 15 }
+
+    uemSensorEnabled OBJECT-TYPE
+        SYNTAX  INTEGER -- Boolean
+                {
+                 true   (1),
+                 false  (2)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "If this field is FALSE, the sensor is disabled. No traps will be sent
+              from a disabled sensor."
+        ::= { uemSensorTableEntry 16 }
+
+-- ****************************************************************************
+
+    uemSwitchTable OBJECT-TYPE
+        SYNTAX SEQUENCE OF UemSwitchTableEntry
+        ACCESS not-accessible
+        STATUS mandatory
+        DESCRIPTION
+          "An entry for each switch in the monitored system.
+           Switches report true/false status and are useful for indicating 
+           open doors, unlocked keys, etc. There may be zero or more rows in this table.
+           One column, uemSwitchContext, is a displayable string that reports 
+           the meaning of the current true/false state of the switch such as 
+           'Open', 'Closed', 'Locked', 'Unlocked' etc. Other columns allow access to the 
+           actual true/false state and which state is expected in a properly 
+           operating system."
+        ::= { unisysEnvMonitor 18 }
+
+    uemSwitchTableEntry OBJECT-TYPE
+        SYNTAX  UemSwitchTableEntry
+        ACCESS  not-accessible
+        STATUS  mandatory
+        INDEX { uemSwitchIndex }
+        ::= { uemSwitchTable 1 }
+
+    UemSwitchTableEntry  ::= SEQUENCE
+        { 
+          uemSwitchIndex               INTEGER,
+          uemSwitchEnvMonIndex         INTEGER,
+          uemSwitchDescription         DisplayString,
+          uemSwitchContext             DisplayString,
+          uemSwitchCurrentState        INTEGER,
+          uemSwitchExpectedState       INTEGER,
+          uemSwitchEnabled             INTEGER
+        }
+
+    uemSwitchIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A unique value for each switch in the monitored system."
+        ::= { uemSwitchTableEntry 1 }
+
+    uemSwitchEnvMonIndex OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A link into the EnvMonitor device table. This identifies which environmental
+              device is managing this switch."
+        ::= { uemSwitchTableEntry 2 }
+
+    uemSwitchDescription OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A general description of the switch, but not including its current state."
+        ::= { uemSwitchTableEntry 3 }
+
+    uemSwitchContext OBJECT-TYPE
+        SYNTAX  DisplayString(SIZE(0..80))
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "A description of the meaning of the current switch status such as 
+              'Open', 'Closed' etc."
+        ::= { uemSwitchTableEntry 4 }
+
+    uemSwitchCurrentState OBJECT-TYPE
+        SYNTAX  INTEGER -- Boolean
+                {
+                 true   (1),
+                 false  (2)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The current state of the switch. This variable can be compared with
+              uemSwitchExpectedState to determine if the switch is in the unusual
+              state."
+        ::= { uemSwitchTableEntry 5 }
+
+    uemSwitchExpectedState OBJECT-TYPE
+        SYNTAX  INTEGER -- Boolean
+                {
+                 true   (1),
+                 false  (2)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "The normal state expected for this switch in a properly operating system."
+        ::= { uemSwitchTableEntry 6 }
+
+    uemSwitchEnabled OBJECT-TYPE
+        SYNTAX  INTEGER -- Boolean
+                {
+                 true   (1),
+                 false  (2)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+             "If this field is FALSE, the switch is disabled. No traps will be sent
+              from a disabled switch."
+        ::= { uemSwitchTableEntry 7 }
+
+-- ****************************************************************************
+--
+-- The TRAP definitions.
+--
+-- Traps are defined for notifying SNMP management stations of change in the 
+-- configuration state, sensor state or switch state of environmental monitoring devices.
+-- All environmental traps can be globally enabled or disabled via uemTrapsEnabled.
+-- When necessary, traps from individual switches and sensors can be disabled
+-- via columns in the sensor and switch tables.
+-- 
+-- ****************************************************************************
+
+    uemTrapConfigurationChange TRAP-TYPE
+        ENTERPRISE  unisysEnvMonitor
+        DESCRIPTION
+             "This trap indicates that configuration changes have been made
+              in the Environmental Monitoring subsystem."
+        ::= 1
+    
+    uemTrapSensorCritical TRAP-TYPE
+        ENTERPRISE  unisysEnvMonitor
+        VARIABLES {
+                   uemSensorIndex,
+                   uemSensorType,
+                   uemSensorDescription,
+                   uemSensorStatus,
+                   uemSensorValue,
+                   uemSensorNominalValue,
+                   uemTrapSeverity
+                  }
+        DESCRIPTION
+             "The monitored value of a sensor has crossed the critical threshhold value."
+        ::= 2
+
+    uemTrapSensorWarning TRAP-TYPE
+        ENTERPRISE  unisysEnvMonitor
+        VARIABLES {
+                   uemSensorIndex,
+                   uemSensorType,
+                   uemSensorDescription,
+                   uemSensorStatus,
+                   uemSensorValue,
+                   uemSensorNominalValue,
+                   uemTrapSeverity
+                  }
+        DESCRIPTION
+             "The monitored value of a sensor has crossed into the warning range of values.
+              Note that this trap can be fired in two situations: both moving from the critical 
+              to warning range as well as from normal to warning."
+        ::= 3
+
+    uemTrapSensorNormal TRAP-TYPE
+        ENTERPR

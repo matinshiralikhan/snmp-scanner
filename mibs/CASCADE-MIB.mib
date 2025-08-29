@@ -1,0 +1,5790 @@
+-- ***************************************************************************
+-- * Cascade Communications STDX/B-STDX MIB definitions 		     *
+--
+-- Date		Engineer	Description
+-- --------------------------------------------------------------------------
+-- 05/11/94	Mike Bernstein	Added new pportInterface types for E1
+-- 06/10/94	Ren Yonghong	Added some SVC objects
+-- 10/06/94	Ren Yonghong	Reserved trap number 36 for SVC
+-- 10/06/94	Arvind Puntambekar Added SMDS modifications for 4.0 release
+-- 10/20/94	Ren Yonghong	Detailed all possible values for pportDataRate
+-- 11/15/94	Ren Yonghong	Clarified and enhanced several objects
+-- 12/14/94	Dan Bergman	Added ISDN objects
+-- 12/15/94     Chris D'Souza   Added dsx3 loopback objects
+-- 12/21/94	Eric Li		Added dsx3 FEAC status object
+-- 01/09/95	Mike Drozdick	Added lportLastInvalidDLCI and 
+--				lportTrkProtState.
+-- 01/11/95	Mike Drozdick	Added cardTrkProtState.
+-- 01/16/95     Chris D'Souza   Added ds1 loopback objects
+-- 01/19/95	Martin Jensen	Added version info objects to card group
+-- 03/06/95	Chris D'Souza	Modified objects for short haul T1 cards
+-- 03/10/95	John Moy	Added lportTrkTrafficMix.
+-- 04/17/95     Jim Coronella   Added Atm pport and ckt objects.
+-- 04/20/95     Jonathan West   fix diag code for hssi online diag tests
+-- 04/28/95     Jim Martel	Added Atm ckt objects for cell rates
+-- 05/05/95	John Moy	Added lport objects for routing QoS changes
+-- 07/11/95	Martin Jensen	Add software group to support full s/w id
+-- 05/25/95	Jonathan West	Added lport objects for QoS bandwidth management
+-- 05/31/95	Jonathan West	Added ckt objects for ATM traffic
+-- 06/07/95	Ron Parker	Added: 	cascsvc branch,
+--					cascsvc.svcaddress group,
+--					cascsvc.svcaddress.svcNodePrefixTable,
+--					cascsvc.svcaddress.svcPrefixTable,
+--					cascsvc.svcaddress.svcAddrTable,
+--					cascsvc.svcaddress.svcDteUserPartTable,
+--					cascsvc.svcmgt group,
+--					cascsvc.svcmgt.svcFailedCallTable,
+--					cascfr.ckt.cktLeafTable,
+--					cascfr.lport.atmSigLportTable,
+--					ATM lport entries,
+--					svc ident stats upload lport entry,
+--					svcFailedCall trap
+-- 06/09/95	Phil Malloy	Added OAM objects to node, lport, and ckt
+-- 06/09/95	Eric Li		Added Topaz IOM timing, various cell counters,
+--				etc. in card and pport group.
+-- 06/12/95	Ron Parker	Change indexing of SVC Failed Call Log to
+--				port.inst.
+--				Change diag code object to octet string. 
+-- 06/19/95	Jonathan West	lport vars: lportInVAvailbw, lportbwUNIPolicy.
+-- 06/20/95     Jim Coronella   Added DS3 PLCP Enable/Disable.
+-- 06/23/95     Ruediger Eckhard	Added B-STDX 9000 CBR/ATM-IWU objects.
+-- 06/23/95	Eric Li		Added Topaz OC3 & STM1 IOPs.
+-- 06/26/95	Stephen Bortolussi	Added traps and lport objects for SMDS
+--					Network trouble shooting.
+-- 06/27/95	Mardy Marshall	Added:	Objects to the Node Group for B-STDX 500
+--					Application/Configuration backup and
+--					restoration and management.
+--					Objects to the Node Group and Traps
+--					for B-STDX 500 System Timing Management.
+-- 06/29/95     Oliver Lin	Added:  CardCpuFgUtil for Cpu foreground
+--					utilization. And move the
+--					cardTrkProtState.
+-- 07/07/95	Ron Parker	Added svcRemotePrefixTable to cascsvc.svcaddr.
+-- 07/12/95	Mike Bernstein	Modified comment for pportDataRate
+--				Added cktFailReason 29, 30
+--				Updated lportErrType values through 19
+-- 07/19/95     Ruediger Eckhard	Removed double defined
+--					ckt{In,Out}CellsCLP[01]
+--					Added pportOc3LoopConfig and
+--					pportOc3LoopStatus
+-- 07/25/95	Mike Drozdick	Added lportTrkProtFailureThreshold.
+-- 07/31/95	Mike Drozdick	Added lportPtr.
+-- 08/02/95	Eric Li 	Added cardSystemPrimaryClockModeConfig & 
+--				cardSystemSecondaryClockModeConfig
+-- 08/08/95	Ron Parker	Added svcConfigTable, moved atmSigLportTable
+--				to svcAtmConfigTable.
+-- 08/14/95	Dan Bergman	Add cardISDNSigType, cardISDNChanId,
+--                              pportISDNIpBaseAddr,
+--			 	lportISDNPoolUtil, lportISDNIpAddrAssignFail &
+--				the trap lportISDNIpAddrRej 
+--				Changed lportISDNRejCnt to lportISDNIpAddr  
+-- 08/21/95	Dan Bergman     Moved cardISDNSigType and cardISDNChanId up to
+--				where SWBuild and SWBuildID were located
+-- 08/31/95	RonParker	Expanded Q.93B and Q.SAAL statistics in 
+--				svcAtmConfigTable.  
+-- 				Rename svcFailedCallTable to
+--                              svcAtmFailedCallTable.
+-- 09/13/95	Eric Li		Add traps for IOM timing section
+-- 09/22/95	Mike Drozdick	Clarify definition of lportLastInvalidDLCI.
+-- 09/25/95	Larry Palmer    Removed svcaddr, netSvcAddrNetWidth,
+--				netSvcAddrPortWidth, netSvcAddrUserWidth,
+--				svcAddressTable
+-- 09/29/95	Eric Li		Add pportSonetSTM1Scramble & clarified
+--				pportLaserStatus
+-- ***************************************************************************
+
+CASCADE-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+	enterprises, IpAddress, Counter,
+ 	Gauge, TimeTicks
+		FROM RFC1155-SMI
+	DisplayString, ifInErrors
+		FROM RFC1213-MIB
+	OBJECT-TYPE
+		FROM RFC-1212
+	TRAP-TYPE
+		FROM RFC-1215;
+
+--  This MIB module uses the extended OBJECT-TYPE macro as defined in RFC 1212
+
+
+
+--  Title
+cascade		OBJECT IDENTIFIER ::= { enterprises 277 }
+cascfr		OBJECT IDENTIFIER ::= { cascade 1 }
+cascsmds	OBJECT IDENTIFIER ::= { cascade 2 } 
+namebinding	OBJECT IDENTIFIER ::= { cascade 3 }
+isdnaddr	OBJECT IDENTIFIER ::= { cascade 4 }
+cascsvc		OBJECT IDENTIFIER ::= { cascade 5 }
+software	OBJECT IDENTIFIER ::= { cascade 6 }
+provserver	OBJECT IDENTIFIER ::= { cascade 9 }
+
+--  The ranges of ifIndex
+
+Index ::= INTEGER	--  1..ifNumber
+
+net		OBJECT IDENTIFIER ::= { cascfr 1 }
+ase		OBJECT IDENTIFIER ::= { cascfr 2 }
+node		OBJECT IDENTIFIER ::= { cascfr 3 }
+pport		OBJECT IDENTIFIER ::= { cascfr 4 }
+lport		OBJECT IDENTIFIER ::= { cascfr 5 }
+ckt		OBJECT IDENTIFIER ::= { cascfr 6 }
+card		OBJECT IDENTIFIER ::= { cascfr 7 }
+ds1		OBJECT IDENTIFIER ::= { cascfr 8 }
+smdsaddr	OBJECT IDENTIFIER ::= { cascsmds 1 }
+svcaddress	OBJECT IDENTIFIER ::= { cascsvc 1 }
+svcmgt		OBJECT IDENTIFIER ::= { cascsvc 2 }
+
+
+--  The Network Group
+--
+--  The variables that are relevant to a Cascade network
+--
+
+netMask OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The IP subnet mask for the network.  The default is 	
+	 	255.255.255.0 (class C) which allows 254 nodes."
+	::= { net 1 }
+
+netNumber OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The IP network number for the network."
+	::= { net 2 }
+
+netDlciAddrSig OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    globalAddr (1),
+		    localAddr (2)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"This variable states the DLCI addressing significance."
+	::= { net 3 }
+
+netMaxSegsize OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"This variable states the maximum sgement size for the network."
+	::= { net 4 }
+
+ netSmdsAreaMaskStart OBJECT-TYPE 
+         SYNTAX  INTEGER 
+         ACCESS  read-write
+         STATUS  mandatory 
+         DESCRIPTION 
+                 "This variable states the starting digit number for defining
+		  the start of the Area Mask for SMDS Addresses."
+         ::= { net 8 } 
+
+ 
+ netSmdsAreaMaskDigits OBJECT-TYPE 
+         SYNTAX  INTEGER 
+         ACCESS  read-write
+         STATUS  mandatory 
+         DESCRIPTION 
+                 "This variable states the number of digits used for defining
+		  the Area Mask for SMDS Addresses."
+         ::= { net 9 } 
+
+
+--
+--	OSPF Autonomous System External Device and Host Table - For NMS paths
+--	(Currently an External Device is always accessible via Ethernet,
+--       whereas a Host is always accessible via SLIP.)
+--
+
+aseTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF AseEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of ASE entries."
+	::= { ase 1 }
+
+aseEntry OBJECT-TYPE
+	SYNTAX	AseEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"An ASE entry contains an external NMS path accessible from
+		the node."
+	INDEX	{ aseAddr }
+	::= { aseTable 1 }
+
+AseEntry ::= 
+	SEQUENCE {
+		aseAddr	
+			IpAddress,
+		aseMask	
+			IpAddress,
+		aseDefaultGwAddr
+			IpAddress,
+		aseMetricType
+			INTEGER,
+		aseAdminStatus
+			INTEGER,
+		aseIfIndex
+			Index,
+		aseDlci
+			INTEGER
+	}
+
+aseAddr OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"IP Address for an external NMS."
+	::= { aseEntry 1 }
+
+aseMask OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"IP Address mask for an external NMS.  The default value
+		is 255.255.255.255."
+	::= { aseEntry 2 }
+
+aseDefaultGwAddr OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Default Gateway IP Address for reaching the external 
+		NMS.  This field is not applicable to NMSs which are
+		reachable via SLIP or on the same Ethernet."
+	::= { aseEntry 3 }
+
+aseMetricType OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Type of metric (1 or 2) for each external NMS.
+		The default is 1.  (This field is not applicable to SLIP-
+		based hosts.)"
+	::= { aseEntry 4 }
+
+aseAdminStatus OBJECT-TYPE
+ 	SYNTAX  INTEGER {
+ 		    -- invalid (0),
+		    valid (1)
+ 		}
+ 	ACCESS  read-write
+ 	STATUS  mandatory
+ 	DESCRIPTION
+		"The desired state of the entry."
+	::= { aseEntry 5 }
+
+aseIfIndex OBJECT-TYPE
+	SYNTAX	Index
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The interface value of the corresponding MIB-II ifEntry."
+	::= { aseEntry 6 }
+
+
+aseDlci OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The management dlci through which the NMS communicates
+		 to the switch."
+	::= { aseEntry 7 }
+
+-- 	The Node Group
+--
+--	The variables that configure a node
+--
+
+nodeIpAddr OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The inband IP address of the node in the Cascade internal
+		trunk IP network."
+	::= { node 1 }
+
+nodeLanIpAddr OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The inband (Ethernet) IP address of the node for a NMS 
+		to access the node and the internal trunk IP network."
+	::= { node 2 }
+
+nodeNMSTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF NodeNMSEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of NMS entries."
+	::= { node 3 }
+
+nodeNMSEntry OBJECT-TYPE
+	SYNTAX	NodeNMSEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A NMS entry contains an IP address of a NMS which has
+		extended privilages."
+	INDEX	{ nodeNMSIndex }
+	::= { nodeNMSTable 1 }
+
+NodeNMSEntry ::= 
+	SEQUENCE {
+		nodeNMSIndex
+			Index,
+		nodeNMSIpAddr
+			IpAddress
+	}
+
+nodeNMSIndex OBJECT-TYPE
+	SYNTAX	Index
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The IP address entry of a primary Network Management Station."
+	::= { nodeNMSEntry 1 }
+
+nodeNMSIpAddr OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The IP address of the primary Network Management Station.
+		It is to this address that Traps and TFTP requests
+		will be directed."
+	::= { nodeNMSEntry 2 }
+
+nodeState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    down (1),
+		    initializing (2),
+		    active (3),
+		    marginal (4),
+		    testing (5)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The state of the switch. The switch needs to await the 
+		state to be set to active before being fully operational
+		after cold boot, when the NMS is reachable."
+	::= { node 4 }
+
+nodePollStatus OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The consolidated node status in response to keep-alive polls.
+		It is an octet string of a proprietary format"
+	::= { node 5 }
+
+nodeModel OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The part number of the node."
+	::= { node 6 }
+
+nodeSerial OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The serial number (i.e., Ethernet Addr) of the switch."
+	::= { node 7 }
+
+nodeSwRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The software revision number (major.minor)."
+	::= { node 8 }
+
+nodeHwRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The hardware revision number (major.minor)."
+	::= { node 9 }
+
+nodeEpromRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The EPROM firmware revision number (major.minor)."
+	::= { node 10 }
+
+nodeCpuUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The CPU utilization percentage for packet processing."
+	::= { node 11 }
+
+nodePsAStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    up (1),
+		    down (2),
+		    marginal (4)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The status of the power supply A.  For a detailed explanation
+		 for the power supply being either in the down or marginal
+		 state, refer to the nodePsADiagCode object."
+	::= { node 12 }
+
+nodePsBStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    up (1),
+		    down (2),
+		    marginal (4)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The status of the power supply B.  For a detailed explanation
+		 for the power supply being either in the down or marginal
+		 state, refer to the nodePsBDiagCode object."
+	::= { node 13 }
+
+nodeFanTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF NodeFanEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of fan entries."
+	::= { node 14 }
+
+nodeFanEntry OBJECT-TYPE
+	SYNTAX	NodeFanEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A Fan entry contains the status of a fan."
+	INDEX	{ nodeFanIndex }
+	::= { nodeFanTable 1 }
+
+NodeFanEntry ::= 
+	SEQUENCE {
+		nodeFanIndex	
+			INTEGER,
+		nodeFanStatus	
+			INTEGER,
+		nodeFanSpeed	
+			Gauge 
+	}
+
+nodeFanIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"A unique value for each fan."
+	::= { nodeFanEntry 1 }
+
+nodeFanStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    up (1),
+		    down (2),
+		    marginal (3)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The status of the fan."
+	::= { nodeFanEntry 2 }
+	
+nodeFanSpeed OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The speed in Revolutions Per. Minute (RPM) of the fan."
+	::= { nodeFanEntry 3 }
+	
+nodeMemoryUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The percentage of system memory utilization on this intelligent card."
+	::= { node 15 }
+
+nodeMemoryUsage OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The system memory utilization, in terms of free bytes, for
+		this intelligent card."
+	::= { node 16 }
+
+nodeMaxFramesize OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The maximum frame size supported by the node.
+		The default is 4096."
+	::= { node 17 }
+
+nodeQOSPollTimer OBJECT-TYPE
+ 	SYNTAX  INTEGER
+ 	ACCESS  read-write
+ 	STATUS  mandatory
+ 	DESCRIPTION
+		"The timer (seconds) for generating QOS polling packets."
+	::= { node 18 }
+
+nodeActivePvcs OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of currently active PVCs on the node."
+	::= { node 19 }
+
+nodeInactivePvcs OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of currently inactive PVCs on the node."
+	::= { node 20 }
+
+nodePendingPvcs OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of currently call pending PVCs on the node."
+	::= { node 21 }
+
+nodeInOctets OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of octets received on the node, including
+		framing bytes."
+	::= { node 22 }
+
+nodeInPkts OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of packets received on the node."
+	::= { node 23 }
+
+nodeOutOctets OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of octets transmitted out of the node,
+		including framing bytes."
+	::= { node 24 }
+
+nodeOutPkts OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of packets requested to be transmitted out
+		of the node, including those that were discarded or not sent."
+	::= { node 25 }
+
+nodeSwFilename OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Name of the file to be downloaded."
+	::= { node 26 }
+
+nodeRebootAfterLoad OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    -- no-reboot (0),
+		    reboot (1)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Instructs the device to either automatically reboot after
+		the successful scheduled download or not."
+	::= { node 27 }
+
+nodeSwToLoad OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Instructs the device to initiate a software download
+		(via tftp) request to the master management station after 
+		the specified time ticks have elapsed."
+	::= { node 28 }
+
+nodeSwLoadState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    inactive (1),
+		    pending (2),
+		    active (3),
+		    failed (4)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The state of the software download request.  A download
+		which is in either the PENDING, ACTIVE or FAILED state
+		can be terminated by setting this object to INACTIVE."
+	::= { node 29 }
+
+nodePrFilename OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Name of the PRAM image file to be downloaded."
+	::= { node 30 }
+
+nodePrToLoad OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Instructs the device to initiate a PRAM image file download
+		(via tftp) request to the master management station after 
+		the specified time ticks have elapsed."
+	::= { node 31 }
+
+nodePrLoadState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    inactive (1),
+		    pending (2),
+		    active (3),
+		    failed (4)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The state of the PRAM download request.  A download
+		which is in either the PENDING, ACTIVE or FAILED state
+		can be terminated by setting this object to INACTIVE."
+	::= { node 32 }
+
+nodeToWarmboot OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Instructs the switch to initiate a system warm boot after 
+		the specified time ticks have elapsed. A value of 0 indicates
+		cancellation of the previously scheduled re-boot request."
+	::= { node 33 }
+
+nodeToColdboot OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Instructs the switch to initiate a system cold boot after 
+		the specified time ticks have elapsed. A value of 0 indicates
+		cancellation of the previously scheduled re-boot request."
+	::= { node 34 }
+
+nodeToRedundant OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"If redundancy is configured, instructs the node acting as Backup
+		to disable the Active node and take over as the Active node.
+		The disabling is initiated after the specified time ticks have
+		elapsed. A value of 0 indicates cancellation of the previously
+		scheduled request."
+	::= { node 35 }
+
+nodeInitiateBulkStats OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Initiates a Bulk Statistics poll and via TFTP, transfer the data
+		to the specified IP address."
+	::= { node 36 }
+
+nodeDiagNonFatalSource OBJECT-TYPE
+	SYNTAX	INTEGER {
+		power-on-diagnostics (1),
+		background-diagnostics (2),
+		fault (3),
+		frame-heap (4)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Source who reported last non-fatal error."
+	::= { node 37 }
+
+nodeDiagNonFatalTime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Time the last non-fatal error was reported."
+	::= { node 38 }
+
+nodeDiagNonFatalErrMajor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Major error code of last non-fatal error."
+	::= { node 39 }
+
+nodeDiagNonFatalErrMinor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Minor error code of last non-fatal error."
+	::= { node 40 }
+
+nodeDiagNonFatalStr OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Ascii string describing last non-fatal error."
+	::= { node 41 }
+
+nodeDiagFatalSource OBJECT-TYPE
+	SYNTAX	INTEGER {
+		power-on-diagnostics (1),
+		background-diagnostics (2),
+		fault (3),
+		frame-heap (4)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Source who reported last fatal error."
+	::= { node 42 }
+
+nodeDiagFatalTime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Time the last fatal error was reported."
+	::= { node 43 }
+
+nodeDiagFatalErrMajor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Major error code of last fatal error."
+	::= { node 44 }
+
+nodeDiagFatalErrMinor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Minor error code of last fatal error."
+	::= { node 45 }
+
+nodeDiagFatalStr OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Ascii string describing last fatal error."
+	::= { node 46 }
+
+nodeDiagFatalReboots OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of times the switch has re-booted since last
+		fatal error was reported."
+	::= { node 47 }
+
+nodeDiagFatalAddress OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Address switch was executing when it encountered fatal error."
+	::= { node 48 }
+
+nodeDiagBackgroundPasses OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of passes made by the background diagnostics."
+	::= { node 49 }
+
+nodeDiagBackgroundFailures OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of failures discovered by background diagnostics."
+	::= { node 50 }
+
+nodeDiagBackgroundSuccesses OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of successful passes by background diagnostics."
+	::= { node 51 }
+
+nodeDiagLEDReset OBJECT-TYPE
+	SYNTAX	INTEGER {
+		-- state-unchanged (0),
+		state-to-active (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Change the node state from marginal to active.  Change the
+		LED from yellow to green."
+	::= { node 52 }
+
+nodeDiagPowerExtensive OBJECT-TYPE
+	SYNTAX	INTEGER {
+		-- fast-tests (0),
+		extensive-tests (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Should power on diagnostics do slower, extensive testing,
+		or fast testing?"
+	::= { node 53 }
+
+nodePortPoll OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The consolidated port status in response to keep-alive polls."
+	::= { node 54 }
+
+nodeMaxTelnetConsole OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of concurrent telnet consoles allowed. The default
+		is 2. The maximum is 5. Set it 0 to disable telnet access."
+	::= { node 55 }
+
+nodeConsoleTimeout OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Idle-logoff timer in minutes. The default is 5 minutes, and the
+		maximum can be set is 60 minutes. To disable idle-logout, set
+		this to 0."
+	::= { node 56 }
+
+nodeConsoleTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF NodeConsoleEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of active consoles on the node, logged in through telnet
+		or serial port."
+	::= { node 57 }
+
+nodeConsoleEntry OBJECT-TYPE
+	SYNTAX	NodeConsoleEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"Information of a console."
+	INDEX	{ nodeConsoleIndex }
+	::= { nodeConsoleTable 1 }
+
+NodeConsoleEntry ::= 
+	SEQUENCE {
+		nodeConsoleIndex
+			INTEGER,
+		nodeUserName
+			OCTET STRING,
+		nodeUserFrom
+			IpAddress,
+		nodeConsoleAccessMode
+			INTEGER,
+		nodeConsoleUptime
+			TimeTicks
+	}
+
+nodeConsoleIndex OBJECT-TYPE
+	SYNTAX	INTEGER (1..6)
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"A positive integer to identify a console"
+	::= { nodeConsoleEntry 1 }
+
+nodeUserName OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The login user name up to 31 characters. There is no 
+		 validation of the name, i.e., any string is acceptable."
+	::= { nodeConsoleEntry 2 }
+
+nodeUserFrom OBJECT-TYPE
+	SYNTAX	IpAddress
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The IP address from which the user logged in. 0.0.0.0 if the
+		user logged in through serial port."
+	::= { nodeConsoleEntry 3 }
+
+nodeConsoleAccessMode OBJECT-TYPE
+	SYNTAX	INTEGER {
+		readOnly (1),
+		readWrite (2)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The access mode of the console. By default, a user is in READ ONLY
+		 mode."
+	::= { nodeConsoleEntry 4 }
+
+nodeConsoleUptime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"How long the console has been active."
+	::= { nodeConsoleEntry 5 }
+
+nodePsADiagCode OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The failure code of the power supply A.  A non-zero value
+		 indicates one or more failures.  Refer to the hardware
+		 manual for a description of the failure code."
+	::= { node 58 }
+
+nodePsBDiagCode OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The failure code of the power supply B.  A non-zero value
+		 indicates one or more failures.  Refer to the hardware
+		 manual for a description of the failure code."
+	::= { node 59 }
+	
+nodeFrameMemoryUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The percentage of frame memory utilization on this intelligent card."
+	::= { node 60 }
+
+nodeFrameMemoryUsage OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The frame memory utilization, in terms of free bytes, for
+		this intelligent card."
+	::= { node 61 }
+
+nodeCapability OBJECT-TYPE
+	SYNTAX	INTEGER {
+                        frame-relay (1),
+			smds (2)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The capability of this node."
+	::= { node 62 }
+
+nodeSvcLastCallFailure OBJECT-TYPE
+        SYNTAX  OCTET STRING
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "A textual string describing the last call failure."
+        ::= { node 63 }
+
+nodeRerouteDelay OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of seconds delay between each reroute batch event."
+	::= { node 64 }
+
+nodeRerouteCount OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of virtual circuits to request a reroute for duing
+		a single reroute batch event."
+	::= { node 65 }
+
+nodeFileTransferRequest OBJECT-TYPE
+        SYNTAX  DisplayString
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "This object is used to initiate file transfers to and from
+                 the switch. A management station can initiate a file transfer
+                 by settting this object of text string in the following
+                 format:
+ 
+                      operation filename time-to-wait target-host protocol
+ 
+                 where
+                   operation  	- 	[get | put],
+                   filename   	- 	configuration.[card]
+                   time-to-wait	-	a number in seconds
+                   target-host	-	the IP address of target host
+                   protocol	-	[tftp | ftp]
+		   
+                 Multiple transfers can be specified by repeating above with
+                 ';' between each transfer specifier.
+ 
+                 Examples:
+ 
+                   o  get configuration.10 5 152.148.10.100 tftp
+ 
+                      will start a transfer of configuration information
+                      on card 10 to host 152.148.10.100 in 5 seconds.
+
+                   o  put configuration.1 2 152.148.1.1 tftp ;
+                      get configuration.1 15 152.148.1.1 tftp
+
+                      will (1) transfer configuration.1 from 152.148.1.1
+                           (2) transfer configuration.2 to 152.148.1.1
+
+               To cancel the transfer request, set this object to empty.
+               " 
+        ::= { node 66 }
+
+nodeFileTransferStatus OBJECT-TYPE
+        SYNTAX  INTEGER {
+                    complete (1),       -- transfer complete or no outstanding
+                                        -- transfer request
+                    active (2),         -- transfer is in progress
+                    failed (3),         -- transfer failed - generic error
+                    invalid (4),        -- invalid request
+		    filename (5),       -- file name error or file non-existent
+                    timeout (6),        -- transfer timed out
+		    canceled (7)	-- transfer is cancelled
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "The status of the file tarnsfer."
+        ::= { node 67 }
+
+
+nodeTime OBJECT-TYPE
+	SYNTAX TimeTicks
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+                "The current wall-clock time that is set on the switch in 
+                Universal Coordinated Time (UCT).  The value is the number 
+		of seconds since 00:00:00 UCT January 1, 1970."
+	::= { node 68 }
+
+nodeBillingAPAddress OBJECT-TYPE
+	SYNTAX IpAddress
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The IP Address of the Adjunct Billing Processor that is 
+		servicing this switch."
+	::= {node 69 }
+
+nodeBillingAPUsername OBJECT-TYPE
+	SYNTAX DisplayString
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The Username of the account on the Adjunct Billing Processor 
+		to which usage data will be transferred via FTP."
+	::= { node 70 }
+
+nodeBillingAPPassword OBJECT-TYPE
+	SYNTAX DisplayString
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The Password corresponding to the account identified by
+		nodeBillingAPUsername.  A NULL string is returned when read."
+	::= { node 71 }
+
+nodeBillingSwAPCommsFailures OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of times that communication from the switch to the
+		Adjunct Billing Processor has failed during the current 
+		aggregation period.  A failure signifies failure of a file 
+		transfer operation to the Adjunct Processor."
+	::= { node 72 }
+
+nodeBillingTable OBJECT-TYPE
+	SYNTAX SEQUENCE OF NodeBillingEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"A table of Billing System managable objects, indexed by 
+		service."
+	::= { node 73 }
+
+nodeBillingEntry OBJECT-TYPE
+	SYNTAX NodeBillingEntry
+	ACCESS not-accessible
+	STATUS mandatory
+	DESCRIPTION
+		"A nodeBillingEntry contains a set of statistics that 
+		summarize the Billing System performance for a particular 
+		service.
+		"
+	INDEX { nodeBillingService }
+	::= {nodeBillingTable 1 }
+
+NodeBillingEntry ::=
+	SEQUENCE {
+		nodeBillingService
+			INTEGER,
+		nodeBilling
+			INTEGER,
+		nodeBillingAggrPeriod
+			TimeTicks,
+		nodeBillingCurAggrPeriodStart
+			TimeTicks,
+		nodeBillingCurAggrPeriodEnd
+			TimeTicks,
+		nodeBillingCollection
+			TimeTicks,
+		nodeBillingDailyProcessing
+			INTEGER,
+		nodeBillingDPTime
+			TimeTicks,
+		nodeBillingUsageRecOvflWarnings
+			Counter,
+		nodeBillingTotalUsageRecOvflWarnings
+			Counter,
+		nodeBillingBillableUsageEvents
+			Counter,
+		nodeBillingNonBillableUsageEvents
+			Counter,
+		nodeBillingUsageRecCreated
+			Counter,
+		nodeBillingTotalUsageRecCreated
+			Counter,
+		nodeBillingUsageRecCrFailures
+			Counter,
+		nodeBillingTotalUsageRecCrFailures
+			Counter,
+		nodeBillingUsageRecSent
+			Counter,
+		nodeBillingTotalUsageRecSent
+			Counter,
+		nodeBillingUsageDataStoreFull
+			Counter,
+		nodeBillingTotalUsageDataStoreFull
+			Counter,
+		nodeBillingAdminAction
+			INTEGER
+	}
+
+nodeBillingService OBJECT-TYPE
+	SYNTAX INTEGER {
+			smds (1)
+			}
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		The service being reported.  This is the index into the table.
+		Additional table rows for Frame Relay and ATM may be provided 
+		in the future.
+		"
+	::= {nodeBillingEntry 1 }
+
+nodeBilling OBJECT-TYPE
+	SYNTAX INTEGER {
+			disabled (1),
+			enabled  (2)
+			}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Switch to enable and disable billing on the STDX.  
+
+		When the value of nodeBilling is 'enabled', the value of a 
+		logical port's lportBilling object will take precedence.  When
+		the value of nodeBilling is 'disabled', it overrides all 
+		logical ports' lportBilling objects and billing is disabled 
+		across the entire switch.
+
+		The default value of this object is 'disabled'.
+		"
+	::= {nodeBillingEntry 2 }
+
+nodeBillingAggrPeriod OBJECT-TYPE
+	SYNTAX TimeTicks
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION	
+		"Defines the length of the Billing Aggregation Period in 
+		 seconds.  The default value is 15 minutes.  The minimum value
+		 is 10 minutes."
+	::= {nodeBillingEntry 3 }
+
+nodeBillingCurAggrPeriodStart OBJECT-TYPE
+	SYNTAX TimeTicks
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION	
+		"The start-time of the current aggregation period, given by
+		the number of seconds since 00:00:00 UCT January 1, 1970."
+	::= {nodeBillingEntry 4 }
+
+nodeBillingCurAggrPeriodEnd OBJECT-TYPE
+	SYNTAX TimeTicks
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION	
+		"The end-time of the current aggregation period, given by
+		the number of seconds since 00:00:00 UCT January 1, 1970."
+	::= {nodeBillingEntry 5 }
+
+nodeBillingCollection OBJECT-TYPE
+	SYNTAX TimeTicks
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION	
+		"Defines how often the Data Aggregation process on the CP is 
+		to poll the IOPs for usage data.  The default value is 30 
+		second.  The range is unbounded, but practical use will 
+		dictate a range from 30 seconds to 1 minute." 
+	::= {nodeBillingEntry 6 }
+
+nodeBillingDailyProcessing OBJECT-TYPE
+	SYNTAX INTEGER {
+			disabled (1),
+			enabled  (2)
+			}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Defines whether the Billing System is to perform a set of 
+		carrier-specific actions at the time given by 
+		nodeBillingDPTime.   This object can be used to schedule the 
+		generation of statistics on a 24-hour basis, for example."
+	::= {nodeBillingEntry 7 }
+
+nodeBillingDPTime OBJECT-TYPE
+	SYNTAX TimeTicks
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION	
+		"Defines the time (given by the number of seconds since 
+		00:00:00 UCT) that the Billing System is to perform a set of 
+		carrier-specific actions.  This object can be used to schedule
+		the generation of statistics on a 24-hour basis, for example."
+	::= {nodeBillingEntry 8 }
+
+nodeBillingUsageRecOvflWarnings OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Count of the number of usage record counter-value overflow
+		conditions that have occurred during the current aggregation 
+		period.  An overflow condition exists when an attempt was made
+		to update a usage record counter, but such an update would have
+		overflowed the counter.  In this case, the usage record is 
+		closed and a new one is opened, if there is sufficient space in
+		the service's aggregated usage data store.
+		"
+	::= {nodeBillingEntry 9 }
+
+nodeBillingTotalUsageRecOvflWarnings OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Count of the number of usage record overflow conditions that 
+		have occurred during the current day.
+		"
+	::= {nodeBillingEntry 10}
+
+nodeBillingBillableUsageEvents OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Count of the number of data units (e.g, SMDS L3 PDUs) 
+		processed for billing treatment.
+		"
+	::= {nodeBillingEntry 11 }
+
+nodeBillingNonBillableUsageEvents OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Count of the number of data units (e.g, SMDS L3 PDUs) not 
+		considered for billing treatment.
+		"
+	::= {nodeBillingEntry 12 }
+
+nodeBillingUsageRecCreated OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Count of the number of usage records created during the 
+		current aggregation period.
+		"
+	::= {nodeBillingEntry 13 }
+
+nodeBillingTotalUsageRecCreated OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Count of the total number of usage records created during 
+		the current day.
+		"
+	::= {nodeBillingEntry 14 }
+
+nodeBillingUsageRecCrFailures OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Total number of usage records that could not be created during
+		the current aggregation period.  This counter is normally 
+		incremented when the usage data file is at capacity and no 
+		additional usage records can be added.
+		"
+	::= {nodeBillingEntry 15 }
+
+nodeBillingTotalUsageRecCrFailures OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Total number of usage records that could not be created during 
+		the current day.
+		"
+	::= {nodeBillingEntry 16 }
+
+nodeBillingUsageRecSent OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Total number of usage records that have been transferred to 
+		the Adjunct Billing Processor during the current aggregation 
+		period.
+		"
+	::= {nodeBillingEntry 17 }
+
+nodeBillingTotalUsageRecSent OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		Total number of usage records that have been transferred to 
+		the Adjunct Billing Processor during the current day.
+		"
+	::= {nodeBillingEntry 18 }
+
+nodeBillingUsageDataStoreFull OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"
+		The number of times the aggregated usage data store became 
+		full during the current aggregation period.
+		"
+	::= {nodeBillingEntry 19 }
+
+nodeBillingTotalUsageDataStoreFull OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"Total number of times the aggregated usage data store became 
+		full during the current day.
+		"
+	::= {nodeBillingEntry 20 }
+
+nodeBillingAdminAction OBJECT-TYPE
+	SYNTAX INTEGER {
+			invalid (1),
+			forceUpload (2)
+			}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"This object defines a set of administrative actions that
+		can be performed by the Billing System.
+
+		forceUpload - Forces the current aggregation period to end
+		and the service's aggregated usage data file to be uploaded
+		to the Adjunct Processor.  A new aggregation period is
+		then started.  This action can be requested when billing is
+		enabled or disabled for the service.
+
+		This object always returns invalid(1) when read.
+		"
+	::= {nodeBillingEntry 21 }
+
+nodeRerouteAlg OBJECT-TYPE
+	SYNTAX INTEGER {
+		-- negpos (0),
+		negneg (1),
+		pospos (2),
+		disable (3)
+        }
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of seconds delay between each reroute batch event."
+	::= { node 74 }
+
+nodeOamAlarmDisabled OBJECT-TYPE
+	SYNTAX INTEGER {
+		enabled(1),
+		disabled(2)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"If disabled then don't generate oam alarms for circuits that are
+		down on this switch."
+	::= { node 76 }
+
+nodeRefclocksrcTable OBJECT-TYPE
+	SYNTAX  SEQUENCE OF NodeRefclocksrcEntry
+	ACCESS  not-accessible
+	STATUS  mandatory
+	DESCRIPTION
+	       "A list of generators (sources) for the system reference
+		clock on the node. This reference clock is used by the clock
+		generation unit (CGU) to create the system clock. To this
+		reference clock the constant bit rate ATM interface cards
+		(CBR cards) are synchronized."
+	::= { node 77 }
+
+-- The table of reference clock sources
+
+nodeRefclocksrcEntry OBJECT-TYPE
+	SYNTAX	NodeRefclocksrcEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"Information of a single system reference clock source."
+	INDEX	{ nodeRefclocksrcIndex }
+	::= { nodeRefclocksrcTable 1 }
+
+NodeRefclocksrcEntry ::= 
+	SEQUENCE {
+		nodeRefclocksrcIndex
+			INTEGER,
+		nodeRefclocksrcPriority
+			INTEGER,
+		nodeRefclocksrcType
+			INTEGER,
+		nodeRefclocksrcSlotId
+			INTEGER,
+		nodeRefclocksrcPportId
+			INTEGER
+	}
+
+nodeRefclocksrcIndex OBJECT-TYPE
+	SYNTAX	INTEGER (1..20)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"A positive integer to identify an entry in the nodeRefclocksrcTable."
+	::= { nodeRefclocksrcEntry 1 }
+
+nodeRefclocksrcPriority OBJECT-TYPE
+	SYNTAX	INTEGER (1..20)
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+	       "The priority of the system reference clock source.
+		A source with a nodeRefclocksrcPriority=n means that this source is 
+		used before a source with a higher value of nodeRefclocksrcPriority 
+		as long as this source is available.
+		The system choses one of the sources with the same lowest 
+		available value of nodeRefclocksrcPriority."
+	::= { nodeRefclocksrcEntry 2 }
+
+nodeRefclocksrcType OBJECT-TYPE
+	SYNTAX	INTEGER {
+			external (1),		-- external clock source
+			pport (2)		-- recovered from line interface
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The type of the reference clock source. It is either an
+		 external clock source connected to a ATM-IWU or DS3 card,
+		 or the reference clock is recovered from the line interface."
+	::= { nodeRefclocksrcEntry 3 }
+ 
+nodeRefclocksrcSlotId OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The card number of the reference clock source.
+		 In case of an external clock interface this is the number of
+		 the card as defined in cardLogicalSlotId.
+		 In case of a clock recovered from the line interface it is
+		 the number of the corresponding card as defined in 
+		 cardLogicalSlotId."
+	::= { nodeRefclocksrcEntry 4 }
+ 
+nodeRefclocksrcPportId OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The interface number of the reference clock source.
+		 In case of an external clock interface this is meaningless.
+		 In case of a clock recovered from the line interface it is
+		 the number of the corresponding pport as defined in pportId."
+	::= { nodeRefclocksrcEntry 5 }
+
+nodeRefclockActiveSrc OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+	       "The entry number of the active reference clock source in 
+		nodeRefclocksrcTable. If zero, the CGU is in free-running mode or 
+		holdover mode using the last PLL parameters."
+	::= { node 78 }
+
+nodeRefclockActiveCGUSlotId OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The physical slot id of the current master CGU board."
+	::= { node 79 }
+
+nodeRefclockActiveCGUMode OBJECT-TYPE
+	SYNTAX	INTEGER {
+		free-running (1),
+		sync-to-reference-clock (2),
+		holdover (3),
+		extended-holdover (4)
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The clock mode of the current master CGU board."
+	::= { node 80 } 
+
+nodeInitiateImageBackup	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		proceed (1)	-- proceed with the backup
+			}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"When set, copy all of the runtime application images
+		and configuration images to there corresponding backup
+		locations on the hard disk."
+	::= { node 81 }
+
+nodeImageBackupState	 OBJECT-TYPE
+	SYNTAX	INTEGER {
+		proceeding (1),	-- Proceeding with the backup
+		done       (2)	-- Done with backup operation
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Provides the current state of the images backup
+		operation."
+	::= { node 82 }
+
+nodeInitiateImageRestore	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		proceed (1)	-- Proceed with the restore
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"When set, copy all of the runtime application images
+		and configuration images from their BACKUP locations on
+		the hard disk to there corresponding ACTIVE locations on
+		the hard disk.  Once completed, reboot the entire node."
+	::= { node 83 }
+
+nodeApplicationTable		OBJECT-TYPE
+	SYNTAX	SEQUENCE OF NodeApplicationEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of Application Image Descriptions."
+	::= { node 84 }
+
+nodeApplicationEntry		OBJECT-TYPE
+	SYNTAX	NodeApplicationEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"An Application Entry contains a description of the
+		 application image, the version of the PRIMARY copy and
+		 the version of the SECONDARY copy."
+	INDEX	{ nodeApplicationIndex }
+	::= { nodeApplicationTable 1 }
+
+NodeApplicationEntry ::=
+	SEQUENCE {
+		nodeApplicationIndex
+			Index,
+		nodeApplicationDescription
+			DisplayString,
+		nodePrimaryVersion
+			DisplayString,
+		nodeSecondaryVersion
+			DisplayString
+	}
+
+nodeApplicationIndex		OBJECT-TYPE
+	SYNTAX	Index
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The numeric index of application images.
+			1 - SP Runtime Application
+			2 - IOM Type A Runtime Application
+			3 - IOM Type B Runtime Application
+			4 - IOM Type C Runtime Application
+			5 - IOM Type D Runtime Application"
+	::= { nodeApplicationEntry 1 }
+
+nodeApplicationDescription		OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The description of this Application Image."
+	::= { nodeApplicationEntry 2 }
+
+nodePrimaryVersion		OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The version of the PRIMARY Application Image."
+	::= { nodeApplicationEntry 3 }
+
+nodeSecondaryVersion	OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The version of the SECONDARY Application Image."
+	::= { nodeApplicationEntry 4 }
+
+nodePrimarySyncRefAdminState		OBJECT-TYPE
+	SYNTAX	INTEGER {
+		externala (1),	-- T1 Rate External Clock A
+		externalb (2),	-- T1 Rate External Clock B
+		portrefa (3),	-- IOM Port Reference Clock A
+		portrefb (4),	-- IOM Port Reference Clock B
+		internal   (5)	-- Internal Free Running Clock
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The requested primary clock synchronization reference
+		 source."
+	::= { node 85 }
+
+nodePrimarySyncRefOperationalState	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		externala (1),	-- T1 Rate External Clock A
+		externalb (2),	-- T1 Rate External Clock B
+		portrefa (3),	-- IOM Port Reference Clock A
+		portrefb (4),	-- IOM Port Reference Clock B
+		internal   (5)	-- Internal Free Running Clock
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The actual primary clock synchronization reference source."
+	::= { node 86 }
+
+nodeSecondarySyncRefAdminState		OBJECT-TYPE
+	SYNTAX	INTEGER {
+		externala (1),	-- T1 Rate External Clock A
+		externalb (2),	-- T1 Rate External Clock B
+		portrefa (3),	-- IOM Port Reference Clock A
+		portrefb (4),	-- IOM Port Reference Clock B
+		internal   (5)	-- Internal Free Running Clock
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The requested secondary clock synchronization reference
+		 source."
+	::= { node 87 }
+
+nodeSecondarySyncRefOperationalState	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		externala (1),	-- T1 Rate External Clock A
+		externalb (2),	-- T1 Rate External Clock B
+		portrefa (3),	-- IOM Port Reference Clock A
+		portrefb (4),	-- IOM Port Reference Clock B
+		internal   (5)	-- Internal Free Running Clock
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The actual secondary clock synchronization reference
+		 source."
+	::= { node 88 }
+
+nodePrimaryPLLOperationalState		OBJECT-TYPE
+	SYNTAX	INTEGER {
+		active (1),		-- Running and valid
+		down   (2)		-- Not valid
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the primary synchronization PLL."
+	::= { node 89 }
+
+nodeSecondaryPLLOperationalState		OBJECT-TYPE
+	SYNTAX	INTEGER {
+		active (1),		-- Running and valid
+		down   (2)		-- Not valid
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the secondary synchronization PLL."
+	::= { node 90 }
+
+nodeExternalClockAOperationalState	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		active (1),		-- Valid
+		ais    (2),		-- Detected AIS Alarm
+		los    (3)		-- Detected Loss Of Signal
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the External Clock A reference."
+	::= { node 91 }
+
+nodeExternalClockBOperationalState	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		active (1),		-- Valid
+		ais    (2),		-- Detected AIS Alarm
+		los    (3)		-- Detected Loss Of Signal
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the External Clock B reference."
+	::= { node 92 }
+
+nodePortClockAOperationalState	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		active (1),		-- Valid
+		down   (2)		-- Invalid
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the Port Clock A reference."
+	::= { node 93 }
+
+nodePortClockBOperationalState	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		active (1),		-- Valid
+		down   (2)		-- Invalid
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the Port Clock B reference."
+	::= { node 94 }
+
+nodeExternalTimingSource	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		externala (1),	-- T1 Rate External Clock A
+		externalb (2),	-- T1 Rate External Clock B
+		portrefa (3),	-- IOM Port Reference Clock A
+		portrefb (4),	-- IOM Port Reference Clock B
+		internal   (5)	-- Internal Free Running Clock
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The reference for the external timing output."
+	::= { node 95 }
+
+nodeSyncAutoRestore	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		enable (1),		-- Allow auto-restore
+		disable(2)		-- Do not allow auto-restore
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The configuration of the Synchronization Reference Auto
+		 Restoration function."
+	::= { node 96 }
+
+nodeExternalClockInterfaceType	OBJECT-TYPE
+	SYNTAX	INTEGER {
+		t1    (1),		-- T1 rate W/W terminals
+		e1bnc (2),		-- E1 rate 75 ohm BNC
+		e1ww  (3)		-- E1 rate W/W terminals
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The interface type of the External Clock references."
+	::= { node 97 }
+
+--  The Card Group
+--
+--  The variables that manage intelligent cards (PP's, CP's, IOP's).
+--  For redundant pairs of cards, only the active card is managed.
+--
+--  NOTE: The card group is currently only supported in the B-STDX 9000 platform.
+
+CardTypes ::= INTEGER {
+--			invalid (0),
+			v35-6 (1),		-- 6-port V.35 i/o card
+			ft1-1-24 (2),		-- 1-port 24-channel Fractional T1
+			fe1-1-30 (3),		-- 1-port 30-channel Fractional E1
+			uio-6 (4),		-- 6-port universal i/o card
+			cp1 (5),		-- Control Processor
+			uio-8 (6),		-- 8-port V.35 i/o card
+			ft1-4-24 (7),		-- 4-port 24-channel Fractional T1
+			fe1-4-30 (8),		-- 4-port 30-channel Fractional E1
+			ft3-1 (9),		-- 1-port Fractional T3 i/o card
+			fe3-1 (10),		-- 1-port Fractional E3 i/o card
+			hssi-2 (11),		-- HSSI i/o card
+			dsx1-10 (12),		-- 10-port DSX-1 card
+			rs232-18 (13),		-- 18-port X.21/V.24 I/O card, for STDX 3000/6000 only
+			rs232-8 (14),		-- 8-port X.21/V.24 I/O card, for STDX 3000/6000 only
+			ut1-4-24 (15),		-- 4-port 24-channel Un-Channelized T1
+			ue1-4-30 (16),		-- 4-port 30-channel Un-Channelized E1
+			atmds3-1 (17),		-- 1-port ATM DS3 UNI I/O card
+			atme3-1 (18),		-- 1-port ATM E3 UNI I/O card
+			pri-4 (19),		-- 4-port ISDN PRI I/O card
+			e1-pri-4 (20),		-- 4-port E1 PRI I/O card
+			sft1-4-24 (21),		-- 4-port short haul 24-channel Fractional T1 card
+			sut1-4-24 (22),		-- 4-port short haul 24-channel Un-Channelized T1 card
+			st1-pri-4 (23),		-- 4-port short haul PRI I/O card
+			t1-atm    (24),		-- T1 ATM
+			e1-atm    (25),		-- E1 ATM
+			ads3-t3   (26),		-- ATM DS3 T3 (topaz)
+			ads3-e3   (27),		-- ATM DS3 E3 (topaz)
+			cbr-ds1-s-4 (28),	-- 4-port CBR T1 structured card
+			cbr-ds1-us-4 (29),	-- 4-port CE T1 card
+			cbr-e1-s-4 (30),	-- 4-port CBR E1 structured card
+			cbr-e1-us-4 (31),	-- 4-port CE E1 card
+			atmiwu-1 (32),		-- 1-port ATM-IWU STM-1/STS-3c card
+			toc3-atm-4 (33),	-- 4-port Topaz OC3c/STM1 ATM card
+			tstm1-atm-4 (34),	-- 4-port Topaz STM1 ATM card (OBSOLETE code)
+			sp-4    (35),		-- 4x4 switching processor (new terminology is "sp-10")
+			sp-8    (36),		-- 8x8 switching processor (new terminology is "sp-20")
+			atmcs-1     (37),	-- 1-port ATM-CS card (siemens)
+			toc12-atm-1 (38),	-- 1-port Topaz OC12c/STM4 ATM card
+			tstm4-atm-1 (39),	-- 1-port Topaz STM4 ATM card (OBSOLETE code)
+			ads1-t1 (40),		-- Topaz 8 port T1 ATM
+			ads1-e1 (41),		-- Topaz 8 port E1 ATM
+			ads1-j2 (42),		-- Topaz 8 port J2 ATM
+			e1-12 (43),		-- 12-port E1 i/o card
+			bio1-4-16 (44),		-- Garnet BIO1 4 PHY sub-cards 16 ports
+			bio1-oc3-4 (45),	-- Garnet BIO1 OC3 PHY sub-card 4 ports
+			bio1-oc12-1 (46),	-- Garnet BIO1 OC12 PHY sub-card 1 port
+			bio1-oc12x4 (47),	-- Garnet BIO1 OC12x4 PHY sub-card 1 port 4 channels
+			bio1-oc48-1 (48),	-- Garnet BIO1 OC48 PHY sub-card 1 port
+			np1 (49),		-- Garnet Node Processor card
+			sf1 (50),		-- Garnet Switch Fabric card
+			tm1 (51),		-- Garnet Timing Module card
+			tfds3-t3-6    (52),	-- 6-port Topaz DS3 T3 Ultracore card
+			tfds3-e3-6    (53),	-- 6-port Topaz DS3 E3 Ultracore card
+			tfast-ether-4 (54),	-- 4-port Topaz Fast Ethernet Ultracore card
+			fast-ether-2  (55),	-- 2-port BSTDX Fast Ethernet Ultracore card
+			ls-oc3-1     (56),	-- 1-port BSTDX OC3c/STM-1 Ultracore card
+			tcfds3-t3-6   (57),	-- 6-port Topaz Cell Frame Cell DS3 T3 Ultracore card
+			tcfds3-e3-6  (58),	-- 6-port Topaz Cell Frame Cell DS3 E3 Ultracore card
+			toc3-cfc-2   (59),	-- 2-port Topaz Cell Frame Cell OC3c/STM-1 Ultracore card
+			atmcs-e3-1   (60),	-- 1-port ATM-CS-E3 card (siemens)
+						-- (61) is reserved
+			be1-atm-12 (62),	-- 12-port BSTDX E1 ATM card
+			bt1-atm-12 (63),	-- 12-port BSTDX T1 ATM card
+			bds3-1-0 (64),		-- 1 port BSTDX Channelized 3/1/0
+			gfether-4 (65),		-- Granite Topaz Fast Ethernet UC card
+			gfds3-t3-6 (66),	-- Granite Topaz Frame DS3 UC card
+			gfds3-e3-6 (67),	-- Granite Topaz Frame E3 UC card
+			gchn-ds3-4 (68),	-- Granite Topaz Channalized  DS3 card
+			g-server (69),		-- Granite Topaz Server card
+			sp-30    (70),		-- 8x8 sp with new PTS
+			sp-40    (71)		-- 8x8 sp with new PTS and more memory
+		   }
+
+
+CardStatuses ::= INTEGER {
+--			invalid (0),
+			up (1),
+			down (2),
+			testing (3),
+			maintenance (6),
+			overtemp (7)
+		    }
+
+cardNumber   OBJECT-TYPE
+	SYNTAX	INTEGER    
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"The number of manageable cards physically present in this node. 
+		Standby cards are not considered manageable."
+	::= { card 1}
+
+cardTable  OBJECT-TYPE
+	SYNTAX	SEQUENCE OF CardEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of cardEntry's. The number of entries is given by the value of
+		cardNumber"
+	::= { card 2}
+
+CardEntry  ::=
+	SEQUENCE {
+		cardLogicalSlotId
+			INTEGER,
+		cardPhysicalSlotId
+			INTEGER,
+		cardAdminType
+			CardTypes,
+		cardOperType
+			CardTypes,
+		cardState
+			INTEGER,
+		cardAdminStatus
+			CardStatuses,
+		cardOperStatus
+			CardStatuses,
+		cardDiagStatus
+			INTEGER,
+		cardRedundConfig
+			INTEGER,
+		cardRedundSlotMask
+			INTEGER,
+		cardRedundActual
+			INTEGER,
+		cardRedundState
+			INTEGER,
+		cardToRedundant
+			TimeTicks,
+		cardDiagNonFatalSource
+			INTEGER,
+		cardDiagNonFatalTime
+			TimeTicks,
+		cardDiagNonFatalErrMajor
+			INTEGER,
+		cardDiagNonFatalErrMinor
+			INTEGER,
+		cardDiagNonFatalStr
+			DisplayString,
+		cardDiagFatalSource
+			INTEGER,
+		cardDiagFatalTime
+			TimeTicks,
+		cardDiagFatalErrMajor
+			INTEGER,
+		cardDiagFatalErrMinor
+			INTEGER,
+		cardDiagFatalStr
+			DisplayString,
+		cardDiagFatalReboots
+			Counter,
+		cardDiagFatalAddress
+			INTEGER,
+		cardDiagBackgroundPasses
+			Counter,
+		cardDiagBackgroundFailures
+			Counter,
+		cardDiagBackgroundSuccesses
+			Counter,
+		cardDiagLEDReset
+			INTEGER,
+		cardDiagPowerExtensive
+			INTEGER,
+		cardCpuUtil
+			Gauge,
+		cardMemoryUsage
+			Gauge,
+		cardMaxVCs
+			Gauge,
+		cardInUseVCs
+			Gauge,
+		cardFreeVCs
+			Gauge,
+		cardInOctets
+			Counter,
+		cardInPkts
+			Counter,
+		cardOutOctets
+			Counter,
+		cardOutPkts
+			Counter,
+		cardToWarmboot
+			TimeTicks,
+		cardToColdboot
+			TimeTicks,
+		cardModel
+			DisplayString,
+		cardSerial
+			DisplayString,
+		cardSwRev
+			DisplayString,
+		cardHwRev
+			DisplayString,
+		cardEpromRev
+			DisplayString,
+		cardName
+			DisplayString,
+		cardCktGroupTrap
+			OCTET STRING,
+		cardOutBtus
+			Counter,
+		cardInGoodBtus
+			Counter,
+		cardInErrorBtus
+			Counter,
+		cardInNoVcBtus
+			Counter,
+		cardInLinkDownBtus
+			Counter,
+		cardInNoBufferBtus
+			Counter,
+		cardInForwardBitBtus
+			Counter,
+		cardDiagTestId
+			INTEGER,
+		cardDiagTestRuns
+			INTEGER,
+		cardDiagState
+			INTEGER,
+		cardDiagOptionStr
+			OCTET STRING,
+		cardDiagPasses
+			Counter,
+		cardDiagFailures
+			Counter,
+		cardDiagResultString
+			DisplayString,
+		cardFrameMemoryUtil
+			Gauge,
+		cardResetPram
+			INTEGER,
+		cardMemoryUtil
+			Gauge,
+		cardFrameMemoryUsage
+			Gauge,
+		cardUpTime
+			TimeTicks,
+		cardPramChecksum
+			INTEGER,
+		cardPhysicalIndex
+			INTEGER,
+		cardExternalClockRate
+			INTEGER,
+		cardShootState
+			INTEGER,
+		cardEraseAll
+			INTEGER,
+		cardAdminCapability
+			INTEGER,
+		cardOperCapability
+			INTEGER,
+		cardISDNswtype
+			INTEGER,
+		cardCpuFgUtil
+			Gauge,
+		cardTrkProtState
+			INTEGER,
+		cardISDNSigType
+			INTEGER,
+		cardISDNChanId
+			INTEGER,
+		cardTransmitClockConfig
+			INTEGER,
+		cardTransmitClockSwitchOver
+			INTEGER,
+		cardTransmitClockStatus
+			INTEGER,
+		cardSystemPrimaryClockPortConfig
+			INTEGER,
+		cardSystemPrimaryClockStatus
+			INTEGER,
+		cardSystemSecondaryClockPortConfig
+			INTEGER,
+		cardSystemSecondaryClockStatus
+			INTEGER,
+		cardInCells
+			Counter,
+		cardInErrorCells
+			Counter,
+		cardInErrorVPIVCI
+			Counter,
+		cardOutCells
+			Counter,
+		cardOutDiscardCells
+			Counter,
+		cardQOSQueueSize
+			INTEGER,
+		cardLastErrorPort
+			INTEGER,
+		cardLastErrorVPI
+			INTEGER,
+		cardLastErrorVCI
+			INTEGER,
+		cardSystemPrimaryClockModeConfig
+			INTEGER,
+		cardSystemSecondaryClockModeConfig
+			INTEGER,
+		cardNFBDEStatus
+			INTEGER,
+		cardProductCode
+			DisplayString,
+		cardMfgPN
+			DisplayString,
+		cardTotalUpTime
+			TimeTicks,
+		cardIOAType
+			INTEGER,
+		cardIOAHwRev
+			DisplayString,
+		cardIOASerial
+			DisplayString,
+		cardIOAProductCode
+			DisplayString,
+		cardIOAMfgPN
+			DisplayString,
+		cardDS0Support
+			INTEGER,
+		cardDiagParamId
+			INTEGER,
+		cardDiagParamValue
+			INTEGER,
+		cardBulkStatsPeakCapability
+			INTEGER,
+		cardBulkStatsTotalCapability
+			INTEGER,
+		cardBulkStatsPeakEnable
+			INTEGER,
+		cardBulkStatsTotalEnable
+			INTEGER,
+		cardBulkStatsBaseCollectPeriod
+			INTEGER,
+		cardNrtsHwRev
+			INTEGER,
+		cardNrtsOutCellBufSize
+			INTEGER,
+		cardNrtsOperState
+			INTEGER,
+		cardNrtsAdminState
+			INTEGER,
+		cardNrtsCcrmProtocolId
+			INTEGER,
+		cardNrtsBcmProtocolId
+			INTEGER,
+		cardNrtsRmGenInterval
+			INTEGER,
+		cardNrtsIdleCktThresh
+			INTEGER,
+		cardNrtsVbrNrtManage
+			INTEGER,
+		cardNrtsIcrFact
+			INTEGER,
+		cardNrtsMcastDiscardThresh
+			INTEGER,
+		cardNrtsMcastDiscardCount
+			Counter,
+		cardAdminIOAType
+			INTEGER,
+		cardNrtsMcastRate
+			INTEGER,
+		cardMonStatus
+			INTEGER,
+		cardImageSetA
+			DisplayString,
+		cardImageSetB
+			DisplayString,
+		cardMacAddress
+			DisplayString,
+		cardFlashRev
+			DisplayString,
+		cardRequiredCapabilityBitmask
+			INTEGER,
+		cardOperCapabilityBitmask
+			INTEGER,
+		cardDslModule
+			OCTET STRING,
+		cardIPTableSize
+			INTEGER,
+		cardIPTableState
+			INTEGER,
+		cardATMTcaInBufOverflowAlertPeriod
+			INTEGER,
+		cardATMTcaInBufOverflowThresh
+			INTEGER,
+		cardATMTcaInInvalidVpiVciAlertPeriod
+			INTEGER,
+		cardATMTcaInInvalidVpiVciThresh
+			INTEGER,
+                cardATMTcaInATMDCFullAlertPeriod
+                        INTEGER,
+                cardATMTcaInATMDCFullThresh
+                        INTEGER,
+		cardATMTcaEnable
+			INTEGER,
+		cardATMTcaId
+			INTEGER,
+		cardATMTcaECidLookupFailureAlertPeriod
+			INTEGER,
+		cardATMTcaECidLookupThresh
+			INTEGER,
+		cardATMTcaSPPearlOCbrFailureAlertPeriod
+			INTEGER,
+		cardATMTcaSPPearlOCbrThresh
+			INTEGER,
+		cardATMTcaSPPearlOAbrFailureAlertPeriod
+			INTEGER,
+		cardATMTcaSPPearlOAbrThresh
+			INTEGER,
+		cardATMTcaSPPearlOVbr1FailureAlertPeriod
+			INTEGER,
+		cardATMTcaSPPearlOVbr1Thresh
+			INTEGER,
+		cardATMTcaSPPearlOVbr2FailureAlertPeriod
+			INTEGER,
+		cardATMTcaSPPearlOVbr2Thresh
+			INTEGER,
+                cardATMTcaSPPearlGCbrFailureAlertPeriod
+                        INTEGER,
+                cardATMTcaSPPearlGCbrThresh
+                        INTEGER,
+                cardATMTcaSPPearlGAbrFailureAlertPeriod
+                        INTEGER,
+                cardATMTcaSPPearlGAbrThresh
+                        INTEGER,
+                cardATMTcaSPPearlGVbr1FailureAlertPeriod
+                        INTEGER,
+                cardATMTcaSPPearlGVbr1Thresh
+                        INTEGER,
+                cardATMTcaSPPearlGVbr2FailureAlertPeriod
+                        INTEGER,
+                cardATMTcaSPPearlGVbr2Thresh
+                        INTEGER,
+                cardATMTcaSPEnable
+                        INTEGER,
+                cardSPEFCIEnable
+                        INTEGER,
+                cardSPClpEnable
+                        INTEGER,
+		spATMTcaId
+			INTEGER,
+                cardSubcardToRedundant
+			CardTypes,
+		cardMemory5Usage
+        		Gauge,
+		cardSF1OperStatus
+			CardStatuses,
+		cardSF2OperStatus
+			CardStatuses,
+		cardTM1OperStatus
+			CardStatuses,
+		cardTM2OperStatus
+			CardStatuses,
+		cardMemStartLog
+			INTEGER,
+		cardMemLogLevel
+			INTEGER,
+		cardMemClrLog
+			INTEGER,
+		cardValidSubcards
+			INTEGER,
+		cardClp0CbrThreshold
+			INTEGER,
+		cardClp01CbrThreshold
+			INTEGER,
+		cardClp0VbrRtThreshold
+			INTEGER,
+		cardClp01VbrRtThreshold
+			INTEGER,
+		cardClp0VbrNrtThreshold
+			INTEGER,
+		cardClp01VbrNrtThreshold
+			INTEGER,
+		cardClp0UAbrThreshold
+			INTEGER,
+		cardClp01UAbrThreshold
+			INTEGER,
+		cardControlMessagesFromBus
+			Counter,
+		cardControlMessagesToBus
+			Counter,
+		cardBTUsFromBus
+			Counter,
+		cardBTUsToBus
+			Counter,
+		cardInvalidPvcBTUs
+			Counter,
+		cardIncompleteFramesFromBus
+			Counter,
+		cardBTUsBusErrors
+			Counter,
+		cardBTUsNoResource
+			Counter,
+		cardInvalidPvcBTUsThreshold
+			INTEGER,
+		cardIncompleteFramesFromBusThreshold
+			INTEGER,
+		cardBTUsBusErrorThreshold
+			INTEGER,
+		cardBTUsNoResourceThreshold
+			INTEGER,
+		cardFrameMemoryThreshold
+			INTEGER,
+		cardHoldQFrameMemory
+			Counter,
+		cardTotalAAL5RxErrorCount
+			Counter,
+		cardOperMemSize
+			INTEGER
+	}
+
+cardEntry  OBJECT-TYPE
+	SYNTAX	CardEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"The card entry contains objects relevant to managing intelligent
+		cards."
+	INDEX	    { cardLogicalSlotId, cardRedundState }
+	::= { cardTable 1}
+
+cardLogicalSlotId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The logical slot number of this card. This is used as an index for
+		the cardTable. In redundant configurations, this can be the physical
+		slot number of either redundant card. In non redundant
+		configurations, this is the same as cardPhysicalSlotId."
+	::= { cardEntry 1}
+
+cardPhysicalSlotId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The physical slot number of this card. This can be different from
+		cardLogicalSlotId in redundant configurations."
+	::= { cardEntry 2}
+
+cardAdminType OBJECT-TYPE
+	SYNTAX	CardTypes
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The desired card type."
+	::= { cardEntry 3}
+
+cardOperType OBJECT-TYPE
+	SYNTAX	CardTypes
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The actual card type."
+	::= { cardEntry 4}
+
+cardState OBJECT-TYPE
+	SYNTAX	INTEGER {
+--			unknown (0),
+			present (1),
+			loading (2),
+			start (3),
+			init (4),
+			sync (5),
+			syncdone (6),
+			ready (7),
+			active (8),
+			stopped (9),
+			down (10),
+			debug (11),
+			offlinediag (12)
+		    }
+	ACCESS	read-only
+	STATUS	 mandatory
+	DESCRIPTION
+		"The state of this card."
+	::= { cardEntry 5}
+
+cardAdminStatus OBJECT-TYPE
+	SYNTAX	CardStatuses
+	ACCESS	read-write
+	STATUS	 mandatory
+	DESCRIPTION
+		"The desired status of this card."
+	::= { cardEntry 6}
+
+cardOperStatus OBJECT-TYPE
+	SYNTAX	 CardStatuses
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current status of this card."
+	::= { cardEntry 7}
+
+cardDiagStatus OBJECT-TYPE
+	SYNTAX  INTEGER {
+--			unknown (0),
+			ok (1),
+			marginal (2)
+		    }
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current diagnostics status of this card, as determined by
+		background diagnostics."
+	::= { cardEntry 8}
+
+cardRedundConfig OBJECT-TYPE
+	SYNTAX	INTEGER {
+--			none (0),
+			configured (1)
+		    }
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Is the card configured for redundancy?"
+	::= { cardEntry 9}
+
+cardRedundSlotMask OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"A 32-bit mask indicating the slot position of this card and its
+		redundant partner. The low bit is slot 1 and the high bit is slot
+		32."
+	::= { cardEntry 10}
+
+cardRedundActual OBJECT-TYPE
+	SYNTAX	INTEGER {
+			connected (1),
+			not-connected (2)
+		    }
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Is the card currently connected to a redundant card?"
+	::= { cardEntry 11}
+
+cardRedundState OBJECT-TYPE
+	SYNTAX	INTEGER {
+			active (1),
+			standby (2)
+		    }
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current redundancy state of this card.  Exception: when
+		used as an index for the following objects: cardAdminType,
+		cardAdminCapability, and cardAdminStatus, the value 1 indicates
+		the card of the redundant pair in the lower-numbered slot, and
+		the value 2 indicates the card in the higher-numbered slot."
+	::= { cardEntry 12}
+
+cardToRedundant OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Instructs the standby card to reset the active card and take over
+		as new active card. The reset takes place after specified time ticks
+		have elapsed. A value of 0 indicates cancellation of the previously
+		scheduled request."
+	::= { cardEntry 13}
+
+cardDiagNonFatalSource OBJECT-TYPE
+	SYNTAX	INTEGER {
+		power-on-diagnostics (1),
+		background-diagnostics (2),
+		fault (3),
+		frame-heap (4),
+		redundancy (5),
+		system-level (6),
+		card-level (7),
+		i960-data-structures (8),
+		general (9),
+		data-alignment (10),
+		device-driver-level (11)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Source who reported last non-fatal error."
+	::= { cardEntry 14 }
+
+cardDiagNonFatalTime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Time the last non-fatal error was reported."
+	::= { cardEntry 15 }
+
+cardDiagNonFatalErrMajor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Major error code of last non-fatal error."
+	::= { cardEntry 16 }
+
+cardDiagNonFatalErrMinor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Minor error code of last non-fatal error."
+	::= { cardEntry 17 }
+
+cardDiagNonFatalStr OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Ascii string describing last non-fatal error."
+	::= { cardEntry 18 }
+
+cardDiagFatalSource OBJECT-TYPE
+	SYNTAX	INTEGER {
+		power-on-diagnostics (1),
+		background-diagnostics (2),
+		fault (3),
+		frame-heap (4),
+		redundancy (5),
+		system-level (6),
+		card-level (7),
+		i960-data-structures (8),
+		general (9),
+		data-alignment (10),
+		device-driver-level (11)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Source who reported last fatal error."
+	::= { cardEntry 19 }
+
+cardDiagFatalTime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Time the last fatal error was reported."
+	::= { cardEntry 20 }
+
+cardDiagFatalErrMajor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Major error code of last fatal error."
+	::= { cardEntry 21 }
+
+cardDiagFatalErrMinor OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Minor error code of last fatal error."
+	::= { cardEntry 22 }
+
+cardDiagFatalStr OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Ascii string describing last fatal error."
+	::= { cardEntry 23 }
+
+cardDiagFatalReboots OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of times the switch has re-booted since last
+		fatal error was reported."
+	::= { cardEntry 24 }
+
+cardDiagFatalAddress OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Address switch was executing when it encountered fatal error."
+	::= { cardEntry 25 }
+
+cardDiagBackgroundPasses OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of passes made by the background diagnostics."
+	::= { cardEntry 26 }
+
+cardDiagBackgroundFailures OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of failures discovered by background diagnostics."
+	::= { cardEntry 27 }
+
+cardDiagBackgroundSuccesses OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of successful passes by background diagnostics."
+	::= { cardEntry 28 }
+
+cardDiagLEDReset OBJECT-TYPE
+	SYNTAX	INTEGER {
+--		state-unchanged (0),
+		state-to-active (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Change the card state from marginal to active.  Change the
+		LED from yellow to green."
+	::= { cardEntry 29 }
+
+cardDiagPowerExtensive OBJECT-TYPE
+	SYNTAX	INTEGER {
+--		fast-tests (0),
+		extensive-tests (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Should power on diagnostics do slower, extensive testing,
+		or fast testing?"
+	::= { cardEntry 30 }
+
+cardCpuUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The CPU utilization percentage for packet processing on this
+		 intelligent card."
+	::= { cardEntry 31 }
+
+cardMemoryUsage OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The memory utilization, in terms of free bytes, for
+		this intelligent card."
+	::= { cardEntry 32 }
+
+cardMaxVCs OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of available VC entries on this card."
+	::= { cardEntry 33 }
+
+cardInUseVCs OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of currently in use VC entries on this card."
+	::= { cardEntry 34 }
+
+cardFreeVCs OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of currently free VC entries on this card."
+	::= { cardEntry 35 }
+
+cardInOctets OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of octets received on this card, including
+		framing bytes."
+	::= { cardEntry 36 }
+
+cardInPkts OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of packets received on this card."
+	::= { cardEntry 37 }
+
+cardOutOctets OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of octets transmitted out of this card,
+		including framing bytes."
+	::= { cardEntry 38 }
+
+cardOutPkts OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of packets requested to be transmitted out
+		of this card, including those that were discarded or not sent."
+	::= { cardEntry 39 }
+
+cardToWarmboot OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Warm boots the card after the specified time ticks have
+		elapsed. A value of 0 indicates cancellation of the previously
+		scheduled re-boot request."
+	::= { cardEntry 40 }
+
+cardToColdboot OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Cold boots the card after the specified time ticks have
+		elapsed. A value of 0 indicates cancellation of the previously
+		scheduled re-boot request."
+	::= { cardEntry 41 }
+
+cardModel OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The part number of the card."
+	::= { cardEntry 42 }
+
+cardSerial OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The serial number of the card."
+	::= { cardEntry 43 }
+
+cardSwRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The software rev number (major.minor)."
+	::= { cardEntry 44 }
+
+cardHwRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The hardware rev number (major.minor)."
+	::= { cardEntry 45 }
+
+cardEpromRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The EPROM firmware rev number (major.minor)."
+	::= { cardEntry 46 }
+
+cardName OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The name of this card"
+	::= { cardEntry 47 }
+
+cardCktGroupTrap OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"This is a ( 4 + n*134 ) byte octet string where n => 1.
+		 The first and second byte is the interface/slot id of the
+		 link/IOP going down or link goes up.
+		 The third byte is the reason why circuits go down:
+		 1 is a user link goes down,
+		 2 is a trunk link goes down,
+		 3 is an IOP goes down and
+		 4 is an user link goes up
+		 The fourth byte is the count of entries in the following
+		 circuit bit map array.
+		 Each circuit bit map entry is 134 bytes.
+		 The first 2 bytes is the IOP slot on which dlci's are defined.
+		 The second 2 bytes is the Physical port ID on which dlci's
+		 are defined.
+		 The third 2 bytes is the interface id on which dlci's are
+		 defined.
+		 The following 128 bytes (1024 bits) is a bit map for dlci's
+		 defined on the interface. The left-most bit of the first byte
+		 represent dlci 0 and the right-most bit of the 128th byte
+		 represent dlci 1023. If a bit is set, it means the
+		 corresponding dlci on that interface is up/down."
+	::= { cardEntry 48 }
+
+
+cardOutBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of bus transfer units sent by this card."
+	::= { cardEntry 49 }
+
+cardInGoodBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of good bus transfer units received by this card."
+	::= { cardEntry 50 }
+
+cardInErrorBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of bus transfer units received with errors."
+	::= { cardEntry 51 }
+
+cardInNoVcBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of bus transfer units discarded because no circuit
+		was found."
+	::= { cardEntry 52 }
+
+cardInLinkDownBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of bus transfer units discarded because the outgoing
+		link was inactive."
+	::= { cardEntry 53 }
+
+cardInNoBufferBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of bus transfer units discarded because no buffer
+		was available."
+	::= { cardEntry 54 }
+
+cardInForwardBitBtus OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of bus transfer units discarded because the circuit
+		forward bit was off."
+	::= { cardEntry 55 }
+
+cardDiagTestId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Identification of the diagnostics tests to be run."
+	::= { cardEntry 56 }
+
+cardDiagTestRuns OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of passes of the diagnostics tests to be run.
+		The default value is 1."
+	::= { cardEntry 57 }
+
+
+cardDiagState OBJECT-TYPE
+	SYNTAX	INTEGER {
+--		inactive (0),
+		active(1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the foreground diagnostics on this card."
+	::= { cardEntry 58 }
+
+cardDiagOptionStr OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Optional parameters to the diagnostic."
+	::= { cardEntry 59 }
+
+cardDiagPasses OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of successful diagnostic passes."
+	::= { cardEntry 60 }
+
+cardDiagFailures OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of failed diagnostic passes."
+	::= { cardEntry 61 }
+
+cardDiagResultString OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Description of last diagnostic failure."
+	::= { cardEntry 62 }
+
+cardFrameMemoryUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The percentage of frame memory utilization on this intelligent card."
+	::= { cardEntry 63 }
+
+cardResetPram OBJECT-TYPE
+	SYNTAX	INTEGER {
+		reset-pram (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Setting this to 1 causes a reset of PRAM on the corresponding
+		card."
+	::= { cardEntry 64 }
+
+cardMemoryUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The percentage of system memory utilization on this intelligent card."
+	::= { cardEntry 65 }
+
+cardFrameMemoryUsage OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The frame memory utilization, in terms of free bytes, for
+		this intelligent card."
+	::= { cardEntry 66 }
+
+cardUpTime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The time (in hundredths of a second) since this card was last
+		booted."
+	::= { cardEntry 67 }
+
+cardPramChecksum OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		" The PRAM checksum for this card."
+	::= { cardEntry 68 }
+
+cardPhysicalIndex OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		" The physical slot id of this card."
+	::= { cardEntry 69 }
+
+cardExternalClockRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The external clock rate for DSX1, T1 and E1 cards.  The
+		value is specified in units of 8KHz and can range from 1 to 255."
+	::= { cardEntry 70 }
+
+cardShootState OBJECT-TYPE
+	SYNTAX	INTEGER {
+--		shoot-disabled (0),
+		shoot-enabled  (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Specifies whether the system monitor on the CP should shoot
+		this card if it's unreachable. The default is enabled. The
+		card index used in the binding refers to a physical card."
+	::= { cardEntry 71 }
+
+
+cardEraseAll OBJECT-TYPE
+	SYNTAX	INTEGER {
+		erase-all (1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"When set to 1, erases program flash and PRAM on specified card."
+	::= { cardEntry 72 }
+
+cardAdminCapability OBJECT-TYPE
+	SYNTAX	INTEGER {
+		iop-frame-relay (1),
+		iop-multi-service (2),
+		iop-16meg-service (3),
+		cp-basic (4),
+		cp-30 (5),
+		cp-plus (8),
+		cp-40 (9),
+		cp-50 (10),
+		iom-fcp (11)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The desired capability of the card"
+	::= { cardEntry 73 }
+
+cardOperCapability OBJECT-TYPE
+	SYNTAX	INTEGER {
+		iop-frame-relay (1),
+		iop-multi-service (2),
+		iop-16meg-service (3),
+		cp-basic (4),
+		cp-30 (5),
+		cp-plus (8),
+		cp-40 (9),
+		cp-50 (10),
+		iom-fcp (11)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The actual capability of the card"
+	::= { cardEntry 74 }
+
+cardISDNswtype OBJECT-TYPE
+	SYNTAX	INTEGER {
+		att-4ess (1),
+		att-5ess (2),
+		dms100	(3)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Specifies the ISDN central office switch type for the card."
+	::= { cardEntry 75 }
+
+cardCpuFgUtil OBJECT-TYPE
+	SYNTAX	Gauge
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The CPU foreground utilization percentage for packet
+		processing on this intelligent card."
+	::= { cardEntry 76 }
+
+cardTrkProtState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		enabled (1),
+		disabled (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Control for issue of Link Trunk Protocol request frames.  If
+		set to disabled, the issue of trunk protocol requests is
+		blocked for all trunks on this card."
+	::= { cardEntry 77 }
+
+cardISDNSigType OBJECT-TYPE
+	SYNTAX	INTEGER {
+		no-nfas (1),
+		nfas (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Specifies whether the ISDN Signalling type is Associated or
+		Non-Facility Associated Signalling"
+	::= { cardEntry 78 }
+
+cardISDNChanId OBJECT-TYPE
+	SYNTAX	INTEGER {
+		exclusive (1),
+		preferred (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Specifies whether Channel ID assignment is performed by the
+		central office switch or the 9000 - Exclusive (central office)
+		Preferred (9000)"
+	::= { cardEntry 79 }
+
+cardTransmitClockConfig OBJECT-TYPE
+	SYNTAX	INTEGER {
+		system-primary-clock (1),
+		system-secondary-clock (2),
+		system-primary-secondary-clock (3),
+		free-running-clock (4),
+                e1-G703sec10-clock (5),
+                e1-network-clock (6)
+ 	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The transmit clock source for timing section of the card"
+	::= { cardEntry 80 }
+
+cardTransmitClockSwitchOver OBJECT-TYPE
+	SYNTAX	INTEGER {
+		enable (1),
+		disable (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Enable/disable automatic transmit clock source switch-over
+		 once a failed clock reference has recovered."
+	::= { cardEntry 81 }
+
+cardTransmitClockStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		in-synchronization (1),
+		loss-of-synchronization (2)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The transmit clock PLL synchronization status of the card"
+	::= { cardEntry 82 }
+
+cardSystemPrimaryClockPortConfig OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The port number (1-x) on the card that specifies the system
+		 primary clock source. A zero specifies no port"
+	::= { cardEntry 83 }
+
+cardSystemPrimaryClockStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		normal	(1),
+		failure (2)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The system primary clock status as detected on the card.
+		 On the BIO, this refers to the Timing Module 1 clock
+		 status as detected by the BIO."
+	::= { cardEntry 84 }
+
+cardSystemSecondaryClockPortConfig OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The port number (1 to x) on the card that specifies the system
+		 secondary clock source.  A zero specifies no port"
+	::= { cardEntry 85 }
+
+cardSystemSecondaryClockStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		normal	(1),
+		failure (2)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The system secondary clock status as detected on the card.
+		 On the BIO, this refers to the Timing Module 2 clock
+		 status as detected by the BIO."
+	::= { cardEntry 86}
+
+cardInCells OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells received on this card."
+	::= { cardEntry 87 }
+
+cardInErrorCells OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells received on this card with HEC error."
+	::= { cardEntry 88 }
+
+cardInErrorVPIVCI OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells received with HEC invalid VPI, VCI."
+	::= { cardEntry 89 }
+
+cardOutCells OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells transmitted out of this card"
+	::= { cardEntry 90 }
+
+cardOutDiscardCells OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells discarded due to congestion on
+		 this card"
+	::= { cardEntry 91 }
+
+cardQOSQueueSize OBJECT-TYPE
+	SYNTAX	INTEGER {
+		cell-8K (1),
+		cell-24K (2)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The ATM QOS queue size (per cell) of each port on the card"
+	::= { cardEntry 92 }
+
+cardLastErrorPort OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The port number (1 to x) of the last cell with invalid cell
+		 header on the card"
+	::= { cardEntry 93 }
+
+cardLastErrorVPI OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The VPI of the last cell with invalid cell header on the card"
+	::= { cardEntry 94 }
+
+cardLastErrorVCI OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The VCI of the last cell with invalid cell header on the card"
+	::= { cardEntry 95 }
+
+cardSystemPrimaryClockModeConfig OBJECT-TYPE
+	SYNTAX	INTEGER {
+		line-rate (1),
+		plcp-mode (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The system primary clock mode. PLCP is for DS3 port only"
+	::= { cardEntry 96 }
+
+cardSystemSecondaryClockModeConfig OBJECT-TYPE
+	SYNTAX	INTEGER {
+		line-rate (1),
+		plcp-mode (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The system secondary clock mode. PLCP is for DS3 port only"
+	::= { cardEntry 97 }
+
+cardNFBDEStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		cleared (1),
+		not-cleared (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Non Fatal Background Diagnostic Error Status"
+	::= { cardEntry 98 }
+
+cardProductCode OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"This card's product code."
+	::= { cardEntry 99 }
+
+cardMfgPN OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"This card's manufacturing part number."
+	::= { cardEntry 100 }
+
+cardTotalUpTime OBJECT-TYPE
+	SYNTAX	TimeTicks
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"This card's total accumulated up time, in hours."
+	::= { cardEntry 101 }
+
+cardIOAType OBJECT-TYPE
+	SYNTAX	INTEGER {
+	      spa (1),			-- Topaz SPA, redundant
+	      toc3-4 (2),		-- Topaz OC3/STM1 MM 4-port SC, non-redundant
+	      tstm1-4 (3),		-- Topaz STM-1 MM 4-port SC, non-redundant OBSOLETE, use (2)
+	      tds3-8 (4),		-- Topaz DS3 8-port, non-redundant
+	      te3-8 (5),		-- Topaz E3 8-port, non-redundant
+	      toc3-smfir-n-4 (6),	-- Topaz OC3/STM1 SMF, intermediate reach, 4-port SC, non-redundant
+	      toc3-smfir-r-4 (7),	-- Topaz OC3/STM1 SMF, intermediate reach, 4-port SC, redundant
+	      toc3-mm-r-4 (8),		-- Topaz OC3/STM1 MM, 4-port SC, redundant
+	      toc3-smflr-n-4 (9),	-- Topaz OC3/STM1 SMF, long reach, 4-port SC, non-redundant
+	      toc3-smflr-r-4 (10),	-- Topaz OC3/STM1 SMF, long reach, 4-port SC, redundant
+	      tstm1-smfir-n-4 (11),	-- Topaz STM-1 SMF, intermediate reach, 4-port SC, non-redundant OBSOLETE, use (6)
+	      tstm1-smfir-r-4 (12),	-- Topaz STM-1 SMF, intermediate reach, 4-port SC, redundant OBSOLETE, use (7)
+	      tstm1-mm-r-4 (13),	-- Topaz STM-1 MM, 4-port SC, redundant OBSOLETE, use (8)
+	      tstm1-smflr-n-4 (14),	-- Topaz STM-1 SMF, long reach, 4-port SC, non-redundant OBSOLETE, use (9)
+	      tstm1-smflr-r-4 (15),	-- Topaz STM-1 SMF, long reach, 4-port SC, redundant OBSOLETE, use (10)
+	      tds3-r-8 (16),		-- Topaz DS3 8-port, redundant
+	      te3-r-8 (17),		-- Topaz E3 8-port, redundant
+	      hssi-n (18),		-- BSTDX HSSI non-redundant IOA
+	      hssi-r (19),		-- BSTDX HSSI redundant IOA
+	      toc12-smf-n-1(21),	-- Topaz OC12/STM4 SMF non-redundant IOA
+              tads1-t1-n-8 (22),        -- Topaz T1 ATM - T1 non-redundant IOA
+              tads1-t1-r-8 (23),        -- Topaz T1 ATM - T1 redundant IOA
+              tads1-e1-75-n-8 (24),     -- Topaz T1 ATM - E1 75 ohm non-redund IOA
+              tads1-e1-75-r-8 (25),     -- Topaz T1 ATM - E1 75 ohm redundant IOA
+              tads1-e1-120-n-8 (26),    -- Topaz T1 ATM - E1 120 ohm non-red IOA
+              tads1-e1-120-r-8 (27),    -- Topaz T1 ATM - E1 120 ohm redundant IOA
+              tads1-j2-75-n-8 (28),     -- Topaz T1 ATM - J2 75 ohm non-red IOA
+              tads1-j2-75-r-8 (29),     -- Topaz T1 ATM - J2 75 ohm redundant IOA
+              tads1-j2-120-n-8 (30),    -- Topaz T1 ATM - J2 120 ohm non-red IOA
+              tads1-j2-120-r-8 (31),    -- Topaz T1 ATM - J2 120 ohm redundant IOA
+	      bCS-DS3-n-1 (35),		-- BSTDX DS3 (CS) non redundant IOA
+	      bCS-DS3-r-1 (36),		-- BSTDX DS3 (CS) redundant IOA
+	      bIWU-OC3-mm-n-1 (37),	-- BSTDX OC3 (IWU) multimode non redundant IOA
+	      bIWU-OC3-smfir-n-1 (38),	-- BSTDX OC3 (IWU) single mode intermediate reach non-redundant IOA
+	      toc3-stm1copper-n-4 (39),	-- Topaz OC3/STM1 Copper, 4-port SC, non-redundant
+	      toc3-stm1copper-r-4 (40),	-- Topaz OC3/STM1 Copper, 4-port SC, redundant
+	      spa-universal (32),	-- Topaz Universal SPA (E1/T1)
+              nplus1-chassis (41),       -- N+1 Chassis Indicator
+	      toc12-smflr-n-1(42),	-- Topaz OC12/STM4 SMF long reach non-redundant IOA
+	      npa-universal (43),	-- Garnet Universal NPA
+	      bIWU-OC3-bumm-1 (44),	-- BSTDX OC3 (IWU) base unit multimode redundant IOA
+	      bIWU-OC3-bumm-smfir-1 (45),	-- BSTDX OC3 (IWU) base unit single mode intermediate reach redundant IOA
+	      bIWU-OC3-trm-mm-1 (46),	-- BSTDX OC3 (IWU) tranceiver module multimode redundant IOA
+	      bIWU-OC3-trm-smfir-1 (47),	-- BSTDX OC3 (IWU) tranceiver module single mode intermediate reach redundant IOA
+	      uio-v35 (48), 		-- BSTDX UIO-V35 IOA
+	      uio-x21 (49),		-- BSTDX UIO-X21 IOA
+              bds1-e1-bnc-n-12 (50),    -- BSTDX 12 port - E1 75 ohm non-redund IOA
+              bds1-e1-bnc-r-12 (51),    -- BSTDX 12 port - E1 75 ohm redundant IOA
+              bds1-e1-db15-n-12 (52),   -- BSTDX 12 port - E1 120 ohm non-red IOA
+              bds1-e1-db15-r-12 (53),   -- BSTDX 12 port - E1 120 ohm redundant IOA
+	      bCS-E3-n-1 (54),		-- BSTDX E3 (CS) non redundant IOA
+	      bCS-E3-r-1 (55),		-- BSTDX E3 (CS) redundant IOA
+	      bCP-1-m (56), 		-- BSTDX CP redundant IOA with MIM
+	      bCP-1-o (57), 		-- BSTDX CP redundant IOA before MIM
+	      be1-atm-75-n-12 (58),	-- BSTDX E1 ATM 75 ohm non-redundant
+	      be1-atm-75-r-12 (59),	-- BSTDX E1 ATM 75 ohm redundant
+	      be1-atm-120-n-12 (60),	-- BSTDX E1 ATM 120 ohm non-redundant
+	      be1-atm-120-r-12 (61),	-- BSTDX E1 ATM 120 ohm redundant
+	      bt1-atm-100-n-12 (62),	-- BSTDX T1 ATM 100 ohm non-redundant
+	      bt1-atm-100-r-12 (63),	-- BSTDX T1 ATM 100 ohm redundant
+              bds1-e1-rj48h-n-12 (64),  -- BSTDX 12 port - E1 120 ohm RJ48 non-red IOA
+              bds1-e1-rj48h-r-12 (65),   -- BSTDX 12 port - E1 120 ohm RJ48 red IOA
+	      gx550-backplane (66),	 -- Garnet backplane MIM id
+	      cbx500-ether-n-4 (67),    -- CBX500 4 port ethernet IOA, non-redund
+	      cbx500-ds3-n-6 (68),      -- CBX500 6 port DS3 IOA, non-redund
+	      bstdx9000-ether-n-2 (69), -- BSTDX9000 2 port ethernet IOA, non-redund
+	      bio550-oc3-smfir (70),    -- Garnet OC3 SMF IR
+	      bio550-oc3-smflr (71),    -- Garnet OC3 SMF LR
+	      bio550-oc3-mmf (72),      -- Garnet OC3 MMF
+	      bio550-oc12-smfir (73),   -- Garnet OC12 SMF IR
+	      bio550-oc12-smflr (74),   -- Garnet OC12 SMF LR
+	      bio550-oc12-mmf (75)      -- Garnet OC12 MMF
+			}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The type of IOA attached to this card."
+	::= { cardEntry 102 }
+
+cardIOAHwRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The attached IOA's hardware revision."
+	::= { cardEntry 103 }
+
+cardIOASerial OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The attached IOA's serial number."
+	::= { cardEntry 104 }
+
+cardIOAProductCode OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The attached IOA's product code."
+	::= { cardEntry 105 }
+
+cardIOAMfgPN OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The attached IOA's manufacturing part number."
+	::= { cardEntry 106 }
+
+cardDS0Support OBJECT-TYPE
+	SYNTAX	INTEGER {
+		ds0-lpbk-not-supported	   (1),
+		ds0-lpbk-supported	   (2)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Some B-Stdx T1 boards do not support lpbk."
+	::= { cardEntry 107 }
+
+
+cardDiagParamId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Parameter identifier for internal diagnostics."
+	::= { cardEntry 108 }
+
+
+cardDiagParamValue OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Value assigned to parameter specified by cardDiagParamId."
+	::= { cardEntry 109 }
+
+cardBulkStatsPeakCapability OBJECT-TYPE
+	SYNTAX INTEGER {
+		disabled (1),
+		enabled (2)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Configures capability to collect peak 5-minute statistics.
+		 Capability change takes effect upon IOM reboot."
+	::= { cardEntry 110 }
+
+cardBulkStatsTotalCapability OBJECT-TYPE
+	SYNTAX INTEGER {
+		disabled (1),
+		enabled (2)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Configures capability to collect total statistics.
+		 Capability change takes effect upon IOM reboot."
+	::= { cardEntry 111 }
+
+cardBulkStatsPeakEnable OBJECT-TYPE
+	SYNTAX INTEGER {
+		disabled (1),
+		enabled (2)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Reflects the operational state of the peak 5-minute
+		 statistic collection on an IOM. For this setting to be
+		 enabled, the respective capability must be enabled."
+	::= { cardEntry 112 }
+
+cardBulkStatsTotalEnable OBJECT-TYPE
+	SYNTAX INTEGER {
+		disabled (1),
+		enabled (2)
+	}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Reflects the operational state of the total statistic
+		 collection on an IOM. For this setting to be enabled,
+		 the respective capability must be enabled."
+	::= { cardEntry 113 }
+
+cardBulkStatsBaseCollectPeriod OBJECT-TYPE
+	SYNTAX INTEGER (15..1440)
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Configures base collection period for bulk statistics
+		 on an IOM in minutes. Only the following values are
+		 allowed: 15, 20, 30, 60, 120, 180, 240, 360, 720, 1440.
+		 The default value is 60."
+	::= { cardEntry 114 }
+
+cardNrtsHwRev OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Hardware revision of the NRTS processor."
+	::= { cardEntry 115 }
+
+cardNrtsOutCellBufSize OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The size of the NRTS output cell buffer."
+	::= { cardEntry 116 }
+
+cardNrtsOperState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		absent (1),
+		down (2),
+		up (3)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The operational status of the NRTS processor."
+	::= { cardEntry 117 }
+
+cardNrtsAdminState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		disabled (1),
+		enabled (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The admin status of the NRTS processor."
+	::= { cardEntry 118 }
+
+cardNrtsCcrmProtocolId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The protocol ID field for the CCRM cells. Must be different
+		 from the BCM protocol ID. Default is 6."
+	::= { cardEntry 119 }
+
+cardNrtsBcmProtocolId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The protocol ID field for the BCM cells. Must be different
+		 from the CCRM protocol ID. Default is 5."
+	::= { cardEntry 120 }
+
+cardNrtsRmGenInterval OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The RM cell generation interval in ms. Minimum is 30,
+		 maximum is 250, default is 100."
+	::= { cardEntry 121 }
+
+cardNrtsIdleCktThresh OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of RM cell generation intervals with no cell
+		 reception upon which the circuit is declared idle.
+		 Minimum is 1, maximum is 8, default is 8."
+	::= { cardEntry 122 }
+
+cardNrtsVbrNrtManage OBJECT-TYPE
+	SYNTAX	INTEGER {
+		no (1),
+		yes (2)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Indicates whether VBR NRT traffic should be managed by
+		 the NRTS processor."
+	::= { cardEntry 123 }
+
+cardNrtsIcrFact OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"A factor used to calculate the Initial Cell Rate for a circuit
+		 from its MCR and PCR."
+	::= { cardEntry 124 }
+
+cardNrtsMcastDiscardThresh OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"A NRTS discard threshold for the multicast circuits."
+	::= { cardEntry 125 }
+
+cardNrtsMcastDiscardCount OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"A NRTS discard counter for the multicast circuits."
+	::= { cardEntry 126 }
+
+cardAdminIOAType OBJECT-TYPE
+	SYNTAX	INTEGER {
+	      spa (1),			-- Topaz SPA, redundant
+	      toc3-4 (2),		-- Topaz OC3/STM1 MM 4-port SC, non-redundant
+	      tstm1-4 (3),		-- Topaz STM-1 MM 4-port SC, non-redundant OBSOLETE, use (2)
+	      tds3-8 (4),		-- Topaz DS3 8-port, non-redundant
+	      te3-8 (5),		-- Topaz E3 8-port, non-redundant
+	      toc3-smfir-n-4 (6),	-- Topaz OC3/STM1 SMF, intermediate reach, 4-port SC, non-redundant
+	      toc3-smfir-r-4 (7),	-- Topaz OC3/STM1 SMF, intermediate reach, 4-port SC, redundant
+	      toc3-mm-r-4 (8),		-- Topaz OC3/STM1 MM, 4-port SC, redundant
+	      toc3-smflr-n-4 (9),	-- Topaz OC3/STM1 SMF, long reach, 4-port SC, non-redundant
+	      toc3-smflr-r-4 (10),	-- Topaz OC3/STM1 SMF, long reach, 4-port SC, redundant
+	      tstm1-smfir-n-4 (11),	-- Topaz STM-1 SMF, intermediate reach, 4-port SC, non-redundant OBSOLETE, use (6)
+	      tstm1-smfir-r-4 (12),	-- Topaz STM-1 SMF, intermediate reach, 4-port SC, redundant OBSOLETE, use (7)
+	      tstm1-mm-r-4 (13),	-- Topaz STM-1 MM, 4-port SC, redundant OBSOLETE, use (8)
+	      tstm1-smflr-n-4 (14),	-- Topaz STM-1 SMF, long reach, 4-port SC, non-redundant OBSOLETE, use (9)
+	      tstm1-smflr-r-4 (15),	-- Topaz STM-1 SMF, long reach, 4-port SC, redundant OBSOLETE, use (10)
+	      tds3-r-8 (16),		-- Topaz DS3 8-port, redundant
+	      te3-r-8 (17),		-- Topaz E3 8-port, redundant
+	      hssi-n (18),		-- BSTDX HSSI non-redundant IOA
+	      hssi-r (19),		-- BSTDX HSSI redundant IOA
+	      toc12-smf-n-1(21),	-- Topaz OC12/STM4 SMF non-redundant IOA
+              tads1-t1-n-8 (22),        -- Topaz T1 ATM - T1 non-redundant IOA
+              tads1-t1-r-8 (23),        -- Topaz T1 ATM - T1 redundant IOA
+              tads1-e1-75-n-8 (24),     -- Topaz T1 ATM - E1 75 ohm non-redund IOA
+              tads1-e1-75-r-8 (25),     -- Topaz T1 ATM - E1 75 ohm redundant IOA
+              tads1-e1-120-n-8 (26),    -- Topaz T1 ATM - E1 120 ohm non-red IOA
+              tads1-e1-120-r-8 (27),    -- Topaz T1 ATM - E1 120 ohm redundant IOA
+              tads1-j2-75-n-8 (28),     -- Topaz T1 ATM - J2 75 ohm non-red IOA
+              tads1-j2-75-r-8 (29),     -- Topaz T1 ATM - J2 75 ohm redundant IOA
+              tads1-j2-120-n-8 (30),    -- Topaz T1 ATM - J2 120 ohm non-red IOA
+              tads1-j2-120-r-8 (31),    -- Topaz T1 ATM - J2 120 ohm redundant IOA
+	      bCS-DS3-n-1 (35),		-- BSTDX DS3 (CS) non redundant IOA
+	      bCS-DS3-r-1 (36),		-- BSTDX DS3 (CS) redundant IOA
+	      bIWU-OC3-mm-n-1 (37),	-- BSTDX OC3 (IWU) multimode non redundant IOA
+	      bIWU-OC3-smfir-n-1 (38),	-- BSTDX OC3 (IWU) single mode intermediate reach non-redundant IOA
+	      toc3-stm1copper-n-4 (39),	-- Topaz OC3/STM1 Copper, 4-port SC, non-redundant
+	      toc3-stm1copper-r-4 (40),	-- Topaz OC3/STM1 Copper, 4-port SC, redundant
+	      spa-universal (32),	-- Topaz Universal SPA (E1/T1)
+              nplus1-chassis (41),       -- N+1 Chassis Indicator
+	      toc12-smflr-n-1(42),	-- Topaz OC12/STM4 SMF long reach non-redundant IOA
+	      npa-universal (43),	-- Garnet Universal NPA
+	      bIWU-OC3-bumm-1 (44),	-- BSTDX OC3 (IWU) base unit multimode redundant IOA
+	      bIWU-OC3-bumm-smfir-1 (45),	-- BSTDX OC3 (IWU) base unit single mode intermediate reach redundant IOA
+	      bIWU-OC3-trm-mm-1 (46),	-- BSTDX OC3 (IWU) tranceiver module multimode redundant IOA
+	      bIWU-OC3-trm-smfir-1 (47),	-- BSTDX OC3 (IWU) tranceiver module single mode intermediate reach redundant IOA
+	      uio-v35 (48), 		-- BSTDX UIO-V35 IOA
+	      uio-x21 (49),		-- BSTDX UIO-X21 IOA
+              bds1-e1-bnc-n-12 (50),     -- BSTDX 12 port - E1 75 ohm non-redund IOA
+              bds1-e1-bnc-r-12 (51),     -- BSTDX 12 port - E1 75 ohm redundant IOA
+              bds1-e1-db15-n-12 (52),    -- BSTDX 12 port - E1 120 ohm non-red IOA
+              bds1-e1-db15-r-12 (53),    -- BSTDX 12 port - E1 120 ohm redundant IOA
+	      bCS-E3-n-1 (54),		-- BSTDX E3 (CS) non redundant IOA
+	      bCS-E3-r-1 (55),		-- BSTDX E3 (CS) redundant IOA
+	      bCP-1-m (56), 		-- BSTDX CP redundant IOA with MIM
+	      bCP-1-o (57), 		-- BSTDX CP redundant IOA before MIM
+	      be1-atm-75-n-12 (58),	-- BSTDX E1 ATM 75 ohm non-redundant
+	      be1-atm-75-r-12 (59),	-- BSTDX E1 ATM 75 ohm redundant
+	      be1-atm-120-n-12 (60),	-- BSTDX E1 ATM 120 ohm non-redundant
+	      be1-atm-120-r-12 (61),	-- BSTDX E1 ATM 120 ohm redundant
+	      bt1-atm-100-n-12 (62),	-- BSTDX T1 ATM 100 ohm non-redundant
+	      bt1-atm-100-r-12 (63),	-- BSTDX T1 ATM 100 ohm redundant
+              bds1-e1-rj48h-n-12 (64),  -- BSTDX 12 port - E1 120 ohm RJ48 non-red IOA
+              bds1-e1-rj48h-r-12 (65),   -- BSTDX 12 port - E1 120 ohm RJ48 red IOA
+	      cbx500-ether-n-4 (67),    -- CBX500 4 port ethernet IOA, non-redund
+	      cbx500-ds3-n-6 (68),      -- CBX500 6 port DS3 IOA, non-redund
+	      bstdx9000-ether-n-2 (69), -- BSTDX9000 2 port ethernet IOA, non-redund
+	      bio550-oc3-smfir (70),    -- Garnet OC3 SMF IR
+              bio550-oc3-smflr (71),    -- Garnet OC3 SMF LR
+              bio550-oc3-mmf (72),      -- Garnet OC3 MMF
+              bio550-oc12-smfir (73),   -- Garnet OC12 SMF IR
+              bio550-oc12-smflr (74),   -- Garnet OC12 SMF LR
+              bio550-oc12-mmf (75)      -- Garnet OC12 MMF
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The type of IOA attached to this card viewed from NMS."
+	::= { cardEntry 127 }
+
+cardNrtsMcastRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The NRTS shaping rate for multicast circuits as a fraction of
+		the line rate."
+	::= { cardEntry 128 }
+
+cardMonStatus OBJECT-TYPE
+        SYNTAX  INTEGER {
+                enable (1),             -- enable mon960
+                disable(2)              -- disable mon960
+                }
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Set MON960 status, default(1) -- enable, 2 -- disable."
+	::= { cardEntry 129 }
+
+cardImageSetA OBJECT-TYPE
+	SYNTAX DisplayString
+	ACCESS read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"The details of Image Set A. The elements of each
+		image are space delimited and include Part Number,
+		Revision, Size and Description. The details of each
+		image are linefeed delimited."
+	::= { cardEntry 130 }
+
+cardImageSetB OBJECT-TYPE
+        SYNTAX DisplayString
+        ACCESS read-only
+        STATUS  mandatory
+        DESCRIPTION
+		"The details of Image Set B. The elements of each
+		image are space delimited and include Part Number,
+		Revision, Size and Description. The details of each
+		image are linefeed delimited."	::= { cardEntry 131 }
+
+cardMacAddress OBJECT-TYPE
+	SYNTAX DisplayString
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"ethernet MAC address of the card if there is an ethernet
+		interface. Currently only CP cards may have ethernet.
+		Cards without ethernet return 0 length octet string."
+	::= { cardEntry 132 }
+
+cardFlashRev OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The boot flash rev number."
+	::= { cardEntry 133 }
+
+cardRequiredCapabilityBitmask OBJECT-TYPE
+	SYNTAX  INTEGER {
+		aps-one-plus-one-support (1),
+		holdover-support (2),
+		vp-shaping (4),
+		fe-capability (8)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Bitmask indicating this cards' required capabilities based on
+		configured features.  A bit is set to one if the corresponding
+		capability is required.  This variable is a bitmask so only
+		power-of-2 values can be assigned (1,2,4,8,16,etc.) ."
+	::= { cardEntry 134 }
+
+cardOperCapabilityBitmask OBJECT-TYPE
+	SYNTAX  INTEGER {
+		aps-one-plus-one-supported (1),
+		holdover-supported (2),
+		vp-shaping (4),
+		fe-capability (8)
+	}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Bitmask indicating this cards' actual capabilities. A bit is
+		set to one if the corresponding capability is supported.
+		This variable is a bitmask so only power-of-2 values can be
+		assigned (1,2,4,8,16,etc.)."
+	::= { cardEntry 135 }
+
+cardDslModule OBJECT-TYPE
+	SYNTAX  OCTET STRING
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"This is for Dynamic Software Loadl
+		 You can type: ModuleName Version, ModuleName Version, ...
+		 to load modules."
+	::= { cardEntry 136 }
+
+
+cardIPTableSize OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The maximum number of IP routing table entries
+		 supported by the card. If set to 0, routing table
+		 size is assumed unlimited."
+	::= { cardEntry 137 }
+
+
+cardIPTableState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    normal (1),
+		    marginal (2)
+		}
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+		"State of the card's IP routing table. If set to
+		 marginal, the routing table maximum size has
+		 been exceeded. and all routes except management
+		 prefixes have been discarded."
+	::= { cardEntry 138 }
+
+cardATMTcaInBufOverflowAlertPeriod OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca ingress buffer overflow alert
+		 period (in min)."
+	DEFVAL { 15 }
+	::= { cardEntry 139 }
+
+cardATMTcaInBufOverflowThresh OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca ingress buffer overflow threshold."
+	DEFVAL { 1 }
+	::= { cardEntry 140 }
+
+cardATMTcaInInvalidVpiVciAlertPeriod OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca ingress invalid vpi/vci alert
+		 period (in min)."
+	DEFVAL { 15 }
+	::= { cardEntry 141 }
+
+cardATMTcaInInvalidVpiVciThresh OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca ingress invalid vpi/vci threshold."
+	DEFVAL { 1 }
+	::= { cardEntry 142 }
+
+cardATMTcaInATMDCFullAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca ingress ATM DC full alert period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 143 }
+
+cardATMTcaInATMDCFullThresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca ingress ATM DC full threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 144 }
+
+cardATMTcaEnable OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    enable (1),
+		    disable (2)
+		}
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca enable/disable."
+	::= { cardEntry 145 }
+
+cardATMTcaId OBJECT-TYPE
+	SYNTAX  INTEGER {
+		ingressBufferOverfloeC       	(1),
+		ingressInvalidVpiVciC          	(2),
+		ingressATMDCFullC        	(3),
+		ingressBufferMsbPaeC		(4),
+		ingressBufferHalfC		(5),
+		ingressBufferMsbPafC		(6),
+		egressCidLookupFailureC		(7)
+		}
+	ACCESS 	read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"This object identifies the the most recently declared card
+                 ATM threshold crossing alert"
+	::= { cardEntry 146 }
+
+cardATMTcaECidLookupFailureAlertPeriod OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca ingress buffer overflow alert
+		 period (in min)."
+	DEFVAL { 15 }
+	::= { cardEntry 147 }
+
+cardATMTcaECidLookupThresh OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+		"The atm tca ingress buffer overflow threshold."
+	DEFVAL { 1 }
+	::= { cardEntry 148 }
+
+cardATMTcaSPPearlOCbrFailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow CBR alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 149 }
+
+cardATMTcaSPPearlOCbrThresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow CBR threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 150 }
+
+cardATMTcaSPPearlOAbrFailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow ABR alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 151 }
+
+cardATMTcaSPPearlOAbrThresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow ABR threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 152 }
+
+cardATMTcaSPPearlOVbr1FailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow VBR1 alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 153 }
+
+cardATMTcaSPPearlOVbr1Thresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow VBR1 threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 154 }
+
+cardATMTcaSPPearlOVbr2FailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow VBR2 alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 155 }
+
+cardATMTcaSPPearlOVbr2Thresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl overflow VBR2 threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 156 }
+
+cardATMTcaSPPearlGCbrFailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion CBR alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 157 }
+
+cardATMTcaSPPearlGCbrThresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion CBR threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 158 }
+
+cardATMTcaSPPearlGAbrFailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion ABR alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 159 }
+
+cardATMTcaSPPearlGAbrThresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion ABR threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 160 }
+
+cardATMTcaSPPearlGVbr1FailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion VBR1 alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 161 }
+
+cardATMTcaSPPearlGVbr1Thresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion VBR1 threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 162 }
+
+cardATMTcaSPPearlGVbr2FailureAlertPeriod OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion VBR2 alert
+                 period (in min)."
+        DEFVAL { 15 }
+        ::= { cardEntry 163 }
+
+cardATMTcaSPPearlGVbr2Thresh OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca sp pearl congestion VBR2 threshold."
+        DEFVAL { 1 }
+        ::= { cardEntry 164 }
+
+cardATMTcaSPEnable OBJECT-TYPE
+        SYNTAX  INTEGER {
+                    enable (1),
+                    disable (2)
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm tca SP enable/disable."
+        ::= { cardEntry 165 }
+
+cardSPEFCIEnable OBJECT-TYPE
+        SYNTAX  INTEGER {
+                    enable (1),
+                    disable (2)
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm EFCI marking enable/disable."
+        ::= { cardEntry 166 }
+
+cardSPClpEnable OBJECT-TYPE
+        SYNTAX  INTEGER {
+                    enable (1),
+                    disable (2)
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "The atm CLP-1 enable/disable."
+        ::= { cardEntry 167 }
+
+spATMTcaId OBJECT-TYPE
+        SYNTAX  INTEGER {
+                spBufferOverflowC1               (1),
+                spBufferOverflowC2               (2),
+                spBufferOverflowA1               (3),
+                spBufferOverflowA2               (4),
+                spBufferOverflowV11              (5),
+                spBufferOverflowV12              (6),
+                spBufferOverflowV21              (7),
+                spBufferOverflowV22              (8),
+                spBufferCongestionC1             (9),
+                spBufferCongestionC2             (10),
+                spBufferCongestionA1             (11),
+                spBufferCongestionA2             (12),
+                spBufferCongestionV11            (13),
+                spBufferCongestionV12            (14),
+                spBufferCongestionV21            (15),
+                spBufferCongestionV22            (16)
+                }
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "This object identifies the the most recently declared sp
+                 ATM threshold crossing alert and first byte is used to indicate
+		 the switching port number. i.e. sp 1 has spBufferOverflowC, then
+		 the value is 0x1001"
+        ::= { cardEntry 168 }
+
+cardSubcardToRedundant OBJECT-TYPE
+	SYNTAX	CardTypes
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Commands the card to initiate an immediate protection
+                 switch on the identified subcard that it controls. This
+                 causes control to be switched from the active card to the
+                 standby card."
+	::= { cardEntry 169}
+
+cardMemory5Usage OBJECT-TYPE
+        SYNTAX  Gauge
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "The bank5 memory utilization, in terms of free bytes, for
+                CP Oynx card only."
+        ::= { cardEntry 170 }
+
+cardSF1OperStatus OBJECT-TYPE
+	SYNTAX	 CardStatuses
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current status of Switch Fabric 1 (GX550)."
+	::= { cardEntry 171}
+
+cardSF2OperStatus OBJECT-TYPE
+	SYNTAX	 CardStatuses
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current status of Switch Fabric 2 (GX550)."
+	::= { cardEntry 172}
+
+cardTM1OperStatus OBJECT-TYPE
+	SYNTAX	 CardStatuses
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current status of Timing Module 1 (GX550)."
+	::= { cardEntry 173}
+
+cardTM2OperStatus OBJECT-TYPE
+	SYNTAX	 CardStatuses
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current status of Timing Module 2 (GX550)."
+	::= { cardEntry 174}
+
+cardMemStartLog OBJECT-TYPE
+	SYNTAX  INTEGER {
+-- disable
+--		disable(0),	
+-- enable
+		enable(1)	
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "Enable/Disable Memory log record, 1 -- enable, 0 -- disable."
+	::= { cardEntry 175}
+
+cardMemLogLevel OBJECT-TYPE
+	SYNTAX  INTEGER
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "Set the Memory log level. Default 6 "
+	::= { cardEntry 176}
+
+cardMemClrLog OBJECT-TYPE
+	SYNTAX  INTEGER {
+-- disable
+--		disable(0),	
+-- clear Memory Log
+		enable(1)	
+                }
+        ACCESS  read-write
+        STATUS  mandatory
+        DESCRIPTION
+                "Enable/Disable Clear Memory log, 1 -- clear, 0 (default) --  not clear."
+	::= { cardEntry 177}
+
+cardValidSubcards OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-only
+	STATUS mandatory
+	DESCRIPTION
+		"The number of manageable subcards physically present in this card."
+	::= { cardEntry 178}
+
+cardClp0CbrThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The CLP 0 threshold for CBR queues in the card. Once queue
+                 length reaches this threshold, all CLP 1 cells are discarded
+		 until queue length falls below the threshold. "
+	::= { cardEntry 179 }
+
+cardClp01CbrThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum length of CBR queues in the card. Once queue
+		 length reaches this threshold, all cells are discarded
+		 until queue length falls below this threshold."
+	::= { cardEntry 180 }
+
+cardClp0VbrRtThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The CLP 0 threshold for VBR RT queues in the card. Once queue
+                 length reaches this threshold, all CLP 1 cells are discarded
+		 until queue length falls below the threshold. "
+	::= { cardEntry 181 }
+
+cardClp01VbrRtThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum length of VBR-RT queues in the card. Once queue
+		 length reaches this threshold, all cells are discarded
+		 until queue length falls below this threshold."
+	::= { cardEntry 182 }
+
+cardClp0VbrNrtThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The CLP 0 threshold for VBR NRT queues in the card. Once queue
+                 length reaches this threshold, all CLP 1 cells are discarded
+		 until queue length falls below the threshold. "
+	::= { cardEntry 183 }
+
+cardClp01VbrNrtThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum length of VBR-NRT queues in the card. Once queue
+		 length reaches this threshold, all cells are discarded
+		 until queue length falls below this threshold."
+	::= { cardEntry 184 }
+
+cardClp0UAbrThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The CLP 0 threshold for ABR/UBR queues in the card. Once queue
+                 length reaches this threshold, all CLP 1 cells are discarded
+		 until queue length falls below the threshold. "
+	::= { cardEntry 185 }
+
+cardClp01UAbrThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The maximum length of UBR/ABR queues in the card. Once queue
+		 length reaches this threshold, all cells are discarded
+		 until queue length falls below this threshold."
+	::= { cardEntry 186 }
+
+cardControlMessagesFromBus OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of complete control Messages received over
+		 the Cell Bus for this card. "
+	::= { cardEntry 187 }
+
+cardControlMessagesToBus OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of complete control Messages transmitted by this
+		 card over the Cell Bus. "
+	::= { cardEntry 188 }
+
+cardBTUsFromBus OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of BTUs received by this card over the Cell Bus. "
+	::= { cardEntry 189 }
+
+cardBTUsToBus OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of BTUs transmitted by this card over the Cell
+		 Bus. "
+	::= { cardEntry 190 }
+
+cardInvalidPvcBTUs OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of BTUs received by this card over the Cell Bus
+		 with an invalid PVC identifier. "
+	::= { cardEntry 191 }
+
+cardIncompleteFramesFromBus OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of partial frames received by this card over the
+		 Cell Bus which were discarded due to missing BTUs. "
+	::= { cardEntry 192 }
+
+cardBTUsBusErrors OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of BTUs received by this card over the
+		 Cell Bus which were discarded due to errors. "
+	::= { cardEntry 193 }
+
+cardBTUsNoResource OBJECT-TYPE
+	SYNTAX Counter
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The number of BTUs received by this card over the
+		 Cell Bus which were discarded due to no free BTUs available
+		 to replace it. "
+	::= { cardEntry 194 }
+
+cardInvalidPvcBTUsThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Send trap if the number of BTUs received by this card over
+		 the Cell Bus with an invalid PVC identifier exceeds this
+		 in a one minute interval. Zero value implies no check. "
+	::= { cardEntry 195 }
+
+cardIncompleteFramesFromBusThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Send trap if the number of partial frames received by this
+		 card over the Cell Bus which were discarded due to missing
+		 BTUs exceeds this in a one minute interval. Zero value
+		 implies no check. "
+	::= { cardEntry 196 }
+
+cardBTUsBusErrorThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Send trap if the number of BTUs received by this card over
+		 the Cell Bus which were discarded due to errors exceeds
+		 this in a one minute interval. Zero value implies no check. "
+	::= { cardEntry 197 }
+
+cardBTUsNoResourceThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Send trap if the number of BTUs received by this card over
+		 the Cell Bus which were discarded due to no free BTUs
+		 available to replace it exceeds this in a one minute
+		 interval. Zero value implies no check. "
+	::= { cardEntry 198 }
+
+cardFrameMemoryThreshold OBJECT-TYPE
+	SYNTAX INTEGER
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"The percentage of frame memory utilization on this card which
+		will generate a trap. Zero value implies no check. "
+	::= { cardEntry 199 }
+
+cardHoldQFrameMemory OBJECT-TYPE
+	SYNTAX	Counter
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The frame memory utilization, in terms of bytes, currently
+		on the Hold Queues for this card. "
+	::= { cardEntry 200 }
+
+cardTotalAAL5RxErrorCount OBJECT-TYPE
+	SYNTAX  Counter
+	ACCESS  read-only
+	STATUS  mandatory
+	DESCRIPTION
+		"The total number of Rx errors detected by the AAL5 processor
+		 on this card. "
+	::= { cardEntry 201 }
+
+cardOperMemSize OBJECT-TYPE
+        SYNTAX  INTEGER
+        ACCESS  read-only
+        STATUS  mandatory
+        DESCRIPTION
+                "The total memory size on this card, in MB (1024 Kbytes)."
+        ::= { cardEntry 202 }
+
+-- 	The Physical Port Group
+--
+--	The variables that configure physical ports at a node
+--
+
+pportNumber OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of physical ports (regardless of their current
+		state) present at this node."
+	::= { pport 1 }
+
+pportTable OBJECT-TYPE
+	SYNTAX	SEQUENCE OF PportEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"A list of physical port entries.  The number of entries is
+		given by the value of pportNumber."
+	::= { pport 2 }
+
+pportEntry OBJECT-TYPE
+	SYNTAX	PportEntry
+	ACCESS	not-accessible
+	STATUS	mandatory
+	DESCRIPTION
+		"The physical port entry contains objects relevant to a 
+		physical port."
+	INDEX	{ pportSlotId, 
+		  pportId }
+	::= { pportTable 1 }
+
+PportEntry ::=
+	SEQUENCE {
+		pportSlotId	
+			INTEGER,
+		pportId		
+			INTEGER,
+		pportAdminType
+			INTEGER,
+		pportNumLport	
+			INTEGER,
+		pportDataRate	
+			INTEGER,
+		pportType
+			INTEGER,
+		pportRecvClock
+			INTEGER,
+		pportXmitClock
+			INTEGER,
+		pportAdminStatus
+			INTEGER,
+		pportOperStatus
+			INTEGER,
+		pportDs1LineType
+			INTEGER,
+		pportDs1ZeroCoding
+			INTEGER,
+		pportDs1LineBuildout
+			INTEGER,
+		pportDiagTestId
+			INTEGER,
+		pportDiagTestRuns
+			INTEGER,
+		pportInOctets
+			Counter,
+ 		pportInFrames
+			Counter,
+ 		pportInDiscards
+			Counter,
+		pportInErrors
+			Counter,
+		pportOutOctets
+			Counter,
+ 		pportOutFrames
+			Counter,
+ 		pportOutDiscards
+			Counter,
+		pportOutErrors
+			Counter,
+		pportDiagState
+			INTEGER,
+		pportDiagOptionStr
+			OCTET STRING,
+		pportDiagPassCount
+			INTEGER,
+		pportDiagFailCount
+			INTEGER,
+		pportDiagResultStr
+			DisplayString,
+		pportLinkDownReason
+			INTEGER,
+		pportInterface
+			INTEGER,
+		pportAdminInterface
+			INTEGER,
+		pportCellScramble
+			INTEGER,
+		pportCbitParity
+			INTEGER,
+		pportMaxBufferSize
+			INTEGER,
+		pportPeakCellRate0
+			INTEGER,
+		pportPeakCellRate1
+			INTEGER,
+		pportPeakCellRate2
+			INTEGER,
+		pportPeakCellRate3
+			INTEGER,
+		pportPeakCellRate4
+			INTEGER,
+		pportPeakCellRate5
+			INTEGER,
+		pportPeakCellRate6
+			INTEGER,
+		pportPeakCellRate7
+			INTEGER,
+		pportInCells
+			INTEGER,
+		pportInErrorCells
+			INTEGER,
+		pportOutCells
+			INTEGER,
+		pportDs3LineBuildout
+			INTEGER,
+		pportSetDS0LoopUp
+			INTEGER,
+		pportSetDS0LoopDown
+			INTEGER,
+		pportDS0LoopUpStatus
+			INTEGER,
+		pportDS0LoopDownStatus
+			INTEGER,
+		pportDS0LoopStatus
+			INTEGER,
+		pportISDN
+			INTEGER,
+                pportdsx3LoopbackConfig
+                        INTEGER,
+                pportdsx3SendCode
+                        INTEGER,
+                pportdsx3LoopStatus
+                        INTEGER,
+                pportdsx3FEACStatus
+                        INTEGER,
+                pportds1LoopbackConfig
+                        INTEGER,
+                pportds1SendCode
+                        INTEGER,
+                pportds1LoopStatus
+                        INTEGER,
+                pportSetClkBkup
+                        INTEGER,
+                pportAtmIdleWord
+                        INTEGER,
+                pportAtmDisCardMode
+                        INTEGER,
+		pportAtmLastUnconfiguredVpi
+			INTEGER,
+		pportAtmLastUnconfiguredVci
+                        INTEGER,
+                pportAtmUnconfiguredCells
+			Counter,
+                pportAtmNumBitsVCI
+			INTEGER,
+                pportAtmNumBitsVPI
+                        INTEGER,
+		pportAtmInterfaceType
+			INTEGER,
+		pportSonetSDHLoopbackConfig
+			INTEGER,
+		pportSonetSDHLoopStatus
+			INTEGER,
+ 		pportOutDiscardsCell
+			Counter,
+               pportAtmPlcp
+                        INTEGER,
+		pportCbrTargetClockMode
+			INTEGER,
+		pportCbrCurrentClockMode
+			INTEGER,
+		pportClockMasterChannel
+			INTEGER,
+		pportFibreType
+			INTEGER,
+		pportLaserStatus
+			INTEGER,
+		pportMaxActiveVpiBits
+			INTEGER,
+		pportBipErrorsThresh
+			INTEGER,
+		pportBipSectionErrors
+			Counter,
+		pportBipLineErrors
+			Counter,
+		pportBipPathErrors
+			Counter,
+		pportFebeErrors
+			Counter,
+		pportHcsErrors
+			Counter,
+		pportHcsSevereErrors
+			Counter,
+		pportCongestedReceivedCells
+			Counter,
+		pportCongestedTransmittedCells
+			Counter,
+		pportAtmLayerErroredReceivedCells
+			Counter,
+		pportAtmLayerErroredTransmittedCells
+			Counter,
+		pportDS0BitStuff 
+			INTEGER,
+		pportDS0BitErrorCount 
+			INTEGER,
+		pportDS0BitErrorFreeSeconds 
+			INTEGER,
+		pportDS0BitErroredSeconds 
+			INTEGER,
+		pportDS0MidspanRepeaters 
+			INTEGER,
+		pportDS0TestPatternSync 
+			INTEGER,
+		pportDS0InjectBitError 
+			INTEGER,
+		pportDS0FarendLpbkType 
+			INTEGER,
+		pportDS0LpbkMode 
+			INTEGER,
+		pportDS0SwitchLpbkStart 
+			INTEGER,	
+		pportDS0SwitchLpbkEnd 
+			INTEGER,
+		pportDS0FarendDS0InLpbk 	
+			INTEGER,
+		pportDS0SendTestTraffic 
+			INTEGER,
+		pportOc3LoopConfig
+			INTEGER,
+		pportOc3LoopStatus
+			INTEGER,
+		pportISDNIpBaseAddr
+		 	IpAddress,	
+		pportSonetSTM1Scramble
+			INTEGER,
+		pportEFCIMarking
+			INTEGER,
+		pportAtmQOSTransmitMode
+			INTEGER,
+		pportHECMode
+			INTEGER,
+		pportISDNChannelStatus
+			OCTET STRING,
+                pportds1FarEndLoopStatus
+			INTEGER,
+                pportds1FDLControl
+			INTEGER,
+                pportds1FDLPrmXmit
+			INTEGER,
+                pportds1FDLPidXmit
+			INTEGER,
+                pportds1FDLXmitPid
+			OCTET STRING,
+                pportds1FDLRcvPid
+			OCTET STRING,
+                pportds1FDLRcvTsid
+			OCTET STRING,
+		pportSonetSDHFramingMode
+			INTEGER,
+                pportds1InbandLoopType
+			INTEGER,
+                pportESFDataLinkStatus
+			INTEGER,
+                pportPMTcaId
+			INTEGER,
+                pportBchanTimerValue
+                        INTEGER,
+		pportAAL5CRC32Error
+			Counter,
+		pportAAL5CPIError
+			Counter,
+		pportAAL5LengthError
+			Counter,
+		pportAAL5ReassemblyTimerError
+			Counter,
+		pportAAL5MaxNrSegError
+			Counter,
+                pportRedundancyArch
+                        INTEGER,
+                pportAPSadminDir
+                        INTEGER,
+                pportAPSlineType
+                        INTEGER,
+                pportAPSrevertiveMode
+                        INTEGER,
+                pportAPSpairedSlotId
+                        INTEGER,
+                pportAPSpairedPportId
+                        INTEGER,
+                pportAPSsfBerThresh
+                        INTEGER,
+                pportAPSsdBerThresh
+                        INTEGER,
+                pportAPSwtrPeriod
+                        INTEGER,
+                pportAPSprotectionLineState
+                        INTEGER,
+                pportAPSxCommand
+                        INTEGER,
+                pportAPSconfigStatus
+                        INTEGER,
+                pportAPSOperRxStatus
+                        INTEGER,
+                pportBertPattern
+                       INTEGER,
+               pportBertUserBytes
+                       INTEGER,
+               pportBertErrorRate
+                       INTEGER,
+               pportBertCommand
+                       INTEGER,
+               pportBertStatus
+                       INTEGER,
+               pportBertBitCount
+                       Gauge,
+               pportBertErrorCount
+                       Gauge,
+               pportds1FELoopbackControl
+			INTEGER,
+	       pportFT1DS0s
+			DisplayString,
+	       pportIMUXCnt
+			INTEGER,
+               pportds1PMConfigThresh
+			INTEGER,
+	       pportIdleCellType
+			INTEGER,
+	       	pportATMTcaInHECErrorUAlertPeriod
+			INTEGER,
+		pportATMTcaInHECErrorUThresh
+			INTEGER,
+		pportATMTcaEBufOverflowCBRAlertPeriod
+			INTEGER,
+		pportATMTcaEBufOverflowCBRThresh
+			INTEGER,
+		pportATMTcaEBufOverflowABRAlertPeriod
+			INTEGER,
+		pportATMTcaEBufOverflowABRThresh
+			INTEGER,
+		pportATMTcaEBufOverflowVBR1AlertPeriod
+			INTEGER,
+		pportATMTcaEBufOverflowVBR1Thresh
+			INTEGER,
+		pportATMTcaEBufOverflowVBR2AlertPeriod
+			INTEGER,
+		pportATMTcaEBufOverflowVBR2Thresh
+			INTEGER,
+		pportATMTcaInFramerFIFOOverflowAlertPeriod
+			INTEGER,
+		pportATMTcaInFramerFIFOOverflowThresh
+			INTEGER,
+		pportATMTcaELookupFailureAlertPeriod
+			INTEGER,
+		pportATMTcaELookupFailureThresh
+			INTEGER,
+		pportATMTcaEnable
+			INTEGER,
+		pportATMTcaId
+			INTEGER,
+		pportFethAdminMacAddr
+			OCTET STRING,
+		pportFethOperMacAddr
+			OCTET STRING,
+		pportConfigAlarmSoakTime
+			INTEGER,
+		pportConfigAlarmClearTime
+			INTEGER,
+		pportFethPortCapability
+			INTEGER,
+		pportVpshapingDiscardCellCount
+			INTEGER
+
+
+	}
+
+pportSlotId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The slot number of the corresponding physical port."
+	::= { pportEntry 1 }
+	
+pportId OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The port number of the corresponding physical port
+		on the board."
+	::= { pportEntry 2 }
+		
+pportAdminType OBJECT-TYPE
+	SYNTAX	INTEGER {
+                        v35-6 (1),              -- 6-port V.35 i/o card
+                        ft1-1-24 (2),           -- 1-port 24-channel Fractional T1
+                        fe1-1-30 (3),           -- 1-port 30-channel Fractional E1
+                        uio-6 (4),              -- 6-port universal i/o card
+                        cp1 (5),                -- Control Processor
+                        uio-8 (6),              -- 8-port V.35 i/o card
+                        ft1-4-24 (7),           -- 4-port 24-channel Fractional T1
+                        fe1-4-30 (8),           -- 4-port 30-channel Fractional E1
+                        ft3-1 (9),              -- 1-port Fractional T3 i/o card
+                        fe3-1 (10),             -- 1-port Fractional E3 i/o card
+                        hssi-1 (11),            -- HSSI i/o card
+                        dsx1-10 (12),           -- 10-port DSX-1 card
+			rs232-18 (13),		-- 18-port X.21/V.24 I/O card, for STDX 3000/6000 only
+			rs232-8 (14),		-- 8-port X.21/V.24 I/O card, for STDX 3000/6000 only
+			ut1-4-24 (15),		-- 4-port 24-channel Un-Channelized T1
+			ue1-4-30 (16),		-- 4-port 30-channel Un-Channelized E1
+			atmds3-1 (17),		-- 1-port ATM DS3 UNI I/O card
+			atme3-1 (18),		-- 1-port ATM E3 UNI I/O card
+			pri-4 (19),		-- 4-port ISDN PRI I/O card
+			e1-pri-4 (20),		-- 4-port E1 PRI I/O card
+			sft1-4-24 (21),		-- 4-port short haul 24-channel Fractional T1 card
+			sut1-4-24 (22),		-- 4-port short haul 24-channel Un-Channelized T1 card
+			st1-pri-4 (23),		-- 4-port short haul PRI I/O card
+                        t1-atm    (24),         -- T1 ATM  
+                        e1-atm    (25),         -- E1 ATM
+                        ads3-t3   (26),         -- ATM DS3 T3 (topaz)  
+                        ads3-e3   (27),         -- ATM DS3 E3 (topaz)  
+			cbr-ds1-s-4 (28),	-- 4-port CBR DS1 structured card
+			cbr-ds1-us-4 (29),	-- 4-port CBR DS1 unstructured card
+			cbr-e1-s-4 (30),	-- 4-port CBR E1 structured card
+			cbr-e1-us-4 (31),	-- 4-port CBR E1 unstructured card
+			cbr-atmiwu-1 (32),	-- 1-port ATM-IWU STM-1/STS-3c card
+			toc3-atm-4 (33),	-- 4-port Topaz OC3c ATM card
+			tstm1-atm-4 (34),	-- 4-port Topaz STM1 ATM card
+			atmcs-1     (35)        -- 1-port ATM-CS card (siemens)
+                        }   
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The defined type of the board which the physical port is on."
+	::= { pportEntry 3 }
+
+pportNumLport OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of logical ports on the physical port."
+	::= { pportEntry 4 }
+			
+pportDataRate OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"An estimate of the physical port's data rate in bits
+		per second. The data rate can't be an arbitrary value. The
+		legal values are list below. Note that the T1/E1 class of 
+		cards don't support this variable and return a 0
+
+		For UIO, DSX1:
+        		9600,	19200,	38400,	48000, 	56000,	64000,	
+			128000,	192000, 256000, 320000, 384000, 448000, 
+			512000, 576000, 640000, 704000, 768000, 832000, 
+			896000, 960000, 1024000, 1088000, 1152000, 1216000, 
+			1280000, 1344000, 1408000, 1472000, 1536000, 1600000, 
+			1664000, 1728000, 1792000, 1856000, 1920000, 1984000, 
+			2048000, 4096000, 6144000, 8192000
+		For HSSI:
+		        1579000, 3158000, 4737000, 6316000, 7895000, 9474000,
+		        11053000, 12632000, 14211000, 15790000, 17369000,
+		        18948000, 20527000, 22106000, 23685000, 25264000,
+		        26843000, 28422000, 30001000, 31580000, 33159000,
+		        34738000, 36317000, 37896000, 39475000, 41054000,
+		        42633000, 44212000, 45791000, 47370000, 48949000,
+		        50528000
+		For ATM-IWU, TOPAZ OC3c:
+			155520000
+
+		For T1, E1, UT1, UE1, PRI, SH-T1:
+			0
+		"
+	::= { pportEntry 5 }
+			
+pportType OBJECT-TYPE
+	SYNTAX	INTEGER {
+                        v35-6 (1),              -- 6-port V.35 i/o card
+                        ft1-1-24 (2),           -- 1-port 24-channel Fractional T1
+                        fe1-1-30 (3),           -- 1-port 30-channel Fractional E1
+                        uio-6 (4),              -- 6-port universal i/o card
+                        cp1 (5),                -- Control Processor
+                        uio-8 (6),              -- 8-port V.35 i/o card
+                        ft1-4-24 (7),           -- 4-port 24-channel Fractional T1
+                        fe1-4-30 (8),           -- 4-port 30-channel Fractional E1
+                        ft3-1 (9),              -- 1-port Fractional T3 i/o card
+                        fe3-1 (10),             -- 1-port Fractional E3 i/o card
+                        hssi-1 (11),            -- HSSI i/o card
+                        dsx1-10 (12),           -- 10-port DSX-1 card
+                        rs232-18 (13),          -- 18-port X.21/V.24 I/O module, for STDX 3000/6000 only
+			rs232-8 (14),		-- 8-port X.21/V.24 I/O card, for STDX 3000/6000 only
+			ut1-4-24 (15),		-- 4-port 24-channel Un-Channelized T1
+			ue1-4-30 (16),		-- 4-port 30-channel Un-Channelized E1
+			atm-1 (17),		-- 1-port ATM DS3 UNI I/O card
+			atme3-1 (18),		-- 1-port ATM E3 UNI I/O card
+			pri-4 (19),		-- 4-port ISDN PRI I/O card
+			e1-pri-4 (20),		-- 4-port E1 PRI I/O card
+			sft1-4-24 (21),		-- 4-port short haul 24-channel Fractional T1 card
+			sut1-4-24 (22),		-- 4-port short haul 24-channel Un-Channelized T1 card
+			st1-pri-4 (23),		-- 4-port short haul PRI I/O card
+                        t1-atm    (24),         -- T1 ATM  
+                        e1-atm    (25),         -- E1 ATM
+                        ads3-t3   (26),         -- ATM DS3 T3 (topaz)  
+                        ads3-e3   (27),         -- ATM DS3 E3 (topaz)  
+			cbr-ds1-s-4 (28),	-- 4-port CBR DS1 structured card
+			cbr-ds1-us-4 (29),	-- 4-port CBR DS1 unstructured card
+			cbr-e1-s-4 (30),	-- 4-port CBR E1 structured card
+			cbr-e1-us-4 (31),	-- 4-port CBR E1 unstructured card
+			cbr-atmiwu-1 (32),	-- 1-port ATM-IWU STM-1/STS-3c card
+			toc3-atm-4 (33),	-- 4-port Topaz OC3c ATM card
+			tstm1-atm-4 (34),	-- 4-port Topaz STM1 ATM card
+			atmcs-1     (35)        -- 1-port ATM-CS card (siemens)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The actual type of the physical port."
+	::= { pportEntry 6 }
+		
+pportRecvClock OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The receive clock source. This object works in cooperation with
+		 pportXmitClock.
+
+		 The following are the various values for different clock 
+        		source types:
+
+			Type     Clock Source     pportRevClock      pportXmitClock
+		                  { pportEntry 7 }   { pportEntry 8 }
+	
+			V.35     DCE ............ 0    		      0
+			or UIO	 LoopTime DCE ... 3                   0
+	     	  		 DTE ............ 1                   2
+		 		 Direct Trunk ... 1                   0
+				 
+			T1 or	 Loop Timed ..... 1                   1
+        		E1       Internal ....... 2                   2
+				 External ....... don't care	      3
+		"
+	::= { pportEntry 7 }
+		
+pportXmitClock OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+                "The transmit clock source. This object works in cooperation with
+                 pportXmitClock.
+ 
+                 The following are the various values for different clock  
+                        source types: 
+ 
+                        Type     Clock Source     pportRevClock      pportXmitClock
+                                  { pportEntry 7 }   { pportEntry 8 } 
+         
+                        V.35     DCE ............ 0                   0 
+                        or UIO   LoopTime DCE ... 3                   0 
+                                 DTE ............ 1                   2 
+                                 Direct Trunk ... 1                   0 
+                                  
+                        T1 or    Loop Timed ..... 1                   1 
+                        E1       Internal ....... 2                   2 
+				 External ....... don't care	      3
+                "
+	::= { pportEntry 8 }
+
+pportAdminStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    -- invalid (0),
+		    up (1),	
+		    down (2),
+		    testing (3)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The desired state of the physical port."
+	::= { pportEntry 9 }
+
+pportOperStatus OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    up (1),	
+		    down (2),
+		    testing (3)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the physical port."
+	::= { pportEntry 10 }
+
+pportDs1LineType OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    d4 (1),	
+		    esf-ansi (2),
+		    esf-att-address-a (3),
+		    esf-none (4),
+		    e1-cas-crc4	(5),
+		    e1-cas-no-crc4 (6),
+		    e1-no-cas-crc4 (7),
+		    e1-no-cas-no-crc4 (8),
+		    esf-att-address-b (9)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The line type of the T1 or FT1-24B port. ANSI ESF is 
+		equivalent to Bellcore ESF."
+	::= { pportEntry 11 }
+
+pportDs1ZeroCoding OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    ami (1),	
+		    b8zs (2),
+		    hdb3 (3),
+		    jammed-bit (4)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The variety of zero code suppression used on the T1 
+		or FT1-24B link.  Jammed bit is equivalent to dsx1JBZS
+		where the DS0s will run at 56K bps."
+	::= { pportEntry 12 }
+
+pportDs1LineBuildout OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The line build out or line length specification for
+		the DS1 or DSX-1 transmitter. These values are card
+		specific:
+
+		10 port DSX-1 card
+		------------------
+		The accepted values are:
+
+		1  -   0 to 110 feet
+		2  - 110 to 220 feet
+		3  - 220 to 330 feet
+		4  - 330 to 440 feet
+		5  - 440 to 550 feet
+		6  - 550 to 660 feet
+		7  - over 655 feet
+
+		1-port and 4-port T1 cards
+		--------------------------
+		The accepted values are:
+
+		 96  -   0 to 133 feet
+		128  - 133 to 266 feet
+		160  - 266 to 399 feet
+		192  - 399 to 533 feet
+		224  - 533 to 655 feet
+		96   -  0 db
+		32   - -7.5 db
+		64   - -15 db
+
+		4-port CBR card
+		---------------
+		The accepted values are:
+			
+		96   -  0 db
+		32   - -7.5 db
+		64   - -15 db
+
+		4-port Short Haul T1 cards
+		--------------------------
+		The accepted values are:
+		 96  -   0 to 133 feet
+		128  - 133 to 266 feet
+		160  - 266 to 399 feet
+		192  - 399 to 533 feet
+		224  - 533 to 655 feet"
+
+	::= { pportEntry 13 }
+
+pportDiagTestId OBJECT-TYPE
+	SYNTAX	INTEGER {
+		    v35-sca-local-loopback (1),
+		    v35-sca-remote-loopback (2),
+		    v35-csu-loopback (3),
+		    hssi-local-dte-loopback (5),
+		    hssi-local-line (6),
+		    hssi-remote-line-loopback (7),
+		    ds1-framer-local-loopback (11),
+		    ds1-line-local-loopback (12),
+		    ds1-framer-remote-loopback (13),
+		    ds1-line-remote-loopback (14)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Identification for the diagnostics tests to be run."
+	::= { pportEntry 14 }
+
+pportDiagTestRuns OBJECT-TYPE
+	SYNTAX	INTEGER 
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The number of passes of the diagnostics tests to be run.
+		The default value is 1."
+	::= { pportEntry 15 }
+
+pportInOctets OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of octets received on the physical port,
+		including framing characters." 
+	::= { pportEntry 16 }
+
+pportInFrames OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of frames received on the physical port." 
+	::= { pportEntry 17 }
+
+pportInDiscards OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of inbound frames discarded." 
+	::= { pportEntry 18 }
+
+pportInErrors OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of inbound frames that contained erroneous
+		headers (e.g., illegal or unknown DLCIs)." 
+	::= { pportEntry 19 }
+
+pportOutOctets OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of octets transmitted out of the physical
+		port, including framing characters." 
+	::= { pportEntry 20 }
+
+pportOutFrames OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of frames transmitted out of the physical
+		port." 
+	::= { pportEntry 21 }
+
+pportOutDiscards OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of outbound frames discarded due to 
+		severe congestion." 
+	::= { pportEntry 22 }
+
+pportOutErrors OBJECT-TYPE
+	SYNTAX	Counter 
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of outbound frames that causes xmit errors." 
+	::= { pportEntry 23 }
+
+pportDiagState OBJECT-TYPE
+	SYNTAX	INTEGER {
+		-- inactive (0),
+		active(1)
+	}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The current state of the diagnostic on this physical port."
+	::= { pportEntry 24 }
+
+pportDiagOptionStr OBJECT-TYPE
+	SYNTAX	OCTET STRING
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Optional parameters to the diagnostic."
+	::= { pportEntry 25 }
+
+pportDiagPassCount OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of successful diagnostic passes."
+	::= { pportEntry 26 }
+
+pportDiagFailCount OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Number of failed diagnostic passes."
+	::= { pportEntry 27 }
+
+pportDiagResultStr OBJECT-TYPE
+	SYNTAX	DisplayString
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Description of last diagnostic failure."
+	::= { pportEntry 28 }
+
+pportLinkDownReason OBJECT-TYPE
+	SYNTAX	INTEGER {
+		-- none		(0),
+		red-alarm	(1),
+		yellow-alarm	(2),
+		blue-alarm	(4),
+		carrier-loss	(8),
+		looped-back	(16),
+		ber-threshold   (64),
+		signal-label-mismatch   (128),
+		loss-of-signal	(256),
+		loss-of-frame	(512),
+		loss-of-cell-delination	(1024),
+		line-AIS	(2048),
+		path-AIS	(4096),
+		loss-of-pointer	(8192),
+		line-RFI	(16384),
+		path-RFI	(32768),
+		signal-label-undefined	(65536)
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Reason why the link is down.  The blue-alarm is equivalent
+		to the Alarm Indication Signal (AIS) failure."
+	::= { pportEntry 29 }
+
+pportInterface OBJECT-TYPE
+	SYNTAX	INTEGER {
+		eia449		(1),
+		x21		(2),
+		eia530		(3),
+		eia530A		(4),
+		v35		(5),
+		e1-coax		(6),
+		e1-db		(7),
+		none		(8),
+		v24		(9),
+		sonet		(10), 
+		sdh		(11),
+		multi-mode	(12),	-- optical interface for topaz only
+		single-mode	(13)	-- optical interface for topaz only
+		}
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Actual interface connected to Multi-Interface Port or ATM-IWU."
+	::= { pportEntry 30 }
+
+pportAdminInterface OBJECT-TYPE
+	SYNTAX	INTEGER {
+		eia449		(1),
+		x21		(2),
+		eia530		(3),
+		eia530A		(4),
+		v35		(5),
+		e1-coax		(6),
+		e1-db		(7),
+		none		(8),
+		v24		(9),
+		sonet           (10),
+		sdh             (11),
+		multi-mode	(12),	-- optical interface for topaz only
+		single-mode	(13)	-- optical interface for topaz only
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Configured interface connected to Multi-Interface Port or ATM-IWU."
+	::= { pportEntry 31 }
+
+pportCellScramble OBJECT-TYPE
+	SYNTAX	INTEGER {
+		disabled (1),
+		enabled(2)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Configured ATM cell payload scrambling."
+	::= { pportEntry 32 }
+
+pportCbitParity OBJECT-TYPE
+	SYNTAX	INTEGER {
+		disabled (1),
+		enabled (2)
+		}
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Configured ATM DS3 C-bit Parity."
+	::= { pportEntry 33 }
+
+pportMaxBufferSize OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Maximum receive/transmit buffer size for the ATM UNI DS3 IOP"
+	::= { pportEntry 34 }
+
+pportPeakCellRate0 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #0.
+		 rate queues 0 - 3 are high priority"
+	::= { pportEntry 35 }
+
+pportPeakCellRate1 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #1.
+		 rate queues 0 - 3 are high priority"
+	::= { pportEntry 36 }
+
+pportPeakCellRate2 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #2.
+		 rate queues 0 - 3 are high priority"
+	::= { pportEntry 37 }
+
+pportPeakCellRate3 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #3.
+		 rate queues 0 - 3 are high priority"
+	::= { pportEntry 38 }
+
+pportPeakCellRate4 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #4.
+		 rate queues 4 - 7 are low priority"
+	::= { pportEntry 39 }
+
+pportPeakCellRate5 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #5.
+		 rate queues 4 - 7 are low priority"
+	::= { pportEntry 40 }
+
+pportPeakCellRate6 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #6.
+		 rate queues 4 - 7 are low priority"
+	::= { pportEntry 41 }
+
+
+pportPeakCellRate7 OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Peak Cell Rate (cell/sec.) for rate queue #7.
+		 rate queues 4 - 7 are low priority"
+	::= { pportEntry 42 }
+
+pportInCells OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells received"
+	::= { pportEntry 43 }
+
+pportInErrorCells OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells received with error"
+	::= { pportEntry 44 }
+
+pportOutCells OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"The total number of cells transmitted"
+	::= { pportEntry 45 }
+
+pportDs3LineBuildout OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"The line build out or line length specification for
+		the DS3 transmitter.
+
+		1-port ATM-UNI DS3 card
+		--------------------------
+		The accepted values are:
+
+		1 - 0 to 225 feet
+		2 - 226 to 450 feet"
+	::= { pportEntry 46 }
+
+
+pportSetDS0LoopUp OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Bit map used to set one or more DS0's into loopback. Low bit
+    corresponds to DS0 1. If a bit is set that DS0 is put into loopback."
+  ::= { pportEntry 47 }
+
+pportSetDS0LoopDown OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-write
+	STATUS	mandatory
+	DESCRIPTION
+		"Bit map used to set one or more DS0's out of loopback. Low bit
+    corresponds to DS0 1. If a bit is set that DS0 is put out of loopback."
+  ::= { pportEntry 48 }
+
+pportDS0LoopUpStatus OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Bit map reporting which DS0's have gone into loopback since the
+    last time this variable was read"
+  ::= { pportEntry 49 }
+
+pportDS0LoopDownStatus OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Bit map reporting which DS0's have gone out of loopback since the
+    last time this variable was read"
+  ::= { pportEntry 50 }
+
+pportDS0LoopStatus OBJECT-TYPE
+	SYNTAX	INTEGER
+	ACCESS	read-only
+	STATUS	mandatory
+	DESCRIPTION
+		"Bit map reporting which DS0's are currently in loopback. Low bit 
+    corresponds to DS0 1"
+  ::= { pportEntry 51 }
+
+pportISDN OBJECT-TYPE
+	SYNTAX INTEGER {
+		disabled (1),
+		enabled  (2)
+		}
+	ACCESS read-write
+	STATUS mandatory
+	DESCRIPTION
+		"Specifies whether ISDN PRI is enabled for this physical port"
+	::= { pportEntry 52 }
+
+pportdsx3LoopbackConfig OBJECT-TYPE
+        SYNTAX INTEGER {
+                dsx3NoLoop      (1),
+                dsx3PayloadLoop (2),
+                dsx3LineLoop    (3)
+                }
+        ACCESS read-write
+        STATUS mandatory
+        DESCRIPTION
+                "Integer used to set the loopback state of the DS3 or E3"
+        ::= { pportEntry 53 }
+
+pportdsx3SendCode OBJECT-TYPE
+        SYNTAX INTEGER {
+                dsx3SendNoCode    (1),
+                dsx3SendLineCode  (2),
+                dsx3SendResetCode (4)
+                }
+        ACCESS read-write
+        STATUS mandatory
+        DESCRIPTION
+                "Integer used to send loopback code to far-end DS3"
+        ::= { pportEntry 54 }
+
+pportdsx3LoopStatus OBJECT-TYPE
+        SYNTAX INTEGER {
+                noloop     (1),
+                payloadloop (2),
+                lineloop    (3)
+      }
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+                "Integer indicating the current loopback status of the DS3 or E3"
+        ::= { pportEntry 55 }
+
+pportdsx3FEACStatus OBJECT-TYPE
+        SYNTAX INTEGER
+        ACCESS read-only
+        STATUS mandatory
+        DESCRIPTION
+                "Integer indicating the current DS3 FAEC status:
+		-- none				(0),
+                DS3 Equipment Failure		(1),
+		DS3 LOS				(2),
+		DS3 Out of Frame		(4),
+		DS3 AIS received		(8),
+		DS3 IDLE received		(16),
+		DS3 Equipment-Failure (NSA)	(32),
+		DS3 Common Equipment Failure	(64),
+		DS3 Loopback re

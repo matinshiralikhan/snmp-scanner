@@ -1,0 +1,1869 @@
+
+AC-GATEWAY-MIB DEFINITIONS ::= BEGIN
+	
+
+   IMPORTS
+       
+              OBJECT-TYPE, 
+       MODULE-IDENTITY                             FROM SNMPv2-SMI
+       TAddress, 
+       DisplayString, 
+       DateAndTime, TEXTUAL-CONVENTION             FROM SNMPv2-TC
+		RowPointer									FROM SNMPv2-TC
+       IpAddress                                   FROM RFC1155-SMI
+        Unsigned32,
+		Integer32,
+	enterprises                                FROM SNMPv2-SMI
+        RowStatus      			 	   FROM SNMPv2-TC       
+
+		SnmpAdminString								FROM SNMP-FRAMEWORK-MIB
+	audioCodes,
+	acRegistrations,
+	acGeneric,
+	acProducts,acBoardMibs                     FROM AUDIOCODES-TYPES-MIB
+	InetAddress, InetAddressType			FROM INET-ADDRESS-MIB;
+       
+	
+
+acGateway MODULE-IDENTITY
+	LAST-UPDATED "201003161503Z"          --Tuesday, March 16, 2010
+	ORGANIZATION "AudioCodes Ltd"
+    	CONTACT-INFO
+    	"Postal: Support
+    	     AudioCodes LTD
+             1 Hayarden Street
+             Airport City
+             Lod, ISRAEL 70151
+	     ISRAEL
+     Tel:    972-3-9764000
+     Fax:    972-3-9764040
+     Email:  support@audiocodes.com
+     Web:    www.audiocodes.com"               
+		
+	DESCRIPTION 
+		""
+
+	::= {acBoardMibs 3}
+
+     gwConfiguration OBJECT IDENTIFIER ::= {acGateway 1}
+
+
+     common OBJECT IDENTIFIER ::= {gwConfiguration 1}
+
+
+     channelsSetting OBJECT IDENTIFIER ::= {common 1}
+
+
+     channelsSettingSelectMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  byDestPhoneNumber(0)
+,
+                  cyclicAscending(1)
+,
+                  ascendingAlways(2)
+,
+                  cyclicDescending(3)
+,
+                  descendingAlways(4)
+,
+                  byDestinationPhoneNumberCyclicAscending(5)
+,
+                  bySourcePhoneNumber(6)
+,
+                  trunkCyclicAscending(7)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Default method to use for trunk B-channel allocation (IP to
+Tel calls).
+Access: Instant.
+AC INI-Param: CHANNELSELECTMODE"
+       ::= {channelsSetting 1}
+
+
+
+     -- ****************************************
+     -- channels table declaration
+     -- ****************************************
+     channelsTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF ChannelsEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "The table defines trunk/hunt groups and phone numbers for gateway endpoints. 
+The endpoints that aren't defined will be disabled."
+       ::= {channelsSetting 21}
+
+
+
+     -- ****************************************
+     -- channels table entry
+     -- ****************************************
+     channelsEntry OBJECT-TYPE
+       SYNTAX ChannelsEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {channelsIndex}
+       ::= {channelsTable 1}
+
+
+
+     -- ****************************************
+     -- channels TABLE
+     -- ****************************************
+     ChannelsEntry ::= SEQUENCE {
+       channelsIndex                                   Unsigned32,
+       channelsRowStatus                               RowStatus,
+       channelsAction                                  INTEGER,
+       channelsActionResult                            INTEGER,
+       channelsTrunkID                                 Unsigned32,
+       channelsStartingCh                              Unsigned32,
+       channelsLastCh                                  Unsigned32,
+       channelsStartingPhoneNum                        SnmpAdminString,
+       channelsTrunkGroupID                            Unsigned32,
+       channelsProfileID                               Unsigned32,
+       channelsLastTrunkID                             Unsigned32,
+       channelsModule                                  Unsigned32
+     }
+
+
+
+     channelsIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..100)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Channel numbers, starting at 0.
+AC INI-Param: TrunkGroup_Index"
+       ::= {channelsEntry 1}
+
+
+
+     channelsRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+AC INI-Param: N/A"
+       ::= {channelsEntry 2}
+
+
+
+     channelsAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {channelsEntry 3}
+
+
+
+     channelsActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {channelsEntry 4}
+
+
+
+     channelsTrunkID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..255)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Trunk/Hunt group ID.
+Access: Instant.
+AC INI-Param: TrunkGroup_FirstTrunkId"
+       ::= {channelsEntry 5}
+
+
+
+     channelsStartingCh OBJECT-TYPE
+       SYNTAX Unsigned32 (1..2016)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Starting Channel for this trunk/hunt group.
+Access: Instant.
+AC INI-Param: TrunkGroup_FirstBChannel"
+       ::= {channelsEntry 6}
+
+
+
+     channelsLastCh OBJECT-TYPE
+       SYNTAX Unsigned32 (1..2016)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Last Channel for the trunk/hunt group.
+Access: Instant.
+AC INI-Param: TrunkGroup_LastBChannel"
+       ::= {channelsEntry 7}
+
+
+
+     channelsStartingPhoneNum OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..25))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Starting Phone Number.
+Access: Instant.
+AC INI-Param: TrunkGroup_FirstPhoneNumber"
+       ::= {channelsEntry 8}
+
+
+
+     channelsTrunkGroupID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..255)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Trunk/Hunt group ID.
+Access: Instant.
+AC INI-Param: TrunkGroup_TrunkGroupNum"
+       ::= {channelsEntry 9}
+
+
+
+     channelsProfileID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Profile ID.
+Access: Instant.
+AC INI-Param: TrunkGroup_ProfileId"
+       ::= {channelsEntry 10}
+
+
+
+     channelsLastTrunkID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..255)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Last Trunk/Hunt group ID.
+Access: Instant.
+AC INI-Param: TrunkGroup_LastTrunkId"
+       ::= {channelsEntry 11}
+
+
+
+     channelsModule OBJECT-TYPE
+       SYNTAX Unsigned32 (0..255)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Channels Module.
+Access: Instant.
+AC INI-Param: TrunkGroup_Module"
+       ::= {channelsEntry 12}
+
+
+
+     -- ****************************************
+     -- trunkGroupSettings table declaration
+     -- ****************************************
+     trunkGroupSettingsTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF TrunkGroupSettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "The table defines trunk/hunt groups configuration"
+       ::= {channelsSetting 22}
+
+
+
+     -- ****************************************
+     -- trunkGroupSettings table entry
+     -- ****************************************
+     trunkGroupSettingsEntry OBJECT-TYPE
+       SYNTAX TrunkGroupSettingsEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {trunkGroupSettingsIndex}
+       ::= {trunkGroupSettingsTable 1}
+
+
+
+     -- ****************************************
+     -- trunkGroupSettings TABLE
+     -- ****************************************
+     TrunkGroupSettingsEntry ::= SEQUENCE {
+       trunkGroupSettingsIndex                         Unsigned32,
+       trunkGroupSettingsRowStatus                     RowStatus,
+       trunkGroupSettingsAction                        INTEGER,
+       trunkGroupSettingsActionResult                  INTEGER,
+       trunkGroupSettingsTrunkGroupID                  Unsigned32,
+       trunkGroupSettingsChannelSelectMode             INTEGER,
+       trunkGroupSettingsRegistrationMode              INTEGER,
+       trunkGroupSettingsGatewayName                   SnmpAdminString,
+       trunkGroupSettingsContactUser                   SnmpAdminString,
+       trunkGroupSettingsServingIPGroup                Integer32,
+       trunkGroupSettingsMwiInterrogationType          INTEGER
+     }
+
+
+
+     trunkGroupSettingsIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..100)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Trunk numbers, starting at 0.
+AC INI-Param: TrunkGroupSettings_Index"
+       ::= {trunkGroupSettingsEntry 1}
+
+
+
+     trunkGroupSettingsRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+AC INI-Param: N/A"
+       ::= {trunkGroupSettingsEntry 2}
+
+
+
+     trunkGroupSettingsAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {trunkGroupSettingsEntry 3}
+
+
+
+     trunkGroupSettingsActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {trunkGroupSettingsEntry 4}
+
+
+
+     trunkGroupSettingsTrunkGroupID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..255)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Trunk/Hunt group ID.
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_TrunkGroupId"
+       ::= {trunkGroupSettingsEntry 5}
+
+
+
+     trunkGroupSettingsChannelSelectMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  byPhoneNumber(0)
+,
+                  cyclicAscending(1)
+,
+                  ascendingAlways(2)
+,
+                  cyclicDescending(3)
+,
+                  descendingAlways(4)
+,
+                  byPhoneNumberCyclicAscending(5)
+,
+                  bySourcePhoneNumber(6)
+,
+                  trunkCyclicAscending(7)
+,
+                  trunkAndChannelCyclicAscending(8)
+,
+                  valueNotSet(255)
+
+                  }
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Selects the next available (free) Gateway port, FXO/PSTN: affects
+outgoing calls chanel selection  FXS:affects incoming
+call channel selection.
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_ChannelSelectMode"
+       ::= {trunkGroupSettingsEntry 6}
+
+
+
+     trunkGroupSettingsRegistrationMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  perEndpoint(0)
+,
+                  perGateway(1)
+,
+                  notApplicable(2)
+,
+                  doNotRegister(4)
+,
+                  perAccount(5)
+,
+                  valueNotSet(255)
+
+                  }
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_RegistrationMode"
+       ::= {trunkGroupSettingsEntry 7}
+
+
+
+     trunkGroupSettingsGatewayName OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..49))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_GatewayName"
+       ::= {trunkGroupSettingsEntry 8}
+
+
+
+     trunkGroupSettingsContactUser OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..50))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_ContactUser"
+       ::= {trunkGroupSettingsEntry 9}
+
+
+
+     trunkGroupSettingsServingIPGroup OBJECT-TYPE
+       SYNTAX Integer32 (-1..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_ServingIPGroup"
+       ::= {trunkGroupSettingsEntry 10}
+
+
+
+     trunkGroupSettingsMwiInterrogationType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  none(0)
+,
+                  useActivateOnly(1)
+,
+                  resultNotUsed(2)
+,
+                  useResult(3)
+,
+                  notConfigured(255)
+
+                  }
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: TrunkGroupSettings_MWIInterrogationType"
+       ::= {trunkGroupSettingsEntry 11}
+
+
+
+     manipulationAndRouting OBJECT IDENTIFIER ::= {common 2}
+
+
+     manipulationAndRoutingModeTel2Ip OBJECT-TYPE
+       SYNTAX INTEGER {
+                  routeBeforeMap(0)
+,
+                  routeAfterMap(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Defines order between routing incoming calls from Tel side and
+performing manipulations.
+Access: Instant.
+AC INI-Param: ROUTEMODETEL2IP"
+       ::= {manipulationAndRouting 1}
+
+
+
+     manipulationAndRoutingModeIp2Tel OBJECT-TYPE
+       SYNTAX INTEGER {
+                  routeBeforeMap(0)
+,
+                  routeAfterMap(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Defines order between routing incoming calls from IP side and
+performing manipulations.
+Access: Instant.
+AC INI-Param: ROUTEMODEIP2TEL"
+       ::= {manipulationAndRouting 2}
+
+
+
+     manipulationAndRoutingFilterCalls2Ip OBJECT-TYPE
+       SYNTAX INTEGER {
+                  no(0)
+,
+                  yes(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "When Gatekeeper/Proxy is enabled, do not start session if called
+number is not listed or restricted in Tel to IP routing
+table.
+Access: Instant.
+AC INI-Param: FILTERCALLS2IP"
+       ::= {manipulationAndRouting 3}
+
+
+
+     manipulationAndRoutingAltRoutingTel2IpEnable OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+,
+                   statusOnly(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Enable Tel to IP Alternative Routing. Can be enabled for status
+only without affecting routing.
+Access: Instant.
+AC INI-Param: ALTROUTINGTEL2IPENABLE"
+       ::= {manipulationAndRouting 4}
+
+
+
+     manipulationAndRoutingAltRoutingTel2IpMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  none(0)
+,
+                  conn(1)
+,
+                  qos(2)
+,
+                  both(3)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Methods used for Alternative Routing operation.
+Access: Instant.
+AC INI-Param: ALTROUTINGTEL2IPMODE"
+       ::= {manipulationAndRouting 5}
+
+
+
+     manipulationAndRoutingAltRoutingTel2IpQosAllowTheNCall OBJECT-TYPE
+       SYNTAX Unsigned32 (0..100)
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "in case of QOS problem, a call has this probability (in percents)
+to continue, in order to reevaluate the QOS.
+Access: Instant.
+AC INI-Param: ALTROUTINGTEL2IPQOSALLOWPROB"
+       ::= {manipulationAndRouting 6}
+
+
+
+     manipulationAndRoutingPreferRouteTable OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Prefer Routing Table.
+Access: Instant.
+AC INI-Param: PREFERROUTETABLE"
+       ::= {manipulationAndRouting 7}
+
+
+
+     manipulationAndRoutingRedundantRoutingMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  routingTable(1)
+,
+                  proxy(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Mode of redundant routing. 0 - Disabled, 1 - Use routing table,
+2 - Use proxies list.
+Access: Instant.
+AC INI-Param: REDUNDANTROUTINGMODE"
+       ::= {manipulationAndRouting 8}
+
+
+
+     manipulationAndRoutingAltRoutingTel2IpConnMethod OBJECT-TYPE
+       SYNTAX INTEGER {
+                  ping(0)
+,
+                  options(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Tel to IP Alternative Routing Connectivity Method.
+Access: Instant.
+AC INI-Param: ALTROUTINGTEL2IPCONNMETHOD"
+       ::= {manipulationAndRouting 9}
+
+
+
+     manipulationAndRoutingSIPReRoutingMode OBJECT-TYPE
+       SYNTAX INTEGER {
+                  standardMode(0)
+,
+                  sendInviteToProxy(1)
+,
+                  useRoutingTable(2)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Defines the routing mode after receiving 3xx response or transfer
+0 - standard mode
+1 - send invite to proxy
+2 - use routing table.
+Access: Instant.
+AC INI-Param: SIPREROUTINGMODE"
+       ::= {manipulationAndRouting 10}
+
+
+
+     manipulationAndRoutingAltRoutingToneDuration OBJECT-TYPE
+       SYNTAX Unsigned32 (0..20000)
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Alternative Routing Tone Duration. 0 - disabled (milliseconds).
+Access: Instant.
+AC INI-Param: ALTROUTINGTONEDURATION"
+       ::= {manipulationAndRouting 11}
+
+
+
+     manipulationAndRoutingAltRoutingTel2IpKeepAliveTime OBJECT-TYPE
+       SYNTAX Unsigned32 (5..2000000)
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Time interval between OPTIONS Keep-Alive messages for IP connectivity
+(seconds).
+Access: Instant.
+AC INI-Param: ALTROUTINGTEL2IPKEEPALIVETIME"
+       ::= {manipulationAndRouting 12}
+
+
+
+     routing OBJECT IDENTIFIER ::= {manipulationAndRouting 20}
+
+
+     -- ****************************************
+     -- tel2IPRouting table declaration
+     -- ****************************************
+     tel2IPRoutingTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF Tel2IPRoutingEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Phone prefix to IP address routing table. 
+The table is used for routing incoming PSTN to IP calls,
+ if Gatekeeper is not used."
+       ::= {routing 1}
+
+
+
+     -- ****************************************
+     -- tel2IPRouting table entry
+     -- ****************************************
+     tel2IPRoutingEntry OBJECT-TYPE
+       SYNTAX Tel2IPRoutingEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {tel2IPRoutingIndex}
+       ::= {tel2IPRoutingTable 1}
+
+
+
+     -- ****************************************
+     -- tel2IPRouting TABLE
+     -- ****************************************
+     Tel2IPRoutingEntry ::= SEQUENCE {
+       tel2IPRoutingIndex                              Unsigned32,
+       tel2IPRoutingRowStatus                          RowStatus,
+       tel2IPRoutingAction                             INTEGER,
+       tel2IPRoutingActionResult                       INTEGER,
+       tel2IPRoutingPrefix                             SnmpAdminString,
+       tel2IPRoutingAddress                            SnmpAdminString,
+       tel2IPRoutingSrcPrefix                          SnmpAdminString,
+       tel2IPRoutingProfileID                          Integer32,
+       tel2IPRoutingChargeCode                         Unsigned32,
+       tel2IPRoutingDestPort                           Unsigned32,
+       tel2IPRoutingSourceIPGroupID                    Integer32,
+       tel2IPRoutingDestHostPrefix                     SnmpAdminString,
+       tel2IPRoutingDestIPGroupID                      Integer32,
+       tel2IPRoutingSourceHostPrefix                   SnmpAdminString,
+       tel2IPRoutingTransportType                      INTEGER,
+       tel2IPRoutingSourceTrunkGroupID                 Integer32
+     }
+
+
+
+     tel2IPRoutingIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..199)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Entry number, starting at 0.
+AC INI-Param: PREFIX_Index"
+       ::= {tel2IPRoutingEntry 1}
+
+
+
+     tel2IPRoutingRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+Access: Instant.
+AC INI-Param: N/A"
+       ::= {tel2IPRoutingEntry 2}
+
+
+
+     tel2IPRoutingAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {tel2IPRoutingEntry 3}
+
+
+
+     tel2IPRoutingActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {tel2IPRoutingEntry 4}
+
+
+
+     tel2IPRoutingPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..50))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Phone number prefix.
+up to 50 digits.
+can be used for defining
+ range of phone numbers.
+Access: Instant.
+AC INI-Param: PREFIX_DestinationPrefix"
+       ::= {tel2IPRoutingEntry 5}
+
+
+
+     tel2IPRoutingAddress OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..69))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Address (IP or DNS name).
+Access: Instant.
+AC INI-Param: PREFIX_DestAddress"
+       ::= {tel2IPRoutingEntry 6}
+
+
+
+     tel2IPRoutingSrcPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..50))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Calling Phone number prefix.
+up to 50 digits.
+can be used for
+defining  range of phone numbers.
+Access: Instant.
+AC INI-Param: PREFIX_SourcePrefix"
+       ::= {tel2IPRoutingEntry 7}
+
+
+
+     tel2IPRoutingProfileID OBJECT-TYPE
+       SYNTAX Integer32 (-1..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Profile ID.
+Access: Instant.
+AC INI-Param: PREFIX_ProfileId"
+       ::= {tel2IPRoutingEntry 8}
+
+
+
+     tel2IPRoutingChargeCode OBJECT-TYPE
+       SYNTAX Unsigned32 (0..255)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Charge code to use for generating metering tones.
+Access: Instant.
+AC INI-Param: PREFIX_MeteringCode"
+       ::= {tel2IPRoutingEntry 9}
+
+
+
+     tel2IPRoutingDestPort OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65534)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Destination port.
+Access: Instant.
+AC INI-Param: PREFIX_DestPort"
+       ::= {tel2IPRoutingEntry 10}
+
+
+
+     tel2IPRoutingSourceIPGroupID OBJECT-TYPE
+       SYNTAX Integer32 (-1..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PREFIX_SrcIPGroupID"
+       ::= {tel2IPRoutingEntry 11}
+
+
+
+     tel2IPRoutingDestHostPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..49))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PREFIX_DestHostPrefix"
+       ::= {tel2IPRoutingEntry 12}
+
+
+
+     tel2IPRoutingDestIPGroupID OBJECT-TYPE
+       SYNTAX Integer32 (-1..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PREFIX_DestIPGroupID"
+       ::= {tel2IPRoutingEntry 13}
+
+
+
+     tel2IPRoutingSourceHostPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..49))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PREFIX_SrcHostPrefix"
+       ::= {tel2IPRoutingEntry 14}
+
+
+
+     tel2IPRoutingTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  notConfigured(-1)
+,
+                  udp(0)
+,
+                  tcp(1)
+,
+                  tls(2)
+
+                  }
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PREFIX_TransportType"
+       ::= {tel2IPRoutingEntry 15}
+
+
+
+     tel2IPRoutingSourceTrunkGroupID OBJECT-TYPE
+       SYNTAX Integer32 (-1..99)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PREFIX_SrcTrunkGroupID"
+       ::= {tel2IPRoutingEntry 16}
+
+
+
+     -- ****************************************
+     -- iP2TelRouting table declaration
+     -- ****************************************
+     iP2TelRoutingTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF IP2TelRoutingEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Phone prefix to Trunk group (or Hunt Group for MP-1xx)routing table. The table is used for routing outgoing IP Telco calls, according to received from IP destination phone number."
+       ::= {routing 2}
+
+
+
+     -- ****************************************
+     -- iP2TelRouting table entry
+     -- ****************************************
+     iP2TelRoutingEntry OBJECT-TYPE
+       SYNTAX IP2TelRoutingEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {iP2TelRoutingIndex}
+       ::= {iP2TelRoutingTable 1}
+
+
+
+     -- ****************************************
+     -- iP2TelRouting TABLE
+     -- ****************************************
+     IP2TelRoutingEntry ::= SEQUENCE {
+       iP2TelRoutingIndex                              Unsigned32,
+       iP2TelRoutingRowStatus                          RowStatus,
+       iP2TelRoutingAction                             INTEGER,
+       iP2TelRoutingActionResult                       INTEGER,
+       iP2TelRoutingPrefix                             SnmpAdminString,
+       iP2TelRoutingTrunkGroupID                       Unsigned32,
+       iP2TelRoutingSrcPrefix                          SnmpAdminString,
+       iP2TelRoutingAddress                            SnmpAdminString,
+       iP2TelRoutingProfileID                          Unsigned32,
+       iP2TelRoutingSourceIPGroupID                    Integer32,
+       iP2TelRoutingDestHostPrefix                     SnmpAdminString,
+       iP2TelRoutingSourceHostPrefix                   SnmpAdminString
+     }
+
+
+
+     iP2TelRoutingIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..119)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Entry number, starting at 0.
+AC INI-Param: PstnPrefix_Index"
+       ::= {iP2TelRoutingEntry 1}
+
+
+
+     iP2TelRoutingRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+Access: Instant.
+AC INI-Param: N/A"
+       ::= {iP2TelRoutingEntry 2}
+
+
+
+     iP2TelRoutingAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {iP2TelRoutingEntry 3}
+
+
+
+     iP2TelRoutingActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {iP2TelRoutingEntry 4}
+
+
+
+     iP2TelRoutingPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..80))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Phone number prefix.
+up to 80 digits.
+can be used for defining
+ range of phone numbers.
+Access: Instant.
+AC INI-Param: PstnPrefix_DestPrefix"
+       ::= {iP2TelRoutingEntry 5}
+
+
+
+     iP2TelRoutingTrunkGroupID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..99)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Trunk/Hunt group ID.
+Access: Instant.
+AC INI-Param: PstnPrefix_TrunkGroupId"
+       ::= {iP2TelRoutingEntry 6}
+
+
+
+     iP2TelRoutingSrcPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..49))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Calling Phone number prefix.
+up to 49 digits.
+can be used for
+defining  range of phone numbers.
+Access: Instant.
+AC INI-Param: PstnPrefix_SourcePrefix"
+       ::= {iP2TelRoutingEntry 7}
+
+
+
+     iP2TelRoutingAddress OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..50))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Address (IP or DNS name).
+Access: Instant.
+AC INI-Param: PstnPrefix_SourceAddress"
+       ::= {iP2TelRoutingEntry 8}
+
+
+
+     iP2TelRoutingProfileID OBJECT-TYPE
+       SYNTAX Unsigned32 (0..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Profile ID.
+Access: Instant.
+AC INI-Param: PstnPrefix_ProfileId"
+       ::= {iP2TelRoutingEntry 9}
+
+
+
+     iP2TelRoutingSourceIPGroupID OBJECT-TYPE
+       SYNTAX Integer32 (-1..9)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PstnPrefix_SrcIPGroupID"
+       ::= {iP2TelRoutingEntry 10}
+
+
+
+     iP2TelRoutingDestHostPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..49))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PstnPrefix_DestHostPrefix"
+       ::= {iP2TelRoutingEntry 11}
+
+
+
+     iP2TelRoutingSourceHostPrefix OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..49))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "
+Access: Instant.
+AC INI-Param: PstnPrefix_SrcHostPrefix"
+       ::= {iP2TelRoutingEntry 12}
+
+
+
+     -- ****************************************
+     -- dnsInfo table declaration
+     -- ****************************************
+     dnsInfoTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF DnsInfoEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       ::= {routing 3}
+
+
+
+     -- ****************************************
+     -- dnsInfo table entry
+     -- ****************************************
+     dnsInfoEntry OBJECT-TYPE
+       SYNTAX DnsInfoEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {dnsInfoIndex}
+       ::= {dnsInfoTable 1}
+
+
+
+     -- ****************************************
+     -- dnsInfo TABLE
+     -- ****************************************
+     DnsInfoEntry ::= SEQUENCE {
+       dnsInfoIndex                                    Unsigned32,
+       dnsInfoRowStatus                                RowStatus,
+       dnsInfoAction                                   INTEGER,
+       dnsInfoActionResult                             INTEGER,
+       dnsInfoDomainName                               SnmpAdminString,
+       dnsInfoFirstIPAddress                           SnmpAdminString,
+       dnsInfoSecondIPAddress                          SnmpAdminString,
+       dnsInfoThirdIPAddress                           SnmpAdminString,
+       dnsInfoFourthIPAddress                          SnmpAdminString
+     }
+
+
+
+     dnsInfoIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..19)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Entry number, starting at 0.
+AC INI-Param: Dns2Ip_Index"
+       ::= {dnsInfoEntry 1}
+
+
+
+     dnsInfoRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+Access: Instant.
+AC INI-Param: N/A"
+       ::= {dnsInfoEntry 2}
+
+
+
+     dnsInfoAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {dnsInfoEntry 3}
+
+
+
+     dnsInfoActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {dnsInfoEntry 4}
+
+
+
+     dnsInfoDomainName OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..69))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Domain Name.
+Access: Instant.
+AC INI-Param: Dns2Ip_DomainName"
+       ::= {dnsInfoEntry 5}
+
+
+
+     dnsInfoFirstIPAddress OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..15))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "IP Address.
+Access: Instant.
+AC INI-Param: Dns2Ip_FirstIpAddress"
+       ::= {dnsInfoEntry 6}
+
+
+
+     dnsInfoSecondIPAddress OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..15))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "IP Address.
+Access: Instant.
+AC INI-Param: Dns2Ip_SecondIpAddress"
+       ::= {dnsInfoEntry 7}
+
+
+
+     dnsInfoThirdIPAddress OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..15))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "IP Address.
+Access: Instant.
+AC INI-Param: Dns2Ip_ThirdIpAddress"
+       ::= {dnsInfoEntry 8}
+
+
+
+     dnsInfoFourthIPAddress OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..15))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "IP Address.
+Access: Instant.
+AC INI-Param: Dns2Ip_FourthIpAddress"
+       ::= {dnsInfoEntry 9}
+
+
+
+     -- ****************************************
+     -- srvInfo table declaration
+     -- ****************************************
+     srvInfoTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF SrvInfoEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       ::= {routing 4}
+
+
+
+     -- ****************************************
+     -- srvInfo table entry
+     -- ****************************************
+     srvInfoEntry OBJECT-TYPE
+       SYNTAX SrvInfoEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {srvInfoIndex}
+       ::= {srvInfoTable 1}
+
+
+
+     -- ****************************************
+     -- srvInfo TABLE
+     -- ****************************************
+     SrvInfoEntry ::= SEQUENCE {
+       srvInfoIndex                                    Unsigned32,
+       srvInfoRecordNum                                Unsigned32,
+       srvInfoRowStatus                                RowStatus,
+       srvInfoAction                                   INTEGER,
+       srvInfoActionResult                             INTEGER,
+       srvInfoInternalDomainName                       SnmpAdminString,
+       srvInfoTransportType                            INTEGER,
+       srvInfoDNSName                                  SnmpAdminString,
+       srvInfoPriority                                 Unsigned32,
+       srvInfoWeight                                   Unsigned32,
+       srvInfoPort                                     Unsigned32,
+       srvInfoDNSName2                                 SnmpAdminString,
+       srvInfoPriority2                                Unsigned32,
+       srvInfoWeight2                                  Unsigned32,
+       srvInfoPort2                                    Unsigned32,
+       srvInfoDNSName3                                 SnmpAdminString,
+       srvInfoPriority3                                Unsigned32,
+       srvInfoWeight3                                  Unsigned32,
+       srvInfoPort3                                    Unsigned32
+     }
+
+
+
+     srvInfoIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..9)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Entry number, starting at 0.
+AC INI-Param: Srv2Ip_Index"
+       ::= {srvInfoEntry 1}
+
+
+
+     srvInfoRecordNum OBJECT-TYPE
+       SYNTAX Unsigned32 (0..9)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Equals to the entry number.
+AC INI-Param: Srv2Ip_Index"
+       ::= {srvInfoEntry 2}
+
+
+
+     srvInfoRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+Access: Instant.
+AC INI-Param: N/A"
+       ::= {srvInfoEntry 3}
+
+
+
+     srvInfoAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {srvInfoEntry 4}
+
+
+
+     srvInfoActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {srvInfoEntry 5}
+
+
+
+     srvInfoInternalDomainName OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..70))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Domain name for the SRV query.
+Access: Instant.
+AC INI-Param: Srv2Ip_InternalDomain"
+       ::= {srvInfoEntry 6}
+
+
+
+     srvInfoTransportType OBJECT-TYPE
+       SYNTAX INTEGER {
+                  uDP(0)
+,
+                  tCP(1)
+,
+                  tLS(2)
+
+                  }
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the transport type.
+Access: Instant.
+AC INI-Param: Srv2Ip_TransportType"
+       ::= {srvInfoEntry 7}
+
+
+
+     srvInfoDNSName OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..99))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the DNS in the SRV Query Result.
+Access: Instant.
+AC INI-Param: Srv2Ip_Dns1"
+       ::= {srvInfoEntry 8}
+
+
+
+     srvInfoPriority OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65000)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Priority of this SRV Query.
+Access: Instant.
+AC INI-Param: Srv2Ip_Priority1"
+       ::= {srvInfoEntry 9}
+
+
+
+     srvInfoWeight OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65000)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Weight of this SRV Query.
+Access: Instant.
+AC INI-Param: Srv2Ip_Weight1"
+       ::= {srvInfoEntry 10}
+
+
+
+     srvInfoPort OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65534)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the port of the DNS.
+Access: Instant.
+AC INI-Param: Srv2Ip_Port1"
+       ::= {srvInfoEntry 11}
+
+
+
+     srvInfoDNSName2 OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..99))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the DNS in the SRV Query Result.
+Access: Instant.
+AC INI-Param: Srv2Ip_Dns2"
+       ::= {srvInfoEntry 12}
+
+
+
+     srvInfoPriority2 OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65000)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Priority of this SRV Query.
+Access: Instant.
+AC INI-Param: Srv2Ip_Priority2"
+       ::= {srvInfoEntry 13}
+
+
+
+     srvInfoWeight2 OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65000)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Weight of this SRV Query.
+Access: Instant.
+AC INI-Param: Srv2Ip_Weight2"
+       ::= {srvInfoEntry 14}
+
+
+
+     srvInfoPort2 OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65534)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the port of the DNS.
+Access: Instant.
+AC INI-Param: Srv2Ip_Port2"
+       ::= {srvInfoEntry 15}
+
+
+
+     srvInfoDNSName3 OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..99))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the DNS in the SRV Query Result.
+Access: Instant.
+AC INI-Param: Srv2Ip_Dns3"
+       ::= {srvInfoEntry 16}
+
+
+
+     srvInfoPriority3 OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65000)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Priority of this SRV Query.
+Access: Instant.
+AC INI-Param: Srv2Ip_Priority3"
+       ::= {srvInfoEntry 17}
+
+
+
+     srvInfoWeight3 OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65000)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the Weight of this SRV Query.
+Access: Instant.
+AC INI-Param: Srv2Ip_Weight3"
+       ::= {srvInfoEntry 18}
+
+
+
+     srvInfoPort3 OBJECT-TYPE
+       SYNTAX Unsigned32 (0..65534)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "the port of the DNS.
+Access: Instant.
+AC INI-Param: Srv2Ip_Port3"
+       ::= {srvInfoEntry 19}
+
+
+
+     -- ****************************************
+     -- forwardOnBusyTrunkDest table declaration
+     -- ****************************************
+     forwardOnBusyTrunkDestTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF ForwardOnBusyTrunkDestEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "GwApp Forward On Busy Trunk Destination Table"
+       ::= {routing 5}
+
+
+
+     -- ****************************************
+     -- forwardOnBusyTrunkDest table entry
+     -- ****************************************
+     forwardOnBusyTrunkDestEntry OBJECT-TYPE
+       SYNTAX ForwardOnBusyTrunkDestEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {forwardOnBusyTrunkDestIndex}
+       ::= {forwardOnBusyTrunkDestTable 1}
+
+
+
+     -- ****************************************
+     -- forwardOnBusyTrunkDest TABLE
+     -- ****************************************
+     ForwardOnBusyTrunkDestEntry ::= SEQUENCE {
+       forwardOnBusyTrunkDestIndex                     Unsigned32,
+       forwardOnBusyTrunkDestRowStatus                 RowStatus,
+       forwardOnBusyTrunkDestAction                    INTEGER,
+       forwardOnBusyTrunkDestActionResult              INTEGER,
+       forwardOnBusyTrunkDestTrunkGroupId              Unsigned32,
+       forwardOnBusyTrunkDestForwardDestination        SnmpAdminString
+     }
+
+
+
+     forwardOnBusyTrunkDestIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..99)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Entry number, starting at 0.
+AC INI-Param: ForwardOnBusyTrunkDest_Index"
+       ::= {forwardOnBusyTrunkDestEntry 1}
+
+
+
+     forwardOnBusyTrunkDestRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+Access: Instant.
+AC INI-Param: N/A"
+       ::= {forwardOnBusyTrunkDestEntry 2}
+
+
+
+     forwardOnBusyTrunkDestAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {forwardOnBusyTrunkDestEntry 3}
+
+
+
+     forwardOnBusyTrunkDestActionResult OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIPTION
+           "Development Impending.
+AC INI-Param: N/A"
+       ::= {forwardOnBusyTrunkDestEntry 4}
+
+
+
+     forwardOnBusyTrunkDestTrunkGroupId OBJECT-TYPE
+       SYNTAX Unsigned32 (0..99)
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "GwApp Forward On Busy Trunk Destination Table.
+Access: Instant.
+AC INI-Param: ForwardOnBusyTrunkDest_TrunkGroupId"
+       ::= {forwardOnBusyTrunkDestEntry 5}
+
+
+
+     forwardOnBusyTrunkDestForwardDestination OBJECT-TYPE
+       SYNTAX SnmpAdminString (SIZE (0..99))
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "GwApp Forward On Busy Trunk Destination Table.
+Access: Instant.
+AC INI-Param: ForwardOnBusyTrunkDest_ForwardDestination"
+       ::= {forwardOnBusyTrunkDestEntry 6}
+
+
+
+     routingEnableDigitDelivery2IP OBJECT-TYPE
+       SYNTAX INTEGER {
+                  disable(0)
+,
+                  enable(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Enable automatic digit delivery to IP side after call is connected.
+Access: Offline.
+AC INI-Param: ENABLEDIGITDELIVERY2IP"
+       ::= {routing 21}
+
+
+
+     routingSourceIPAddressInput OBJECT-TYPE
+       SYNTAX INTEGER {
+                  notConfigured(-1)
+,
+                  sIPContactHeader(0)
+,
+                  layer3SourceIP(1)
+
+                  }
+       MAX-ACCESS read-write
+       STATUS current
+       DESCRIPTION
+           "Decides the origin of the source ip address looked at when routing
+using the IP --> Tel table.
+0 - Contact
+1 - Recieved packet source IP address.
+Access: Instant.
+AC INI-Param: SOURCEIPADDRESSINPUT"
+       ::= {routing 22}
+
+
+
+     altRouteCause OBJECT IDENTIFIER ::= {routing 10}
+
+
+     -- ****************************************
+     -- altRouteCauseIP2TEL table declaration
+     -- ****************************************
+     altRouteCauseIP2TELTable OBJECT-TYPE
+       SYNTAX SEQUENCE OF AltRouteCauseIP2TELEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       ::= {altRouteCause 21}
+
+
+
+     -- ****************************************
+     -- altRouteCauseIP2TEL table entry
+     -- ****************************************
+     altRouteCauseIP2TELEntry OBJECT-TYPE
+       SYNTAX AltRouteCauseIP2TELEntry
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           ""
+       INDEX {altRouteCauseIP2TELIndex}
+       ::= {altRouteCauseIP2TELTable 1}
+
+
+
+     -- ****************************************
+     -- altRouteCauseIP2TEL TABLE
+     -- ****************************************
+     AltRouteCauseIP2TELEntry ::= SEQUENCE {
+       altRouteCauseIP2TELIndex                        Unsigned32,
+       altRouteCauseIP2TELRowStatus                    RowStatus,
+       altRouteCauseIP2TELAction                       INTEGER,
+       altRouteCauseIP2TELActionResult                 INTEGER,
+       altRouteCauseIP2TELReleaseCause                 Unsigned32
+     }
+
+
+
+     altRouteCauseIP2TELIndex OBJECT-TYPE
+       SYNTAX Unsigned32 (0..4)
+       MAX-ACCESS not-accessible
+       STATUS current
+       DESCRIPTION
+           "Entry number, starting at 0.
+AC INI-Param: AltRouteCauseIp2Tel_Index"
+       ::= {altRouteCauseIP2TELEntry 1}
+
+
+
+     altRouteCauseIP2TELRowStatus OBJECT-TYPE
+       SYNTAX RowStatus
+       MAX-ACCESS read-create
+       STATUS current
+       DESCRIPTION
+           "Row-Status Textual Conventions as defined in RFC 2579: Textual
+Conventions for SMIv2.
+Access: Instant.
+AC INI-Param: N/A"
+       ::= {altRouteCauseIP2TELEntry 2}
+
+
+
+     altRouteCauseIP2TELAction OBJECT-TYPE
+       SYNTAX INTEGER {
+                  developmentImpending(0)
+
+                  }
+       MAX-ACCESS read-only
+       STATUS current
+       DESCRIP

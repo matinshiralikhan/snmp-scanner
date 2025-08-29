@@ -1,0 +1,602 @@
+DLINK-3100-IpRouter DEFINITIONS ::= BEGIN
+
+-- Title:      DLINK-3100 IP Router Private Extension
+-- Version:    7.37.00.00
+-- Date:       17 May 2004
+
+IMPORTS
+    rip2Spec, ipRedundancy, ipRouteLeaking, ipRipFilter,
+    rlIpRoutingProtPreference, rlOspf, ipSpec               FROM DLINK-3100-IP
+    rip2IfConfEntry                                         FROM RFC1389-MIB
+    ospfIfEntry, AreaID, RouterID, ospfVirtIfEntry          FROM OSPF-MIB
+    Unsigned32, Integer32, Counter32, IpAddress,
+    MODULE-IDENTITY, OBJECT-TYPE                            FROM SNMPv2-SMI
+    DisplayString, RowStatus, TruthValue,
+    TEXTUAL-CONVENTION                                      FROM SNMPv2-TC;
+
+
+
+   rlIpRouter  MODULE-IDENTITY
+                 LAST-UPDATED "200406010000Z"
+                 ORGANIZATION "Dlink, Inc."
+                 CONTACT-INFO
+                      "www.dlink.com"
+                 DESCRIPTION
+                      "The private MIB module definition for RND router MIB."
+                 REVISION "200406010000Z"
+                 DESCRIPTION
+                      "Initial version of this MIB."
+                 ::= { ipSpec 18 }
+
+
+
+
+--
+-- RIP
+--
+
+rsRip2IfConfTable OBJECT-TYPE
+    SYNTAX      SEQUENCE  OF RsRip2IfConfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+           "This table is extension of rip2IfConfTable (RFC 1389 ,RIP 2)"
+    ::=  { rip2Spec 1  }
+
+rsRip2IfConfEntry   OBJECT-TYPE
+    SYNTAX      RsRip2IfConfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+       "The row definition for this table."
+    INDEX  { rsRip2IfConfAddress }
+    ::=  {  rsRip2IfConfTable 1  }
+
+RsRip2IfConfEntry  ::= SEQUENCE {
+    rsRip2IfConfAddress    IpAddress,
+    rsRip2IfConfVirtualDis INTEGER,
+    rsRip2IfConfAutoSend   INTEGER,
+    rlRip2IfConfKeyChain   DisplayString
+    }
+
+rsRip2IfConfAddress  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      " The IP Address of this system on the indicated subnet. "
+    ::=  { rsRip2IfConfEntry 1 }
+
+
+rsRip2IfConfVirtualDis OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+         "This variable defines the virtual number of hops assigned to
+          the interface specified by rsIfIpAddrIndex. This enables
+          fine-tuning of the RIP routing algorithm."
+    DEFVAL  { 1 }
+    ::=   { rsRip2IfConfEntry  2  }
+
+rsRip2IfConfAutoSend OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+         "This variable controls RIP automatic send behavior. If enabled
+          and no routers were heard on the interface, RIP will only send
+          default route with high metric. Otherwise RIP will send updates
+          according to configuration. "
+    DEFVAL  {enable}
+     ::=   { rsRip2IfConfEntry  3  }
+
+rlRip2IfConfKeyChain OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "Name of the key-chain which rip2
+         interface uses for md5 authentication"
+    ::= { rsRip2IfConfEntry  4 }
+
+rlRip2AutoInterfaceCreation OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+         "This variable controls RIP automatic creation and activation of
+          interfaces.  If value is enable - IP interface creation results in
+          creation and activation of rip Interface.  If value is disable
+          Rip interface is created but not activated.
+          The option is a platform parameter."
+    ::=  { rip2Spec 2  }
+
+rlRip2MibVersion OBJECT-TYPE
+    SYNTAX      INTEGER
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "MIB's version, the current version is 1."
+    ::=  { rip2Spec 3  }
+
+--
+-- DLINK-3100 Private IP Router Redundancy
+--
+
+ipRedundAdminStatus OBJECT-TYPE
+    SYNTAX  INTEGER {
+        enable(1),
+        disable(2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This parameter controls the IP Redundancy in the device.
+         In case the parameter is Enable and the other router
+         becomes inoperational, all the traffic is handled by
+         this element."
+    DEFVAL {disable }
+    ::= { ipRedundancy 1 }
+
+ipRedundOperStatus   OBJECT-TYPE
+    SYNTAX INTEGER {
+       active(1),
+       inactive(2)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        " obsolete "
+    DEFVAL  {inactive}
+    ::= { ipRedundancy 2 }
+
+ipRedundRoutersTable OBJECT-TYPE
+   SYNTAX     SEQUENCE OF IpRedundRoutersEntry
+   MAX-ACCESS not-accessible
+   STATUS     current
+   DESCRIPTION
+    "List of IP addresses backed up by this router."
+     ::= {ipRedundancy 3 }
+
+ipRedundRoutersEntry  OBJECT-TYPE
+   SYNTAX     IpRedundRoutersEntry
+   MAX-ACCESS not-accessible
+   STATUS     current
+   DESCRIPTION
+       " The row definition for this table."
+   INDEX {ipRedundRoutersIfAddr, ipRedundRoutersMainRouterAddr}
+   ::= {ipRedundRoutersTable  1 }
+
+IpRedundRoutersEntry ::= SEQUENCE {
+      ipRedundRoutersIfAddr          IpAddress,
+      ipRedundRoutersMainRouterAddr  IpAddress,
+      ipRedundRoutersOperStatus      INTEGER,
+      ipRedundRoutersPollInterval    INTEGER,
+      ipRedundRoutersTimeout         INTEGER,
+      ipRedundRoutersStatus          INTEGER
+  }
+
+ipRedundRoutersIfAddr OBJECT-TYPE
+   SYNTAX     IpAddress
+   MAX-ACCESS read-only
+   STATUS     current
+   DESCRIPTION
+    "The Ip address of the IP interface on which the redundancy feature
+     is operational."
+     ::=  { ipRedundRoutersEntry  1}
+
+ipRedundRoutersMainRouterAddr OBJECT-TYPE
+   SYNTAX     IpAddress
+   MAX-ACCESS read-only
+   STATUS     current
+   DESCRIPTION
+    "The Ip address of the polled main router."
+     ::=  { ipRedundRoutersEntry 2}
+
+ipRedundRoutersOperStatus OBJECT-TYPE
+   SYNTAX     INTEGER { active(1), inactive(2) }
+   MAX-ACCESS read-only
+   STATUS     current
+   DESCRIPTION
+    "If active, the main router is considered inoperational and the IP
+    interface operates as its backup."
+     ::=  { ipRedundRoutersEntry 3 }
+
+ipRedundRoutersPollInterval OBJECT-TYPE
+   SYNTAX     INTEGER
+   MAX-ACCESS read-write
+   STATUS     current
+   DESCRIPTION
+    "Polling interval for this router (in seconds). If 0 the router is not
+     polled."
+   DEFVAL  { 3 }
+     ::=  { ipRedundRoutersEntry 4 }
+
+ipRedundRoutersTimeout OBJECT-TYPE
+   SYNTAX     INTEGER
+   MAX-ACCESS read-write
+   STATUS     current
+   DESCRIPTION
+    "Interval in seconds during which the backed-up router must signal.
+     If it does not signal, it is considered inoperational and the IP
+     interface starts operating as backup."
+   DEFVAL  { 12 }
+     ::=  { ipRedundRoutersEntry  5}
+
+ipRedundRoutersStatus OBJECT-TYPE
+   SYNTAX INTEGER {
+     active(1),
+     notInService(2),
+     notReady(3),
+     createAndGo(4),
+     createAndWait(5),
+     destroy(6)
+     }
+   MAX-ACCESS read-write
+   STATUS     current
+   DESCRIPTION
+    "Entry status"
+     ::=  { ipRedundRoutersEntry 6}
+
+--
+-- IP Routing Protol leaking
+--
+
+ipLeakStaticToRip   OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This parameter controls leaking (redistribution) of static routes
+         to RIP. When enabled, all routes inserted to the IP routing table
+         via SNMP are advertised into RIP."
+    DEFVAL  {enable}
+    ::= { ipRouteLeaking 1 }
+
+ipLeakStaticToOspf   OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This parameter controls leaking (redistribution) of static routes
+         into OSPF. When enabled, all routes inserted to the IP routing table
+         via SNMP are advertised into OSPF as external routes."
+    DEFVAL  {enable}
+    ::= { ipRouteLeaking 2 }
+
+ipLeakOspfToRip   OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This parameter controls leaking (redistribution) of routes
+         from OSPF to RIP. If enabled, all routes learned via OSPF
+         are advertised into RIP."
+    DEFVAL  {disable}
+    ::= { ipRouteLeaking 3 }
+
+ipLeakRipToOspf   OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This parameter controls leaking (redistribution) of routes
+         from RIP to OSPF. If enabled, all routes learned via RIP
+         are advertised into OSPF as external routes."
+    DEFVAL  {disable}
+    ::= { ipRouteLeaking 4 }
+
+ipLeakExtDirectToOspf   OBJECT-TYPE
+    SYNTAX  INTEGER {
+       enable  (1),
+       disable (2)
+       }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "This parameter controls leaking (redistribution) into OSPF of
+         direct routes external to OSPF, i.e. routes to local network
+         corresponding to IP interfaces on which OSPF is disabled.
+         When enabled, all such direct routes are advertised into OSPF
+         as external routes."
+    DEFVAL  {enable}
+    ::= { ipRouteLeaking 5 }
+
+--
+-- RIP Filters
+--
+
+-- Global RIP filter is defined per IP router.
+
+rsIpRipFilterGlbTable OBJECT-TYPE
+   SYNTAX      SEQUENCE OF RsIpRipFilterGlbEntry
+   MAX-ACCESS  not-accessible
+   STATUS      current
+   DESCRIPTION
+      "The table of RIP global filters per IP router."
+::= { ipRipFilter 1 }
+
+rsIpRipFilterGlbEntry  OBJECT-TYPE
+SYNTAX        RsIpRipFilterGlbEntry
+MAX-ACCESS    not-accessible
+STATUS        current
+DESCRIPTION
+      " An entry in the RIP global filter table "
+INDEX  { rsIpRipFilterGlbType,
+         rsIpRipFilterGlbNumber }
+::= { rsIpRipFilterGlbTable 1 }
+
+RsIpRipFilterGlbEntry  ::= SEQUENCE {
+      rsIpRipFilterGlbType            INTEGER,
+      rsIpRipFilterGlbNumber          INTEGER,
+      rsIpRipFilterGlbStatus          INTEGER,
+      rsIpRipFilterGlbIpAddr          IpAddress,
+      rsIpRipFilterGlbNetworkMaskBits INTEGER,
+      rsIpRipFilterGlbMatchBits       INTEGER,
+      rsIpRipFilterGlbAction          INTEGER
+}
+
+rsIpRipFilterGlbType  OBJECT-TYPE
+SYNTAX INTEGER  {
+    input(1),
+    output(2)
+}
+MAX-ACCESS  read-only
+STATUS      current
+DESCRIPTION
+    " Type of filter - input/output "
+::= {rsIpRipFilterGlbEntry 1}
+
+rsIpRipFilterGlbNumber OBJECT-TYPE
+SYNTAX      INTEGER
+MAX-ACCESS  read-only
+STATUS      current
+DESCRIPTION
+   " Number of RIP filter. "
+::= {rsIpRipFilterGlbEntry  2}
+
+rsIpRipFilterGlbStatus OBJECT-TYPE
+SYNTAX INTEGER  {
+    valid (1),
+    invalid (2),
+    underCreation (3)
+}
+MAX-ACCESS read-write
+STATUS     current
+DESCRIPTION
+   " The validity of this entry. Setting this value to invalid deletes
+   the entry, and the entry may be actualy removed from the table."
+DEFVAL  { valid }
+::= {rsIpRipFilterGlbEntry 3}
+
+rsIpRipFilterGlbIpAddr OBJECT-TYPE
+SYNTAX      IpAddress
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " network prefix IP address, as in the forwarding table. "
+DEFVAL {'00000000'H}
+::= {rsIpRipFilterGlbEntry  4}
+
+rsIpRipFilterGlbNetworkMaskBits  OBJECT-TYPE
+SYNTAX      INTEGER
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " the number of bits in the IP Network mask, called network-prefix-length
+   in Router Requirements terminology. for example: the value 16 means
+   mask 255.255.0.0 "
+DEFVAL {0}
+::= {rsIpRipFilterGlbEntry 5}
+
+rsIpRipFilterGlbMatchBits  OBJECT-TYPE
+SYNTAX      INTEGER
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " the number of bits to match in the Network IP address. A value
+   smaller than 32 defines a wildcard. for example: the value 8 means
+   all routes whose leftmost 8 bits are equal to those of the network IP
+   address. If this variable has a value other than 32, than
+   rsIpRipFilterGlbNetworkMaskBits must be 0 and is ignored. "
+DEFVAL {32}
+::= {rsIpRipFilterGlbEntry 6}
+
+rsIpRipFilterGlbAction OBJECT-TYPE
+SYNTAX INTEGER {
+   deny(1),
+   permit(2)
+}
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " Filter action - permit/deny for this network"
+DEFVAL { permit }
+::= {rsIpRipFilterGlbEntry  7}
+
+
+-- Intf RIP filter is defined per IP Interface
+
+rsIpRipFilterLclTable OBJECT-TYPE
+SYNTAX  SEQUENCE OF RsIpRipFilterLclEntry
+MAX-ACCESS  not-accessible
+STATUS      current
+DESCRIPTION
+   "Table of input/output  RIP filters used per IP Interface."
+::= { ipRipFilter 2 }
+
+rsIpRipFilterLclEntry  OBJECT-TYPE
+SYNTAX  RsIpRipFilterLclEntry
+MAX-ACCESS not-accessible
+STATUS  current
+DESCRIPTION
+   " An entry in the Intf RIP filter table"
+INDEX  {rsIpRipFilterLclIpIntf,
+        rsIpRipFilterLclType,
+        rsIpRipFilterLclNumber}
+::= { rsIpRipFilterLclTable 1 }
+
+RsIpRipFilterLclEntry  ::= SEQUENCE {
+      rsIpRipFilterLclIpIntf          IpAddress,
+      rsIpRipFilterLclType            INTEGER,
+      rsIpRipFilterLclNumber          INTEGER,
+      rsIpRipFilterLclStatus          INTEGER,
+      rsIpRipFilterLclIpAddr          IpAddress,
+      rsIpRipFilterLclNetworkMaskBits INTEGER,
+      rsIpRipFilterLclMatchBits       INTEGER,
+      rsIpRipFilterLclAction          INTEGER
+}
+
+rsIpRipFilterLclIpIntf  OBJECT-TYPE
+SYNTAX      IpAddress
+MAX-ACCESS  read-only
+STATUS      current
+DESCRIPTION
+   " The IP address identifying the RIP interface for this filter.
+   This value corresponds to rsIpAdEntAddr. "
+::= {rsIpRipFilterLclEntry 1}
+
+
+rsIpRipFilterLclType  OBJECT-TYPE
+SYNTAX INTEGER  {
+   input(1),
+   output(2)
+}
+MAX-ACCESS read-only
+STATUS     current
+DESCRIPTION
+   " Type of filter - input/output "
+::= {rsIpRipFilterLclEntry 2}
+
+rsIpRipFilterLclNumber OBJECT-TYPE
+SYNTAX     INTEGER
+MAX-ACCESS read-only
+STATUS     current
+DESCRIPTION
+   " Number of RIP filter for this Interface"
+::= {rsIpRipFilterLclEntry  3}
+
+rsIpRipFilterLclStatus   OBJECT-TYPE
+SYNTAX INTEGER  {
+   valid (1),
+   invalid (2),
+   underCreation (3)
+}
+MAX-ACCESS read-write
+STATUS     current
+DESCRIPTION
+   " The validity of this entry. Setting this value to invalid deletes
+   the entry, and the entry may be actualy removed from the table."
+DEFVAL  { valid }
+::= {rsIpRipFilterLclEntry  4}
+
+rsIpRipFilterLclIpAddr OBJECT-TYPE
+SYNTAX  IpAddress
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " network prefix IP address, as in the forwarding table. "
+DEFVAL {'00000000'H}
+::= {rsIpRipFilterLclEntry  5}
+
+rsIpRipFilterLclNetworkMaskBits  OBJECT-TYPE
+SYNTAX      INTEGER
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " the number of bits in the IP Network mask, called network-prefix-length
+   in Router Requirements terminology. for example: the value 16 means
+   mask 255.255.0.0 "
+DEFVAL {0}
+::= {rsIpRipFilterLclEntry 6}
+
+rsIpRipFilterLclMatchBits  OBJECT-TYPE
+SYNTAX      INTEGER
+MAX-ACCESS  read-write
+STATUS      current
+DESCRIPTION
+   " the number of bits to match in the Network IP address. A value
+   smaller than 32 defines a wildcard. for example: the value 8 means
+   all routes whose leftmost 8 bits are equal to those of the network IP
+   address. If this variable has a value other than 32, than
+   rsIpRipFilterLclNetworkMaskBits must be 0 and is ignored. "
+DEFVAL {32}
+::= {rsIpRipFilterLclEntry 7}
+
+rsIpRipFilterLclAction OBJECT-TYPE
+SYNTAX INTEGER  {
+   deny(1),
+   permit(2)
+}
+MAX-ACCESS read-write
+STATUS     current
+DESCRIPTION
+   " Filter action - permit/deny "
+DEFVAL { permit }
+::= {rsIpRipFilterLclEntry  8}
+
+--
+-- Ip Routing Protocol Preference
+--
+
+-- Mib for Preferance among routing protocols:
+-- Range value 0..255 .  O is most preferred, 255 never used for forwarding.
+-- only exception is direct which range 0..254 we prevent direct from becoming unreachable
+-- (according to RFC1812  section 5.2.4)
+
+rlIpRoutingProtPreferenceDirect OBJECT-TYPE
+    SYNTAX      INTEGER  (0..254)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The Preference given to routes whose origin is Local
+            IP (i.e. IP interface in IpAddrTable)
+            It is proposed that the value will be higher than dynamic routing protocols.
+            The change of its value may lead to unexpected results, such as routing loops"
+    DEFVAL  { 20 }
+    ::= {rlIpRoutingProtPreference 1}
+
+rlIpRoutingProtPreferenceStatic OBJECT-TYPE
+    SYNTAX      INTEGER  (0..255)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The Preference given to routes whose origin is Men configured by
+            Net managment tools, i.e. Command line or SNMP configured."
+    DEFVAL  { 10 }
+    ::= {rlIpRoutingProtPreference 2}
+
+-- For OSPF:
+rlIpRoutingProtPreferenceOspfInter OBJECT-TYPE
+    SYNTAX      INTEGER  (0..255)
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The Preference given to routes whose origin is internal
+            ospf Links.
+            Relate to routes which are based on
+            OSPF Link State Advertisements of type 1-4"
+    DEFVAL  { 30 }
+    ::= {rlIpRoutingProtPreference 3}
+
+rlIpRoutingProtPreferenceOspfExt OBJECT-TYPE
+    SYNTAX      INTEGER  (0..

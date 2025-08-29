@@ -1,0 +1,318 @@
+-- *****************************************************************
+-- CISCO-IETF-PW-TDM-MIB.my: Pseudo Wire TDM MIB file
+--   
+-- June 2006, Prashant Gaur
+--   
+-- Copyright (c) 2006, 2010 by Cisco Systems Inc.
+-- All rights reserved.
+--   
+-- *****************************************************************
+--   
+-- This mib is based on draft-ietf-pwe3-tdm-mib-05.txt.
+-- In the future, this mib may be removed entirely, or re-implemented
+-- on short notice, in favor of more standard or generic MIBs.
+-- Application developers should not depend on long-term access
+-- to this MIB.
+-- Eventually PW-TDM-MIB would be used,
+-- untill the final approved version of
+-- draft-ietf-pwe3-tdm-mib-XX.txt is available,
+-- and remove this CISCO-IETF-PW-TDM-MIB in its entirety.
+
+CISCO-IETF-PW-TDM-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY,
+    OBJECT-TYPE,
+    Integer32,
+    Counter32,
+    Unsigned32
+        FROM SNMPv2-SMI
+    MODULE-COMPLIANCE,
+    OBJECT-GROUP
+        FROM SNMPv2-CONF
+    TEXTUAL-CONVENTION,
+    TruthValue,
+    RowStatus,
+    StorageType,
+    TimeStamp
+        FROM SNMPv2-TC
+    InterfaceIndexOrZero
+        FROM IF-MIB
+    PerfCurrentCount,
+    PerfIntervalCount
+        FROM PerfHist-TC-MIB
+    cpwVcIndex
+        FROM CISCO-IETF-PW-MIB
+    ciscoExperiment
+        FROM CISCO-SMI;
+
+
+-- The TDM MIB
+
+cpwCTDMMIB MODULE-IDENTITY
+    LAST-UPDATED    "200607210000Z"
+    ORGANIZATION    "Cisco Systems, Inc."
+    CONTACT-INFO
+            "Cisco Systems
+            Customer Service
+
+            Postal: 170 W. Tasman Drive
+                  San Jose, CA  95134
+                  SA
+
+            Tel: +1 800 553-NETS
+
+            Email: cs-atm@cisco.com"
+    DESCRIPTION
+        "This MIB contains managed object definitions for
+        encapsulating TDM (T1,E1, T3, E3, NxDS0) as
+        pseudo-wires over packet-switching networks (PSN).
+
+        This MIB supplements the CISCO-IETF-PW-MIB.
+        The CISCO-IETF-PW-MIB contains structures and MIB
+        associations generic to Pseudo-Wire (PW) emulation.
+        PW-specific MIBs (such as this) contain config and stats for
+        specific PW types."
+    REVISION        "200607210000Z"
+    DESCRIPTION
+        "Cisco'ized the IETF draft: draft-ietf-pwe3-tdm-mib-05.txt
+        1-Align object names with CISCO-IETF-PW-MIB and
+        CISCO-IETF-PW-TC-MIB
+        2-Used cpwVcType instead of pwType
+        3-Used cpwVcTable instead of pwTable"
+    REVISION        "200603010000Z"
+    DESCRIPTION
+        "Changes since last draft:
+        1-Remove Vc from all objects
+        2-Move MIB root to transmission
+        3-Change default of pwCTDMCfgSetUp2SynchTimeOut
+          to 5000ms
+        4-Change PM running counters to daily intervals
+        5-Enhance description of pwCTDMCfgPktReplacePolicy
+        6-Enhance description of ES, SES, and UAS
+        7-Aligned objects with other PW MIBs"
+    REVISION        "200510230000Z"
+    DESCRIPTION
+        "Changes since last draft:
+        1-Align object names with CISCO-IETF-PW-MIB and
+        PW-TC-STD-MIB 
+        2-clean up some text
+        3-pwCTDMCfgIndexNext SYNTAX was changed to TestAndIncr
+        4-Add explanation to descriptions of few objects
+        5-Performance objecs were modified to better represent
+          their counts and type"
+    REVISION        "200507120000Z"
+    DESCRIPTION
+        "Changes since last draft:
+        1-Merged all configurable objects from Satop MIB with
+        objects of pwCTDMCfgTable in this MIB module.
+        2-pwCTDMCfgJtrBfrDepth-changed units to microsec.
+        3-pwCTDMAvePktLossTimeWindow moved to the
+          pwCTDMCfgTable.
+        4-In pwCTDMCfgConfErr, the enum(1)was renamed to
+        PayloadSize.
+        5-Renamed pwCSatopCfgConsecPktsLoss2Normal and
+        pwCSatopCfgConsecMissPktNorma2Loss to
+        pwCTDMCfgConsecPktsInSynch and to
+        pwCTDMCfgConsecMissPktsOutSynch respectively."
+    REVISION        "200404200000Z"
+    DESCRIPTION
+        "Initial version, published as
+        draft-ietf-pwe3-TDM-mib-00.txt"
+    ::= { ciscoExperiment 131 }
+
+
+
+-- Beginning  Textual convention Definitions
+
+CpwTDMCfgIndex ::= TEXTUAL-CONVENTION
+    STATUS          current
+    DESCRIPTION
+        "Index into any of the relevant pwCXXXCfgTable."
+    SYNTAX          Unsigned32
+-- Ending Textual convention Definitions
+--   
+
+--   
+-- Notifications
+
+cpwCTDMNotifications  OBJECT IDENTIFIER
+    ::= { cpwCTDMMIB 0 }
+
+-- Tables, Scalars
+
+cpwCTDMObjects  OBJECT IDENTIFIER
+    ::= { cpwCTDMMIB 1 }
+
+-- Conformance
+
+cpwCTDMConformance  OBJECT IDENTIFIER
+    ::= { cpwCTDMMIB 2 }
+
+-- TDM PW table
+
+cpwCTDMTable OBJECT-TYPE
+    SYNTAX          SEQUENCE OF CpwCTDMEntry 
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table contains basic information including ifIndex,
+        and pointers to entries in the relevant TDM config
+        tables for this TDM PW."
+    ::= { cpwCTDMObjects 1 }
+
+cpwCTDMEntry OBJECT-TYPE
+    SYNTAX          CpwCTDMEntry
+    MAX-ACCESS      not-accessible
+    STATUS          current
+    DESCRIPTION
+        "This table is indexed by the same index that was
+        created for the associated entry in the VC Table
+        (in the CISCO-IETF-PW-MIB).
+
+          - The CpwVcIndex.
+
+        An entry is created in this table by the agent for every
+        entry in the cpwVcTable with a cpwVcType equal to one of the
+        following:
+        e1Satop(12), t1Satop(13), e3Satop(14), t3Satop(15),
+        basicCesPsn(16), basicTdmIp(17),  tdmCasCesPsn(18),
+        tdmCasTdmIp(19)."
+    INDEX           { cpwVcIndex } 
+    ::= { cpwCTDMTable 1 }
+
+CpwCTDMEntry ::= SEQUENCE {
+        cpwCTDMRate               Integer32,
+        cpwCTDMIfIndex            InterfaceIndexOrZero,
+        cpwCGenTDMCfgIndex        CpwTDMCfgIndex,
+        cpwCRelTDMCfgIndex        CpwTDMCfgIndex,
+        cpwCTDMConfigError        BITS,
+        cpwCTDMTimeElapsed        Integer32,
+        cpwCTDMValidIntervals     Integer32,
+        cpwCTDMValidDayIntervals  Integer32,
+        cpwCTDMCurrentIndications BITS,
+        cpwCTDMLatchedIndications BITS,
+        cpwCTDMLastEsTimeStamp    TimeStamp
+}
+
+cpwCTDMRate OBJECT-TYPE
+    SYNTAX          Integer32
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "The parameter represents the bit-rate of the TDM service
+        in multiples of the 'basic' 64 Kbit/s rate. It complements
+        the definition of cpwVcType used in CISCO-IETF-PW-MIB.
+        For structure-agnostic the following should be used:
+        a) Satop E1 - 32
+        b) Satop T1 emulation:
+           i)   MUST be set to 24 in the basic emulation mode
+           ii)  MUST be set to 25 for the 'Octet-aligned T1'
+                emulation mode
+        c) Satop E3 - 535
+        d) Satop T3 - 699
+        For all kinds of structure-aware emulation, this parameter
+        MUST be set to N where N is the number of DS0 channels
+        in the corresponding attachment circuit."
+    REFERENCE
+        "Control Protocol Extensions for Setup of TDM
+            Pseudowires [TDMCP-EXT], describes extension to the PWE3
+            control protocol and PWE3 IANA allocations required for
+            setup of TDM pseudo wires."
+    DEFVAL          { 32 } 
+    ::= { cpwCTDMEntry 1 }
+
+cpwCTDMIfIndex OBJECT-TYPE
+    SYNTAX          InterfaceIndexOrZero
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "This is a unique index within the ifTable. It represents
+        the interface index of the full link or the interface
+        index for the bundle holding the group of
+        time slots to be transmitted via this PW connection.
+
+        A value of zero indicates an interface index that has yet
+        to be determined.
+        Once set, if the TDM ifIndex is (for some reason) later
+        removed, the agent SHOULD delete the associated PW rows
+        (e.g., this cpwCTDMTable entry). If the agent does not
+        delete the rows,  the agent MUST set this object to
+        zero." 
+    ::= { cpwCTDMEntry 2 }
+
+cpwCGenTDMCfgIndex OBJECT-TYPE
+    SYNTAX          CpwTDMCfgIndex
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Index to the generic parameters in the TDM configuration
+        table that appears in this MIB module. It is likely that
+        multiple TDM PWs of the same characteristic will share
+        a single TDM Cfg entry." 
+    ::= { cpwCTDMEntry 3 }
+
+cpwCRelTDMCfgIndex OBJECT-TYPE
+    SYNTAX          CpwTDMCfgIndex
+    MAX-ACCESS      read-write
+    STATUS          current
+    DESCRIPTION
+        "Index to the relevant TDM configuration table entry
+        that appears in one of the related MIB modules
+        such as TDMoIP or CESoPSN. It is likely that
+        multiple TDM PWs of the same characteristic will share
+        a single configuration entry of the relevant type.
+        The value 0 implies no entry in other related MIB" 
+    ::= { cpwCTDMEntry 4 }
+
+cpwCTDMConfigError OBJECT-TYPE
+    SYNTAX          BITS {
+                        other(0),
+                        tdmTypeIncompatible(1),
+                        peerRtpIncompatible(2),
+                        peerPayloadSizeIncompatible(3)
+                    }
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "Any of the bits are set if the local configuration is
+        not compatible with the peer configuration as available
+        from the various parameters options.
+
+        -tdmTypeIncompatible bit is set if the local configuration
+        is not carrying the same TDM type as the peer configuration.
+
+        -peerRtpIncompatible bit is set if the local configuration
+        is configured to send RTP packets for this PW, and the
+        remote is not capable of accepting RTP packets.
+
+        -peerPayloadSizeIncompatible bit is set if the local
+        configuration is not carrying the same Payload Size as the
+        peer configuration." 
+    ::= { cpwCTDMEntry 5 }
+
+cpwCTDMTimeElapsed OBJECT-TYPE
+    SYNTAX          Integer32 (1..900)
+    UNITS           "seconds"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of seconds, including partial seconds,
+        that have elapsed since the beginning of the current
+        measurement period. If, for some reason, such as an
+        adjustment in the system's time-of-day clock, the
+        current interval exceeds the maximum value, the
+        agent will return the maximum value." 
+    ::= { cpwCTDMEntry 6 }
+
+cpwCTDMValidIntervals OBJECT-TYPE
+    SYNTAX          Integer32 (0..96)
+    UNITS           "minutes"
+    MAX-ACCESS      read-only
+    STATUS          current
+    DESCRIPTION
+        "The number of previous 15-minute intervals for which data
+        was collected.
+        An agent with TDM capability must be capable of supporting
+        at least n intervals. The minimum value of n is 4, The
+ 

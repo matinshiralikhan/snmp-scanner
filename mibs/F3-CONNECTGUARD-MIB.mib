@@ -1,0 +1,1436 @@
+F3-CONNECTGUARD-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32, Unsigned32, IpAddress
+             FROM SNMPv2-SMI
+    MODULE-COMPLIANCE, OBJECT-GROUP
+             FROM SNMPv2-CONF
+    DateAndTime, DisplayString, TruthValue, RowStatus, StorageType, 
+    MacAddress, VariablePointer, TEXTUAL-CONVENTION, TimeStamp
+             FROM SNMPv2-TC
+    Ipv6Address
+             FROM IPV6-TC
+    InterfaceIndex, ifIndex
+             FROM IF-MIB
+    SecySCI
+             FROM IEEE8021-SECY-MIB
+    PhysicalIndex
+             FROM ENTITY-MIB
+    neIndex, shelfIndex, slotIndex, f3UsbHostIndex, networkElementEntry
+             FROM CM-ENTITY-MIB
+    cmFlowEntry
+             FROM CM-FACILITY-MIB
+    f3AccFlowPointEntry
+             FROM F3-FPM-MIB
+    f3NetFlowPointEntry
+             FROM F3-FPM-MIB
+
+    fsp150cm
+             FROM  ADVA-MIB 
+    AdminState, OperationalState, SecondaryState, EthernetMediaType, 
+    EthernetPortSpeed, TrafficDirection, SfpConnectorValue, SfpMediaType,
+    VlanId, VlanPriority, VlanTagType, PriorityMapMode, PerfCounter64,
+    AfpTagControl, VlanEthertype,CmPmIntervalType, CmPmBinAction,
+    F3DisplayString
+             FROM CM-COMMON-MIB;
+
+f3ConnectGuardMIB MODULE-IDENTITY
+    LAST-UPDATED    "201607110000Z"
+    ORGANIZATION    "ADVA Optical Networking"
+    CONTACT-INFO
+            "        Jack Chen
+                     ADVA Optical Networking, Inc.
+                Tel: +86755 86217400-8205
+             E-mail: jchen@advaoptical.com
+             Postal: 
+             "
+    DESCRIPTION
+            "This module defines the Connect Guard MIB definitions used by 
+             the F3 (FSP150CM/CC) product lines.
+             Copyright (C) ADVA Optical Networking."
+    REVISION        "201607110000Z"
+    DESCRIPTION
+        "Notes from release 201607110000Z
+          a) added  FlowSecureState back to the mib since the mib has been released
+         Notes from release 201607080000Z
+          a) deprecated f3FlowExtConnectGuardTable moved the attributes to cmFlowTable
+          b) removed f3AccFlowpointExtConnectGuardTable and f3NetFlowpointExtConnectGuardTable
+             and moved the attributes to acc/net flowpoint tables
+         Notes from release 201606200000Z
+          a) added f3ConnectGuardFlowKeyInjectFlowPoint to f3ConnectGuardFlowTable
+         Notes from release 201606170000Z
+          a) added f3MPFlowExtConnectGuardTable
+         Notes from release 201606060000Z
+          a) added f3ConnectGuardFlowKeyExchangeFrameOuterVlanEtherType, f3ConnectGuardFlowKeyExchangeFrameInner1VlanEtherType,
+             and f3ConnectGuardFlowKeyExchangeFrameInner2VlanEtherType to f3ConnectGuardFlowTable
+         Notes from release 201605100000Z
+          a) added f3AccFlowpointExtConnectGuardTable and f3NetFlowpointExtConnectGuardTable
+             to support secure flow on flow point
+         Notes from release 201604120000Z
+          a) added system level scalar f3ConnectGuardCryptoPasswordControl
+         Notes from release 201601260000Z
+          a) add f3ConnectGuardFlowAlias to f3ConnectGuardFlowTable
+         Notes from release 201409120000Z
+          
+         Notes from release 201601040000Z
+           a) add f3ConnectGuardFlowAssociatedMep to f3ConnectGuardFlowTable
+        " 
+    ::= {fsp150cm 36}    
+
+-- 
+-- OID definitions
+-- 
+f3ConnectGuardConfigObjects       OBJECT IDENTIFIER ::= {f3ConnectGuardMIB 1}
+f3ConnectGuardPerformanceObjects  OBJECT IDENTIFIER ::= {f3ConnectGuardMIB 2}
+f3ConnectGuardNotifications       OBJECT IDENTIFIER ::= {f3ConnectGuardMIB 3}
+f3ConnectGuardConformance         OBJECT IDENTIFIER ::= {f3ConnectGuardMIB 4}
+
+
+FlowSecureState ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "Flow secure state."
+    SYNTAX       INTEGER {
+                   secureNormal (1),
+                   secureBlocked (2),
+                   unsecureNormal (3),
+                   unsecureBlocked (4)
+                 }
+
+CipherSuiteType ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "This object describes the cipher suite type."
+    SYNTAX INTEGER {
+                gcmAes256(1),
+                gcmAes128(2)
+               }
+
+KeyExchangeFrameTagControl ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "This object describes the key exchange frame tag mode."
+    SYNTAX INTEGER {
+                autoSelect(1),
+                manual(2)
+               }
+ScSaState ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "This object describes the SC State."
+    SYNTAX INTEGER {
+                inUse(1),
+                notInUse(2)
+               }
+
+ConnectGuardKeyExMode ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "This object describes the Connect Guard Key exchange mode."
+    SYNTAX INTEGER {
+                authPasswordBasedDiffieHellman(1),
+                caBasedDiffieHellman(2),
+                ieee8021x(3)
+               }
+
+DiffieHellmanKeyPairLength ::= TEXTUAL-CONVENTION
+    STATUS      current
+    DESCRIPTION
+       "This object describes supported length used in DiffieHellman algorithm."
+    SYNTAX INTEGER {
+                length2048(1),
+                length4096(2)
+               }
+
+
+ConnectGuardFlowActionType ::= TEXTUAL-CONVENTION
+    STATUS       current
+    DESCRIPTION
+        "The action on mac sec flow."
+    SYNTAX       INTEGER {
+                   noAction (1),
+                   restartKeyXchg (2)
+                 }
+
+--
+--  Connect Guard Flow Table
+--
+f3ConnectGuardFlowTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardFlowEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A list of entries for the Connect Guard flow."
+    ::= { f3ConnectGuardConfigObjects 1 }
+
+f3ConnectGuardFlowEntry  OBJECT-TYPE
+    SYNTAX      F3ConnectGuardFlowEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3ConnectGuardFlowTable."
+    INDEX { neIndex, f3ConnectGuardFlowIndex }
+    ::= { f3ConnectGuardFlowTable 1 }
+
+F3ConnectGuardFlowEntry ::= SEQUENCE {
+    f3ConnectGuardFlowIndex                                   Integer32,
+    f3ConnectGuardFlowCipherSuite                             CipherSuiteType,
+    f3ConnectGuardFlowAdminState                              AdminState,
+    f3ConnectGuardFlowSecondaryState                          SecondaryState,
+    f3ConnectGuardFlowOperationalState                        OperationalState,
+    f3ConnectGuardFlowEgressInterface                         VariablePointer,
+    f3ConnectGuardFlowKeyExchangeProfile                      VariablePointer,
+    f3ConnectGuardFlowKeyExchangeFrameTagControl              KeyExchangeFrameTagControl,
+    f3ConnectGuardFlowKeyExchangeFrameOuterVlanEnabled        TruthValue,
+    f3ConnectGuardFlowKeyExchangeFrameOuterVlanId             VlanId,
+    f3ConnectGuardFlowKeyExchangeFrameOuterVlanPriority       VlanPriority,
+    f3ConnectGuardFlowKeyExchangeFrameInner1VlanEnabled       TruthValue,
+    f3ConnectGuardFlowKeyExchangeFrameInner1VlanId            VlanId,
+    f3ConnectGuardFlowKeyExchangeFrameInner1VlanPriority      VlanPriority,
+    f3ConnectGuardFlowKeyExchangeFrameInner2VlanEnabled       TruthValue,
+    f3ConnectGuardFlowKeyExchangeFrameInner2VlanId            VlanId,
+    f3ConnectGuardFlowKeyExchangeFrameInner2VlanPriority      VlanPriority,
+    f3ConnectGuardFlowKeyExchangeInterval                     Integer32,
+    f3ConnectGuardFlowTagsClear                               Integer32,    
+    f3ConnectGuardFlowStorageType                             StorageType,
+    f3ConnectGuardFlowRowStatus                               RowStatus,
+    f3ConnectGuardFlowKeyXchgFailsCounts                      Unsigned32,
+    f3ConnectGuardFlowAction                                  ConnectGuardFlowActionType,
+    f3ConnectGuardFlowReplayProtectionEnabled                 TruthValue,
+    f3ConnectGuardFlowReplayProtectionWindow                  Unsigned32,
+    f3ConnectGuardFlowRemoteMacAddrEnabled                    TruthValue,
+    f3ConnectGuardFlowRemoteMacAddr                           MacAddress,
+    f3ConnectGuardFlowAssociatedMep                           VariablePointer,
+    f3ConnectGuardFlowAlias                                   DisplayString,
+    f3ConnectGuardFlowKeyExchangeFrameOuterVlanEtherType      Unsigned32,
+    f3ConnectGuardFlowKeyExchangeFrameInner1VlanEtherType     Unsigned32,
+    f3ConnectGuardFlowKeyExchangeFrameInner2VlanEtherType     Unsigned32,
+    f3ConnectGuardFlowKeyInjectFlowPoint                      VariablePointer
+}
+
+f3ConnectGuardFlowIndex OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+           "The index of the Connect Guard flow entry."
+    ::= { f3ConnectGuardFlowEntry 1 }
+
+f3ConnectGuardFlowCipherSuite OBJECT-TYPE
+    SYNTAX      CipherSuiteType
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the cipher suite type for this flow."
+    ::= { f3ConnectGuardFlowEntry 2 }
+
+f3ConnectGuardFlowAdminState OBJECT-TYPE
+    SYNTAX      AdminState
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object represents the Administrative State of the Flow."
+    ::= { f3ConnectGuardFlowEntry 3 }
+
+f3ConnectGuardFlowSecondaryState OBJECT-TYPE
+    SYNTAX      SecondaryState
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+           "This object represents the Secondary State of the Flow."
+    ::= { f3ConnectGuardFlowEntry 4 }
+
+f3ConnectGuardFlowOperationalState OBJECT-TYPE
+    SYNTAX      OperationalState
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+           "This object represents the Operational State of the Flow."
+    ::= { f3ConnectGuardFlowEntry 5 }
+
+f3ConnectGuardFlowEgressInterface OBJECT-TYPE
+    SYNTAX      VariablePointer
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the Connect Guard Flow egress interface."
+    ::= { f3ConnectGuardFlowEntry 6 }
+
+f3ConnectGuardFlowKeyExchangeProfile OBJECT-TYPE
+    SYNTAX      VariablePointer
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange profile to be used for the secure flow."
+    ::= { f3ConnectGuardFlowEntry 7 }
+
+f3ConnectGuardFlowKeyExchangeFrameTagControl OBJECT-TYPE
+    SYNTAX      KeyExchangeFrameTagControl
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame tag mode."
+    ::= { f3ConnectGuardFlowEntry 8 }
+
+f3ConnectGuardFlowKeyExchangeFrameOuterVlanEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object controls the key exchange frame Outer Vlan."
+    ::= { f3ConnectGuardFlowEntry 9 }
+
+f3ConnectGuardFlowKeyExchangeFrameOuterVlanId OBJECT-TYPE
+    SYNTAX      VlanId
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame outer Vlan ID"
+    ::= { f3ConnectGuardFlowEntry 10 }
+
+f3ConnectGuardFlowKeyExchangeFrameOuterVlanPriority OBJECT-TYPE
+    SYNTAX      VlanPriority
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame outer Vlan Priority."
+    ::= { f3ConnectGuardFlowEntry 11 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner1VlanEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object controls the key exchange frame Inner Vlan."
+    ::= { f3ConnectGuardFlowEntry 12 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner1VlanId OBJECT-TYPE
+    SYNTAX      VlanId
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame Inner Vlan ID"
+    ::= { f3ConnectGuardFlowEntry 13 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner1VlanPriority OBJECT-TYPE
+    SYNTAX      VlanPriority
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame Inner Vlan Priority."
+    ::= { f3ConnectGuardFlowEntry 14 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner2VlanEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object controls the key exchange frame Inner most Vlan."
+    ::= { f3ConnectGuardFlowEntry 15 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner2VlanId OBJECT-TYPE
+    SYNTAX      VlanId
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame Inner most Vlan ID"
+    ::= { f3ConnectGuardFlowEntry 16 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner2VlanPriority OBJECT-TYPE
+    SYNTAX      VlanPriority
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines the key exchange frame Inner most Vlan Priority."
+    ::= { f3ConnectGuardFlowEntry 17 }
+
+
+f3ConnectGuardFlowKeyExchangeInterval OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "This object defines the key exchange interval value, in one minute increment"
+    ::= { f3ConnectGuardFlowEntry 18 }
+
+f3ConnectGuardFlowTagsClear OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "This object defines the number of tags to by pass in encryption"
+    ::= { f3ConnectGuardFlowEntry 19 }
+
+f3ConnectGuardFlowStorageType OBJECT-TYPE
+    SYNTAX     StorageType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The type of storage configured for this entry."
+    ::= { f3ConnectGuardFlowEntry 20 }
+
+f3ConnectGuardFlowRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The status of this row.
+            An entry MUST NOT exist in the active state unless all
+            objects in the entry have an appropriate value, as described
+            in the description clause for each writable object.
+
+            The values of f3ConnectGuardFlowRowStatus supported are
+            createAndGo(4) and destroy(6).  All mandatory attributes
+            must be specified in a single SNMP SET request with
+            f3ConnectGuardFlowRowStatus value as createAndGo(4).
+            Upon successful row creation, this variable has a
+            value of active(1).
+
+            The f3ConnectGuardFlowRowStatus object may be modified if
+            the associated instance of this object is equal to active(1)."
+    ::= { f3ConnectGuardFlowEntry 21 }
+
+f3ConnectGuardFlowKeyXchgFailsCounts OBJECT-TYPE
+    SYNTAX     Unsigned32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "This object counts number of times key exchange protocol failed."
+    ::= { f3ConnectGuardFlowEntry 22 }
+
+f3ConnectGuardFlowAction OBJECT-TYPE
+    SYNTAX     ConnectGuardFlowActionType
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+            "This object describe operation on the Connect Guard flow."
+    ::= { f3ConnectGuardFlowEntry 23 }
+
+f3ConnectGuardFlowReplayProtectionEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object can be used to enable/disable replay proctection."
+    ::= { f3ConnectGuardFlowEntry 24 }
+
+f3ConnectGuardFlowReplayProtectionWindow OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines replay proctection window value."
+    ::= { f3ConnectGuardFlowEntry 25 }
+
+f3ConnectGuardFlowRemoteMacAddrEnabled OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object can be used to enable/disable remote MAC Address that used as the destination MAC address in the 
+            key exchange protocol packets."
+    ::= { f3ConnectGuardFlowEntry 26 }
+
+f3ConnectGuardFlowRemoteMacAddr OBJECT-TYPE
+    SYNTAX      MacAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object defines remote MAC Address value."
+    ::= { f3ConnectGuardFlowEntry 27 }
+
+
+f3ConnectGuardFlowAssociatedMep OBJECT-TYPE
+    SYNTAX      VariablePointer
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object speicify the mep object to use as trigger for key exchange failure"
+    ::= { f3ConnectGuardFlowEntry 28 }
+
+
+f3ConnectGuardFlowAlias OBJECT-TYPE
+    SYNTAX      DisplayString (SIZE(0..64))
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "This object speicify the connect guard flow's alias."
+    ::= { f3ConnectGuardFlowEntry 29 }
+
+f3ConnectGuardFlowKeyExchangeFrameOuterVlanEtherType  OBJECT-TYPE
+     SYNTAX      Unsigned32
+     MAX-ACCESS  read-create
+     STATUS      current
+     DESCRIPTION
+           "Outer vlan ether type used in key exchange."
+    ::= { f3ConnectGuardFlowEntry 30 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner1VlanEtherType  OBJECT-TYPE
+     SYNTAX      Unsigned32
+     MAX-ACCESS  read-create
+     STATUS      current
+     DESCRIPTION
+           "Inner1 vlan ether type used in key exchange."
+    ::= { f3ConnectGuardFlowEntry 31 }
+
+f3ConnectGuardFlowKeyExchangeFrameInner2VlanEtherType  OBJECT-TYPE
+     SYNTAX      Unsigned32
+     MAX-ACCESS  read-create
+     STATUS      current
+     DESCRIPTION
+           "Inner2 vlan ether type used in key exchange."
+    ::= { f3ConnectGuardFlowEntry 32 }
+
+f3ConnectGuardFlowKeyInjectFlowPoint  OBJECT-TYPE
+     SYNTAX      VariablePointer
+     MAX-ACCESS  read-create
+     STATUS      current
+     DESCRIPTION
+           "Pointer to a flowpoint used to up inject key exchange frames in case of ERP."
+    ::= { f3ConnectGuardFlowEntry 33 }
+
+--
+--  Key Exchange Profile Table
+--
+f3ConnectGuardKeyExchangeProfileTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardKeyExchangeProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A list of entries for the key exchange profile."
+    ::= { f3ConnectGuardConfigObjects 2 }
+
+f3ConnectGuardKeyExchangeProfileEntry  OBJECT-TYPE
+    SYNTAX      F3ConnectGuardKeyExchangeProfileEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3ConnectGuardKeyExchangeProfileTable."
+    INDEX { f3ConnectGuardKeyExchangeProfileIndex }
+    ::= { f3ConnectGuardKeyExchangeProfileTable 1 }
+
+F3ConnectGuardKeyExchangeProfileEntry ::= SEQUENCE {
+    f3ConnectGuardKeyExchangeProfileIndex                     Integer32,
+    f3ConnectGuardKeyExchangeProfileName                      DisplayString,
+    f3ConnectGuardKeyExchangeProfileUserId                    DisplayString,
+    f3ConnectGuardKeyExchangeProfileMode                      ConnectGuardKeyExMode,
+    f3ConnectGuardKeyExchangeProfileAuthPassword              DisplayString,
+    f3ConnectGuardKeyExchangeProfileDiffieHellmanKeyPairLen   DiffieHellmanKeyPairLength,
+    f3ConnectGuardKeyExchangeProfileStorageType               StorageType,
+    f3ConnectGuardKeyExchangeProfileRowStatus                 RowStatus  
+}
+
+f3ConnectGuardKeyExchangeProfileIndex OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+           "The index of the key exchange profile."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 1 }
+
+f3ConnectGuardKeyExchangeProfileName OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The name of this profile."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 2 }
+
+f3ConnectGuardKeyExchangeProfileUserId OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+           "The user name who created this profile. It is automatically set by the system."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 3 }
+
+f3ConnectGuardKeyExchangeProfileMode OBJECT-TYPE
+    SYNTAX      ConnectGuardKeyExMode
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The key exchange mode."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 4 }
+
+f3ConnectGuardKeyExchangeProfileAuthPassword OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The authentication password for this profile."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 5 }
+
+f3ConnectGuardKeyExchangeProfileDiffieHellmanKeyPairLen OBJECT-TYPE
+    SYNTAX      DiffieHellmanKeyPairLength
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+           "The Diffie-Hellman key pair length for this profile."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 6 }
+
+f3ConnectGuardKeyExchangeProfileStorageType OBJECT-TYPE
+    SYNTAX     StorageType
+    MAX-ACCESS read-create
+    STATUS     current
+    DESCRIPTION
+            "The type of storage configured for this entry."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 7 }
+
+f3ConnectGuardKeyExchangeProfileRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+            "The status of this row.
+            An entry MUST NOT exist in the active state unless all
+            objects in the entry have an appropriate value, as described
+            in the description clause for each writable object.
+
+            The values of f3ConnectGuardKeyExchangeProfileRowStatus supported are
+            createAndGo(4) and destroy(6).  All mandatory attributes
+            must be specified in a single SNMP SET request with
+            f3ConnectGuardKeyExchangeProfileRowStatus value as createAndGo(4).
+            Upon successful row creation, this variable has a
+            value of active(1).
+
+            The f3ConnectGuardKeyExchangeProfileRowStatus object may be modified if
+            the associated instance of this object is equal to active(1)."
+    ::= { f3ConnectGuardKeyExchangeProfileEntry 8 }
+
+--
+--  TX SC Table
+--
+f3ConnectGuardTxSCTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardTxSCEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A list of entries for the Connect Guard TX SC."
+    ::= { f3ConnectGuardConfigObjects 3 }
+
+f3ConnectGuardTxSCEntry  OBJECT-TYPE
+    SYNTAX      F3ConnectGuardTxSCEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3ConnectGuardTxSCTable."
+    INDEX { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardTxSCIndex }
+    ::= { f3ConnectGuardTxSCTable 1 }
+
+F3ConnectGuardTxSCEntry ::= SEQUENCE {
+    f3ConnectGuardTxSCIndex                               Integer32,
+    f3ConnectGuardTxSCI                                   SecySCI,
+    f3ConnectGuardTxScState                               ScSaState,
+    f3ConnectGuardCurrentTxSa                             Integer32,
+    f3ConnectGuardPreviousTxSa                            Integer32,
+    f3ConnectGuardTxScCreateTime                          DateAndTime,
+    f3ConnectGuardTxScStartTime                           DateAndTime,
+    f3ConnectGuardTxScStopTime                            DateAndTime
+}
+
+f3ConnectGuardTxSCIndex OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+           "The index of the Connect Guard TX SC entry."
+    ::= { f3ConnectGuardTxSCEntry 1 }
+
+f3ConnectGuardTxSCI OBJECT-TYPE
+    SYNTAX      SecySCI
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+           "The index of the Connect Guard TX SCI."
+    ::= { f3ConnectGuardTxSCEntry 2 }
+
+f3ConnectGuardTxScState OBJECT-TYPE
+    SYNTAX     ScSaState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "This object defines the Tx Sc State."
+    ::= { f3ConnectGuardTxSCEntry 3 }
+
+f3ConnectGuardCurrentTxSa OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "This object defines the AN number of current Tx SA.
+            -1 means no current Tx SA."
+    ::= { f3ConnectGuardTxSCEntry 4 }
+
+f3ConnectGuardPreviousTxSa OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "This object defines the AN number of previous Tx SA.
+            -1 means no previous Tx SA."
+    ::= { f3ConnectGuardTxSCEntry 5 }
+
+f3ConnectGuardTxScCreateTime OBJECT-TYPE
+    SYNTAX     DateAndTime
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "This object defines the system time when the SC was created."
+    ::= { f3ConnectGuardTxSCEntry 6 }
+
+f3ConnectGuardTxScStartTime OBJECT-TYPE
+    SYNTAX     DateAndTime
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The system time when this transmitting SC last started
+ 	           transmitting Connect Guard frames."
+    ::= { f3ConnectGuardTxSCEntry 7 }
+
+f3ConnectGuardTxScStopTime OBJECT-TYPE
+    SYNTAX     DateAndTime
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The system time when this transmitting SC last stopped
+ 	           transmitting Connect Guard frames."
+    ::= { f3ConnectGuardTxSCEntry 8}
+
+--
+--  RX SC Table
+--
+f3ConnectGuardRxSCTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardRxSCEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A list of entries for the Connect Guard RX SC."
+    ::= { f3ConnectGuardConfigObjects 4 }
+
+f3ConnectGuardRxSCEntry  OBJECT-TYPE
+    SYNTAX      F3ConnectGuardRxSCEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3ConnectGuardRxSCTable."
+    INDEX { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardRxSCIndex }
+    ::= { f3ConnectGuardRxSCTable 1 }
+
+F3ConnectGuardRxSCEntry ::= SEQUENCE {
+    f3ConnectGuardRxSCIndex             Integer32,
+    f3ConnectGuardRxSCI                 SecySCI,
+    f3ConnectGuardRxScState             ScSaState,
+    f3ConnectGuardCurrentRxSa           Integer32,
+    f3ConnectGuardRxScCreateTime        DateAndTime,
+    f3ConnectGuardRxScStartTime         DateAndTime,
+    f3ConnectGuardRxScStopTime          DateAndTime
+}
+
+f3ConnectGuardRxSCIndex OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+           "The RX SC number."
+    ::= { f3ConnectGuardRxSCEntry 1 }
+
+f3ConnectGuardRxSCI OBJECT-TYPE
+    SYNTAX      SecySCI
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+           "The SCI value, includes 8 bytes."
+    ::= { f3ConnectGuardRxSCEntry 2 }
+
+f3ConnectGuardRxScState OBJECT-TYPE
+    SYNTAX     ScSaState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The state of the receiving SC in the SecY.
+            inUse(1) : means any of SAs for this SC is in use.
+            notInUse(2) : means no SAs for this SC is in use."
+    ::= { f3ConnectGuardRxSCEntry 3}
+
+f3ConnectGuardCurrentRxSa OBJECT-TYPE
+    SYNTAX     Integer32
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The AN number of current Rx SA, -1 means no current Rx SA."
+    ::= { f3ConnectGuardRxSCEntry 4}
+
+f3ConnectGuardRxScCreateTime OBJECT-TYPE
+    SYNTAX     DateAndTime
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The system time when this receiving SC was created."
+    ::= { f3ConnectGuardRxSCEntry 5 }
+
+f3ConnectGuardRxScStartTime OBJECT-TYPE
+    SYNTAX     DateAndTime
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The system time when this receiving SC last started
+             receiving ConnectGuard frames."
+    ::= { f3ConnectGuardRxSCEntry 6 }
+
+f3ConnectGuardRxScStopTime OBJECT-TYPE
+    SYNTAX     DateAndTime
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+            "The system time when this receiving SC last stopped
+             receiving ConnectGuard frames."
+    ::= { f3ConnectGuardRxSCEntry 7}
+
+--
+-- Tx SA Management Table
+--
+
+f3ConnectGuardTxSATable    OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardTxSAEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table for providing information about the status of each
+         transmitting SA supported by the MAC security entity."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardConfigObjects 5 }
+
+f3ConnectGuardTxSAEntry    OBJECT-TYPE
+    SYNTAX      F3ConnectGuardTxSAEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "An entry containing transmitting SA management information
+         applicable to a particular SA."
+    INDEX   { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardTxSCIndex, f3ConnectGuardTxSAIndex } 
+    ::= { f3ConnectGuardTxSATable 1 }
+
+F3ConnectGuardTxSAEntry ::= SEQUENCE {
+    f3ConnectGuardTxSAIndex              Unsigned32,
+    f3ConnectGuardTxSAState              INTEGER,
+    f3ConnectGuardTxSANextPN             Unsigned32,
+    f3ConnectGuardTxSASAKUnchanged       TruthValue,
+    f3ConnectGuardTxSACreatedTime        DateAndTime,
+    f3ConnectGuardTxSAStartedTime        DateAndTime,
+    f3ConnectGuardTxSAStoppedTime        DateAndTime
+}
+
+f3ConnectGuardTxSAIndex    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The association number (AN) for identifying a transmitting
+         SA."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardTxSAEntry 1 }
+
+f3ConnectGuardTxSAState    OBJECT-TYPE
+    SYNTAX      ScSaState
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current status of the transmitting SA.
+         inUse(1) : means this SA is in use.
+         notInUse(2) : means this SA is not in use."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardTxSAEntry 2 }
+
+f3ConnectGuardTxSANextPN    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The next packet number (PN) that will be used in transmitting
+         ConnectGuard frames in the SA."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardTxSAEntry 3 }
+
+f3ConnectGuardTxSASAKUnchanged    OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "A reference to an SAK that is unchanged for the life
+         of the transmitting SA."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardTxSAEntry 4 }
+
+f3ConnectGuardTxSACreatedTime    OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The system time when this transmitting SA was created."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardTxSAEntry 5 }
+
+f3ConnectGuardTxSAStartedTime    OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The system time when this transmitting SA last started
+         transmitting ConnectGuard frames."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardTxSAEntry 6 }
+
+f3ConnectGuardTxSAStoppedTime    OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The system time when this transmitting SA last stopped
+         transmitting ConnectGuard frames."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardTxSAEntry 7 }
+
+--
+-- Rx SA Management Table
+--
+
+f3ConnectGuardRxSATable    OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardRxSAEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "A table for providing information about the status of each
+         transmitting SA supported by the MAC security entity."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardConfigObjects 6 }
+
+f3ConnectGuardRxSAEntry    OBJECT-TYPE
+    SYNTAX      F3ConnectGuardRxSAEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "An entry containing transmitting SA management information
+         applicable to a particular SA."
+    INDEX   { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardRxSCIndex, f3ConnectGuardRxSAIndex } 
+    ::= { f3ConnectGuardRxSATable 1 }
+
+F3ConnectGuardRxSAEntry ::= SEQUENCE {
+    f3ConnectGuardRxSAIndex              Unsigned32,
+    f3ConnectGuardRxSAState              INTEGER,
+    f3ConnectGuardRxSANextPN             Unsigned32,
+    f3ConnectGuardRxSASAKUnchanged       TruthValue,
+    f3ConnectGuardRxSACreatedTime        DateAndTime,
+    f3ConnectGuardRxSAStartedTime        DateAndTime,
+    f3ConnectGuardRxSAStoppedTime        DateAndTime
+}
+
+f3ConnectGuardRxSAIndex    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The association number (AN) for identifying a transmitting
+         SA."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardRxSAEntry 1 }
+
+f3ConnectGuardRxSAState    OBJECT-TYPE
+    SYNTAX      ScSaState
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The current status of the transmitting SA.
+         inUse(1) : means this SA is in use.
+         notInUse(2) : means this SA is not in use."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardRxSAEntry 2 }
+
+f3ConnectGuardRxSANextPN    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The next packet number (PN) that will be used in transmitting
+         ConnectGuard frames in the SA."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardRxSAEntry 3 }
+
+f3ConnectGuardRxSASAKUnchanged    OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "A reference to an SAK that is unchanged for the life
+         of the transmitting SA."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.21"
+    ::= { f3ConnectGuardRxSAEntry 4 }
+
+f3ConnectGuardRxSACreatedTime    OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The system time when this transmitting SA was created."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardRxSAEntry 5 }
+
+f3ConnectGuardRxSAStartedTime    OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The system time when this transmitting SA last started
+         transmitting ConnectGuard frames."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardRxSAEntry 6 }
+
+f3ConnectGuardRxSAStoppedTime    OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The system time when this transmitting SA last stopped
+         transmitting ConnectGuard frames."
+    REFERENCE
+        "IEEE 802.1AE Clause 10.7.22"
+    ::= { f3ConnectGuardRxSAEntry 7 }
+
+--
+-- flow extension Table
+--
+f3FlowExtConnectGuardTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3FlowExtConnectGuardEntry
+    MAX-ACCESS  not-accessible
+    STATUS      deprecated
+    DESCRIPTION
+            "A list of entries corresponding to Flow for configuration purposes.
+             This table has been deprecated. Attributes have been moved to 
+             cmFlowTable."
+    ::= { f3ConnectGuardConfigObjects 7 }
+
+f3FlowExtConnectGuardEntry OBJECT-TYPE
+    SYNTAX      F3FlowExtConnectGuardEntry
+    MAX-ACCESS  not-accessible
+    STATUS      deprecated
+    DESCRIPTION
+            "A conceptual row in the f3FlowExtConnectGuardTable."
+    AUGMENTS { cmFlowEntry }
+    ::= { f3FlowExtConnectGuardTable 1 }
+
+F3FlowExtConnectGuardEntry ::= SEQUENCE {
+    f3FlowRefConnectGuardFlowObject       VariablePointer,
+    f3FlowSecureBlockingEnabled           TruthValue,
+    f3FlowSecureState                     FlowSecureState
+}
+
+f3FlowRefConnectGuardFlowObject OBJECT-TYPE
+    SYNTAX     VariablePointer
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+          "This object specifies Mac Sec flow object OID."
+     ::= { f3FlowExtConnectGuardEntry 1 }
+
+f3FlowSecureBlockingEnabled OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+          "This object can be used to enable/disable secure block."
+     ::= { f3FlowExtConnectGuardEntry 2 }
+
+f3FlowSecureState OBJECT-TYPE
+    SYNTAX     FlowSecureState
+    MAX-ACCESS read-only
+    STATUS     current
+    DESCRIPTION
+          "This object specifies the secure state of this flow."
+     ::= { f3FlowExtConnectGuardEntry 3 }
+
+f3ConnectGuardConfigScalars    OBJECT IDENTIFIER ::= {f3ConnectGuardConfigObjects 8}
+f3ConnectGuardPasswordScalars  OBJECT IDENTIFIER ::= {f3ConnectGuardConfigObjects 9}
+
+f3ConnectGuardCryptoPassword OBJECT-TYPE
+    SYNTAX     DisplayString
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "This is the second level password for the crypto user. 
+        This password is required to modify ConnectGuard objects. 
+        Every set request that involves a ConnectGuard object should 
+        include this variable with correct password value to succeed."
+    ::= { f3ConnectGuardPasswordScalars 1 }
+
+f3ConnectGuardRestoreFactoryApproved OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "Crypto user can use this object to enable/disable restore factory defaults on the NID."
+    ::= { f3ConnectGuardConfigScalars 1 }
+
+f3ConnectGuardSoftwareVersionApproved OBJECT-TYPE
+    SYNTAX     DisplayString
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "This object describes the software version that crypto user approved for upgrade."
+    ::= { f3ConnectGuardConfigScalars 2 }
+
+f3ConnectGuardSoftwareInstallApproved OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "Crypto user can use this object to enable/disable sofware install on the NID."
+    ::= { f3ConnectGuardConfigScalars 3 }
+
+f3ConnectGuardRestoreDatabaseApproved OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "Crypto user can use this object to enable/disable restore database on the NID."
+    ::= { f3ConnectGuardConfigScalars 4 }
+
+f3ConnectGuardConfigFileLoadApproved OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "Crypto user can use this object to enable/disable config file operation on the NID."
+    ::= { f3ConnectGuardConfigScalars 5 }
+
+f3ConnectGuardCryptoPasswordControl OBJECT-TYPE
+    SYNTAX     TruthValue
+    MAX-ACCESS read-write
+    STATUS     current
+    DESCRIPTION
+        "A system level attribute to disable/enable crypto password request when changing ConnectGuard attributes."
+    ::= { f3ConnectGuardConfigScalars 6 }
+
+--
+-- PERFORMANCE 
+--
+
+--
+-- Mac Sec Flow Current Statistics Table
+--
+f3ConnectGuardFlowStatsTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardFlowStatsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A collection of Mac Sec Flow statistics.  
+             These reflect the current data."
+    ::= { f3ConnectGuardPerformanceObjects 1 }
+
+f3ConnectGuardFlowStatsEntry OBJECT-TYPE
+    SYNTAX      F3ConnectGuardFlowStatsEntry 
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3ConnectGuardFlowStatsTable.
+             Entries exist in this table for each Connect Guard Flow."
+    INDEX { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardFlowStatsIndex }
+    ::= { f3ConnectGuardFlowStatsTable 1 }
+
+F3ConnectGuardFlowStatsEntry ::= SEQUENCE {
+    f3ConnectGuardFlowStatsIndex                     Integer32,
+    f3ConnectGuardFlowStatsIntervalType              CmPmIntervalType,
+    f3ConnectGuardFlowStatsValid                     TruthValue,
+    f3ConnectGuardFlowStatsAction                    CmPmBinAction,
+    f3ConnectGuardFlowStatsTxUntaggedPkts            PerfCounter64,
+    f3ConnectGuardFlowStatsTxTooLongPkts             PerfCounter64,
+    f3ConnectGuardFlowStatsRxUntaggedPkts            PerfCounter64,
+    f3ConnectGuardFlowStatsRxNotagPkts               PerfCounter64,
+    f3ConnectGuardFlowStatsRxBadtagPkts              PerfCounter64,
+    f3ConnectGuardFlowStatsRxUnknownSCIPkts          PerfCounter64,
+    f3ConnectGuardFlowStatsRxNoSCIPkts               PerfCounter64,
+    f3ConnectGuardFlowStatsRxOverrunPkts             PerfCounter64
+}
+
+f3ConnectGuardFlowStatsIndex OBJECT-TYPE
+    SYNTAX      Integer32 (1..4)
+    MAX-ACCESS  not-accessible 
+    STATUS      current
+    DESCRIPTION
+            "An arbitrary integer index value used to uniquely identify
+            this Connect Guard Flow statistics entry. 
+            1 - 15min
+            2 - 1day
+            3 - rollover
+            4 - 5min"
+    ::= { f3ConnectGuardFlowStatsEntry 1 }
+
+f3ConnectGuardFlowStatsIntervalType OBJECT-TYPE
+    SYNTAX      CmPmIntervalType
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Indicates the type of collection, i.e. whether it is
+             15 Min, 1 Day or rollover."
+    ::= { f3ConnectGuardFlowStatsEntry 2 }
+
+f3ConnectGuardFlowStatsValid OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Indicates the validity of the bin."
+    ::= { f3ConnectGuardFlowStatsEntry 3 }
+
+f3ConnectGuardFlowStatsAction OBJECT-TYPE
+    SYNTAX      CmPmBinAction
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "Allows the operator to clear the bin."
+    ::= { f3ConnectGuardFlowStatsEntry 4 }
+
+f3ConnectGuardFlowStatsTxUntaggedPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of transmitted packets without the MAC	security tag (SecTAG)."
+     ::= { f3ConnectGuardFlowStatsEntry 5 }
+
+f3ConnectGuardFlowStatsTxTooLongPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of transmitted packets discarded because the packet
+ 	        length is greater than the ifMtu of the Common Port interface."
+     ::= { f3ConnectGuardFlowStatsEntry 6 }
+
+f3ConnectGuardFlowStatsRxUntaggedPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets without the MAC security tag(SecTAG)."
+     ::= { f3ConnectGuardFlowStatsEntry 7 }
+
+f3ConnectGuardFlowStatsRxNotagPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets discarded without the MAC security tag (SecTAG)."
+     ::= { f3ConnectGuardFlowStatsEntry 8 }
+
+f3ConnectGuardFlowStatsRxBadtagPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets discarded with an invalid
+ 	        SecTAG or a zero value PN or an invalid ICV."
+     ::= { f3ConnectGuardFlowStatsEntry 9 }
+
+f3ConnectGuardFlowStatsRxUnknownSCIPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets with unknown SCI."
+     ::= { f3ConnectGuardFlowStatsEntry 10 }
+
+f3ConnectGuardFlowStatsRxNoSCIPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets discarded with unknown SCI information."
+     ::= { f3ConnectGuardFlowStatsEntry 11 }
+
+f3ConnectGuardFlowStatsRxOverrunPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of packets discarded because the number of
+         received packets exceeded the cryptographic performance
+         capabilities."
+     ::= { f3ConnectGuardFlowStatsEntry 12 }
+
+--
+-- Mac Sec Flow History Statistics Table
+--
+f3ConnectGuardFlowHistoryTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardFlowHistoryEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A collection of Connect Guard Flow history statistics.  
+             These reflect the history data."
+    ::= { f3ConnectGuardPerformanceObjects 2 }
+
+f3ConnectGuardFlowHistoryEntry OBJECT-TYPE
+    SYNTAX      F3ConnectGuardFlowHistoryEntry 
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3ConnectGuardFlowHistoryTable.
+             Entries exist in this table for each Connect Guard Flow."
+    INDEX { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardFlowStatsIndex, f3ConnectGuardFlowHistoryIndex }
+    ::= { f3ConnectGuardFlowHistoryTable 1 }
+
+F3ConnectGuardFlowHistoryEntry ::= SEQUENCE {
+    f3ConnectGuardFlowHistoryIndex                     Integer32,
+    f3ConnectGuardFlowHistoryTime                      DateAndTime,
+    f3ConnectGuardFlowHistoryValid                     TruthValue,
+    f3ConnectGuardFlowHistoryAction                    CmPmBinAction,
+    f3ConnectGuardFlowHistoryTxUntaggedPkts            PerfCounter64,
+    f3ConnectGuardFlowHistoryTxTooLongPkts             PerfCounter64,
+    f3ConnectGuardFlowHistoryRxUntaggedPkts            PerfCounter64,
+    f3ConnectGuardFlowHistoryRxNotagPkts               PerfCounter64,
+    f3ConnectGuardFlowHistoryRxBadtagPkts              PerfCounter64,
+    f3ConnectGuardFlowHistoryRxUnknownSCIPkts          PerfCounter64,
+    f3ConnectGuardFlowHistoryRxNoSCIPkts               PerfCounter64,
+    f3ConnectGuardFlowHistoryRxOverrunPkts             PerfCounter64
+}
+
+f3ConnectGuardFlowHistoryIndex OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  not-accessible 
+    STATUS      current
+    DESCRIPTION
+            "An arbitrary integer index value used to uniquely identify
+            this Connect Guard Flow statistics entry."
+    ::= { f3ConnectGuardFlowHistoryEntry 1 }
+
+f3ConnectGuardFlowHistoryTime OBJECT-TYPE
+    SYNTAX      DateAndTime
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Indicates the time of history bin creation."
+    ::= { f3ConnectGuardFlowHistoryEntry 2 }
+
+f3ConnectGuardFlowHistoryValid OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+            "Indicates the validity of the bin."
+    ::= { f3ConnectGuardFlowHistoryEntry 3 }
+
+f3ConnectGuardFlowHistoryAction OBJECT-TYPE
+    SYNTAX      CmPmBinAction
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+            "Allows the operator to clear the bin."
+    ::= { f3ConnectGuardFlowHistoryEntry 4 }
+
+f3ConnectGuardFlowHistoryTxUntaggedPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of transmitted packets without the MAC	security tag (SecTAG)."
+     ::= { f3ConnectGuardFlowHistoryEntry 5 }
+
+f3ConnectGuardFlowHistoryTxTooLongPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of transmitted packets discarded because the packet
+ 	        length is greater than the ifMtu of the Common Port interface."
+     ::= { f3ConnectGuardFlowHistoryEntry 6 }
+
+f3ConnectGuardFlowHistoryRxUntaggedPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets without the MAC security tag(SecTAG)."
+     ::= { f3ConnectGuardFlowHistoryEntry 7 }
+
+f3ConnectGuardFlowHistoryRxNotagPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets discarded without the MAC security tag (SecTAG)."
+     ::= { f3ConnectGuardFlowHistoryEntry 8 }
+
+f3ConnectGuardFlowHistoryRxBadtagPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets discarded with an invalid
+ 	        SecTAG or a zero value PN or an invalid ICV."
+     ::= { f3ConnectGuardFlowHistoryEntry 9 }
+
+f3ConnectGuardFlowHistoryRxUnknownSCIPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets with unknown SCI."
+     ::= { f3ConnectGuardFlowHistoryEntry 10 }
+
+f3ConnectGuardFlowHistoryRxNoSCIPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of received packets discarded with unknown SCI information."
+     ::= { f3ConnectGuardFlowHistoryEntry 11 }
+
+f3ConnectGuardFlowHistoryRxOverrunPkts OBJECT-TYPE
+     SYNTAX     PerfCounter64
+     MAX-ACCESS read-only
+     STATUS     current
+     DESCRIPTION
+         "The number of packets discarded because the number of
+         received packets exceeded the cryptographic performance
+         capabilities."
+     ::= { f3ConnectGuardFlowHistoryEntry 12 }
+
+--
+-- Connect Guard Flow Threshold Table
+--
+f3ConnectGuardFlowThresholdTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF F3ConnectGuardFlowThresholdEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A table of entries that allow manageability of Connect Guard Flow
+             Thresholds."
+    ::= { f3ConnectGuardPerformanceObjects 3 }
+
+f3ConnectGuardFlowThresholdEntry OBJECT-TYPE
+    SYNTAX      F3ConnectGuardFlowThresholdEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+            "A conceptual row in the f3PtpAccPortFlowPointThresholdTable."
+    INDEX { neIndex, f3ConnectGuardFlowIndex, f3ConnectGuardFlowStatsIndex, 
+            f3ConnectGuardFlowThresholdIndex }
+    ::= { f3ConnectGuardFlowThresholdTable 1 }
+
+F3ConnectGuardFlowThresholdEntry ::= SEQUENCE {
+    f3ConnectGuardFlowThresholdIndex       Integer32,
+    f3ConnectGuardFlowThresholdInt

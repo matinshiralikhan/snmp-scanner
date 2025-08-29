@@ -1,0 +1,290 @@
+-- ==================================================================
+-- Copyright (C) 2005 by HUAWEI-3COM TECHNOLOGIES.  All rights reserved.
+--
+-- Description:  HUAWEI-3COM ACFP MIB
+-- Reference:
+-- Version: V1.2
+-- History:
+--   V1.0 2006-07-04 Created by Wang Haidong
+--   V1.1 2007-03-23 Modified by Hao Chunbo
+--        Delete the default value of h3cAcfpPolicyAdminStatus.
+--   V1.2 2007-07-03 Modified by Hao Chunbo
+--        Add a new trap node for h3cAcfpPolicyLifetime.
+--   V1.3 2007-11-07 Modified by Li Yugang
+--        Modify the value of h3cAcfpServerCurContextType.
+--        Destroy the node of h3cAcfpRuleEstablish.
+--        Add a new node for H3cAcfpPolicyDestIfFailAction.
+--        Add a new node for H3cAcfpPolicyPriority.
+--        Add a new node for h3cAcfpRuleTCPFlag.
+--   V1.4 2007-12-19 Modified by Li Yugang
+--        Modify the description of h3cAcfpPolicyRowStatus.
+--        Modify the description of h3cAcfpRuleRowStatus.
+--        Modify the status of h3cAcfpRuleEstablish.
+--        Modify the value of h3cAcfpRuleTCPFlag.
+-- ==================================================================
+H3C-ACFP-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    IpAddress, Integer32, OBJECT-TYPE, MODULE-IDENTITY, NOTIFICATION-TYPE
+        FROM SNMPv2-SMI
+    RowStatus, TruthValue, MacAddress, DisplayString
+        FROM SNMPv2-TC
+    h3cCommon
+        FROM HUAWEI-3COM-OID-MIB;
+
+--
+-- Node definitions
+--
+
+h3cAcfp MODULE-IDENTITY
+    LAST-UPDATED "200607041936Z"
+    ORGANIZATION
+        "Huawei 3Com Technologies Co., Ltd."
+    CONTACT-INFO
+        "Platform Team Huawei 3Com Technologies Co., Ltd.
+        Hai-Dian District Beijing P.R. China
+        Http://www.huawei-3com.com
+        Zip:100085"
+    DESCRIPTION
+        "This MIB module defines a set of basic objects for
+        configuring switches and routers to enable ACFP."
+    REVISION    "200607041936Z"
+    DESCRIPTION
+        "Initial version"
+    ::= { h3cCommon 74 }
+
+h3cAcfpObjects OBJECT IDENTIFIER  ::= { h3cAcfp 1 }
+
+h3cAcfpOAP  OBJECT IDENTIFIER ::= { h3cAcfpObjects 1 }
+
+--  ACFP server information
+--      ACFP server should create this object and
+--      advertise its capability
+
+h3cAcfpServer OBJECT IDENTIFIER ::= { h3cAcfpOAP 1 }
+
+h3cAcfpServerInfo OBJECT-TYPE
+    SYNTAX      BITS
+        {
+            ipserver(0),
+            redirect(1),
+            mirror(2),
+            passThrough(3)
+        }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "When retrieved, this object returns a set of bits
+        indicating the capabilities (or configuration) of the
+        switch or router.  The set bit is indication that a
+        router or switch can support the action for
+        security rule."
+    ::= { h3cAcfpServer 1 }
+
+h3cAcfpServerMaxLifetime OBJECT-TYPE
+    SYNTAX      Integer32(0..2147483647)
+    UNITS       "seconds"
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "When retrieved, this object returns the maximum
+        lifetime in seconds, that this router or switch allows
+        policy rules to have."
+    ::= { h3cAcfpServer 2 }
+
+h3cAcfpServerPersistentRules OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "When retrieved, this object returns true(1) if the
+        ACFP MIB implementation can store policy rules
+        persistently.  Otherwise, it returns false(2)."
+    ::= { h3cAcfpServer 3 }
+
+h3cAcfpServerCurContextType OBJECT-TYPE
+    SYNTAX      INTEGER
+        {
+            no-context(1),
+            context-VLANID(2),
+            context-HG(3),
+            context-FlowID(4),
+            context-HGPlus(5)
+        }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "In some circumstances, it's necessary that packets go to
+        ACFP client with context from ACFP server.  However, the context
+        perhaps is different.  h3cAcfpServerCurContextType is
+        used to distinguish this difference, ACFP client may
+        process distinctively."
+    ::= { h3cAcfpServer 4 }
+
+-- ACFP client Information.
+--     This object is used for network management purpose.
+
+h3cAcfpClientInfo OBJECT IDENTIFIER ::= { h3cAcfpOAP 2 }
+
+h3cAcfpClientInfoTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF H3cAcfpClientInfoEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains the basic information about ACFP client."
+    ::= { h3cAcfpClientInfo 1 }
+
+h3cAcfpClientInfoEntry OBJECT-TYPE
+    SYNTAX      H3cAcfpClientInfoEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This list contains the basic information about ACFP client."
+    INDEX
+        {
+            h3cAcfpClientID
+        }
+    ::= { h3cAcfpClientInfoTable 1 }
+
+H3cAcfpClientInfoEntry ::= SEQUENCE
+    {
+        h3cAcfpClientID             Integer32,
+        h3cAcfpClientDescription    DisplayString,
+        h3cAcfpClientHwVersion      DisplayString,
+        h3cAcfpClientOSVersion      DisplayString,
+        h3cAcfpClientAppVersion     DisplayString,
+        h3cAcfpClientIP             IpAddress,
+        h3cAcfpClientMode           BITS,
+        h3cAcfpClientRowStatus      RowStatus
+    }
+
+h3cAcfpClientID OBJECT-TYPE
+    SYNTAX      Integer32(1..2147483647)
+    MAX-ACCESS  accessible-for-notify
+    STATUS      current
+    DESCRIPTION
+        "The identifier of ACFP client."
+    ::= { h3cAcfpClientInfoEntry 1 }
+
+h3cAcfpClientDescription OBJECT-TYPE
+    SYNTAX      DisplayString(SIZE(0..64))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Description of the application that is running on ACFP
+        client, eg. IPS, VCX."
+    ::= { h3cAcfpClientInfoEntry 2 }
+
+h3cAcfpClientHwVersion OBJECT-TYPE
+    SYNTAX      DisplayString(SIZE(0..64))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The hardware revision of ACFP client."
+    ::= { h3cAcfpClientInfoEntry 3 }
+
+h3cAcfpClientOSVersion OBJECT-TYPE
+    SYNTAX      DisplayString(SIZE(0..64))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The operating system version running ACFP client."
+    ::= { h3cAcfpClientInfoEntry 4 }
+
+h3cAcfpClientAppVersion OBJECT-TYPE
+    SYNTAX      DisplayString(SIZE(0..64))
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The application version running on ACFP client"
+    ::= { h3cAcfpClientInfoEntry 5 }
+
+h3cAcfpClientIP OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "IP address of ACFP client."
+    ::= { h3cAcfpClientInfoEntry 6 }
+
+h3cAcfpClientMode OBJECT-TYPE
+    SYNTAX      BITS
+        {
+            ipserver(0),
+            redirect(1),
+            mirror(2),
+            passThrough(3)
+        }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "ACFP client informs Router or switch which mode it is operating.
+        Router or switch checks h3cAcfpServerInfo to see whether it is
+        capable of fulfilling this function.  If not, router or switch
+        generates a trap informing ACFP client such OAP mode is not
+        supported."
+    DEFVAL { 0 }
+    ::= { h3cAcfpClientInfoEntry 7 }
+
+h3cAcfpClientRowStatus OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "RowStatus, supports three states: createAndGo, active, destroy.
+        Creation Operation Restriction:
+        Node h3cAcfpClientMode must be bound while creating a row. It is
+        optional for other nodes.
+        ACFP module must be enabled for the server while creating a row.
+        The number of rows created must not exceed upper limit.
+
+        Modification Operation Restriction:
+        Nodes that do not support modification: h3cAcfpClientMode.
+        Nodes that support modification: h3cAcfpClientDescription,
+        h3cAcfpClientHwVersion, h3cAcfpClientOSVersion,
+        h3cAcfpClientAppVersion and h3cAcfpClientIP. 
+        If the row to be modified does not exist, error returns directly.
+
+        Deletion Operation Restriction:
+        If the row to be deleted does not exist, success returns directly.
+        "
+    ::= { h3cAcfpClientInfoEntry 8 }
+
+-- Policy Information applied to Router or switch
+
+h3cAcfpPolicy OBJECT IDENTIFIER ::= { h3cAcfpOAP 3 }
+
+h3cAcfpPolicyTable OBJECT-TYPE
+    SYNTAX      SEQUENCE OF H3cAcfpPolicyEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table lists all current policies for ACFP
+        client(s).  Entries in this table are created or removed
+        implicitly when entries in the h3cAcfpRuleTable are
+        created or removed, respectively.  A policy entry in this
+        table only exists as long as there is rule of this policy
+        in the h3cAcfpRuleTable.  The table serves for listing the
+        existing policies and their remaining lifetimes and for
+        changing lifetimes of policies and implicitly of all policy
+        members and all their member policy rules can be
+        deleted by setting h3cAcfpPolicyLifetime to 0."
+    ::= { h3cAcfpPolicy 1 }
+
+h3cAcfpPolicyEntry OBJECT-TYPE
+    SYNTAX      H3cAcfpPolicyEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The list contains basic information of ACFP Policy."
+    INDEX
+        {
+            h3cAcfpClientID,
+            h3cAcfpPolicyIndex
+        }
+    ::= { h3cAcfpPolicyTable 1 }
+
+H3cAcfpPolicyEntry ::= SEQUENCE
+    {
+        h3cAcfpPolicyIndex              Integer32,
+        h3cAcfpPolicyInI

@@ -1,0 +1,926 @@
+
+-- *****************************************************************************
+-- Juniper-IP-MIB
+--
+-- Juniper Networks Enterprise MIB
+--   Extensions for IP Protocol Management
+--
+-- Copyright (c) 1998, 1999 Redstone Communications, Inc.
+-- Copyright (c) 1999, 2002 Unisphere Networks, Inc.
+-- Copyright (c) 2002-2008 Juniper Networks, Inc.
+--   All Rights Reserved.
+-- *****************************************************************************
+
+Juniper-IP-MIB  DEFINITIONS ::= BEGIN
+
+IMPORTS
+    MODULE-IDENTITY, OBJECT-TYPE, Integer32, NOTIFICATION-TYPE, Unsigned32, IpAddress, Counter64,
+    Gauge32
+        FROM SNMPv2-SMI
+    TruthValue, RowStatus
+        FROM SNMPv2-TC
+    NOTIFICATION-GROUP, MODULE-COMPLIANCE, OBJECT-GROUP
+        FROM SNMPv2-CONF
+    InterfaceIndex, InterfaceIndexOrZero, ifIndex
+        FROM IF-MIB
+    ipCidrRouteEntry
+        FROM IP-FORWARD-MIB
+    ipCidrRouteNumber
+        FROM IP-FORWARD-MIB
+    juniMibs
+        FROM Juniper-MIBs
+    JuniEnable, JuniIpAddrLessIf, JuniNextIfIndex
+        FROM Juniper-TC;
+
+
+juniIpMIB  MODULE-IDENTITY
+    LAST-UPDATED "200701172302Z"  -- 17-Jan-07 06:02 PM EST
+    ORGANIZATION "Juniper Networks, Inc."
+    CONTACT-INFO
+        "       Juniper Networks, Inc.
+        Postal: 10 Technology Park Drive
+                Westford, MA  01886-3146
+                USA
+        Tel:    +1 978 589 5800
+        E-mail: mib@Juniper.net"
+    DESCRIPTION
+        "The IP Protocol MIB for the Juniper Networks enterprise."
+    -- Revision History                                     
+    REVISION    "200701172302Z"  -- 17-Jan-07 06:02 PM EST  - JUNOSe 7.3.2
+    DESCRIPTION
+        "Added warm-restart replay initial sequence preference for an IP
+        interface by adding juniIpIfInitSeqPrefOper and juniIpIfInitSeqPrefAdmin."
+    REVISION    "200503301349Z"  -- 30-Mar-05 01:49 PM IST  - JUNOSe 7.0
+    DESCRIPTION
+         "Added IP Route Summary support for Unicast and Multicast Routes."
+    REVISION    "200504292037Z"  -- 29-Apr-05 04:37 PM EDT  - JUNOSe 7.0
+    DESCRIPTION
+         "Added RLI-1925 Source Address Validation Failure Traps support."
+    REVISION    "200409201349Z"  -- 20-Sep-04 09:49 AM EDT  - JUNOSe 6.1
+    DESCRIPTION
+         "Added RLI-1684 Route Table Maximum Route support."
+    REVISION    "200409101526Z"  -- 04-Sep-10 10:26 AM EST  - JUNOSe 6.0
+    DESCRIPTION
+	"Obsoleted the following objects:
+	   juniIpVpnIdOui
+	   juniIpVpnIdIndex"
+    REVISION    "200311031526Z"  -- 03-Nov-03 10:26 AM EST  - JUNOSe 5.2
+    DESCRIPTION
+        "Added support to juniIpIfEntry for TCP MSS configuration."
+    REVISION    "200306251948Z"  -- 25-Jun-03 03:48 PM EDT  - JUNOSe 5.1
+    DESCRIPTION
+        "Added IP interface summary statistics support - juniIpIfSummary.
+         Added support for Interface Mirroring by adding juniIpIfAnalyzerMode.
+         Added support to juniIpIfEntry for IP interface auto configure."
+    REVISION    "200302111905Z"  -- 11-Feb-03 02:05 PM EST  - JUNOSe 5.0
+    DESCRIPTION
+        "Replaced Unisphere names with Juniper names.
+         In juniIpInterfaceGroup, added juniIpIfRouterIndex
+         In juniIpIfTable, to support unnumbered interfaces referencing numbered
+         interfaces in addition to loopback interfaces, the following objects
+         were deprecated:
+            juniIpIfLoopback
+            juniIpIfLoopbackUid
+         and the following objects were added:
+            juniIpIfInheritNum
+            juniIpIfInheritNumUid
+         In juniIpAddrTable, to support unnumbered interfaces referencing
+         numbered interfaces in addition to loopback interfaces, the following
+         object was deprecated:
+            juniIpAdEntUnnumLoopbackIfIndex
+         and the following object was added:
+            juniIpAdEntUnnumInheritNumIfIndex
+         Added new types to juniIpIfType."
+    REVISION    "200210231853Z"  -- 23-Oct-02 02:53 PM EDT  - JUNOSe 4.1
+    DESCRIPTION
+        "Added the following scalar objects:
+            juniIpBgpCommunityNewFormat
+            juniIpBgpAsConfedSetNewFormat
+         Obsoleted the following objects:
+            juniIpArpTimeout
+            juniIpRouteLimit "
+    REVISION    "200204032206Z"  -- 03-Apr-02 05:06 PM EST  - JUNOSe 4.0
+    DESCRIPTION
+        "Obsoleted the following objects with the introduction of QoS:
+            juniIpIfStatsInForwardedPackets
+            juniIpIfStatsInForwardedOctets
+            juniIpIfStatsOutRequestedPackets
+            juniIpIfStatsOutRequesteOctets
+            juniIpIfStatsGreenOutSchedDropPackets
+            juniIpIfStatsYellowOutSchedDropPackets
+            juniIpIfStatsRedOutSchedDropOctets
+            juniIpIfStatsGreenOutSchedDropOctets
+            juniIpIfStatsYellowOutSchedDropOctets
+            juniIpIfStatsRedOutSchedDropOctet "
+    REVISION    "200107051400Z"  -- 05-Jul-01 10:00 AM EDT  - JUNOSe 3.2
+    DESCRIPTION
+        "Added the juniIpIfAssocTable."
+    REVISION    "200106181911Z"  -- 18-Jun-01 03:11 PM EDT  - JUNOSe 3.0
+    DESCRIPTION
+        "o In juniIpIfTable, added the following:
+            juniIpIfSAValidation
+            juniIpIfCreationType
+            juniIpIfProfileId
+            juniIpIfAlwaysUp
+            juniIpIfLoopback
+            juniIpIfLoopbackUid
+            juniIpIfDebounceTime
+            juniIpIfForwarding
+            juniIpIfForceFragmentation
+            juniIpIfSharesLowerUid
+            juniIpIfFilterOptions
+            juniIpIfName
+            juniIpIfArpTimeout
+            juniIpIfAdminSpeed
+            juniIpIfMultipathMode
+            juniIpIfSharedNhAddr
+            juniIpIfSharedNhRouterId
+            juniIpIfPrimaryIpAddress
+            juniIpIfPrimaryIpMask
+            juniIpIfOperDebounceTime
+         o In juniIpAddrTable, added juniIpAdEntIsSecondary
+         o In juniIpAddrTable, deprecated juniIpAdEntIgmpEnable
+         o Added following scalars:
+            juniIpDebounceTime
+            juniIpRouterId
+            juniIpSourceRoutingAdminStatus
+            juniIpVpnIdOui
+            juniIpVpnIdIndex
+         o In juniIpIfStatsTable, added:
+            juniIpIfStatsGreenOutSchedDropPackets
+            juniIpIfStatsYellowOutSchedDropPackets
+            juniIpIfStatsRedOutSchedDropPackets
+            juniIpIfStatsGreenOutSchedDropOctets
+            juniIpIfStatsYellowOutSchedDropOctets
+            juniIpIfStatsRedOutSchedDropOctets
+         o Changed the type of juniIpRouteStaticNextHop to JuniIpAddrLessIf to
+           support setting static routes next hop values to unnumbered IP
+           interfaces.  This type is a Juniper TC, which can transparently
+           support the original IpAddress type, so existing clients are not
+           negatively affected by this change."
+    REVISION    "200007310000Z"  -- 31-Jul-00               - JUNOSe 2.2
+    DESCRIPTION
+        "o Added extended IP interface statistics."
+    REVISION      "9911090000Z"  --  9-Nov-99               - JUNOSe 1.3
+    DESCRIPTION
+        "o In juniIpIfTable, added null(5) enumeration value for juniIpIfType.
+         o Added juniIpIfTypeId object."
+    REVISION      "9909160000Z"  -- 16-Sep-99               - JUNOSe 1.1
+    DESCRIPTION
+        "o In juniIpAddrTable, added juniIpAdEntUnnumLoopbackIfIndex,
+           juniIpAdEntIrdpEnable, juniIpAdEntAccessRouteEnable,
+           juniIpAdEntAccessRouteHost.
+         o In juniIpRouteStaticTable, changed Tos to Preference, and added Tag.
+         o Added juniIpCidrRouteTable (proprietary extensions to standard
+           ipCidrRouteTable)."
+    REVISION      "9811190000Z"  -- 19-Nov-98               - JUNOSe 1.0
+    DESCRIPTION
+        "Initial version of this MIB module."
+    ::= { juniMibs 12 }
+   
+ 
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- Managed objects
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniIpObjects     OBJECT IDENTIFIER ::= { juniIpMIB 1 }
+
+juniIpInterface   OBJECT IDENTIFIER ::= { juniIpObjects 1 }
+juniIpAddress     OBJECT IDENTIFIER ::= { juniIpObjects 2 }
+juniIpRoute       OBJECT IDENTIFIER ::= { juniIpObjects 3 }
+juniIpGlobals     OBJECT IDENTIFIER ::= { juniIpObjects 4 }
+juniIpIfSummary   OBJECT IDENTIFIER ::= { juniIpObjects 5 }
+juniIpRouteSummary   OBJECT IDENTIFIER ::= { juniIpObjects 6 }
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- IP Global attributes
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniIpDebounceTime  OBJECT-TYPE
+    SYNTAX      Integer32 (0..60000)
+    UNITS       "milliseconds"
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The time in milliseconds that an event has to be in the same state
+        before being reported."
+    DEFVAL    { 0 }
+    ::= { juniIpGlobals 1 }
+
+juniIpRouterId  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The router-id that this IP router will use to identify itself."
+    ::= { juniIpGlobals 2 }
+
+juniIpSourceRoutingAdminStatus  OBJECT-TYPE
+    SYNTAX      JuniEnable
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The administrative setting for source routing."
+    ::= { juniIpGlobals 3 }
+
+juniIpVpnIdOui  OBJECT-TYPE
+    SYNTAX      Integer32 (0..16777215)
+    MAX-ACCESS  read-write
+    STATUS      obsolete
+    DESCRIPTION
+        "The OUI portion of the VPN identifier.  This object must be set
+        coincident with the index portion of the VpnId (juniIpVpnIdIndex),
+        otherwise the set will fail."
+    ::= { juniIpGlobals 4 }
+
+juniIpVpnIdIndex  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-write
+    STATUS      obsolete
+    DESCRIPTION
+        "The index portion of the VPN identifier.  This object must be set
+         coincident with the OUI portion of the VpnId (juniIpVpnOui), otherwise
+         the set will fail."
+    ::= { juniIpGlobals 5 }
+
+juniIpBgpCommunityNewFormat  OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The BGP community format to be used.  Set to true to use the community
+        number, as number format."
+    DEFVAL    { false }
+    ::= { juniIpGlobals 6 }
+
+juniIpBgpAsConfedSetNewFormat  OBJECT-TYPE
+    SYNTAX      TruthValue
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+        "The BGP as confederation set format to be used.  Set to true to display
+        the confederation set as a comma separated list, enclosed in squared
+        braces."
+    DEFVAL    { false }
+    ::= { juniIpGlobals 7 }
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- IP Interface Summary Statistics Attributes
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniIpIfSummaryTotalIntf  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of IP interfaces."
+    ::= { juniIpIfSummary 1 }
+
+juniIpIfSummaryTotalIntfUp  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of IP interfaces in operational state UP."
+    ::= { juniIpIfSummary 2 }
+
+juniIpIfSummaryTotalIntfDown  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of IP interfaces in operational state DOWN."
+    ::= { juniIpIfSummary 3 }
+
+juniIpIfSummaryTotalIntfProtUp  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of IP interfaces in protocol state UP."
+    ::= { juniIpIfSummary 4 }
+
+juniIpIfSummaryTotalIntfProtDown  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of IP interfaces in protocol state DOWN."
+    ::= { juniIpIfSummary 5 }
+
+juniIpIfSummaryTotalIntfProtNotPresent  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of IP interfaces in protocol state NOT PRESENT."
+    ::= { juniIpIfSummary 6 }
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- IP Route Summary Statistics Attributes
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+juniIpRouteUnicastSummary   OBJECT IDENTIFIER ::= { juniIpRouteSummary 1 }
+juniIpRouteMulticastSummary   OBJECT IDENTIFIER ::= { juniIpRouteSummary 2 }
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- IP Route Unicast Summary Statistics Attributes
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+juniIpRouteSummaryUnicastTotalRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP routes."
+    ::= { juniIpRouteUnicastSummary 1 }
+
+juniIpRouteSummaryUnicastTotalBytes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of bytes in unicast route entries."
+    ::= { juniIpRouteUnicastSummary  2 }
+
+juniIpRouteSummaryUnicastIsisRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP ISIS routes."
+    ::= { juniIpRouteUnicastSummary  3 }
+
+juniIpRouteSummaryUnicastIsisLevel1Routes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Level 1 ISIS routes."
+    ::= { juniIpRouteUnicastSummary  4 }                       
+    
+
+juniIpRouteSummaryUnicastIsisLevel2Routes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Level 2 ISIS routes."
+    ::= { juniIpRouteUnicastSummary  5 }
+
+
+juniIpRouteSummaryUnicastRipRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP RIP routes."
+    ::= { juniIpRouteUnicastSummary  6 }
+
+juniIpRouteSummaryUnicastStaticRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION                   
+        "The total number of Unicast IP Static routes."
+    ::= { juniIpRouteUnicastSummary  7 }
+
+
+juniIpRouteSummaryUnicastConnectedRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Connected routes."
+    ::= { juniIpRouteUnicastSummary  8 }     
+    
+juniIpRouteSummaryUnicastBgpRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP BGP routes."
+    ::= { juniIpRouteUnicastSummary  9 }
+
+juniIpRouteSummaryUnicastOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP OSPF routes."
+    ::= { juniIpRouteUnicastSummary  10 }
+
+juniIpRouteSummaryUnicastIntraAreaOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Intra Area OSPF routes."
+    ::= { juniIpRouteUnicastSummary  11 }
+                                 
+
+juniIpRouteSummaryUnicastInterAreaOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Inter Area OSPF routes."
+    ::= { juniIpRouteUnicastSummary  12 }
+    
+juniIpRouteSummaryUnicastExternalOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP External OSPF routes."
+    ::= { juniIpRouteUnicastSummary  13 }
+    
+                                         
+juniIpRouteSummaryUnicastOtherInternalRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Other Internal routes."
+    ::= { juniIpRouteUnicastSummary  14}
+
+juniIpRouteSummaryUnicastAccessRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Access routes."
+    ::= { juniIpRouteUnicastSummary  15 }    
+    
+juniIpRouteSummaryUnicastIntCreatedAccessHostRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Internally Created Access Host routes."
+    ::= { juniIpRouteUnicastSummary  16 }
+                                          
+juniIpRouteSummaryUnicastIntDialoutRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Unicast IP Internally Created Dialout routes."
+    ::= { juniIpRouteUnicastSummary  17 }
+       
+juniIpRouteSummaryUnicastRouteMemoryActive  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Unicast IP Route Memory Storage."
+    ::= { juniIpRouteUnicastSummary  18 }
+                                          
+juniIpRouteSummaryUnicastLastRouteAddedOrDeletedIP  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+ 		"IP address for last Unicast route added or deleted."
+    ::= { juniIpRouteUnicastSummary  19 }
+
+juniIpRouteSummaryUnicastLastRouteAddedOrDeletedMask  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Subnet mask for last Unicast route added or deleted."
+    ::= { juniIpRouteUnicastSummary  20 }
+
+juniIpRouteSummaryUnicastLastRouteAddedOrDeletedClient  OBJECT-TYPE
+    SYNTAX      INTEGER { 
+    				inValid(0),
+                    isis(1),
+                    rip(2),
+	        		ospf(3),
+	        		static(4),
+	        		local(5),
+	        		bgp(6),
+	        		mbgp(7),
+	        		staticLow(8),
+                    ospfInternal(9),
+                    ospfExternal(10),
+                    dvmrp(11),
+                    dvmrpAggregate(12),
+                    hidden(13),
+                    access(14),
+                    accessInternal(15),
+                    dialOut(16),
+                    default(17) }
+
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Client for last Unicast route added or deleted."
+    ::= { juniIpRouteUnicastSummary  21 }
+
+juniIpRouteSummaryUnicastLastRouteAddedOrDeletedDate  OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE(0..30))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Date for last Unicast route added or deleted."
+    ::= { juniIpRouteUnicastSummary  22 }
+    
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- IP Route Multicast Summary Statistics Attributes
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+juniIpRouteSummaryMulticastTotalRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP routes."
+    ::= { juniIpRouteMulticastSummary   1 }
+
+juniIpRouteSummaryMulticastTotalBytes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Total number of bytes in multicast route entries."
+	::= { juniIpRouteMulticastSummary  2 }
+
+juniIpRouteSummaryMulticastIsisRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP ISIS routes."
+    ::= { juniIpRouteMulticastSummary  3 }
+                        
+juniIpRouteSummaryMulticastLevel1IsisRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Level 1 ISIS routes."
+    ::= { juniIpRouteMulticastSummary  4 }                        
+    
+
+juniIpRouteSummaryMulticastLevel2IsisRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Level 2 ISIS routes."
+    ::= { juniIpRouteMulticastSummary  5 }
+
+juniIpRouteSummaryMulticastRipRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP RIP routes."
+    ::= { juniIpRouteMulticastSummary  6 }
+
+juniIpRouteSummaryMulticastStaticRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Static routes."
+    ::= { juniIpRouteMulticastSummary  7 }
+
+
+juniIpRouteSummaryMulticastConnectedRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Connected routes."
+    ::= { juniIpRouteMulticastSummary  8 }
+
+juniIpRouteSummaryMulticastBgpRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP BGP routes."
+    ::= { juniIpRouteMulticastSummary  9 }
+
+juniIpRouteSummaryMulticastOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP OSPF routes."
+    ::= { juniIpRouteMulticastSummary  10 }
+
+juniIpRouteSummaryMulticastIntraAreaOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Intra Area OSPF routes."
+    ::= { juniIpRouteMulticastSummary  11 }
+    
+juniIpRouteSummaryMulticastInterAreaOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Inter Area OSPF routes."
+    ::= { juniIpRouteMulticastSummary  12 }      
+    
+juniIpRouteSummaryMulticastExternalOspfRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP External OSPF routes."
+    ::= { juniIpRouteMulticastSummary  13 }    
+    
+juniIpRouteSummaryMulticastOtherInternalRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Other Internal routes."
+    ::= { juniIpRouteMulticastSummary  14}
+
+juniIpRouteSummaryMulticastAccessRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Access routes."
+    ::= { juniIpRouteMulticastSummary  15 }
+
+juniIpRouteSummaryMulticastIntCreatedAccessHostRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Internally Created Access Host routes."
+    ::= { juniIpRouteMulticastSummary  16 }
+
+juniIpRouteSummaryMultiastIntDialoutRoutes  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "The total number of Multicast IP Internally Created Dialout routes."
+    ::= { juniIpRouteMulticastSummary  17 }   
+    
+juniIpRouteSummaryMulticastRouteMemoryActive  OBJECT-TYPE
+    SYNTAX      Gauge32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Multicast IP Route Memory Storage."
+    ::= { juniIpRouteMulticastSummary  18 }
+    
+juniIpRouteSummaryMulticastLastRouteAddedOrDeletedIP  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "IP address for last Multicast route added or deleted."
+    ::= { juniIpRouteMulticastSummary  19 }
+
+juniIpRouteSummaryMulticastLastRouteAddedOrDeletedMask  OBJECT-TYPE
+    SYNTAX      IpAddress
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Subnet Mask for last Multicast route added or deleted."
+    ::= { juniIpRouteMulticastSummary  20 }
+
+juniIpRouteSummaryMulticastLastRouteAddedOrDeletedClient  OBJECT-TYPE
+    SYNTAX      INTEGER { 
+    				inValid(0),
+                    isis(1),
+                    rip(2),
+	        		ospf(3),
+	        		static(4),
+	        		local(5),
+	        		bgp(6),
+	        		mbgp(7),
+	        		staticLow(8),
+                    ospfInternal(9),
+                    ospfExternal(10),
+                    dvmrp(11),
+                    dvmrpAggregate(12),
+                    hidden(13),
+                    access(14),
+                    accessInternal(15),
+                    dialOut(16),
+                    default(17)
+ 	 }
+
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+         "Client for last Multicast route added or deleted."   
+	::= { juniIpRouteMulticastSummary  21}
+
+juniIpRouteSummaryMulticastLastRouteAddedOrDeletedDate  OBJECT-TYPE
+    SYNTAX      OCTET STRING (SIZE(0..30))
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+         "Date for last Multicast route added or deleted."    
+	::= { juniIpRouteMulticastSummary  22} 
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- IP Interface attributes
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+--
+-- IfIndex selection for creating new IP interfaces
+--
+juniIpNextIfIndex  OBJECT-TYPE
+    SYNTAX      JuniNextIfIndex
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Coordinate ifIndex value allocation for entries in juniIpIfTable.
+
+        A GET of this object returns the next available ifIndex value to be used
+        to create an entry in the associated interface table; or zero, if no
+        valid ifIndex value is available.  This object also returns a value of
+        zero when it is the lexicographic successor of a varbind presented in an
+        SNMP GETNEXT or GETBULK request, for which circumstance it is assumed
+        that ifIndex allocation is unintended.
+
+        Successive GETs will typically return different values, thus avoiding
+        collisions among cooperating management clients seeking to create table
+        entries simultaneously.  "
+    ::= { juniIpInterface 1 }
+
+
+--
+-- The IP Interface Table
+--
+juniIpIfTable  OBJECT-TYPE
+    SYNTAX      SEQUENCE OF JuniIpIfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "This table contains entries for IP interfaces present in the system."
+    ::= { juniIpInterface 2 }
+
+juniIpIfEntry  OBJECT-TYPE
+    SYNTAX      JuniIpIfEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "Each entry describes the characteristics of an IP interface.
+        Creating/deleting entries in this table causes corresponding entries for
+        be created/deleted in ifTable/ifXTable/juniIfTable."
+    INDEX     { juniIpIfIndex }
+    ::= { juniIpIfTable 1 }
+
+JuniIpIfEntry ::= SEQUENCE {
+    juniIpIfIndex                InterfaceIndex,
+    juniIpIfRowStatus            RowStatus,
+    juniIpIfLowerIfIndex         InterfaceIndexOrZero,
+    juniIpIfType                 INTEGER,
+    juniIpIfTypeId               Unsigned32,
+    juniIpIfSAValidationEnable   JuniEnable,
+    juniIpIfCreationType         INTEGER,
+    juniIpIfProfileId            Unsigned32,
+    juniIpIfAlwaysUp             JuniEnable,
+    juniIpIfLoopback             JuniEnable,
+    juniIpIfLoopbackUid          InterfaceIndexOrZero,
+    juniIpIfDebounceTime         Integer32,
+    juniIpIfForwarding           JuniEnable,
+    juniIpIfForceFragmentation   JuniEnable,
+    juniIpIfSharesLowerUid       JuniEnable,
+    juniIpIfFilterOptions        Unsigned32,
+    juniIpIfName                 OCTET STRING,
+    juniIpIfArpTimeout           Unsigned32,
+    juniIpIfAdminSpeed           Unsigned32,
+    juniIpIfMultipathMode        INTEGER,
+    juniIpIfSharedNhAddr         IpAddress,
+    juniIpIfSharedNhRouterId     Unsigned32,
+    juniIpIfPrimaryIpAddress     IpAddress,
+    juniIpIfPrimaryIpMask        IpAddress,
+    juniIpIfOperDebounceTime     Integer32,
+    juniIpIfRouterIndex          Unsigned32,
+    juniIpIfInheritNum           JuniEnable,
+    juniIpIfInheritNumUid        InterfaceIndexOrZero,
+    juniIpIfAnalyzerMode         INTEGER,
+    juniIpIfAutoConfigure        JuniEnable,
+    juniIpIfTcpMss               Integer32,
+    juniIpIfInitSeqPrefOper      Unsigned32,
+    juniIpIfInitSeqPrefAdmin     Unsigned32,
+    juniIpIfArpSpoofCheck        JuniEnable }
+
+juniIpIfIndex  OBJECT-TYPE
+    SYNTAX      InterfaceIndex
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+        "The ifIndex of the IP interface.  When creating entries in this table,
+        suitable values for this object are determined by reading
+        juniIpNextIfIndex."
+    ::= { juniIpIfEntry 1 }
+
+juniIpIfRowStatus  OBJECT-TYPE
+    SYNTAX      RowStatus
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Controls creation/deletion of entries in this table according to the
+        RowStatus textual convention, constrained to support the following
+        values only:
+            createAndGo
+            destroy
+
+        To create an entry in this table, the following entry objects MUST be
+        explicitly configured:
+            juniIpIfRowStatus
+            juniIpIfLowerIfIndex
+
+        In addition, when creating an entry the following conditions must hold:
+
+            A value for juniIpIfIndex must have been determined previously,
+            typically by reading juniIpNextIfIndex.
+
+            The interface identified by a nonzero juniIpIfLowerIfIndex must
+            exist.
+
+            If juniIpIfType is configured to be 'loopback' or 'null',
+            juniIpIfLowerIfIndex must be set to zero.
+
+            The selected value of juniIpIfType must be compatible with the
+            underlying media interface identified by juniIpIfLowerIfIndex.
+
+        Once created, the following objects may not be modified:
+            juniIpIfLowerIfIndex
+            juniIpIfType
+            juniIpIfTypeId
+
+        A corresponding entry in ifTable/ifXTable/juniIfTable is created/
+        destroyed as a result of creating/destroying an entry in this table."
+    ::= { juniIpIfEntry 2 }
+
+juniIpIfLowerIfIndex  OBJECT-TYPE
+    SYNTAX      InterfaceIndexOrZero
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The ifIndex of a media interface over which this IP interface is to be
+        layered.  A value of zero is used when juniIpIfType is specified to be
+        loopback(4) or null(5)."
+    ::= { juniIpIfEntry 3 }
+
+juniIpIfType  OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    other(0),
+                    broadcast(1),
+                    pointToPoint(2),
+                    nbma(3),
+                    loopback(4),
+                    null(5),
+                    bgpMplsVpn(6),
+                    vrfInternal(7),
+                    dialout(8) }
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "The type of network interface."
+    DEFVAL    { pointToPoint }
+    ::= { juniIpIfEntry 4 }
+
+juniIpIfTypeId  OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "A numerical distinguisher relevant for the loopback and null IP
+        interface types.
+            loopback    Must be unique for all IP interfaces of this type.
+            null        Must be unique for all IP interfaces of this type.
+                        (FOR IMPLEMENTATIONS THAT SUPPORT ONE AND ONLY ONE NULL
+                        INTERFACE, THE VALUE ZERO MUST BE USED.)
+
+        For all other IP interface types, this object is not relevant, reports a
+        value of zero when read, and must be given a value of zero if explicitly
+        configured during creation."
+    DEFVAL    { 0 }
+    ::= { juniIpIfEntry 5 }
+
+juniIpIfSAValidationEnable  OBJECT-TYPE
+    SYNTAX      JuniEnable
+    MAX-ACCESS  read-create
+    STATUS      current
+    DESCRIPTION
+        "Enable/disable source address validation on this IP network interface."
+    DEFVAL    { disable }
+    ::= { juniIpIfEntry 6 }
+
+juniIpIfCreationType  OBJECT-TYPE
+    SYNTAX      INTEGER {
+                    static(1),
+                    dynamic(2) }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+        "Specify if the interface was created due to static configuration or due
+        to some dynamic ev
